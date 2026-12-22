@@ -199,7 +199,7 @@ test("ordinary-language operation descriptions normalize across all twelve studi
  const cases=[
   ["film","write screenplay","develop_script"],
   ["music","make song","produce_song"],
-  ["books","create outline","write_book"],
+  ["books","create outline","create_outline"],
   ["voice","narrate text","generate_voice"],
   ["games","build game","create_game"],
   ["marketing","launch campaign","create_campaign"],
@@ -217,7 +217,7 @@ test("ordinary-language operation descriptions normalize across all twelve studi
  const phraseCases=[
   ["film","storyboard a short film","create_storyboard"],
   ["music","compose an instrumental","create_beat"],
-  ["books","plan the chapters","write_book"],
+  ["books","plan the chapters","create_outline"],
   ["voice","narrate this passage","generate_voice"],
   ["games","build a playable prototype","create_game"],
   ["marketing","promote my new shop","create_campaign"],
@@ -327,11 +327,13 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
 });
 test("Character Studio image jobs execute when another studio leads the shared project",()=>{
  assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
- assert.match(workspace,/const characterJob = plannedOperations\.find\(operation =>[\s\S]{0,180}operation\?\.studioId === "characters"/);
+ assert.match(workspace,/for \(const \[operationIndex, characterJob\] of plannedOperations\.entries\(\)/);
+ assert.match(workspace,/characterJob\?\.operation !== "generate_character" \|\| characterJob\?\.studioId !== "characters"/);
+ assert.match(workspace,/characterJobResults/);
  assert.doesNotMatch(workspace,/operation\.studioId === "animation" && \["create_animation","animate_character"\]/);
 });
 test("supporting studio jobs are mounted inside the active studio project",()=>{
- assert.match(workspace,/characterJob && projectForRequest/);
+ assert.match(workspace,/if \(!projectForRequest \|\| !characterPrompt\.trim\(\)\)/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
  assert.match(workspace,/execution=\{studioExecution && hasStudioExecutionOperation\(studioExecution, "audio"\) \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
