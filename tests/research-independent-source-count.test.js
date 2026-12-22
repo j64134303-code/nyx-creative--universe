@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { requestedIndependentSourceCount } from "../src/studios/ResearchProductionWorkspace.jsx";
+import { requestedIndependentSourceCount } from "../src/studios/ResearchEvidence.js";
 
 test("Research honors numeric and written independent source requests", () => {
  assert.equal(requestedIndependentSourceCount("Use three independent sources"), 3);
