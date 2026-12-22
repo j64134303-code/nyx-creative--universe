@@ -156,23 +156,23 @@ export function hasCompleteExplicitStudioOutputSet(row, assets) {
           : []
       );
       requiredChecks.add("desktopBrowser");
-      if (/\\b(?:mobile|android|touch)\\b/i.test(brief)) {
+      if (/\b(?:mobile|android|touch)\b/i.test(brief)) {
         requiredChecks.add("androidBrowser");
         requiredChecks.add("mobileControls");
       }
-      if (/\\bhealth\\b/i.test(brief)) requiredChecks.add("health");
-      if (/\\b(?:combat|fight|attack)\\b/i.test(brief)) requiredChecks.add("combat");
-      if (/\\bobjective\\b/i.test(brief)) requiredChecks.add("objectiveTracking");
-      if (/\\b(?:save|resume)\\b/i.test(brief)) requiredChecks.add("saveResume");
-      if (/\\b(?:guard|enemy|hostile)\\b/i.test(brief)) requiredChecks.add("guardAI");
-      if (/\\b(?:aggressive|challenging)\\b/i.test(brief)) requiredChecks.add("aggressiveGuard");
-      if (/\\bbrass key\\b/i.test(brief)) requiredChecks.add("brassKey");
-      if (/\\bservice baton\\b/i.test(brief)) requiredChecks.add("serviceBaton");
-      if (/\\b(?:locked emergency exit|locked exit)\\b/i.test(brief)) requiredChecks.add("lockedExit");
-      if (/\\b(?:unlock|key)\\b/i.test(brief) && /\\bexit\\b/i.test(brief)) requiredChecks.add("exitUnlock");
-      if (/\\b(?:subway|station)\\b/i.test(brief)) requiredChecks.add("abandonedStation");
-      if (/\\bdark tunnels?\\b/i.test(brief)) requiredChecks.add("darkTunnels");
-      if (/\\bflickering lights?\\b/i.test(brief)) requiredChecks.add("flickeringLights");
+      if (/\bhealth\b/i.test(brief)) requiredChecks.add("health");
+      if (/\b(?:combat|fight|attack)\b/i.test(brief)) requiredChecks.add("combat");
+      if (/\bobjective\b/i.test(brief)) requiredChecks.add("objectiveTracking");
+      if (/\b(?:save|resume)\b/i.test(brief)) requiredChecks.add("saveResume");
+      if (/\b(?:guard|enemy|hostile)\b/i.test(brief)) requiredChecks.add("guardAI");
+      if (/\b(?:aggressive|challenging)\b/i.test(brief)) requiredChecks.add("aggressiveGuard");
+      if (/\bbrass key\b/i.test(brief)) requiredChecks.add("brassKey");
+      if (/\bservice baton\b/i.test(brief)) requiredChecks.add("serviceBaton");
+      if (/\b(?:locked emergency exit|locked exit)\b/i.test(brief)) requiredChecks.add("lockedExit");
+      if (/\b(?:unlock|key)\b/i.test(brief) && /\bexit\b/i.test(brief)) requiredChecks.add("exitUnlock");
+      if (/\b(?:subway|station)\b/i.test(brief)) requiredChecks.add("abandonedStation");
+      if (/\bdark tunnels?\b/i.test(brief)) requiredChecks.add("darkTunnels");
+      if (/\bflickering lights?\b/i.test(brief)) requiredChecks.add("flickeringLights");
       return metadata.deliverableType === "playable-html5-game" &&
         metadata.finishedGame === true &&
         metadata.prototypeOnly !== true &&
