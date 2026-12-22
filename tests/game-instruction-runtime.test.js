@@ -294,7 +294,7 @@ test("Lanterns Below remains a test fixture and never leaks into unrelated creat
   for(const entity of game.design.entities)assert.ok(output.includes(entity.name),entity.name+" must remain in its own game");
   for(const objective of game.design.objectives)assert.ok(output.includes(objective),objective+" must remain in its own game");
   assert.doesNotMatch(output,/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"the Lanterns Below test fixture must not become a default design");
-  const script=output.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  const script=output.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script,"creator game must include its own playable runtime");
   assert.doesNotThrow(()=>new Function(script),"creator game runtime must parse");
  }
