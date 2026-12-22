@@ -2299,6 +2299,7 @@ test("all twelve studios use one shared planner and Character Studio executes it
   assert.doesNotMatch(workspace, /studioId === "film" \? await runStudioRequest/);
   assert.match(workspace, /requestsCharacterRender/);
   assert.match(workspace, /for \(const \[operationIndex, characterJob\] of plannedOperations\.entries\(\)/);
+  assert.match(workspace, /const characterPrompt = String\(parameters\.visualPrompt[\s\S]*?\|\| ""\)\.slice\(0, 6500\)/);
   assert.match(workspace, /characterJob\?\.operation !== "generate_character"/);
   assert.doesNotMatch(workspace, /if \(\["characters", "film"\]\.includes\(studioId\) && characterJob/);
   assert.match(workspace, /output = output \|\| coreFilmResponse/);
