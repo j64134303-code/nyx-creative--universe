@@ -88,3 +88,24 @@ test("a finished and verified HTML5 game may be handed off", () => {
   assert.equal(result.handoffReady, true);
   assert.equal(result.deliverableType, "game");
 });
+
+
+test("an explicitly non-handoff-ready game prototype remains reopenable for verification", () => {
+  const result = validateStudioArtifact({
+    id: "prototype-pending-test",
+    studio_id: "games",
+    asset_type: "document",
+    size_bytes: 11975,
+    mime_type: "text/html;charset=utf-8",
+    metadata: {
+      deliverableType: "playable-html5-2d-prototype",
+      prototypeOnly: true,
+      finishedGame: false,
+      qualityStatus: "verified",
+      handoffReady: false
+    }
+  }, "games");
+  assert.equal(result.valid, true);
+  assert.equal(result.handoffReady, false);
+  assert.deepEqual(result.errors, []);
+});
