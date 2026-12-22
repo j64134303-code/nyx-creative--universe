@@ -109,6 +109,9 @@ test("3D game starts a WebGL scene in Chromium on desktop and Android-sized scre
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
       const errors = [];
       page.on("pageerror", error => errors.push(error.stack || error.message));
+      page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
+      page.on("crash", () => errors.push("page crashed"));
+      await page.addInitScript(() => { window.addEventListener("error", event => { const detail = event.error?.stack || `${event.message} at ${event.filename}:${event.lineno}:${event.colno}`; window.__nyxRuntimeErrors = [...(window.__nyxRuntimeErrors || []), detail]; }); window.addEventListener("unhandledrejection", event => { window.__nyxRuntimeErrors = [...(window.__nyxRuntimeErrors || []), event.reason?.stack || String(event.reason)]; }); });
       await page.setContent(createGame3DHtml({ title: "3D Browser Verification" }), { waitUntil: "load" });
       await page.waitForTimeout(180);
       const result = await page.evaluate(() => {
@@ -117,13 +120,13 @@ test("3D game starts a WebGL scene in Chromium on desktop and Android-sized scre
         if (!canvas || !gl) return { hasCanvas: Boolean(canvas), hasWebGL: Boolean(gl), status: document.querySelector("#status")?.textContent };
         const pixels = new Uint8Array(4);
         gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        return { hasCanvas: true, hasWebGL: true, status: document.querySelector("#status")?.textContent, pixels: [...pixels], controls: document.querySelectorAll("button").length };
+        return { hasCanvas: true, hasWebGL: true, status: document.querySelector("#status")?.textContent, pixels: [...pixels], controls: document.querySelectorAll("button").length, runtimeErrors: window.__nyxRuntimeErrors || [] };
       });
       assert.equal(result.hasCanvas, true, "3D canvas must exist");
       assert.equal(result.hasWebGL, true, "3D WebGL must initialize");
       assert.ok(result.controls >= 5, "3D movement, jump and restart controls must exist");
       assert.doesNotMatch(result.status || "", /WebGL is not available|error|failed/i, "3D runtime must not report an initialization failure");
-      assert.deepEqual(errors, [], "3D runtime must not throw browser exceptions");
+      assert.deepEqual([...errors, ...(result.runtimeErrors || [])], [], "3D runtime must not throw browser exceptions; runtime diagnostics: " + JSON.stringify(result.runtimeErrors || []));
       await page.close();
     }
   } finally {
