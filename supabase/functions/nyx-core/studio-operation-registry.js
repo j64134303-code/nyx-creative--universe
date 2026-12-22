@@ -200,10 +200,11 @@ export function combineBooksStudioOperations(operations) {
 export function combineGamesStudioOperations(operations) {
   const source = Array.isArray(operations) ? operations : [];
   const games = source.filter(item => item?.studioId === "games" &&
-    ["create_game", "create_level", "implement_mechanics"].includes(item.operation));
+    ["create_game", "create_level", "implement_mechanics", "test_game"].includes(item.operation));
   if (games.length < 2) return source;
-
-  const primary = games.find(item => item.operation === "create_game") || games[0];
+  const buildOperations = games.filter(item => ["create_game", "create_level", "implement_mechanics"].includes(item.operation));
+  const primary = buildOperations.find(item => item.operation === "create_game") || buildOperations[0] || games[0];
+  const combinedOperation = buildOperations.length ? "create_game" : "test_game";
   const requestedOperations = games.map(item => ({
     operation: item.operation,
     parameters: item.parameters && typeof item.parameters === "object" ? item.parameters : {},
@@ -225,14 +226,14 @@ export function combineGamesStudioOperations(operations) {
   const combined = {
     ...primary,
     studioId: "games",
-    operation: "create_game",
+    operation: combinedOperation,
     replaces: primary.replaces || games.find(item => item.replaces)?.replaces || undefined,
     parameters: {
       ...mergedParameters,
       requestedOperations,
       combinedGameWorkflow: true
     },
-    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))].filter(dependency => !/^games:(create_game|create_level|implement_mechanics)$/i.test(String(dependency))),
+    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))].filter(dependency => !/^games:(create_game|create_level|implement_mechanics|test_game)$/i.test(String(dependency))),
     optionalDependsOn: [...new Set(games.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
   };
   const result = source.filter(item => !games.includes(item));
