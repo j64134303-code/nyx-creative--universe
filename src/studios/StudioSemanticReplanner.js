@@ -20,8 +20,8 @@ function safeBrief(queue) {
   return String(queue?.originalBrief || queue?.baseExecution?.message || queue?.brief || "").trim();
 }
 
-const GAME_BUILD_OPERATIONS = new Set(["create_game", "create_level", "implement_mechanics"]);
-const GAME_BUILD_KEYS = new Set(["games:create_game", "games:create_level", "games:implement_mechanics"]);
+const GAME_BUILD_OPERATIONS = new Set(["create_document", "create_game", "create_level", "implement_mechanics"]);
+const GAME_BUILD_KEYS = new Set(["games:create_document", "games:create_game", "games:create_level", "games:implement_mechanics"]);
 
 /**
  * Recover a game only when the existing run contains a known incomplete
