@@ -126,7 +126,7 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
 });
 
 
-test("recovery preserves repeated canonical operations and collapses only a matching legacy alias", () => {
+test("recovery preserves repeated canonical operations and chooses the best matching legacy alias result", () => {
   const first = ledgerRow("animation", "create_animation", "failed");
   first.execution_id = "run-1-animation-scene-1";
   first.details.operationSnapshot.parameters = { scene: "forest", shot: 1 };
@@ -152,13 +152,13 @@ test("recovery preserves repeated canonical operations and collapses only a matc
   assert.ok(queue);
   assert.deepEqual(
     queue.ledgerOperations.map(operation => operation.ledgerExecutionId).sort(),
-    ["run-1-animation-scene-1", "run-1-animation-scene-2"]
+    ["run-1-animation-legacy-alias", "run-1-animation-scene-2"]
   );
   assert.deepEqual(
     queue.ledgerOperations.map(operation => operation.parameters.scene).sort(),
     ["forest", "river"]
   );
-  assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-scene-1").ledgerState.status, "failed");
+  assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-legacy-alias").ledgerState.status, "succeeded");
   assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-scene-2").ledgerState.status, "succeeded");
 });
 
