@@ -3067,9 +3067,12 @@ export default function StudioWorkspace({
       if (characterJob && projectForRequest) {
         const parameters = characterJob.parameters || {};
         const characterName = String(parameters.characterName || "Film character").slice(0, 120);
-        const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
+        const suppliedCharacterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
-        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || characterBible?.visualDescription || characterBible?.description || finalCreatorMessage).slice(0, 6500);
+        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || finalCreatorMessage).slice(0, 6500);
+        const characterBible = Object.keys(suppliedCharacterBible).length
+          ? suppliedCharacterBible
+          : { description: characterPrompt, visualDescription: characterPrompt };
         if (!characterPrompt.trim()) {
           output = {
             ...(output || {}),
