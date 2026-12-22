@@ -467,7 +467,7 @@ export function prepareStudioExecutionPlan(plan, preferredOrder = DEFAULT_STUDIO
     }
     const parameters = operation.parameters || {};
     const explicitIdentity = operation.operationId || operation.id || parameters.operationId ||
-      parameters.sceneId || parameters.shotId || parameters.characterId || parameters.characterName ||
+      parameters.sceneId || parameters.shotId || parameters.characterId ||
       parameters.levelId || parameters.chapterId || parameters.chapterIndex || parameters.trackId ||
       parameters.assetId || parameters.campaignId || parameters.taskId;
     const parameterSignature = JSON.stringify(Object.fromEntries(Object.keys(parameters).sort().map(key => [key, parameters[key]])));
