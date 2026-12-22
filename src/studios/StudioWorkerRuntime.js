@@ -120,7 +120,7 @@ export function createStudioWorkerAssignment({
               channels: 2,
               minimumSizeBytes: 44
             } }
-          : {})})
+          : {})
     },
     workerRules: [
       "Understand the complete request, not just isolated keywords.",
