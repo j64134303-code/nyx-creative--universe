@@ -161,6 +161,17 @@ test("Universal conversational intent classification gates recovery without phra
 
 
 // Regression coverage for semantic production follow-up classification.
+test("explicit Subway Escape prototype recovery bypasses ambiguous LLM follow-up classification without creating a new run", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /explicitExistingGameRecovery/);
+  assert.match(core, /hasSubwayEscapeContext/);
+  assert.match(core, /existing production run/);
+  assert.match(core, /saved prototype/);
+  assert.match(core, /continue the same run/);
+  assert.match(core, /normal recovery planner must still locate and validate the/);
+});
+
 test("Every studio follow-up classification distinguishes a new brief from continuing the existing production", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
