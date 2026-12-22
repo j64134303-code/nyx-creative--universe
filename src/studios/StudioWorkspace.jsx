@@ -1003,6 +1003,62 @@ export default function StudioWorkspace({
         dispatchNextStudioOperation();
         return;
       }
+      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
+          result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
+        const requiredChecks = Array.isArray(result.manualPlaytestEvidence.requiredChecks)
+          ? result.manualPlaytestEvidence.requiredChecks.filter(check => typeof check === "string" && check.trim())
+          : [];
+        if (!requiredChecks.length) {
+          if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+            status: "failed", error_code: "game_playtest_checks_missing",
+            error_message: "The manual playtest did not include the required gameplay checks.",
+            finished_at: new Date().toISOString()
+          });
+          setError("NYX could not finish the game because the playtest did not confirm its required features.");
+          setStudioExecution(null);
+          dispatchNextStudioOperation();
+          return;
+        }
+        const gameplayVerification = {
+          version: 1,
+          method: "creator-attested-manual-playthrough+NYX-browser-qa",
+          passed: true,
+          requiredChecks,
+          ...Object.fromEntries(requiredChecks.map(check => [check, true])),
+          confirmedAt: result.manualPlaytestEvidence.confirmedAt || new Date().toISOString()
+        };
+        const finalizedMetadata = {
+          ...(verifiedExistingArtifact.metadata || {}),
+          deliverableType: "playable-html5-game",
+          prototypeOnly: false,
+          finishedGame: true,
+          handoffReady: true,
+          manualPlaytestEvidence: result.manualPlaytestEvidence,
+          gameplayVerification
+        };
+        const { data: finalizedAsset, error: finalizeError } = await supabase
+          .from("nyx_project_assets")
+          .update({ metadata: finalizedMetadata })
+          .eq("id", verifiedExistingArtifact.id)
+          .eq("project_id", queue.projectId)
+          .select("*")
+          .single();
+        if (finalizeError || !finalizedAsset) {
+          if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+            status: "failed", error_code: "game_finalization_failed",
+            error_message: finalizeError?.message || "The saved game could not be marked as finished.",
+            finished_at: new Date().toISOString()
+          });
+          setError("The playthrough passed, but NYX could not safely mark the saved game as finished. The prototype remains preserved.");
+          setStudioExecution(null);
+          dispatchNextStudioOperation();
+          return;
+        }
+        const replaceFinalized = asset => asset?.id === finalizedAsset.id ? finalizedAsset : asset;
+        queue.knownAssets = (queue.knownAssets || []).map(replaceFinalized);
+        queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
+        setProjectAssets(current => [finalizedAsset, ...(current || []).filter(asset => asset.id !== finalizedAsset.id)]);
+      }
       queue.completedOperations = [...(queue.completedOperations || []), {
         studioId: result.studioId,
         operation: result.operation,
