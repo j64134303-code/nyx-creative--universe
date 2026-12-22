@@ -39,18 +39,18 @@ export function resolveDeterministicConversationContinuation({
     /^(?:ok|okay|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:earlier\s+|existing\s+|same\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah)\s+)?(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized);
-  const explicitEarlierGameReference = /^(?:the\\s+)?(?:earlier|previous|existing)\\s+(?:subway\\s+escape(?:\\s*:\\s*night\\s+shift)?\\s+)?(?:subway\\s+)?game$/i.test(normalized) || /^(?:the\\s+)?earlier\\s+subway\\s+game$/i.test(normalized);
+  const explicitEarlierGameReference = /^(?:the\s+)?(?:earlier|previous|existing)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:subway\s+)?game$/i.test(normalized) || /^(?:the\s+)?earlier\s+subway\s+game$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|have you made (?:the|this|that) game|is it done)$/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference) return null;
 
   const entries = Array.isArray(history) ? history : [];
   const isCompleteGameBrief = value =>
-    /\b(?:game|gameplay)\\b/i.test(value) &&
-    /\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\\b/i.test(value) &&
-    /\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\\b/i.test(value) &&
-    /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\\b/i.test(value) &&
-    /\b(?:create|build|make|develop)\\b/i.test(value);
+    /\b(?:game|gameplay)\b/i.test(value) &&
+    /\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\b/i.test(value) &&
+    /\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\b/i.test(value) &&
+    /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\b/i.test(value) &&
+    /\b(?:create|build|make|develop)\b/i.test(value);
   let lastBriefIndex = -1;
   let lastBrief = "";
   let latestSubstantiveIndex = -1;
@@ -81,8 +81,8 @@ export function resolveDeterministicConversationContinuation({
           item.content.trim().length >= 40 &&
           !["sending", "failed"].includes(item.metadata?.deliveryStatus));
       const sameGameContext = interveningSubstantive.every(item =>
-        /\bsubway\\s+escape\\b/i.test(item.content) ||
-        /\b(?:same|earlier|existing)\\s+(?:saved\\s+)?game\\b/i.test(item.content)
+        /\bsubway\s+escape\b/i.test(item.content) ||
+        /\b(?:same|earlier|existing)\s+(?:saved\s+)?game\b/i.test(item.content)
       );
       if (sameGameContext) {
         lastBriefIndex = earlierGameBrief.index;
@@ -112,8 +112,8 @@ export function resolveDeterministicConversationContinuation({
   const lastAssistantReply = assistantReplies.at(-1);
   if (!lastAssistantReply) return null;
   const assistantText = String(lastAssistantReply.content || "").trim();
-  const assistantOfferedGameCreation = /\\b(?:i can|i could|i am ready to|i\\u2019m ready to)\\b[\\s\\S]{0,100}\\b(?:start creating|create|build)\\b[\\s\\S]{0,100}\\b(?:if you(?: would|\\u2019d) like|if you want)\\b/i.test(assistantText);
-  const explicitCreateAfterOffer = /^(?:then|now|please)?\\s*(?:create|build|make)\\s+(?:it|the game|that game)$/i.test(normalized);
+  const assistantOfferedGameCreation = /\b(?:i can|i could|i am ready to|i’m ready to)\b[\s\\S]{0,100}\b(?:start creating|create|build)\b[\s\\S]{0,100}\b(?:if you(?: would|’d) like|if you want)\b/i.test(assistantText);
+  const explicitCreateAfterOffer = /^(?:then|now|please)?\s*(?:create|build|make)\s+(?:it|the game|that game)$/i.test(normalized);
   // A complete game brief must not be sent back through generic intake just
   // because the planner asks for a "core idea", genre, setting or key features
   // that the creator has already supplied.
