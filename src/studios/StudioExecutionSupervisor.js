@@ -7,6 +7,14 @@
  */
 export const MAX_SAFE_AUTOMATIC_RETRIES = 1;
 
+function operationKey(operation) {
+  return String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+}
+
+function stageExecutionId(operation, index = 0) {
+  return String(operation?.ledgerExecutionId || operation?.executionId || operation?.stageId || (operationKey(operation) + "#" + index));
+}
+
 const SAFE_PRE_SIDE_EFFECT_FAILURES = new Set([
   "network_before_execution",
   "provider_unavailable_before_execution",
@@ -85,10 +93,11 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
   const operations = Array.isArray(queue.ledgerOperations)
     ? queue.ledgerOperations
     : Array.isArray(queue.operations) ? queue.operations : [];
-  const rows = operations.map(operation => ({
+  const rows = operations.map((operation, index) => ({
     studioId: String(operation?.studioId || ""),
     operation: String(operation?.operation || ""),
-    executionId: String(operation?.ledgerExecutionId || operation?.executionId || ""),
+    operationKey: operationKey(operation),
+    executionId: stageExecutionId(operation, index),
     status: String(operation?.ledgerState?.status || "planned"),
     errorCode: operation?.ledgerState?.error_code || null,
     assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : [],
@@ -152,40 +161,57 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
  */
 export function buildStudioAdaptationDecision(queue = {}, failedOperation = {}, failureEvidence = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
-  const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
-  const failedKeys = new Set([keyOf(failedOperation)]);
+  const entries = operations.map((operation, index) => ({
+    operation,
+    index,
+    key: operationKey(operation),
+    executionId: stageExecutionId(operation, index)
+  }));
+  const failedIndex = operations.indexOf(failedOperation);
+  const failedStageId = stageExecutionId(failedOperation, failedIndex >= 0 ? failedIndex : 0);
+  const failedStageIds = new Set([failedStageId]);
+  const blockedStageIds = new Set();
   const matches = (operation, dependency) => {
     const parts = String(dependency || "").split(":", 2);
     return parts[1] ? operation?.studioId === parts[0] && operation?.operation === parts[1] : operation?.studioId === parts[0];
   };
-  const blockedKeys = new Set();
   let changed = true;
   while (changed) {
     changed = false;
-    for (const operation of operations) {
-      const key = keyOf(operation);
-      if (failedKeys.has(key) || blockedKeys.has(key)) continue;
-      const dependencies = Array.isArray(operation?.dependsOn) ? operation.dependsOn : [];
-      const blockedBy = dependencies.some(dependency => operations.some(candidate =>
-        (failedKeys.has(keyOf(candidate)) || blockedKeys.has(keyOf(candidate))) && matches(candidate, dependency)
+    for (const entry of entries) {
+      if (failedStageIds.has(entry.executionId) || blockedStageIds.has(entry.executionId)) continue;
+      const dependencies = Array.isArray(entry.operation?.dependsOn) ? entry.operation.dependsOn : [];
+      const blockedBy = dependencies.some(dependency => entries.some(candidate =>
+        (failedStageIds.has(candidate.executionId) || blockedStageIds.has(candidate.executionId)) &&
+        matches(candidate.operation, dependency)
       ));
-      if (blockedBy) { blockedKeys.add(key); changed = true; }
+      if (blockedBy) {
+        blockedStageIds.add(entry.executionId);
+        changed = true;
+      }
     }
   }
-  const pending = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "planned" && keyOf(operation) !== keyOf(failedOperation));
+  const pending = entries.filter(entry =>
+    (entry.operation?.ledgerState?.status || "planned") === "planned" &&
+    entry.executionId !== failedStageId
+  );
+  const blocked = pending.filter(entry => blockedStageIds.has(entry.executionId));
+  const continuing = pending.filter(entry => !blockedStageIds.has(entry.executionId));
   return {
     schemaVersion: 1,
     decision: "continue_independent_block_dependents",
-    failedOperation: keyOf(failedOperation),
+    failedOperation: operationKey(failedOperation),
+    failedStageId,
     failureCode: String(failureEvidence.errorCode || "unspecified_studio_failure"),
     safeToReplay: failureEvidence.safeToReplay === true,
-    blockedOperations: pending.filter(operation => blockedKeys.has(keyOf(operation))).map(keyOf),
-    continuingOperations: pending.filter(operation => !blockedKeys.has(keyOf(operation))).map(keyOf),
+    blockedOperations: blocked.map(entry => entry.key),
+    blockedStageIds: blocked.map(entry => entry.executionId),
+    continuingOperations: continuing.map(entry => entry.key),
+    continuingStageIds: continuing.map(entry => entry.executionId),
     replacementOperations: [],
-    note: "No replacement work was invented; only already-approved independent operations may continue."
+    note: "No replacement work was invented; only already-approved independent stages may continue."
   };
 }
-
 
 /**
  * Closed-loop review of a live production queue. A stage is only verified when
@@ -202,7 +228,7 @@ export function buildStudioRunReview(queue = {}) {
     asset?.id && all.findIndex(candidate => candidate?.id === asset.id) === index
   );
   const byId = new Map(uniqueAssets.map(asset => [asset.id, asset]));
-  const stages = operations.map(operation => {
+  const stages = operations.map((operation, index) => {
     const state = operation?.ledgerState || {};
     const assetIds = Array.isArray(state.asset_ids) ? state.asset_ids : [];
     const matchingAssets = assetIds.map(id => byId.get(id)).filter(Boolean);
@@ -216,7 +242,8 @@ export function buildStudioRunReview(queue = {}) {
       assetIds.length > 0 &&
       verifiedAssets.length > 0;
     return {
-      stageId: String(operation?.studioId || "") + ":" + String(operation?.operation || ""),
+      stageId: operationKey(operation),
+      executionId: stageExecutionId(operation, index),
       studioId: String(operation?.studioId || ""),
       operation: String(operation?.operation || ""),
       status,
@@ -245,8 +272,9 @@ export function buildStudioRunReview(queue = {}) {
     totalStages: stages.length,
     verifiedStages: stages.filter(stage => stage.verified).length,
     pendingStages: pending.map(stage => stage.stageId),
-    blockers: failed.map(stage => ({ stageId: stage.stageId, status: stage.status, errorCode: stage.errorCode })),
-    unverifiedStages: unverified.map(stage => ({ stageId: stage.stageId, missingAssetIds: stage.missingAssetIds })),
+    pendingStageExecutionIds: pending.map(stage => stage.executionId),
+    blockers: failed.map(stage => ({ stageId: stage.stageId, executionId: stage.executionId, status: stage.status, errorCode: stage.errorCode })),
+    unverifiedStages: unverified.map(stage => ({ stageId: stage.stageId, executionId: stage.executionId, missingAssetIds: stage.missingAssetIds })),
     stages
   };
 }
@@ -267,8 +295,8 @@ export function buildStudioAdaptivePlan(queue = {}) {
   // repair a failed stage; otherwise a resumed run can be replanned as an
   // empty/default project and create an unrelated game.
   const brief = String(queue.originalBrief || queue.brief || queue.productionManifest?.brief || queue.manifest?.brief || queue.baseExecution?.originalBrief || queue.baseExecution?.message || queue.baseExecution?.productionManifest?.brief || "").trim();
-  const verified = new Set(review.stages.filter(stage => stage.verified).map(stage => stage.stageId));
-  const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+  const verified = new Set(review.stages.filter(stage => stage.verified).map(stage => stage.executionId));
+  const keyOf = operationKey;
   const active = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "dispatched");
   const pending = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "planned");
   const failed = ledgerOperations.filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status));
@@ -276,10 +304,12 @@ export function buildStudioAdaptivePlan(queue = {}) {
     (Array.isArray(queue.blockedOperations) && queue.blockedOperations.length > 0);
   const dependencySatisfied = dependency => {
     const [studioId, operationName] = String(dependency || "").split(":", 2);
-    const matching = operations.filter(candidate =>
-      candidate?.studioId === studioId && (!operationName || candidate?.operation === operationName)
-    );
-    return !matching.length || matching.every(candidate => verified.has(keyOf(candidate)));
+    const matching = operations
+      .map((candidate, index) => ({ candidate, index }))
+      .filter(({ candidate }) =>
+        candidate?.studioId === studioId && (!operationName || candidate?.operation === operationName)
+      );
+    return !matching.length || matching.every(({ candidate, index }) => verified.has(stageExecutionId(candidate, index)));
   };
   const ready = pending.filter(operation =>
     (Array.isArray(operation?.dependsOn) ? operation.dependsOn : []).every(dependencySatisfied)
@@ -307,10 +337,15 @@ export function buildStudioAdaptivePlan(queue = {}) {
     productionRunId: review.productionRunId,
     verifiedStageIds: [...verified],
     activeOperations: active.map(keyOf),
+    activeStageIds: active.map(operation => stageExecutionId(operation, operations.indexOf(operation))),
     readyOperations: ready.map(keyOf),
+    readyStageIds: ready.map(operation => stageExecutionId(operation, operations.indexOf(operation))),
     blockedOperations: blocked.map(keyOf),
+    blockedStageIds: blocked.map(operation => stageExecutionId(operation, operations.indexOf(operation))),
     failedOperations: failed.map(keyOf),
+    failedStageIds: failed.map(operation => stageExecutionId(operation, ledgerOperations.indexOf(operation))),
     remainingApprovedOperations: pending.map(keyOf),
+    remainingApprovedStageIds: pending.map(operation => stageExecutionId(operation, operations.indexOf(operation))),
     replacementOperations: [],
     requiresSemanticPlanner: strategy === "request_semantic_replan" || strategy === "recover_original_brief"
   };
