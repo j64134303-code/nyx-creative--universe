@@ -9,13 +9,14 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.equal(NYX_EXECUTION_FUNCTION, "nyx-core");
   assert.equal(PRODUCTION_CONTRACT_VERSION, 3);
 
-  const [engine, workspace, pipeline, app, core, contractModule] = await Promise.all([
+  const [engine, workspace, pipeline, app, core, contractModule, songProducer] = await Promise.all([
     read("../src/studios/StudioEngine.js"),
     read("../src/studios/StudioWorkspace.jsx"),
     read("../src/studios/StudioExecutionPipeline.js"),
     read("../src/App.jsx"),
     read("../supabase/functions/nyx-core/index.ts"),
-    read("../supabase/functions/_shared/nyx-production-contract.js")
+    read("../supabase/functions/_shared/nyx-production-contract.js"),
+    read("../src/studios/SongProducerWorkspace.jsx")
   ]);
 
   assert.match(engine, /import \{ NYX_EXECUTION_FUNCTION \} from "\.\/StudioProductionContract\.js"/);
@@ -23,6 +24,9 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.match(workspace, /runStudioRequest\(/);
   assert.match(workspace, /coreFilmResponse\.executionPlan\.contractVersion/);
   assert.match(workspace, /different production contract versions/);
+  assert.match(workspace, /onCreatorRequest=\{brief => handleSubmit\(null, brief\)\}/);
+  assert.doesNotMatch(songProducer, /runStudioRequest/);
+  assert.match(songProducer, /onCreatorRequest\(brief\)/);
   assert.match(pipeline, /from "\.\.\/\.\.\/supabase\/functions\/nyx-core\/studio-operation-registry\.js"/);
   assert.match(engine, /NYX_EXECUTION_FUNCTION/);
   assert.match(core, /from "\.\.\/_shared\/nyx-production-contract\.js"/);
