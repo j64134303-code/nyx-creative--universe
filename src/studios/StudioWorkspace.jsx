@@ -2147,65 +2147,13 @@ export default function StudioWorkspace({
       history: messages,
       activeWorkflow: activeWorkflowForIntent
     });
-    if (!conversationalIntent && hasConversationContext && stagedAttachments.length === 0) {
-      setLoading(true);
-      try {
-        const intentResult = await supabase.functions.invoke("nyx-core", {
-          body: {
-            action: "classify_conversation_intent",
-            studioId: universalMode ? "universal" : studioId,
-            studioName: universalMode ? "NYX universal workspace" : studio.name,
-            message: creatorMessage,
-            history: buildConversationIntentHistory(messages).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
-            activeWorkflow: {
-              hasPendingVideoEstimate: hasPendingFilmVideoApproval,
-              videoEstimate: filmVideoRequest?.estimate || filmVideoRequest?.quote || null,
-              hasPendingPaidApproval: hasPendingFilmVideoApproval,
-              hasActiveProject: Boolean(projectId),
-              hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution),
-              activeOperation: activeStudioOperationRef.current?.operation || studioExecution?.plan?.operations?.[0]?.operation || null,
-              availableProjectAssets: (Array.isArray(projectAssets) ? projectAssets : []).slice(0, 20).map(asset => ({
-                name: asset.file_name || asset.name || "",
-                studioId: asset.studio_id || asset.studioId || "",
-                assetType: asset.asset_type || asset.assetType || "",
-                deliverableType: asset.metadata?.deliverableType || "",
-                stemId: asset.metadata?.stemId || "",
-                sizeBytes: asset.size_bytes || asset.sizeBytes || 0
-              }))
-            }
-          }
-        });
-        if (intentResult.error || !intentResult.data?.success) {
-          // This helper is an optimisation, not a gate for creator requests.
-          // The primary NYX request receives the full conversation and can
-          // still interpret/execute it if this secondary classifier is down.
-          console.warn(
-            "NYX conversation intent classification was unavailable; continuing with the primary request.",
-            intentResult.error || intentResult.data?.error || "Unsuccessful intent response"
-          );
-          conversationalIntent = resolveDeterministicConversationContinuation({
-            message: creatorMessage,
-            history: messages,
-            activeWorkflow: activeWorkflowForIntent
-          });
-        } else {
-          conversationalIntent = intentResult.data.intent || null;
-        }
-      } catch (intentError) {
-        // Never discard a creator's message because the optional intent
-        // endpoint timed out, lost authentication, or returned an error.
-        // Preserve any deterministic interpretation and let nyx-core make
-        // the final decision using the complete message history.
-        console.warn(
-          "NYX conversation intent helper failed; continuing with the primary request.",
-          intentError
-        );
-        conversationalIntent = resolveDeterministicConversationContinuation({
-          message: creatorMessage,
-          history: messages,
-          activeWorkflow: activeWorkflowForIntent
-        });
-      }
+    // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
+    // Clear local continuations/questions are resolved above. Every other
+    // natural-language message, including new tests and ambiguous follow-ups,
+    // travels once through runStudioRequest -> NYX CORE, where the same
+    // authenticated request is interpreted and planned before any work starts.
+    // The planner receives the full project/conversation history and the
+    // resolved intent (or null); it owns semantic interpretation and routing.
       setLoading(false);
     }
     if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && conversationalIntent?.intent === "approve" && conversationalIntent.confidence >= 0.8 && stagedAttachments.length === 0) {
