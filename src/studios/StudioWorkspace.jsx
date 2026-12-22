@@ -3667,6 +3667,12 @@ export default function StudioWorkspace({
 
       const baseExecution = {
         id: stableProductionRunId || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8)),
+        requestIdentity: stableProductionRunId ? {
+          version: 1,
+          fingerprint: stableProductionRunId,
+          conversationId: threadId,
+          projectId: projectForRequest
+        } : null,
         projectId: projectForRequest,
         studioId,
         requestingStudioId: studioId,
