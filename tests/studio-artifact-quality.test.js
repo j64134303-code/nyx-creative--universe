@@ -57,3 +57,18 @@ test("research without a recorded reuse status remains reference-only", async ()
  assert.equal(result.status, "reference_only");
  assert.equal(result.evidence.reuseStatusRecorded, false);
 });
+
+test("research reports remain reference-only when the independent publisher threshold is not met", async () => {
+ const file = new File([
+  "# Research\nhttps://publisher-one.example/story\nReuse status: unknown.\nhttps://publisher-two.example/report\nReuse status: unknown.\nhttps://publisher-three.example/item\nReuse status: unknown."
+ ], "research.md", { type: "text/markdown" });
+ const result = await inspectStudioArtifactFile(file, "research", {
+  sourceCount: 3, verifiedSourceCount: 3, independentInspectedPublisherCount: 2,
+  requiredIndependentSourceCount: 3, reuseStatusRecorded: true
+ });
+ assert.equal(result.valid, true);
+ assert.equal(result.status, "reference_only");
+ assert.equal(result.evidence.claimsTraceable, false);
+ assert.equal(result.evidence.independentPublisherCount, 2);
+ assert.equal(result.evidence.requiredIndependentPublisherCount, 3);
+});
