@@ -141,8 +141,10 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   if (id === "games") {
     const recoveryIntent = /recover|resume|held|interrupted|incomplete/.test(compact);
     const verificationIntent = /verif|test|playtest|validate|check/.test(compact);
-    if (recoveryIntent) return "create_game";
+    // An explicit verification/test request must remain a test operation,
+    // even when the planner appends "resume" to describe reopening the build.
     if (verificationIntent) return "test_game";
+    if (recoveryIntent) return "create_game";
   }
 
   const alias = entry.aliases[compact];
