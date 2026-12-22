@@ -99,6 +99,17 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
   assert.equal(queue.savedAssets.some(item => item.id === "game-prototype"), true);
 });
 
+
+test("one workspace serializes queue advancement and atomically claims a stage before mounting it", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /dispatchingStudioOperationRef\.current\) return/);
+  assert.match(workspace, /\.in\("status", \["planned", "failed", "skipped"\]\)/);
+  const claim = workspace.indexOf('.eq("execution_id", sourceOperation.ledgerExecutionId)');
+  const mount = workspace.indexOf("setStudioExecution(mountedExecution)", claim);
+  assert.ok(claim >= 0 && mount > claim, "the database claim must happen before the specialist workspace mounts");
+  assert.match(workspace, /Another NYX session already owns this stage/);
+});
+
 test("compact ledger summaries resolve runs without downloading duplicated production snapshots", () => {
   const full = ledgerRow("film", "render_video", "planned", {
     created_at: "2026-12-16T12:00:00.000Z"
