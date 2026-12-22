@@ -71,3 +71,11 @@ test("combined Game Studio creation waits for its requested manual playtest befo
   assert.match(workspace, /loadSavedGameHtml\(prototypeAsset\)/);
   assert.match(workspace, /loadSavedGameHtml\(asset\)/);
 });
+
+
+test("Games planner verification and resume wording resolves to the real test_game executor", async () => {
+  const { normalizeRegisteredStudioOperation } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
+  for (const phrase of ["verify_and_re_ume", "verify_and_resume", "verify and resume", "verify_gameplay"]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "test_game", phrase);
+  }
+});
