@@ -156,3 +156,12 @@ export function createStableProductionRunId({ conversationId, projectId, brief }
   }
   return "nyx-" + first.toString(36) + second.toString(36);
 }
+
+/** Checks that a creator can reasonably attest during a manual playthrough.
+ * Desktop/mobile browser automation remains a separate NYX verification step.
+ */
+export function getCreatorManualGameplayChecks(brief = "") {
+  return getRequiredGameVerificationChecks(brief).filter(check =>
+    check !== "desktopBrowser" && check !== "androidBrowser"
+  );
+}
