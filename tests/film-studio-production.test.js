@@ -3203,7 +3203,9 @@ test("Film chat approvals are classified from conversational context, not exact 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(workspace, /action: "classify_conversation_intent"/);
+  assert.doesNotMatch(workspace, /action:\s*["']classify_conversation_intent["']/);
+  assert.match(workspace, /resolveDeterministicConversationContinuation\(/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
   assert.match(workspace, /conversationalIntent\?\.intent === "approve"/);
   assert.match(workspace, /approvalRequest=\{filmVideoApprovalRequest\}/);
   assert.match(core, /async function handleConversationIntentRequest/);
