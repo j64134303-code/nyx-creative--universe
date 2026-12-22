@@ -803,6 +803,10 @@ export default function StudioWorkspace({
       parameters.chapterAudioAssetIds = voiceChapterIds;
       parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
+    sourceOperation.ledgerExecutionId = String(
+      sourceOperation.ledgerExecutionId ||
+      (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))
+    );
     // Claim the durable stage before mounting any specialist workspace.
     // The conditional status update is an atomic cross-tab/process lock: only
     // one NYX session can move a planned/retryable row into dispatched.
