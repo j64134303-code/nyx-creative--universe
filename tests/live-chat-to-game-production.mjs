@@ -61,8 +61,30 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
     await composer.waitFor({ state: "visible", timeout: 30000 });
     await composer.fill(brief);
     const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
+    const initialRequestStartedAt = Date.now();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
     const nyxReply = await waitForAssistant(page, assistantBefore);
+    const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
+    let followUpReply = null;
+    let followUpSent = false;
+    // Do not interrupt an in-flight request: StudioWorkspace disables its
+    // composer while loading. If the first response took 90s+, send a real
+    // follow-up in the same creator conversation once the composer is ready.
+    if (initialResponseSeconds >= 90) {
+      const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
+      await followUpComposer.waitFor({ state: "visible", timeout: 30000 });
+      await page.waitForFunction(() => {
+        const input = document.querySelector(".nyx-chat-composer textarea");
+        return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
+      }, null, { timeout: 30000 });
+      const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
+      await followUpComposer.fill(
+        "Please continue building Signal in the Fog from where you are. Do not restart or replace work already completed. Finish the playable game and show me the actual result."
+      );
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      followUpSent = true;
+      followUpReply = await waitForAssistant(page, followUpBefore, 240000);
+    }
     assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
     assert.ok(coreCalls.some(call => call.status >= 200 && call.status < 300),
       "NYX CORE did not return a successful response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
@@ -82,6 +104,9 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       testUserId: auth.userId,
       appUrl,
       nyxReply,
+      initialResponseSeconds,
+      delayedFollowUpSent: followUpSent,
+      followUpReply,
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
