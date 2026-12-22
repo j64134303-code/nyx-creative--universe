@@ -40,20 +40,54 @@ export function resolveDeterministicConversationContinuation({
     /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:earlier\s+|existing\s+|same\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah)\s+)?(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized);
   const statusQuestion =
-    /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|is it done)$/i.test(normalized);
+    /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|have you made (?:the|this|that) game|is it done)$/i.test(normalized);
   if (!acknowledgement && !statusQuestion) return null;
 
   const entries = Array.isArray(history) ? history : [];
+  const isCompleteGameBrief = value =>
+    /\\b(?:game|gameplay)\\b/i.test(value) &&
+    /\\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\\b/i.test(value) &&
+    /\\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\\b/i.test(value) &&
+    /\\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\\b/i.test(value) &&
+    /\\b(?:create|build|make|develop)\\b/i.test(value);
   let lastBriefIndex = -1;
   let lastBrief = "";
+  let latestSubstantiveIndex = -1;
   for (let index = 0; index < entries.length; index += 1) {
     const item = entries[index];
     if (item?.role !== "user" || typeof item.content !== "string") continue;
     const content = item.content.trim();
     if (content.length < 40 ||
         ["sending", "failed"].includes(item.metadata?.deliveryStatus)) continue;
+    latestSubstantiveIndex = index;
     lastBriefIndex = index;
     lastBrief = content;
+  }
+  // A recovery instruction such as "proceed with the earlier Subway Escape
+  // recovery" is substantive, but it is not the original game brief. Retain
+  // that earlier complete brief when every later substantive user message
+  // still points to the same Subway Escape task; do not let a recovery summary
+  // erase the mechanics that the Game Studio needs to execute.
+  if (!isCompleteGameBrief(lastBrief)) {
+    const earlierGameBrief = [...entries].map((item, index) => ({ item, index })).reverse().find(({ item }) =>
+      item?.role === "user" && typeof item.content === "string" &&
+      !["sending", "failed"].includes(item.metadata?.deliveryStatus) &&
+      isCompleteGameBrief(item.content.trim())
+    );
+    if (earlierGameBrief) {
+      const interveningSubstantive = entries.slice(earlierGameBrief.index + 1, latestSubstantiveIndex + 1)
+        .filter(item => item?.role === "user" && typeof item.content === "string" &&
+          item.content.trim().length >= 40 &&
+          !["sending", "failed"].includes(item.metadata?.deliveryStatus));
+      const sameGameContext = interveningSubstantive.every(item =>
+        /\\bsubway\\s+escape\\b/i.test(item.content) ||
+        /\\b(?:same|earlier|existing)\\s+(?:saved\\s+)?game\\b/i.test(item.content)
+      );
+      if (sameGameContext) {
+        lastBriefIndex = earlierGameBrief.index;
+        lastBrief = earlierGameBrief.item.content.trim();
+      }
+    }
   }
   if (lastBriefIndex < 0 || !lastBrief) return null;
 
@@ -96,6 +130,20 @@ export function resolveDeterministicConversationContinuation({
   // creator back into intake. The game studio must continue with sensible
   // defaults and the exact brief already supplied.
   if (assistantAskedForDetails && acknowledgement && !completeGameBrief) return null;
+  if (completeGameBrief && explicitEarlierGameReference) {
+    return {
+      intent: "continue",
+      confidence: 0.99,
+      reason: "The creator explicitly referred back to the earlier complete Subway Escape game after NYX incorrectly requested a new brief."
+    };
+  }
+  if (completeGameBrief && explicitCreateAfterOffer && assistantOfferedGameCreation) {
+    return {
+      intent: "continue",
+      confidence: 0.99,
+      reason: "The creator accepted NYX's offer to create the already-described game; continue the original brief."
+    };
+  }
 
   const genericAcknowledgement = /^(?:ok|okay|yes please)$/i.test(normalized);
   const assistantIndicatesWork = /\b(?:planning (?:has )?started|planning the creation|planning level|work(?:ing)? (?:has )?started|production (?:has )?started|proceeding with (?:the )?(?:test|work|task|creation)|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\b/i.test(assistantText);
