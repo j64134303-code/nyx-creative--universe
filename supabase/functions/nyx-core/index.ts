@@ -8396,6 +8396,42 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
     return role ? { role, content: safeString(item.content, 900) } : null;
   }).filter(Boolean) as NYXProviderMessage[] : [];
   const activeWorkflow = isPlainObject(body.activeWorkflow) ? body.activeWorkflow : {};
+
+  // A broad, redundant intake question must not erase a complete game brief.
+  // Resolve this narrow recovery case deterministically before the language
+  // model can turn "Ok" into another request for the same information.
+  const latestSubstantiveUser = [...history].reverse().find(item =>
+    item.role === "user" && item.content.length >= 40
+  );
+  const latestAssistantAfterBrief = latestSubstantiveUser
+    ? [...history].slice(history.indexOf(latestSubstantiveUser) + 1).reverse().find(item => item.role === "assistant")
+    : null;
+  const savedGameBrief = String(latestSubstantiveUser?.content || "");
+  const completeGameBrief =
+    /\\b(?:game|gameplay)\\b/i.test(savedGameBrief) &&
+    /\\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\\b/i.test(savedGameBrief) &&
+    /\\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\\b/i.test(savedGameBrief) &&
+    /\\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\\b/i.test(savedGameBrief) &&
+    /\\b(?:create|build|make|develop)\\b/i.test(savedGameBrief);
+  const shortContinuation = /^(?:ok|okay|yes|yeah|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|resume|do it|do that|finish it|complete it|retry the same test|proceed with the test|ok proceed with the test|ok the earlier subway escape test|continue with the earlier subway escape(?:: night shift)? test)$/i
+    .test(message.toLowerCase().replace(/[.!?]+$/g, "").trim());
+  const broadIntakeReply = /\\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|brief description|game concept|what would you like to create|what game would you like|provide more details|share more details)\\b/i
+    .test(String(latestAssistantAfterBrief?.content || ""));
+  if (completeGameBrief && latestAssistantAfterBrief && shortContinuation && broadIntakeReply) {
+    return new Response(JSON.stringify({
+      success: true,
+      intent: {
+        intent: "continue",
+        confidence: 0.99,
+        reason: "The creator already supplied a complete game brief; continue that same task instead of repeating generic intake."
+      },
+      provider: "deterministic"
+    }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
+
   const messages: NYXProviderMessage[] = [
     { role: "system", content: [
       `Classify the creator's CURRENT conversational intent in an ongoing ${studioName} conversation.`,
