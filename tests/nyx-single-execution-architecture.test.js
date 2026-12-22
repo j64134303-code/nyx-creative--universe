@@ -29,6 +29,7 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
 test("the historical parallel brain cannot be deployed from the default branch", async () => {
   await assert.rejects(
     access(new URL("../.github/workflows/deploy-nyx-brain.yml", import.meta.url)),
+    { code: "ENOENT" },
     "parallel NYX Brain deployment workflow must stay retired"
   );
   const architecture = await read("../docs/architecture/NYX_SHARED_EXECUTION.md");
