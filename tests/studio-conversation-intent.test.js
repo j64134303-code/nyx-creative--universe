@@ -243,6 +243,12 @@ test("named Subway Escape recovery can locate its saved brief outside the loaded
   assert.equal(resolveDeterministicConversationContinuation({ message: "Have you made the game", history })?.intent, "question");
 });
 
+test("explicit Subway Escape recovery is recognized even with an empty chat history", () => {
+  const recovery = "Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.";
+  assert.equal(resolveDeterministicConversationContinuation({ message: recovery, history: [] })?.intent, "continue");
+  assert.equal(resolveDeterministicConversationContinuation({ message: recovery + " " + recovery, history: [] })?.intent, "continue");
+});
+
 test("the earlier subway game reference resumes the saved production without another intake", () => {
   const history = [
     { role: "user", content: "Proceed with the earlier Subway Escape recovery." },
