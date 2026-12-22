@@ -19,5 +19,5 @@ test("Game Studio does not pass test_game when it only reopens a saved file", as
 test("manual playtest evidence is retained in the execution ledger", async () => {
   const source = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(source, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
-  assert.match(source, /operation\.operation === "test_game" \? 600000/);
+  assert.match(source, /operation\.studioId === "games" \? 600000/);
 });
