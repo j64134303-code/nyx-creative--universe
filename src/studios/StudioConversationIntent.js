@@ -72,6 +72,13 @@ export function resolveDeterministicConversationContinuation({
       reason: "A status question refers to the earlier Subway Escape production; answer from its saved run and artifacts without starting work."
     };
   }
+  if (explicitEarlierGameReference && hasEarlierSubwayContext) {
+    return {
+      intent: "continue",
+      confidence: 0.99,
+      reason: "The creator referred back to the already identified Subway Escape game; recover its saved run instead of starting a new intake."
+    };
+  }
   if (explicitCreateAfterOffer && assistantOfferedGameCreation && hasEarlierSubwayContext) {
     return {
       intent: "continue",
