@@ -121,9 +121,10 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
   const ledgerOperations = Array.isArray(queue.ledgerOperations) && queue.ledgerOperations.length
     ? queue.ledgerOperations : operations;
-  const blockedKeys = new Set((queue.blockedOperations || []).map(item =>
-    String(item?.studioId || "") + ":" + normalizeStudioOperationName(item?.studioId, item?.operation)
-  ));
+  const blockedExecutionIds = new Set((queue.blockedOperations || []).map(stageExecutionId).filter(Boolean));
+  const blockedKeys = new Set((queue.blockedOperations || [])
+    .filter(item => !stageExecutionId(item))
+    .map(item => String(item?.studioId || "") + ":" + normalizeStudioOperationName(item?.studioId, item?.operation)));
   // Recovery prompts must stay below NYX CORE's 20,000-character message
   // contract. Prefer exact brief + every failed stage; bound historical context
   // and only include assets referenced by this run's ledger.
@@ -142,7 +143,9 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     status: String(operation?.ledgerState?.status || "planned"),
     error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 160),
     assetIds: (Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : []).slice(0, 6),
-    heldForReconciliation: blockedKeys.has(operationKey(operation))
+    heldForReconciliation: stageExecutionId(operation)
+      ? blockedExecutionIds.has(stageExecutionId(operation))
+      : blockedKeys.has(operationKey(operation))
   }));
 
   const referencedAssetIds = new Set(statuses.flatMap(item => item.assetIds));
