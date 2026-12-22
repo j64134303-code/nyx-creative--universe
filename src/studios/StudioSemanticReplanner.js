@@ -264,7 +264,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const rejected = [];
   const supersededKeys = new Set();
   const seen = new Set();
-  const maxOperations = Math.max(1, Math.min(24, Number(options.maxOperations) || 24));
+  const maxOperations = Math.max(1, Math.min(64, Number(options.maxOperations) || 64));
   for (const rawCandidate of candidates) {
     const candidate = rawCandidate && typeof rawCandidate === "object"
       ? { ...rawCandidate, operation: normalizeStudioOperationName(rawCandidate.studioId, rawCandidate.operation) }
