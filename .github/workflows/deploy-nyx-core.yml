@@ -7,6 +7,12 @@ on:
       - "supabase/functions/nyx-core/**"
       - "supabase/functions/_shared/**"
       - "supabase/config.toml"
+      - "src/studios/StudioProductionContract.js"
+      - "src/studios/StudioExecutionPipeline.js"
+      - "src/studios/StudioWorkspace.jsx"
+      - "src/studios/StudioEngine.js"
+      - "tests/**"
+      - "package.json"
       - ".github/workflows/deploy-nyx-core.yml"
   workflow_dispatch:
 
