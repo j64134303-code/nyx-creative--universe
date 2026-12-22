@@ -25,6 +25,8 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.match(engine, /import \{ NYX_EXECUTION_FUNCTION \} from "\.\/StudioProductionContract\.js"/);
   assert.match(engine, /supabase\.functions\.invoke\(\s*NYX_EXECUTION_FUNCTION/);
   assert.match(workspace, /runStudioRequest\(/);
+  assert.doesNotMatch(workspace, /action:\s*"classify_conversation_intent"/, "conversation intent must not use a second network request");
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/, "the single planner request must receive the resolved conversational context");
   assert.match(workspace, /coreFilmResponse\.executionPlan\.contractVersion/);
   assert.match(workspace, /different production contract versions/);
   assert.match(workspace, /onCreatorRequest=\{brief => handleSubmit\(null, brief\)\}/);
@@ -60,4 +62,16 @@ test("the historical parallel brain cannot be deployed from the default branch",
   const architecture = await read("../docs/architecture/NYX_SHARED_EXECUTION.md");
   assert.match(architecture, /one planner\/orchestrator endpoint/);
   assert.match(architecture, /Do not drop them until/);
+});
+
+
+test("StudioWorkspace uses one network intake for ambiguous natural-language intent", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const engine = await read("../src/studios/StudioEngine.js");
+  assert.doesNotMatch(workspace, /action:\s*"classify_conversation_intent"/);
+  assert.match(workspace, /runStudioRequest\(/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
+  assert.match(engine, /history = \[\]/);
+  assert.match(engine, /conversationIntent = null/);
+  assert.match(engine, /supabase\.functions\.invoke\(\s*NYX_EXECUTION_FUNCTION/);
 });
