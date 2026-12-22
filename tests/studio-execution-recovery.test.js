@@ -625,6 +625,12 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
 });
 
 
+test("an explicit production-run ID is extracted for exact recovery", async () => {
+  const { inferRequestedProductionRunId } = await import("../src/studios/StudioExecutionRecovery.js");
+  assert.equal(inferRequestedProductionRunId("Resume Subway Escape in production run mxxftvif-zgvddq and do not duplicate it."), "mxxftvif-zgvddq");
+  assert.equal(inferRequestedProductionRunId("Continue the earlier Subway Escape recovery."), "");
+});
+
 test("named natural-language recovery resolves the saved production title without quoted-title syntax", () => {
   const request = "Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.";
   assert.equal(inferRequestedProjectRunTitle(request), "Subway Escape");
@@ -634,7 +640,9 @@ test("named natural-language recovery resolves the saved production title withou
 
 test("named recovery searches saved projects despite a stale active project and refuses replacement creation", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /if \(!projectForRequest \|\| namedRecovery\)/);
+  assert.match(workspace, /inferRequestedProductionRunId\\(finalCreatorMessage\\)/);
+  assert.match(workspace, /\\.eq\\("production_run_id", requestedRunId\\)/);
+  assert.match(workspace, /if \\(!projectForRequest \\|\\| \(namedRecovery \\&\\& !requestedRunId\)\)/);
   assert.match(workspace, /const requestedProjectRunTitle = inferRequestedProjectRunTitle\(finalCreatorMessage\)/);
   assert.match(workspace, /No new project or production run was created/);
 });
