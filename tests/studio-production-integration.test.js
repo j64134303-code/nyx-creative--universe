@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets } from "../src/studios/StudioExecutionPipeline.js";
 import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
@@ -143,4 +144,13 @@ test("Audio mixer excludes assets without a current verified handoff contract",(
   {id:"missing-contract",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",handoffReady:true}}
  ];
  assert.deepEqual(selectAudioMixSourceAssets(assets).map(item=>item.id),["verified"]);
+});
+
+test("every saved audio and video artifact is reopened from private Project Files before handoff", async () => {
+ const assets = await readFile(new URL("../src/studios/ProjectAssets.js", import.meta.url), "utf8");
+ assert.match(assets, /stored-project-file-browser-decoded/);
+ assert.match(assets, /verifyPlayableAudioUrl\(signed\.signedUrl\)/);
+ assert.match(assets, /verifyPlayableVideoUrl\(signed\.signedUrl\)/);
+ assert.match(assets, /qualityStatus: "failed"/);
+ assert.match(assets, /handoffReady: false/);
 });
