@@ -13,9 +13,9 @@ The former `nyx-intelligence` chat endpoint was also unused by the production ap
 ## One creator request
 
 1. `App.jsx` opens the shared `StudioWorkspace` for new chat and selected studio workspaces.
-2. `StudioWorkspace.jsx` resolves the current conversational intent and calls `runStudioRequest` for the authoritative plan.
+2. `StudioWorkspace.jsx` resolves only safe, unambiguous local follow-ups without a network round-trip. It does not call a separate intent-classification endpoint. Every other message (including ambiguous natural-language follow-ups, revisions and new tests) is sent once to `runStudioRequest` with the relevant conversation and workflow context.
 3. `StudioEngine.js` sends that request through `NYX_EXECUTION_FUNCTION` (currently `nyx-core`). This is the only planner/orchestrator endpoint.
-4. `nyx-core` validates the request and returns the structured execution plan using the canonical operation registry at `supabase/functions/nyx-core/studio-operation-registry.js`.
+4. `nyx-core` is the single semantic interpretation and planning authority: it distinguishes conversation, continuation, revision and new work from the supplied context, validates the request and returns the structured execution plan using the canonical operation registry at `supabase/functions/nyx-core/studio-operation-registry.js`.
 5. `StudioExecutionPipeline.js` imports that same registry, canonicalizes operations, and orders required dependencies.
 6. `StudioWorkspace.jsx` owns one queue and durable `nyx_studio_execution_ledger` stage identity. It claims each stage before dispatch.
 7. Specialist workspaces execute their registered operation. Their service calls are worker actions on the same authenticated `nyx-core` API, not a second planner or orchestration system.
