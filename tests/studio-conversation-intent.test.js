@@ -483,3 +483,30 @@ test("status questions remain read-only and are not treated as new production", 
   const result = resolveDeterministicConversationContinuation({ message: "What's the status?", history });
   assert.equal(result?.intent, "question");
 });
+
+test("yes go ahead resolves a clear proceed question and a paid estimate only with approval context", () => {
+  const proceedHistory = [
+    { role: "user", content: "Create a playable browser game with levels, enemies, save progress and mobile controls." },
+    { role: "assistant", content: "I can build that game now. Shall I proceed?" }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "yes, go ahead", history: proceedHistory })?.intent, "continue");
+
+  const paidApprovalHistory = [
+    { role: "user", content: "Create a short AI-generated film." },
+    { role: "assistant", content: "The estimated cost is shown above. Please approve the paid video generation to start." }
+  ];
+  const approval = resolveDeterministicConversationContinuation({
+    message: "yes, go ahead",
+    history: paidApprovalHistory,
+    activeWorkflow: { hasPendingPaidApproval: true }
+  });
+  assert.equal(approval?.intent, "approve");
+  assert.equal(approval?.confidence, 0.99);
+
+  const vague = resolveDeterministicConversationContinuation({
+    message: "okay",
+    history: paidApprovalHistory,
+    activeWorkflow: { hasPendingPaidApproval: true }
+  });
+  assert.equal(vague, null, "a vague acknowledgement must not authorize paid generation");
+});
