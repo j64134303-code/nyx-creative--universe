@@ -545,3 +545,73 @@ test("recovered production queue restores the original creator brief from the du
   assert.equal(queue.originalBrief, originalBrief);
   assert.equal(queue.brief, originalBrief);
 });
+
+
+test("interrupted Game Studio saves retain prototype evidence for safe recovery", () => {
+  const row = ledgerRow("games", "create_level", "dispatched");
+  row.asset_ids = ["game-prototype"];
+  row.handoff_ready = true;
+  const asset = {
+    id: "game-prototype",
+    studio_id: "games",
+    signedUrl: "https://files.example/game.html",
+    metadata: {
+      productionRunId: "run-1",
+      studioOperation: "create_level",
+      deliverableType: "playable-html5-game",
+      prototypeOnly: true,
+      finishedGame: false,
+      handoffReady: true,
+      artifactValidation: { valid: true }
+    }
+  };
+  const queue = buildStudioRecoveryQueue({
+    rows: [row], assets: [asset], projectId: "project-1", conversationId: "conversation-1"
+  });
+  assert.equal(queue.completedOperations.some(item => item.studioId === "games"), false);
+  assert.equal(queue.blockedOperations.some(item =>
+    item.studioId === "games" && item.assetIds.includes("game-prototype")
+  ), true);
+});
+
+test("only a fully verified finished game can reconcile a failed or interrupted callback", () => {
+  const row = ledgerRow("games", "create_game", "failed");
+  row.asset_ids = ["finished-game"];
+  row.handoff_ready = true;
+  const gameplayVerification = {
+    passed: true,
+    desktopBrowser: true,
+    androidBrowser: true,
+    mobileControls: true,
+    health: true,
+    combat: true,
+    objectiveTracking: true,
+    saveResume: true,
+    guardAI: true,
+    keyAndExit: true
+  };
+  const completeAsset = {
+    id: "finished-game",
+    studio_id: "games",
+    signedUrl: "https://files.example/finished-game.html",
+    metadata: {
+      productionRunId: "run-1",
+      deliverableType: "playable-html5-game",
+      finishedGame: true,
+      prototypeOnly: false,
+      qualityStatus: "verified",
+      handoffReady: true,
+      artifactValidation: { valid: true },
+      gameplayVerification
+    }
+  };
+  assert.equal(hasCompleteExplicitStudioOutputSet(row, [completeAsset]), true);
+  assert.equal(hasCompleteExplicitStudioOutputSet(row, [{
+    ...completeAsset,
+    metadata: { ...completeAsset.metadata, prototypeOnly: true }
+  }]), false);
+  assert.equal(hasCompleteExplicitStudioOutputSet(row, [{
+    ...completeAsset,
+    metadata: { ...completeAsset.metadata, gameplayVerification: { ...gameplayVerification, saveResume: false } }
+  }]), false);
+});
