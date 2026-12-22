@@ -63,5 +63,6 @@ test("combined Game Studio creation waits for its requested manual playtest befo
   assert.match(workspace, /const requiresManualPlaytest=Array\.isArray\(rawParameters\.requestedOperations\)/);
   assert.match(workspace, /completionOperation:op\.operation/);
   assert.match(workspace, /operation:manualTestSession\.completionOperation\|\|"test_game"/);
+  assert.match(workspace, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation\|\|"test_game"/);
   assert.match(workspace, /required manual playtest/);
 });
