@@ -274,6 +274,9 @@ test("Animated Film plans require real scene-specific Animation video handoffs, 
   assert.match(engine, /scene-specific Animation studio create_animation operation/);
   assert.match(engine, /Film create_timeline operation depend on every required Animation scene operation/);
   assert.match(engine, /requiresCharacterAnimation=true/);
+  assert.match(engine, /MISSING CHARACTER REFERENCES/);
+  assert.match(engine, /Characters Studio generate_character operation/);
+  assert.match(engine, /make every relevant Animation create_animation depend on characters:generate_character/);
   assert.match(engine, /dimension 3D when articulated character motion is required/);
   assert.match(animation, /p\.requiresCharacterAnimation===true/);
   assert.match(animation, /asset\.metadata\?\.qualityStatus==="verified"/);
