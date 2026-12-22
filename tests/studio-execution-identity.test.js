@@ -83,7 +83,7 @@ test("the completed Film command is persisted after its final parameters are ass
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const assignment = workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
-  const snapshot = workspace.indexOf("persistStudioLedger(activeQueue, operation", assignment);
+  const snapshot = workspace.indexOf("persistStudioLedger(activeQueue, snapshotOperation", assignment);
   assert.ok(assignment >= 0 && snapshot > assignment);
 });
 
