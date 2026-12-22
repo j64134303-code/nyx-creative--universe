@@ -97,8 +97,8 @@ export function createStudioWorkerAssignment({
       mustSaveToProject: true,
       mustBeOwnedByAssignedStudio: true,
       mustBeNonEmpty: true,
-      mustBeHandoffReady: !(operation.studioId === "games" && operation.operation === "create_game"),
-      ...(operation.studioId === "games" && operation.operation === "create_game" ? { prototypeMayBeSavedForVerification: true } : {}),
+      mustBeHandoffReady: !(operation.studioId === "games" && ["create_game", "test_game"].includes(operation.operation)),
+      ...(operation.studioId === "games" && ["create_game", "test_game"].includes(operation.operation) ? { prototypeMayBeSavedForVerification: true } : {}),
       ...(operation.studioId === "music" && operation.operation === "create_beat" && parameters.arrangement === true
         ? { requiredArtifactSet: {
             mixDeliverableType: "instrumental-arrangement-mix-wav",
@@ -241,7 +241,7 @@ export function validateStudioWorkerCompletion({
   const checks = unique.map(asset => {
     const validation = validateStudioArtifact(asset, assignment?.studioId);
     const savedGamePrototype = assignment?.studioId === "games" &&
-      assignment?.operation === "create_game" &&
+      ["create_game", "test_game"].includes(assignment?.operation) &&
       validation.deliverableType === "game" &&
       asset.metadata?.prototypeOnly === true &&
       asset.metadata?.finishedGame !== true &&
