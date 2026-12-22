@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { chromium } from "playwright";
 import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
 import { createInstructionDrivenGameHtml } from "../src/studios/GameInstructionRuntime.js";
@@ -64,12 +65,19 @@ test("generated 3D game script parses before it can be shipped", () => {
 });
 
 test("Subway Escape lets a player collect the baton and restore the saved inventory", async () => {
+  const html = createSubwayEscapeGameHtml();
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(html);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "load" });
     await page.keyboard.down("ArrowUp");
     await page.waitForTimeout(560);
     await page.keyboard.up("ArrowUp");
@@ -86,5 +94,6 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
     await page.close();
   } finally {
     await browser.close();
+    await new Promise(resolve => server.close(resolve));
   }
 });
