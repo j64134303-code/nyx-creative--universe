@@ -453,8 +453,8 @@ export function prepareStudioExecutionPlan(plan, preferredOrder = DEFAULT_STUDIO
   if (!plan || typeof plan !== "object" || !Array.isArray(plan.operations)) {
     throw new Error("NYX cannot start because the planner did not provide a structured operation list.");
   }
-  if (plan.operations.length > 24) {
-    throw new Error("NYX cannot start more than 24 operations in one production run.");
+  if (plan.operations.length > 64) {
+    throw new Error("NYX cannot start more than 64 operations in one production run.");
   }
 
   const operations = normalizeStudioOperationDependencies(plan.operations);
