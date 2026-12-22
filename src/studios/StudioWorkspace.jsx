@@ -562,6 +562,7 @@ export default function StudioWorkspace({
               ...operation,
               ledgerExecutionId: queue.id + "-replan-" + queue.semanticReplanCount + "-operation-" + index,
               supervisorAttempt: 0,
+              needsLedgerInsert: true,
               ledgerState: { status: "planned", error_code: null, error_message: null, asset_ids: [], handoff_ready: false }
             }));
             const supersededKeys = new Set(mergedRecovery.supersededKeys || []);
