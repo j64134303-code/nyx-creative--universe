@@ -16,10 +16,15 @@ test("main History lists saved cloud studio conversations and opens their exact 
   assert.match(workspace, /listStudioMessages\(selected\.id\)/);
 });
 
-test("project-linked conversation history opens the saved studio workspace, not legacy local chat", async () => {
+test("project-linked conversation history opens the exact saved thread with its project selected", async () => {
   const app = await read("../src/App.jsx");
   assert.match(app, /savedStudioConversations\.filter\(conversation =>\s*conversation\.project_id === activeSharedProjectId/);
   assert.match(app, /onClick=\{\(\) => openSavedStudioConversation\(conversation\)\}/);
+  const opener = app.slice(app.indexOf("const openSavedStudioConversation"), app.indexOf("const openConversation"));
+  assert.match(opener, /if \(!conversation\?\.id \|\| !studio\) return/);
+  assert.match(opener, /selectSharedProject\(conversation\.project_id \|\| ""\)/);
+  assert.match(opener, /setWorkspaceConversationId\(conversation\.id\)/);
+  assert.match(app, /<StudioWorkspace\s+key=\{workspaceConversationId \|\| workspaceStudioId\}/);
 });
 
 test("Film editor saves, research imports and analysis requests use the active run project ID", async () => {
