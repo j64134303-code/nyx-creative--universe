@@ -11,6 +11,7 @@ const DEFAULT_STUDIO_ORDER = [
 export function hasRecoverableStudioRun(rows) {
   return (Array.isArray(rows) ? rows : []).some(row =>
     ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || "")) ||
+    (row?.studio_id === "games" && row?.status === "succeeded") ||
     row?.details?.creatorReview?.status === "awaiting_creator_review"
   );
 }
@@ -268,6 +269,78 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   for (const operation of ledgerOperations) {
     const row = rowByExecutionId.get(operation.ledgerExecutionId);
     if (!row) continue;
+    // Older runners marked a saved game prototype as succeeded even though
+    // the creator's full brief had not been playtested. Preserve that build,
+    // but recover a dedicated test_game stage instead of treating it as final
+    // or regenerating the game from scratch.
+    if (row.status === "succeeded" && row.studio_id === "games" &&
+        !hasCompleteExplicitStudioOutputSet(row, assets)) {
+      const prototypeAsset = rowAssets(row, assets).find(asset =>
+        asset.metadata?.productionRunId === runId &&
+        asset.metadata?.prototypeOnly === true &&
+        asset.metadata?.finishedGame !== true &&
+        Boolean(asset.signedUrl)
+      );
+      operation.ledgerState.status = "succeeded";
+      completedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        completionType: "saved-prototype-preserved-for-gameplay-verification"
+      });
+      const existingTestOperation = ledgerOperations.find(item =>
+        item.studioId === "games" && item.operation === "test_game"
+      );
+      if (prototypeAsset && !existingTestOperation) {
+        const testOperation = {
+          studioId: "games",
+          operation: "test_game",
+          parameters: {
+            existingGameAssetId: prototypeAsset.id,
+            existingPrototypeAssetIds: [prototypeAsset.id],
+            recoveryMode: "verify_existing_game",
+            originalBrief: snapshot.baseExecution?.message || snapshot.productionManifest?.brief || ""
+          },
+          dependsOn: [],
+          optionalDependsOn: [],
+          ledgerExecutionId: runId + "-gameplay-verification",
+          currentExecutionId: null,
+          ledgerState: {
+            status: "planned",
+            error_code: null,
+            error_message: null,
+            asset_ids: [],
+            handoff_ready: false,
+            started_at: null,
+            finished_at: null,
+            details: { recovery: { reason: "saved_prototype_requires_full_gameplay_verification", sourceAssetId: prototypeAsset.id } }
+          }
+        };
+        ledgerOperations.push(testOperation);
+        pendingOperations.push(testOperation);
+      } else if (!prototypeAsset) {
+        blockedOperations.push({
+          studioId: "games",
+          operation: "test_game",
+          reason: "saved_game_build_not_found_or_not_reopenable",
+          assetIds: []
+        });
+        failedOperations.push({
+          studioId: "games",
+          operation: "test_game",
+          reason: "saved_game_build_not_found_or_not_reopenable"
+        });
+        errors.push("Games: the earlier run was marked successful, but its playable prototype could not be safely reopened. No replacement game was created.");
+      } else if (existingTestOperation?.ledgerState?.status === "succeeded") {
+        blockedOperations.push({
+          studioId: "games",
+          operation: "test_game",
+          reason: "browser_qa_still_required",
+          assetIds: [prototypeAsset.id]
+        });
+        errors.push("Games: creator playtest evidence exists, but NYX browser QA is still required before this game can be marked finished.");
+      }
+      continue;
+    }
     if (row.status === "succeeded" ||
         (["dispatched", "failed"].includes(row.status) && hasCompleteExplicitStudioOutputSet(row, assets))) {
       operation.ledgerState.status = "succeeded";
