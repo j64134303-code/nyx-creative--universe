@@ -103,7 +103,8 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
  assert.match(workspace, /async function verifyGeneratedGame\(/);
  assert.match(workspace, /inspectStudioArtifactFile\(new File\(\[source\],name/);
  assert.match(workspace, /qualityStatus:checked\.evidence\.status/);
- assert.match(workspace, /Playable game passed NYX file checks/);
+ assert.match(workspace, /Playable game prototype passed NYX file checks/);
+ assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const html = createGameHtml({ title: "Coin Quest", mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
  const file = new File([html], "Coin-Quest.html", { type: "text/html;charset=utf-8" });
