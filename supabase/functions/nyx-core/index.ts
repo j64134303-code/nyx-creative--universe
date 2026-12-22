@@ -5095,6 +5095,7 @@ type NYXExecutionPlan = {
     parameters: Record<string, unknown>;
     dependsOn: string[];
     replaces?: string;
+    replacesExecutionId?: string;
   }>;
   clarification: string | null;
 };
@@ -5465,6 +5466,9 @@ function validateNYXStructuredOutput(
           .map(item => item.slice(0, 80)),
         ...(typeof operation.replaces === "string" && operation.replaces.trim()
           ? { replaces: operation.replaces.trim().slice(0, 160) }
+          : {}),
+        ...(typeof operation.replacesExecutionId === "string" && operation.replacesExecutionId.trim()
+          ? { replacesExecutionId: operation.replacesExecutionId.trim().slice(0, 180) }
           : {})
       };
     });
@@ -5615,7 +5619,7 @@ function buildStructuredOutputInstructions(
     '  "productionStatus": "planning",',
     '  "memoryUpdate": null,',
     '  "projectCanon": null,',
-    '  "executionPlan": { "mode": "conversation", "leadStudio": "planner-selected canonical studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [{ "studioId": "canonical studio id", "operation": "registered operation id", "parameters": {}, "dependsOn": [], "replaces": "optional failed stage key (studioId:operation) when this operation repairs it" }], "clarification": null }',
+    '  "executionPlan": { "mode": "conversation", "leadStudio": "planner-selected canonical studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [{ "studioId": "canonical studio id", "operation": "registered operation id", "parameters": {}, "dependsOn": [], "replaces": "optional failed stage key (studioId:operation) when this operation repairs it", "replacesExecutionId": "exact failed stage executionId from the recovery ledger when multiple stages share the same operation" }], "clarification": null }',
     "}",
     "",
     "DELIVERABLE RULES",
@@ -5623,6 +5627,7 @@ function buildStructuredOutputInstructions(
     "- Never put HTML, JSX, Markdown code blocks, <audio> tags, project:// paths, or invented player markup in response prose. The NYX chat interface renders playable controls from the exact audio asset saved by the current production run; report only that a recording was saved and let the interface display it.",
     "- CONCISENESS IS REQUIRED: default to 1–3 short sentences. Use bullets only when they make actions clearer. Do not restate the user request, repeat analysis already given, or narrate internal studio coordination.",
     "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
+    "- During recovery, if the ledger shows multiple failed stages with the same studio and operation, identify the exact stage using its executionId and return that value as replacesExecutionId. Never use a logical studioId:operation key to replace an ambiguous group. Replace only the stage(s) explicitly identified; do not treat one successful sibling stage as proof that all sibling stages succeeded.",
     "- Use only the 12 canonical NYX studios and their exact IDs: film, music, books, voice, games, marketing, characters, audio, animation, comedy, audiobooks, research. Never invent alternate studio names or departments.",
     "- Never invent workspace:// addresses, output workspace paths, task IDs, saved files, media renders or completed work. The only confirmed file location is the actual NYX Project Files asset returned by a successful save.",
     "- Every deliverable in a multi-studio work order must include studioId using one of the twelve exact canonical studio IDs and operation using the exact assigned operation ID so the correct production workspace can save it without duplicating another operation's content.",
