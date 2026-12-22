@@ -264,9 +264,9 @@ export function selectStudioHandoffAssets(operation, assets, {
     ...(Array.isArray(operation?.dependsOn) ? operation.dependsOn : []),
     ...(Array.isArray(operation?.optionalDependsOn) ? operation.optionalDependsOn : [])
   ].map(dependency => dependencyParts(dependency).studioId).filter(Boolean))];
-  if (!dependencies.length) return [];
-  const allowed = new Set(dependencies);
   const explicitIds = collectExplicitAssetIds(operation?.parameters);
+  if (!dependencies.length && !explicitIds.size) return [];
+  const allowed = new Set(dependencies);
   const currentIds = new Set(Array.isArray(currentRunAssetIds) ? currentRunAssetIds : []);
   const seen = new Set();
   return (Array.isArray(assets) ? assets : []).filter(asset => {
@@ -276,7 +276,7 @@ export function selectStudioHandoffAssets(operation, assets, {
       (productionRunId && asset.metadata?.productionRunId === productionRunId);
     // Never pull a previous test/run into a new task implicitly. Existing
     // project assets are eligible only when the creator/planner named their ID.
-    if (!id || !owner || !allowed.has(owner) || seen.has(id) ||
+    if (!id || !owner || (allowed.size && !allowed.has(owner) && !explicitIds.has(id)) || seen.has(id) ||
         (productionRunId && !belongsToRun && !explicitIds.has(id)) ||
         asset.metadata?.handoffReady !== true ||
         asset.metadata?.qualityStatus !== "verified" ||
