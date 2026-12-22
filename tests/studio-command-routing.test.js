@@ -32,7 +32,9 @@ test("Voice narrate_text planner operations normalize to the real speech executo
 });
 test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
  assert.match(workspace,/const activeCreatorBrief = \[\.\.\.messages\]\.reverse\(\)\.find\([\s\S]*?\)\?\.content\?\.trim\(\) \|\| "";/);
- assert.match(workspace,/eligibleRunGroups = prioritizeRecoverableRunsForConversation\(\s*\[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\),\s*activeConversationId,\s*activeCreatorBrief\s*\)/);
+ assert.match(workspace,/const eligibleRunGroups = requestedRunId[\s\S]*?\? \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows =>[\s\S]*?row\.production_run_id === requestedRunId/);
+ assert.match(workspace,/prioritizeRecoverableRunsForConversation\([\s\S]*?activeConversationId,[\s\S]*?activeCreatorBrief/);
+ assert.match(workspace,/allowConversationMismatch: Boolean\(requestedRunId\)/);
  assert.match(workspace,/projectRunResolution = resolveRecoverableProjectRun\(eligibleRunGroups, requestedProjectRunTitle\)/);
  assert.match(workspace,/const selectedRunRows = projectRunResolution\.status === "selected"/);
  assert.match(workspace,/allowConversationMismatch: true/);
