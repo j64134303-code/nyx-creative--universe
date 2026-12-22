@@ -5323,6 +5323,7 @@ export default function StudioWorkspace({
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
+          onCreatorRequest={brief => handleSubmit(null, brief)}
         /></React.Suspense>}
         {songProducerPinnedExecution && <section className="nyx-pinned-song-producer" aria-label="Music Studio Song Producer">
           <div className="nyx-pinned-song-producer-heading">
@@ -5336,6 +5337,7 @@ export default function StudioWorkspace({
               onProjectSaved={handleStudioProjectAssetSaved}
               onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: songProducerPinnedExecution.id || null })}
               onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: songProducerPinnedExecution.id || null })}
+              onCreatorRequest={brief => handleSubmit(null, brief)}
             />
           </React.Suspense>
         </section>}
