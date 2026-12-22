@@ -113,7 +113,7 @@ export function resolveDeterministicConversationContinuation({
   const lastAssistantReply = assistantReplies.at(-1);
   if (!lastAssistantReply) return null;
   const assistantText = String(lastAssistantReply.content || "").trim();
-  const assistantOfferedGameCreation = /\b(?:i can|i could|i am ready to|i’m ready to)\b[\s\\S]{0,100}\b(?:start creating|create|build)\b[\s\\S]{0,100}\b(?:if you(?: would|’d) like|if you want)\b/i.test(assistantText);
+  const assistantOfferedGameCreation = /\b(?:i can|i could|i am ready to|i’m ready to)\b[\s\S]{0,180}\b(?:start\s+creating|create|build)\b/i.test(assistantText) && /\bif\s+you(?:['’]d|\s+would)?\s+like\b/i.test(assistantText);
   // A complete game brief must not be sent back through generic intake just
   // because the planner asks for a "core idea", genre, setting or key features
   // that the creator has already supplied.
