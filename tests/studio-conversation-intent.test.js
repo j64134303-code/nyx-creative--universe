@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory } from "../src/studios/StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation } from "../src/studios/StudioConversationIntent.js";
 
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
@@ -398,4 +398,27 @@ test("an unavailable optional conversation classifier does not block the primary
   assert.match(classifierBlock, /resolveDeterministicConversationContinuation\(/);
   assert.match(classifierBlock, /console\.warn\(/);
   assert.doesNotMatch(classifierBlock, /setError\([^;]+\);\s*return;/);
+});
+
+test("a complete explicit game request receives a deterministic executable Games operation", () => {
+  const brief = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game for Android and desktop browsers. Include a brass key, guard combat, health, objectives and save/resume.";
+  const operation = buildDeterministicGameCreationOperation(brief, { studioId: "games" });
+  assert.equal(operation?.studioId, "games");
+  assert.equal(operation?.operation, "create_game");
+  assert.equal(operation?.parameters?.title, "Subway Escape: Night Shift");
+  assert.equal(operation?.parameters?.brief, brief);
+  assert.equal(operation?.parameters?.prompt, brief);
+});
+
+test("deterministic game creation does not route unrelated messages or other studios", () => {
+  assert.equal(buildDeterministicGameCreationOperation("Ok", { studioId: "games" }), null);
+  assert.equal(buildDeterministicGameCreationOperation("What is a horror game?", { studioId: "games" }), null);
+  assert.equal(buildDeterministicGameCreationOperation("Create a game", { studioId: "music" }), null);
+  assert.equal(buildDeterministicGameCreationOperation("Do not create a game; explain the design instead.", { studioId: "games" }), null);
+});
+
+test("universal workspace can route an explicit game creation request to Games Studio", () => {
+  const operation = buildDeterministicGameCreationOperation("Please create a 2D puzzle game for Android with three levels and saved progress.", { studioId: "universal", universalMode: true });
+  assert.equal(operation?.studioId, "games");
+  assert.equal(operation?.operation, "create_game");
 });
