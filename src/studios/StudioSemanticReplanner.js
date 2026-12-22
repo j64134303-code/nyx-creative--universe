@@ -135,8 +135,7 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
   const criticalLedger = compactLedger.filter(item => ["failed", "skipped"].includes(item.status));
   const recentLedger = compactLedger.slice(-30);
   const selectedLedger = [...criticalLedger, ...recentLedger]
-    .filter((item, index, all) => all.findIndex(other => other.operation === item.operation) === index)
-    .slice(-50);
+    .filter((item, index, all) => all.findIndex(other => other.operation === item.operation) === index);
   const statuses = selectedLedger.map(({ operation }) => ({
     stage: operationKey(operation),
     executionId: stageExecutionId(operation) || null,
@@ -173,26 +172,40 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     JSON.stringify(assets),
     "FAILED OR SKIPPED STAGES:",
     JSON.stringify(failed),
-    "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. Replace failed stages with a changed supported operation and exact top-level replaces stage key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
+    "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. When replacing a failed stage, use its exact executionId as replacesExecutionId; use a logical stage key only when exactly one failed stage has that key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
   ].join("\n\n");
   // Leave headroom for transport-side encoding while retaining the complete
   // creator brief and the failure records required to recover this run.
   const maxMessageLength = 18000;
   if (message.length > maxMessageLength) {
-    const compactStatuses = statuses.slice(-16);
-    const compactFailed = failed.slice(-12);
-    const compactAssets = assets.slice(0, 8);
+    const criticalStatuses = statuses.filter(item => ["failed", "skipped"].includes(item.status));
+    const recentStatuses = statuses.filter(item => !["failed", "skipped"].includes(item.status)).slice(-8);
+    const compactStatuses = [...criticalStatuses, ...recentStatuses].map(item => ({
+      stage: item.stage,
+      executionId: item.executionId,
+      status: item.status,
+      error: String(item.error || "").slice(0, 90),
+      assetIds: (item.assetIds || []).slice(0, 1),
+      heldForReconciliation: item.heldForReconciliation === true
+    }));
+    const compactFailedIds = criticalStatuses.map(item => item.executionId || item.stage);
+    const compactAssets = assets.slice(0, 8).map(asset => ({
+      id: asset.id,
+      studioId: asset.studioId,
+      handoffReady: asset.handoffReady,
+      deliverableType: asset.deliverableType
+    }));
     const bounded = [
       "Recover this existing unfinished production run. Preserve the exact original creator request; do not invent or substitute a game.",
       "ORIGINAL CREATOR REQUEST:",
       brief || "Original brief unavailable; do not invent a replacement.",
-      "RECENT LEDGER:",
+      "LEDGER: every failed or skipped stage is retained; recent non-failed stages are included for context.",
       JSON.stringify(compactStatuses),
+      "ALL FAILED OR SKIPPED STAGE EXECUTION IDS:",
+      JSON.stringify(compactFailedIds),
       "REFERENCED SAVED ASSETS:",
       JSON.stringify(compactAssets),
-      "FAILED OR SKIPPED STAGES:",
-      JSON.stringify(compactFailed),
-      "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. Replace failed stages with a changed supported operation and exact top-level replaces stage key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
+      "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. When replacing a failed stage, use its exact executionId as replacesExecutionId; use a logical stage key only when exactly one failed stage has that key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
     ].join("\n\n");
     if (bounded.length > maxMessageLength) {
       throw new Error("Semantic recovery context exceeds the NYX CORE message budget even after removing nonessential history. The run was not modified.");
