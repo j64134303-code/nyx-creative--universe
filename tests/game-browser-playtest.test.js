@@ -34,8 +34,10 @@ test("NYX original 2D Level 1 plays through its own archive world, combat, objec
         ]
       }]
     };
-    const html = createInstructionDrivenGameHtml({
+    const html = createGameHtml({
       title: "Lanterns Below",
+      mode: "custom",
+      creatorDirected: true,
       gameInstanceId: "nyx-internal-level1-lanterns-below",
       brief: "A top-down 2D adventure through a flooded archive beneath Mombasa. Recover a brass key, collect a signal flare, defeat the archive warden and open the floodgate exit.",
       gameDesign: {
@@ -50,7 +52,9 @@ test("NYX original 2D Level 1 plays through its own archive world, combat, objec
     await page.setContent(html);
     await page.evaluate(() => {
       window.__nyxSavedProgress = [];
+      window.__nyxRestoreConfirmed = false;
       window.addEventListener("NYX_GAME_PROGRESS", event => window.__nyxSavedProgress.push(structuredClone(event.detail)));
+      window.addEventListener("NYX_GAME_PROGRESS_RESTORED", () => { window.__nyxRestoreConfirmed = true; });
     });
     assert.equal(await page.locator("#world").textContent(), "World: The flooded records vault beneath Mombasa · The Sunken Archive (1/1)");
     assert.match(await page.locator("#objective").textContent(), /Level 1\/1 · 0\/4 · Find the brass key/);
@@ -83,7 +87,8 @@ test("NYX original 2D Level 1 plays through its own archive world, combat, objec
 
     await page.locator("#restart").click();
     await page.evaluate(payload => window.dispatchEvent(new CustomEvent("NYX_GAME_RESTORE_PROGRESS", { detail: payload })), saved);
-    await page.waitForFunction(() => /Restored/.test(document.querySelector("#status")?.textContent || ""));
+    await page.waitForFunction(() => window.__nyxRestoreConfirmed === true);
+    assert.equal(await page.locator("#objective").textContent().then(value => /3\/4/.test(value)), true);
     assert.match(await page.locator("#objective").textContent(), /3\/4 · Open the floodgate exit/);
     assert.deepEqual(errors, []);
   } finally {
