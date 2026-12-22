@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getRequiredGameVerificationChecks,
   validateGameCompletionEvidence,
+  validateStudioArtifact,
   createStableProductionRunId
 } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -87,4 +88,24 @@ test("production manifest carries the same versioned studio output contract", ()
     "requested_mechanics_verified",
     "mobile_browser_playtest_when_requested"
   ]);
+});
+
+test("shared artifact validation rejects unsupported formats and unverified handoffs", () => {
+  const base = {
+    id: "asset-3",
+    studio_id: "games",
+    size_bytes: 1000,
+    mime_type: "text/html",
+    metadata: { deliverableType: "game", handoffReady: true, qualityStatus: "needs_review" }
+  };
+  const unverified = validateStudioArtifact(base, "games");
+  assert.equal(unverified.valid, false);
+  assert.ok(unverified.errors.includes("quality_not_verified"));
+  const unsupported = validateStudioArtifact({
+    ...base,
+    mime_type: "application/pdf",
+    metadata: { deliverableType: "game", handoffReady: true, qualityStatus: "verified" }
+  }, "games");
+  assert.equal(unsupported.valid, false);
+  assert.ok(unsupported.errors.includes("unsupported_file_format"));
 });
