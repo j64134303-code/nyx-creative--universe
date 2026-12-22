@@ -1054,10 +1054,14 @@ export default function StudioWorkspace({
           dispatchNextStudioOperation();
           return;
         }
-        const replaceFinalized = asset => asset?.id === finalizedAsset.id ? finalizedAsset : asset;
+        // The update response omits the transient signed URL; preserve the
+        // already-verified URL so later recovery and Game Library views can
+        // still reopen this exact saved build.
+        const finalizedAssetWithUrl = { ...finalizedAsset, signedUrl: verifiedExistingArtifact.signedUrl || null };
+        const replaceFinalized = asset => asset?.id === finalizedAssetWithUrl.id ? finalizedAssetWithUrl : asset;
         queue.knownAssets = (queue.knownAssets || []).map(replaceFinalized);
         queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
-        setProjectAssets(current => [finalizedAsset, ...(current || []).filter(asset => asset.id !== finalizedAsset.id)]);
+        setProjectAssets(current => [finalizedAssetWithUrl, ...(current || []).filter(asset => asset.id !== finalizedAssetWithUrl.id)]);
       }
       queue.completedOperations = [...(queue.completedOperations || []), {
         studioId: result.studioId,
