@@ -25,13 +25,23 @@ test("Games Studio folds game, level and mechanics stages into one workspace ope
   assert.equal(result.find(item => item.studioId === "audio").operation, "create_sound_effect");
 });
 
-test("Games Studio does not fold a saved-game test into the creation workspace", () => {
+test("Games Studio combines build and manual test stages without losing their order", () => {
   const input = [
     { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape" } },
     { studioId: "games", operation: "test_game", parameters: { productionRunId: "existing-run" } }
   ];
   const result = combineGamesStudioOperations(input);
-  assert.deepEqual(result.map(item => item.operation), ["create_game", "test_game"]);
+  assert.deepEqual(result.map(item => item.operation), ["create_game"]);
+  assert.deepEqual(result[0].parameters.requestedOperations.map(item => item.operation), ["create_game", "test_game"]);
+  assert.equal(result[0].parameters.requestedOperations[1].parameters.productionRunId, "existing-run");
+});
+
+test("a standalone saved-game test remains a test operation", () => {
+  const input = [
+    { studioId: "games", operation: "test_game", parameters: { productionRunId: "existing-run" } }
+  ];
+  const result = combineGamesStudioOperations(input);
+  assert.deepEqual(result.map(item => item.operation), ["test_game"]);
 });
 
 
