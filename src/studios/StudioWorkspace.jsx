@@ -565,17 +565,35 @@ export default function StudioWorkspace({
             }));
             const reintroducedKeys = new Set(newLedgerOperations.map(operation => operation.studioId + ":" + operation.operation));
             const supersededKeys = new Set(mergedRecovery.supersededKeys || []);
-            const supersededOperations = (queue.ledgerOperations || []).filter(operation =>
-              supersededKeys.has(operation.studioId + ":" + operation.operation)
-            );
+            const supersededExecutionIds = new Set(mergedRecovery.supersededExecutionIds || []);
+            const ledgerOperations = queue.ledgerOperations || [];
+            const logicalStageCounts = new Map();
+            for (const operation of ledgerOperations) {
+              const key = operation.studioId + ":" + operation.operation;
+              logicalStageCounts.set(key, (logicalStageCounts.get(key) || 0) + 1);
+            }
+            const supersededOperations = ledgerOperations.filter(operation => {
+              if (operation.ledgerExecutionId && supersededExecutionIds.has(operation.ledgerExecutionId)) return true;
+              const key = operation.studioId + ":" + operation.operation;
+              // Legacy ledger rows without execution IDs can only be matched by
+              // logical key when that key identifies exactly one stage.
+              return !operation.ledgerExecutionId && supersededExecutionIds.size === 0 &&
+                supersededKeys.has(key) && logicalStageCounts.get(key) === 1;
+            });
             for (const previous of supersededOperations) {
-              const replacement = newLedgerOperations.find(operation => operation.replaces === previous.studioId + ":" + previous.operation);
+              const replacement = newLedgerOperations.find(operation =>
+                (previous.ledgerExecutionId && operation.replacesExecutionId === previous.ledgerExecutionId) ||
+                operation.replaces === previous.studioId + ":" + previous.operation
+              );
               previous.semanticReplacementId = replacement?.ledgerExecutionId || null;
             }
-            queue.failedOperations = (queue.failedOperations || []).filter(item => {
-              const key = String(item.studioId || "") + ":" + String(item.operation || "");
-              return !reintroducedKeys.has(key) && !supersededKeys.has(key);
-            });
+            const supersededRuntimeIds = new Set(supersededOperations
+              .flatMap(operation => [operation.ledgerExecutionId, operation.executionId].filter(Boolean)));
+            queue.failedOperations = (queue.failedOperations || []).filter(item =>
+              !item.ledgerExecutionId || !supersededRuntimeIds.has(item.ledgerExecutionId)
+                ? (!item.executionId || !supersededRuntimeIds.has(item.executionId))
+                : false
+            );
             queue.operations.push(...newLedgerOperations);
             queue.ledgerOperations.push(...newLedgerOperations);
             queue.baseExecution.plan = {
