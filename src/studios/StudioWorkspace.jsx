@@ -500,6 +500,7 @@ export default function StudioWorkspace({
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: candidate.studioId,
           operation: candidate.operation,
+          ledgerExecutionId: candidate.ledgerExecutionId,
           reason: "dependency_failed"
         }];
         await persistStudioLedger(queue, candidate, {
@@ -753,7 +754,8 @@ export default function StudioWorkspace({
     if (!engineRoute) {
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: sourceOperation.studioId,
-        operation: sourceOperation.operation
+        operation: sourceOperation.operation,
+        ledgerExecutionId: sourceOperation.ledgerExecutionId
       }];
       queue.errors = [...(queue.errors || []), sourceOperation.studioId + ": no registered execution engine for " + sourceOperation.operation];
       await persistStudioLedger(queue, sourceOperation, {
@@ -849,7 +851,8 @@ export default function StudioWorkspace({
       if (!voiceChapterIds.length) {
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: sourceOperation.studioId,
-          operation: sourceOperation.operation
+          operation: sourceOperation.operation,
+          ledgerExecutionId: sourceOperation.ledgerExecutionId
         }];
         queue.errors = [...(queue.errors || []), "audiobooks: required saved Voice narration asset was unavailable"];
         setStudioExecution(null);
@@ -1425,7 +1428,8 @@ export default function StudioWorkspace({
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
-              operation: active.operation
+              operation: active.operation,
+              ledgerExecutionId: active.ledgerExecutionId
             }];
             queue.errors = [...(queue.errors || []), active.studioId + ": shared handoff registration failed"];
             setStudioExecution(null);
@@ -1481,7 +1485,8 @@ export default function StudioWorkspace({
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
-              operation: active.operation
+              operation: active.operation,
+              ledgerExecutionId: active.ledgerExecutionId
             }];
             queue.errors = [...(queue.errors || []), active.studioId + ": saved file refresh failed"];
             setStudioExecution(null);
@@ -1508,7 +1513,7 @@ export default function StudioWorkspace({
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
     if (!artifactValidation.valid) {
       if (currentQueue && activeOperation && savedOwnerStudioId === activeOperation.studioId) {
-        currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, reason: "artifact_contract_failed" }];
+        currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, ledgerExecutionId: activeOperation.ledgerExecutionId, reason: "artifact_contract_failed" }];
         currentQueue.errors = [...(currentQueue.errors || []), activeOperation.studioId + ": saved output failed artifact validation (" + artifactValidation.errors.join(", ") + ")"];
         activeStudioOperationRef.current = null;
         clearStudioExecutionTimeout();
@@ -3919,6 +3924,7 @@ export default function StudioWorkspace({
               studioId: "characters",
               operation: "generate_character",
               executionId: ledgerOperations[result.operationIndex]?.ledgerExecutionId || null,
+              ledgerExecutionId: ledgerOperations[result.operationIndex]?.ledgerExecutionId || null,
               characterName: result.characterName
             })),
           knownAssets: savedAssetInventory,
