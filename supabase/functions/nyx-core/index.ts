@@ -5083,6 +5083,7 @@ function buildNYXConversationMessages(
 ------------------------- */
 
 type NYXExecutionPlan = {
+  contractVersion: number;
   mode: "conversation" | "research" | "edit" | "create" | "handoff" | "clarification";
   leadStudio: string;
   supportingStudios: string[];
