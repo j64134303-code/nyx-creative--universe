@@ -154,3 +154,32 @@ test("every saved audio and video artifact is reopened from private Project File
  assert.match(assets, /qualityStatus: "failed"/);
  assert.match(assets, /handoffReady: false/);
 });
+
+test("new productions never inherit previous-run assets unless the creator explicitly selected them", () => {
+ const operation = { studioId:"audio", operation:"mix_audio", dependsOn:["music"], parameters:{ assetIds:["explicit-old"] } };
+ const assets = [
+  { id:"old-implicit", studio_id:"music", metadata:{ productionRunId:"previous-run", handoffReady:true, qualityStatus:"verified" } },
+  { id:"current-run", studio_id:"music", metadata:{ productionRunId:"current-run", handoffReady:true, qualityStatus:"verified" } },
+  { id:"explicit-old", studio_id:"music", metadata:{ productionRunId:"previous-run", handoffReady:true, qualityStatus:"verified" } }
+ ];
+ const result = selectStudioHandoffAssets(operation, assets, { productionRunId:"current-run", currentRunAssetIds:[] });
+ assert.deepEqual(result.map(asset => asset.id), ["current-run", "explicit-old"]);
+});
+
+test("an explicitly selected saved asset can be handed off even when no automatic studio dependency exists", () => {
+ const operation = { studioId:"film", operation:"create_timeline", dependsOn:[], parameters:{ referenceAssetIds:["chosen-image"] } };
+ const assets = [
+  { id:"chosen-image", studio_id:"characters", metadata:{ productionRunId:"previous-run", handoffReady:true, qualityStatus:"verified" } },
+  { id:"unselected-image", studio_id:"characters", metadata:{ productionRunId:"previous-run", handoffReady:true, qualityStatus:"verified" } }
+ ];
+ assert.deepEqual(selectStudioHandoffAssets(operation, assets, { productionRunId:"current-run" }).map(asset => asset.id), ["chosen-image"]);
+});
+
+test("automatic character references are restricted to verified matching identities or explicit IDs", async () => {
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /explicitCharacterReferenceIds/);
+ assert.match(workspace, /requestedCharacterNames/);
+ assert.match(workspace, /requestedCharacterNames\.has\(String\(asset\.metadata\?\.characterName/);
+ assert.match(workspace, /currentRunAssetIds\.has\(asset\?\.id\)/);
+ assert.match(workspace, /productionRunId: queue\.id, currentRunAssetIds/);
+});
