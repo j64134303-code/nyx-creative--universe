@@ -172,6 +172,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       ...saved,
       operation: normalizeStudioOperationName(saved.studioId, saved.operation),
       ledgerExecutionId: row.execution_id,
+      currentExecutionId: saved.executionId || null,
       ledgerState: {
         status: row.status,
         execution_mode: row.execution_mode || null,
