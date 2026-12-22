@@ -1834,7 +1834,7 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(workspace, /operation\?\.operation === "generate_character"/);
   assert.match(workspace, /generateCharacterReference\(/);
   assert.match(workspace, /identityReference/);
-  assert.match(workspace, /const verifiedIdentity = parameters\.imageMode !== "creative"/);
+  assert.match(workspace, /const verifiedIdentity = imageMode !== "creative"/);
   assert.match(workspace, /generatedCharacter\.metadata\?\.qualityStatus === "verified"/);
   assert.match(workspace, /generatedCharacter\.metadata\?\.imageDecoded === true/);
   assert.match(workspace, /asset\.metadata\?\.imageDecoded === true/);
