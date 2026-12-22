@@ -275,11 +275,16 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     // or regenerating the game from scratch.
     if (row.status === "succeeded" && row.studio_id === "games" &&
         !hasCompleteExplicitStudioOutputSet(row, assets)) {
-      const prototypeAsset = rowAssets(row, assets).find(asset =>
-        asset.metadata?.prototypeOnly === true &&
-        asset.metadata?.finishedGame !== true &&
-        Boolean(asset.signedUrl)
-      );
+      const isSavedPrototype = asset =>
+        asset?.metadata?.prototypeOnly === true &&
+        asset?.metadata?.finishedGame !== true &&
+        Boolean(asset?.signedUrl);
+      const prototypeAsset = rowAssets(row, assets).find(isSavedPrototype) ||
+        (Array.isArray(assets) ? assets : []).find(asset =>
+          (asset.studio_id || asset.studioId) === "games" &&
+          asset.metadata?.productionRunId === runId &&
+          isSavedPrototype(asset)
+        );
       operation.ledgerState.status = "succeeded";
       completedOperations.push({
         studioId: operation.studioId,
