@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getRequiredGameVerificationChecks,
+  getCreatorManualGameplayChecks,
   validateGameCompletionEvidence,
   validateStudioArtifact,
   createStableProductionRunId
@@ -108,4 +109,13 @@ test("shared artifact validation rejects unsupported formats and unverified hand
   }, "games");
   assert.equal(unsupported.valid, false);
   assert.ok(unsupported.errors.includes("unsupported_file_format"));
+});
+
+test("creator manual playtest excludes browser automation checks", () => {
+  const checks = getCreatorManualGameplayChecks("Create an Android horror game with health, combat and a guard.");
+  assert.ok(checks.includes("health"));
+  assert.ok(checks.includes("combat"));
+  assert.ok(checks.includes("guardAI"));
+  assert.equal(checks.includes("desktopBrowser"), false);
+  assert.equal(checks.includes("androidBrowser"), false);
 });
