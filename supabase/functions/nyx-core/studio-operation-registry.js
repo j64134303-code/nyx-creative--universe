@@ -226,7 +226,7 @@ export function combineGamesStudioOperations(operations) {
       requestedOperations,
       combinedGameWorkflow: true
     },
-    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))],
+    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))].filter(dependency => !/^games:(create_game|create_level|implement_mechanics)$/i.test(String(dependency))),
     optionalDependsOn: [...new Set(games.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
   };
   const result = source.filter(item => !games.includes(item));
