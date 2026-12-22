@@ -58,3 +58,14 @@ test("Games still combines level, mechanics and manual playtest with the playabl
   assert.equal(result[0].operation, "create_game");
   assert.deepEqual(result[0].parameters.requestedOperations.map(item => item.operation), ["create_game", "implement_mechanics", "test_game"]);
 });
+
+test("Film scripts, storyboards and documents use the shared document executor instead of auto-edit", async () => {
+  const { STUDIO_DOCUMENT_OPERATIONS } = await import("../src/studios/StudioExecutionPipeline.js");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  for (const operation of ["develop_script", "create_storyboard", "create_document"]) {
+    assert.ok(STUDIO_DOCUMENT_OPERATIONS.film.includes(operation));
+    assert.equal(getStudioExecutionRoute({ studioId: "film", operation }).component, "StudioDocumentWorkspace");
+  }
+  assert.match(workspace, /if \(asksForLocalEdit && !isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /operation\.studioId !== "film" \|\| isStudioDocumentOperation\(operation\)/);
+});
