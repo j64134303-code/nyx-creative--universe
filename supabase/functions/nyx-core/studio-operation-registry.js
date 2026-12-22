@@ -24,7 +24,7 @@ export const STUDIO_OPERATION_REGISTRY = Object.freeze({
   },
   games: {
     operations: ["create_document", "create_game", "create_level", "implement_mechanics", "test_game"],
-    aliases: { buildgame: "create_game", makegame: "create_game", developgame: "create_game", prototypegame: "create_game", createworld: "create_level", buildlevel: "create_level", designlevel: "create_level", buildmechanics: "implement_mechanics", createmechanics: "implement_mechanics", playtest: "test_game", debuggame: "test_game", runtest: "test_game", runtestgame: "test_game", runtet: "test_game" }
+    aliases: { buildgame: "create_game", makegame: "create_game", developgame: "create_game", prototypegame: "create_game", createworld: "create_level", buildlevel: "create_level", designlevel: "create_level", buildmechanics: "implement_mechanics", createmechanics: "implement_mechanics", playtest: "test_game", debuggame: "test_game", runtest: "test_game", runtestgame: "test_game", runtet: "test_game", verifyandresume: "test_game", verifyandreume: "test_game", verifyandsresume: "test_game", verifygame: "test_game", verifygameplay: "test_game" }
   },
   marketing: {
     operations: ["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"],
