@@ -282,3 +282,19 @@ test("Game Studio repairs planner run-test aliases before executor routing", () 
   assert.equal(normalizeStudioOperationName("games", "run_test_game"), "test_game");
   assert.equal(normalizeStudioOperationName("games", "run_te_t"), "test_game");
 });
+
+
+test("adaptive recovery reads the original brief from a recovered run snapshot", () => {
+  const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game with mobile controls, combat, a guard, a brass key, and save/resume.";
+  const plan = buildStudioAdaptivePlan({
+    id: "mxxftvif-zgvddq",
+    baseExecution: { message: originalBrief },
+    productionManifest: { brief: originalBrief },
+    operations: [
+      { studioId: "games", operation: "create_level", dependsOn: [], ledgerState: { status: "failed", error_code: "saved_output_after_failed_callback" } }
+    ]
+  });
+  assert.equal(plan.strategy, "request_semantic_replan");
+  assert.equal(plan.originalBrief, originalBrief);
+  assert.equal(plan.requiresSemanticPlanner, true);
+});
