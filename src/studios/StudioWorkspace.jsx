@@ -2136,8 +2136,8 @@ export default function StudioWorkspace({
     };
     // Short acknowledgements belong to the existing brief when the same
     // conversation already contains a substantive creator request and an
-    // assistant response. Resolve this locally before the AI classifier can
-    // misroute "Ok" or "Complete it" into a new planning interview.
+    // assistant response. Resolve clear continuations locally; every other
+    // ambiguous message goes once to NYX CORE for semantic interpretation.
     let conversationalIntent = resolveDeterministicConversationContinuation({
       message: creatorMessage,
       history: messages,
