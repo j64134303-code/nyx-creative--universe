@@ -3835,6 +3835,14 @@ export default function StudioWorkspace({
           asset.metadata?.handoffReady === true &&
           asset.metadata?.imageDecoded === true
         ).map(asset => asset.id);
+        // Persist only the first runnable stage before dispatch. Every later
+        // stage is inserted immediately before its own atomic claim, so a slow
+        // database cannot make the creator wait for the entire production plan.
+        // Keep the objects shared with ledgerOperations so status updates remain
+        // visible to recovery and completion callbacks.
+        orderedOperations.forEach((operation, index) => {
+          operation.needsLedgerInsert = index > 0;
+        });
         const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
@@ -3842,7 +3850,7 @@ export default function StudioWorkspace({
           semanticReplanCount: 0,
           semanticReplanAttempted: false,
           semanticReplanInProgress: false,
-          snapshotLedgerExecutionId: ledgerOperations[0]?.ledgerExecutionId || null,
+          snapshotLedgerExecutionId: orderedOperations[0]?.ledgerExecutionId || ledgerOperations[0]?.ledgerExecutionId || null,
           ledgerOperations,
           requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
           operations: orderedOperations,
@@ -3879,9 +3887,14 @@ export default function StudioWorkspace({
           filmCommand: null
         };
         studioExecutionQueueRef.current = ledgerQueue;
-        await Promise.all(ledgerOperations.map(operation =>
-          persistStudioLedger(ledgerQueue, operation, { status: "planned" })
-        ));
+        const firstRunnableOperation = orderedOperations[0] || null;
+        if (firstRunnableOperation) {
+          const registered = await persistStudioLedger(ledgerQueue, firstRunnableOperation, { status: "planned" });
+          if (!registered) {
+            throw new Error("NYX could not register the first production stage. No specialist engine was started; the request remains recoverable.");
+          }
+          firstRunnableOperation.needsLedgerInsert = false;
+        }
         for (const result of characterJobResults) {
           const characterLedgerOperation = ledgerOperations[result.operationIndex];
           if (!characterLedgerOperation || characterLedgerOperation.studioId !== "characters" ||
@@ -4138,9 +4151,17 @@ export default function StudioWorkspace({
         if (studioExecutionQueueRef.current) {
           studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand;
           const activeQueue = studioExecutionQueueRef.current;
-          await Promise.all((activeQueue.ledgerOperations || []).map(operation =>
-            persistStudioLedger(activeQueue, operation, { details: operation.ledgerState?.details || {} })
-          ));
+          // The run snapshot is stored on one ledger row. Updating that row is
+          // sufficient to persist the attached Film command; do not block the
+          // queue on a network write for every planned studio operation.
+          const snapshotOperation = (activeQueue.ledgerOperations || []).find(operation =>
+            operation.ledgerExecutionId === activeQueue.snapshotLedgerExecutionId
+          );
+          if (snapshotOperation) {
+            await persistStudioLedger(activeQueue, snapshotOperation, {
+              details: snapshotOperation.ledgerState?.details || {}
+            });
+          }
         } else {
           setFilmEditCommand(nextFilmEditCommand);
         }
