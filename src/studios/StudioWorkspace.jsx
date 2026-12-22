@@ -666,7 +666,7 @@ export default function StudioWorkspace({
         );
         let generatedVisualAssets = specialistOutputAssets.filter(asset =>
           ["image", "video"].includes(asset.asset_type) &&
-          asset.studio_id !== "film" &&
+          (asset.studio_id === "animation" || (queue.filmCommand?.sourceAssetIds || []).includes(asset.id)) &&
           asset.metadata?.handoffReady === true &&
           asset.metadata?.qualityStatus === "verified" &&
           asset.metadata?.artifactValidation?.valid !== false &&
