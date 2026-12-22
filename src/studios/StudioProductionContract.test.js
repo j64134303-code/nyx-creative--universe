@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  getRequiredGameVerificationChecks,
+  validateGameCompletionEvidence
+} from "./StudioProductionContract.js";
+
+test("shared game checks always require desktop gameplay and add requested mobile and mechanics", () => {
+  const checks = getRequiredGameVerificationChecks(
+    "Create a horror game for Android with health, combat, an aggressive guard, brass key, service baton, and locked emergency exit."
+  );
+  for (const check of [
+    "desktopBrowser", "gameplay", "androidBrowser", "mobileControls",
+    "health", "combat", "guardAI", "aggressiveGuard", "brassKey",
+    "serviceBaton", "lockedExit", "exitUnlock"
+  ]) assert.ok(checks.includes(check), "missing " + check);
+});
+
+test("a saved prototype cannot pass the shared finished-game contract", () => {
+  const result = validateGameCompletionEvidence({
+    id: "asset-1",
+    signedUrl: "https://example.invalid/game.html",
+    metadata: {
+      deliverableType: "playable-html5-game",
+      prototypeOnly: true,
+      finishedGame: false,
+      qualityStatus: "needs_review",
+      handoffReady: true,
+      artifactValidation: { valid: true },
+      gameplayVerification: { passed: false }
+    }
+  }, "Create a playable horror game for Android.");
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("prototype_not_finished_game"));
+  assert.ok(result.errors.includes("gameplay_verification_not_passed"));
+  assert.ok(result.errors.includes("missing_gameplay_check:androidBrowser"));
+});
+
+test("a complete saved game passes only when every required check is evidenced", () => {
+  const brief = "Create a playable horror game for Android with health and combat.";
+  const requiredChecks = getRequiredGameVerificationChecks(brief);
+  const gameplayVerification = {
+    passed: true,
+    requiredChecks,
+    ...Object.fromEntries(requiredChecks.map(check => [check, true]))
+  };
+  const result = validateGameCompletionEvidence({
+    id: "asset-2",
+    signedUrl: "https://example.invalid/game.html",
+    metadata: {
+      deliverableType: "playable-html5-game",
+      prototypeOnly: false,
+      finishedGame: true,
+      qualityStatus: "verified",
+      handoffReady: true,
+      artifactValidation: { valid: true },
+      gameplayVerification
+    }
+  }, brief);
+  assert.deepEqual(result, { valid: true, errors: [], requiredChecks });
+});
