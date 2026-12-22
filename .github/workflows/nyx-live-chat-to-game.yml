@@ -38,3 +38,15 @@ jobs:
         env:
           NYX_E2E_APP_URL: https://nyx-creative--universe.pages.dev
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
+
+      - name: Upload live chat diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyx-live-chat-diagnostics
+          path: |
+            /tmp/nyx-live-chat-failure.png
+            /tmp/nyx-live-chat-failure.html
+            /tmp/nyx-live-chat-failure.json
+          if-no-files-found: ignore
+          retention-days: 7
