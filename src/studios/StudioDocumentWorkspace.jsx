@@ -107,9 +107,10 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
         });
         const handoffAccepted = await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id);
         if (handoffAccepted === false) throw new Error("The document was uploaded, but NYX rejected its verified project handoff.");
-        if (studioId === "music" || studioId === "books") {
-          await onOperationCompleted?.({ studioId, operation: operation.operation, executionId: execution.id });
-        }
+        // Every document route is a real Worker stage. Confirm completion
+        // for all owning studios so the shared queue does not leave Voice,
+        // Marketing, Characters, Animation, Research or Film documents pending.
+        await onOperationCompleted?.({ studioId, operation: operation.operation, executionId: execution.id });
         setStatus(title + " saved to NYX Project Files.");
       } catch (saveError) {
         fail(saveError?.message || "The studio document could not be saved.");
