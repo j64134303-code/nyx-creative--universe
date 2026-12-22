@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSubwayEscapeGameHtml, createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
 
 test("Subway Escape builds its own playable Level 1 instead of a generic horror preset", () => {
   const html = createGameHtml({
