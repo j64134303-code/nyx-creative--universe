@@ -139,7 +139,7 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   // planner (e.g. recover_held__tage_). Resolve them by intent before the
   // generic alias lookup so they always reach a real Games executor.
   if (id === "games") {
-    const recoveryIntent = /recover|resume|held|interrupted|incomplete/.test(compact);
+    const recoveryIntent = /recover|resume|held|interrupted|incomplete|upgrade|prototype|complete|requirement/.test(compact);
     const verificationIntent = /verif|test|playtest|validate|check/.test(compact);
     // An explicit verification/test request must remain a test operation,
     // even when the planner appends "resume" to describe reopening the build.
