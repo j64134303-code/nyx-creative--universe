@@ -49,9 +49,14 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       localStorage.setItem(key, JSON.stringify(session));
     }, { key: authStorageKey, session: authData.session });
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
-    await page.getByRole("button", { name: /Game Creation/i }).first().click({ timeout: 30000 });
-    await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 15000 });
+    // Follow the same visible navigation path a creator uses from Home.
+    // "Game Creation" is a studio card, not a homepage button.
+    const studiosNavigation = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+    await studiosNavigation.waitFor({ state: "visible", timeout: 30000 });
+    await studiosNavigation.click();
+    await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
     await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+    // Use the actual creator chat composer mounted by StudioWorkspace.
     const composer = page.locator(".nyx-chat-composer textarea").first();
     await composer.waitFor({ state: "visible", timeout: 30000 });
     await composer.fill(brief);
