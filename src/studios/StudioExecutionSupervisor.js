@@ -259,6 +259,8 @@ export function buildStudioRunReview(queue = {}) {
  */
 export function buildStudioAdaptivePlan(queue = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
+  const ledgerOperations = Array.isArray(queue.ledgerOperations) && queue.ledgerOperations.length
+    ? queue.ledgerOperations : operations;
   const review = buildStudioRunReview(queue);
   // Recovered queues retain the immutable run snapshot. Always recover the
   // creator's original brief from it before asking the semantic planner to
@@ -269,7 +271,9 @@ export function buildStudioAdaptivePlan(queue = {}) {
   const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
   const active = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "dispatched");
   const pending = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "planned");
-  const failed = operations.filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status));
+  const failed = ledgerOperations.filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status));
+  const reconciliationRequired = review.blockers.length > 0 || review.unverifiedStages.length > 0 ||
+    (Array.isArray(queue.blockedOperations) && queue.blockedOperations.length > 0);
   const dependencySatisfied = dependency => {
     const [studioId, operationName] = String(dependency || "").split(":", 2);
     const matching = operations.filter(candidate =>
@@ -286,9 +290,11 @@ export function buildStudioAdaptivePlan(queue = {}) {
   if (active.length) {
     strategy = "wait_for_active_operations";
     reason = "An operation is already dispatched; reconcile its result before scheduling dependent work.";
-  } else if (failed.length || (blocked.length && !ready.length)) {
+  } else if (failed.length || reconciliationRequired || (blocked.length && !ready.length)) {
     strategy = "request_semantic_replan";
-    reason = "The approved plan cannot safely continue as written. The semantic planner must reconsider the original request and verified results.";
+    reason = reconciliationRequired
+      ? "Saved outputs or interrupted stages are held for reconciliation. The semantic planner must inspect the original request, ledger failures and saved assets before proposing only the remaining safe work."
+      : "The approved plan cannot safely continue as written. The semantic planner must reconsider the original request and verified results.";
   } else if (!pending.length && review.state === "verified_stages_complete") {
     strategy = "final_project_review";
     reason = "All planned studio handoffs are verified; check the project's required final deliverables.";
