@@ -755,7 +755,12 @@ export default function StudioWorkspace({
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
         !parameters.characterAssetId && !parameters.referenceAssetId) {
       const characterAsset = [...(queue.knownAssets || []), ...(queue.savedAssets || [])].find(asset =>
-        asset.asset_type === "image" && asset.metadata?.identityReference === true && asset.id
+        asset.asset_type === "image" &&
+        asset.metadata?.identityReference === true &&
+        asset.metadata?.qualityStatus === "verified" &&
+        asset.metadata?.handoffReady === true &&
+        asset.metadata?.imageDecoded === true &&
+        asset.id
       );
       if (characterAsset) {
         parameters.characterAssetId = characterAsset.id;
@@ -3072,8 +3077,13 @@ export default function StudioWorkspace({
               " Character Studio received no usable visual design brief; Animation will use its local procedural renderer."
           };
         } else {
-          const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
-            .slice(0, 4).map(asset => asset.id);
+          const priorCharacterReferences = requestAssets.filter(asset =>
+            asset.asset_type === "image" &&
+            asset.metadata?.identityReference === true &&
+            asset.metadata?.qualityStatus === "verified" &&
+            asset.metadata?.handoffReady === true &&
+            asset.metadata?.imageDecoded === true
+          ).slice(0, 4).map(asset => asset.id);
           try {
             const generatedCharacter = await generateCharacterReference({
               projectId: projectForRequest,
@@ -3087,22 +3097,31 @@ export default function StudioWorkspace({
             });
             requestAssets = await listProjectAssets({ projectId: projectForRequest });
             setProjectAssets(requestAssets);
+            const verifiedIdentity = parameters.imageMode !== "creative" &&
+              generatedCharacter.metadata?.identityReference === true &&
+              generatedCharacter.metadata?.qualityStatus === "verified" &&
+              generatedCharacter.metadata?.handoffReady === true &&
+              generatedCharacter.metadata?.imageDecoded === true;
             output = {
               ...(output || {}),
               response: String(output?.response || "Image production is underway.") +
                 (parameters.imageMode === "creative"
-                  ? " The actual image was generated and saved to this project's Project Files." +
+                  ? " The image was generated, reopened from Project Files and verified." +
                     (generatedCharacter.signedUrl ? "\n\n![Generated image](" + generatedCharacter.signedUrl + ")" : "")
-                  : " Character Studio generated and saved the visual reference for " + characterName + ". Its identity reference and canon are now available in shared Project Files for the assigned studios."),
-              characterCreated: true, characterAssetId: generatedCharacter.id
+                  : verifiedIdentity
+                    ? " Character Studio generated, reopened and verified the visual identity for " + characterName + ". Its canon metadata is saved and the verified reference is available to assigned studios."
+                    : " Character Studio saved a local concept reference only. It is not an AI-generated or verified character identity, so it will not be handed to Animation and this Character stage remains incomplete."),
+              characterCreated: verifiedIdentity,
+              characterReferenceOnly: !verifiedIdentity,
+              characterAssetId: generatedCharacter.id
             };
           } catch (characterError) {
             output = {
               ...(output || {}),
               response: String(output?.response || "Image production is underway.") +
                 (parameters.imageMode === "creative"
-                  ? " Image generation failed: " + (characterError?.message || "the image engine did not return a saved image") + ". No placeholder was substituted and no image was saved."
-                  : " Character image generation was unavailable: " + (characterError?.message || "no image was saved") + ". Animation will continue with NYX's local procedural renderer; no paid video generator was started.")
+                  ? " Image generation or stored-file verification failed: " + (characterError?.message || "the image engine did not return a verified image") + ". No unverified image will be handed off."
+                  : " Character image generation or identity verification failed: " + (characterError?.message || "no verified identity was saved") + ". Animation will not receive an unverified character reference; no paid video generator was started.")
             };
           }
         }
@@ -3798,7 +3817,7 @@ export default function StudioWorkspace({
             : [],
           knownAssets: savedAssetInventory,
           productionManifest: baseExecution.productionManifest,
-          characterAssetIds: output?.characterAssetId ? [output.characterAssetId] : [],
+          characterAssetIds: output?.characterCreated === true && output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
           conversationId: threadId,
           filmCommand: null
@@ -3812,7 +3831,7 @@ export default function StudioWorkspace({
         );
         if (characterLedgerOperation) {
           await persistStudioLedger(ledgerQueue, characterLedgerOperation, output.characterCreated === true
-            ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: Boolean(output.characterAssetId), finished_at: new Date().toISOString() }
+            ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: output.characterCreated === true, finished_at: new Date().toISOString() }
             : { status: "failed", error_code: "character_output_not_saved", error_message: "Character Studio did not save a verified identity reference.", finished_at: new Date().toISOString() });
         }
         // Start only after the Film editor command has been attached to this
