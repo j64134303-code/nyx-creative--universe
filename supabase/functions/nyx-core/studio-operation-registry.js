@@ -210,7 +210,9 @@ export function combineGamesStudioOperations(operations) {
     dependsOn: Array.isArray(item.dependsOn) ? item.dependsOn : []
   }));
   const mergedParameters = {};
-  for (const item of games) {
+  // Merge supporting stage settings first, then the primary create_game
+  // settings so the creator's main brief/title wins any field conflicts.
+  for (const item of [...games.filter(item => item !== primary), primary]) {
     for (const [key, value] of Object.entries(item.parameters || {})) {
       if (value !== undefined && value !== null && value !== "" && mergedParameters[key] === undefined) {
         mergedParameters[key] = value;
@@ -221,6 +223,7 @@ export function combineGamesStudioOperations(operations) {
     ...primary,
     studioId: "games",
     operation: "create_game",
+    replaces: primary.replaces || games.find(item => item.replaces)?.replaces || undefined,
     parameters: {
       ...mergedParameters,
       requestedOperations,
