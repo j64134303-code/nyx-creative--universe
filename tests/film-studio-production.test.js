@@ -2556,7 +2556,10 @@ test("Character Studio falls back to a saved local PNG when Cloudflare image aut
   assert.match(engine, /conceptReference: true/);
   assert.match(engine, /qualityStatus: "reference_only"/);
   assert.match(engine, /handoffReady: false/);
-  assert.match(engine, /verifySavedImageAsset\(data\.asset, \{ requireIdentity: !imageMode \}\)/);
+  assert.match(engine, /const isCharacterReference = imageMode !== "creative"/);
+  assert.match(engine, /verifySavedImageAsset\(data\.asset, \{ requireIdentity: isCharacterReference \}\)/);
+  assert.match(engine, /if \(isCharacterReference && \(/);
+  assert.doesNotMatch(engine, /requireIdentity: !imageMode/);
   assert.match(engine, /renderer: "NYX Local Procedural Character Illustrator"/);
   assert.match(engine, /HTTP\\s\+401/);
 });
