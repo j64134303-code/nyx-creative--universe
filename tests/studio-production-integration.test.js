@@ -1,7 +1,7 @@
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets, prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
 import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 import { createStudioWorkerAssignment } from "../src/studios/StudioWorkerRuntime.js";
 const expected=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"];
@@ -205,4 +205,52 @@ test("character animation requires a same-run Character Studio identity operatio
   { studioId:"animation", operation:"create_animation", parameters:{ requiresCharacterAnimation:true, referenceAssetIds:["approved-character-id"] } }
  ]);
  assert.deepEqual(explicitlySelected[0].dependsOn, []);
+});
+
+test("one studio can execute multiple distinct stages in the same shared production run", () => {
+ const audioPlan = prepareStudioExecutionPlan({
+  mode:"create", leadStudio:"audio", supportingStudios:[],
+  operations:[
+   { studioId:"audio", operation:"create_sound_effect", parameters:{ soundPrompt:"subway train brakes" } },
+   { studioId:"audio", operation:"mix_audio", parameters:{ mixBrief:"subway atmosphere" }, dependsOn:["audio:create_sound_effect"] }
+  ]
+ });
+ assert.equal(audioPlan.preflight.operationCount, 2);
+ assert.deepEqual(audioPlan.orderedOperations.map(operation => operation.operation), ["create_sound_effect", "mix_audio"]);
+
+ const animationPlan = prepareStudioExecutionPlan({
+  mode:"create", leadStudio:"animation", supportingStudios:[],
+  operations:[
+   { studioId:"animation", operation:"create_animation", parameters:{ sceneId:"scene-1", shotId:"shot-1" } },
+   { studioId:"animation", operation:"create_animation", parameters:{ sceneId:"scene-2", shotId:"shot-2" } }
+  ]
+ });
+ assert.equal(animationPlan.preflight.operationCount, 2);
+ assert.deepEqual(animationPlan.orderedOperations.map(operation => operation.parameters.sceneId), ["scene-1", "scene-2"]);
+});
+
+test("repeated same-type stages require distinct scene or character identity", () => {
+ assert.throws(() => prepareStudioExecutionPlan({
+  mode:"create", leadStudio:"animation", supportingStudios:[],
+  operations:[
+   { studioId:"animation", operation:"create_animation", parameters:{ sceneId:"scene-1" } },
+   { studioId:"animation", operation:"create_animation", parameters:{ sceneId:"scene-1" } }
+  ]
+ }), /duplicate work/);
+ const characterPlan = prepareStudioExecutionPlan({
+  mode:"create", leadStudio:"characters", supportingStudios:[],
+  operations:[
+   { studioId:"characters", operation:"generate_character", parameters:{ characterName:"Mara", prompt:"red-haired mechanic" } },
+   { studioId:"characters", operation:"generate_character", parameters:{ characterName:"Dara", prompt:"subway guard" } }
+  ]
+ });
+ assert.equal(characterPlan.preflight.operationCount, 2);
+});
+
+test("StudioWorkspace executes and persists every planned Character identity job", async () => {
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /for \(const \[operationIndex, characterJob\] of plannedOperations\.entries\(\)/);
+ assert.match(workspace, /characterJobResults\.filter\(result => result\.characterCreated !== true\)/);
+ assert.match(workspace, /for \(const result of characterJobResults\)/);
+ assert.match(workspace, /ledgerOperations\[result\.operationIndex\]/);
 });
