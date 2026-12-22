@@ -19,6 +19,17 @@ test("planner preflight confirms a real engine route and exposes execution metad
   assert.equal(prepared.preflight.checkedRoutes[0].executionMode, "local-audio-render");
 });
 
+test("planner preflight maps continue_production to the connected Games recovery engine", () => {
+  const prepared = prepareStudioExecutionPlan({
+    mode: "continue",
+    leadStudio: "games",
+    supportingStudios: [],
+    operations: [{ studioId: "games", operation: "continue_production", parameters: { productionRunId: "existing-run", originalBrief: "Subway Escape: Night Shift" }, dependsOn: [] }]
+  });
+  assert.equal(prepared.operations[0].operation, "create_game");
+  assert.equal(prepared.preflight.checkedRoutes[0].component, "GameProductionWorkspace");
+});
+
 test("planner preflight rejects an operation without a connected engine before dispatch", () => {
   assert.throws(() => prepareStudioExecutionPlan(plan({
     operations: [{ studioId: "music", operation: "invented_operation", parameters: {}, dependsOn: [] }]
