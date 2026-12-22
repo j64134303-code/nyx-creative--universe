@@ -19,6 +19,23 @@ test("semantic recovery preserves the original creator brief and uses actual sav
   assert.match(request.workspaceContext, /Planning only/);
 });
 
+test("reconciliation flags identify one failed stage instead of every same-operation sibling", () => {
+  const queue = {
+    originalBrief: "Create two separate animation scenes.",
+    operations: [],
+    ledgerOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-one", ledgerState: { status: "failed", error_code: "timeout" } },
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-two", ledgerState: { status: "failed", error_code: "provider_error" } }
+    ],
+    blockedOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-one", reason: "saved_output_requires_reconciliation" }
+    ]
+  };
+  const request = buildStudioSemanticReplanRequest(queue);
+  assert.match(request.message, /"executionId":"animation-one"[^}]*"heldForReconciliation":true/);
+  assert.match(request.message, /"executionId":"animation-two"[^}]*"heldForReconciliation":false/);
+});
+
 test("semantic recovery rejects unregistered, duplicate and already verified operations", () => {
   const queue = {
     operations: [
