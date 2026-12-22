@@ -3076,90 +3076,105 @@ export default function StudioWorkspace({
       // scenes. The planner supplies canon and a visual brief; the generated
       // image is saved into the same project so other studios can reuse it.
       // Character Studio owns image generation even when another studio leads the project.
-      const characterJob = plannedOperations.find(operation =>
-        operation?.operation === "generate_character" && operation?.studioId === "characters"
-      );
-      if (characterJob && projectForRequest) {
+      // Character Studio owns identity creation. Execute every distinct
+      // character job in the plan before dependent Animation stages begin.
+      const characterJobResults = [];
+      const characterMessages = [];
+      for (const [operationIndex, characterJob] of plannedOperations.entries()) {
+        if (characterJob?.operation !== "generate_character" || characterJob?.studioId !== "characters") continue;
         const parameters = characterJob.parameters || {};
-        const characterName = String(parameters.characterName || "Film character").slice(0, 120);
+        const characterName = String(parameters.characterName || "Original character").slice(0, 120);
         const suppliedCharacterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
         const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || finalCreatorMessage).slice(0, 6500);
         const characterBible = Object.keys(suppliedCharacterBible).length
           ? suppliedCharacterBible
           : { description: characterPrompt, visualDescription: characterPrompt };
-        if (!characterPrompt.trim()) {
-          output = {
-            ...(output || {}),
-            response: String(output?.response || "Film production is underway.") +
-              " Character Studio received no usable visual design brief; Animation will use its local procedural renderer."
-          };
-        } else {
-          const explicitCharacterReferenceIds = new Set(
-            Array.isArray(parameters.referenceAssetIds) ? parameters.referenceAssetIds : []
-          );
-          const requestedCharacterNames = new Set([
+        const imageMode = parameters.imageMode === "creative" ? "creative" : "character-reference";
+        if (!projectForRequest || !characterPrompt.trim()) {
+          const reason = !projectForRequest
+            ? "Character Studio needs a saved project before generating an identity."
+            : "Character Studio received no usable visual design brief.";
+          characterJobResults.push({ operationIndex, characterName, characterCreated: false, characterIdentityVerified: false, characterAssetId: null, error: reason });
+          characterMessages.push(reason + " This character stage remains incomplete.");
+          continue;
+        }
+        const explicitCharacterReferenceIds = new Set(
+          Array.isArray(parameters.referenceAssetIds) ? parameters.referenceAssetIds : []
+        );
+        const requestedCharacterNames = new Set([
+          characterName,
+          characterBible.name,
+          characterBible.characterName,
+          ...(Array.isArray(characterBible.characters) ? characterBible.characters.map(item => item?.name) : [])
+        ].filter(value => typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "original character")
+          .map(value => value.trim().toLowerCase()));
+        const priorCharacterReferences = requestAssets.filter(asset =>
+          asset.asset_type === "image" &&
+          asset.metadata?.identityReference === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.imageDecoded === true &&
+          (explicitCharacterReferenceIds.has(asset.id) ||
+            requestedCharacterNames.has(String(asset.metadata?.characterName || "").trim().toLowerCase()))
+        ).slice(0, 4).map(asset => asset.id);
+        try {
+          const generatedCharacter = await generateCharacterReference({
+            projectId: projectForRequest,
             characterName,
-            characterBible.name,
-            characterBible.characterName,
-            ...(Array.isArray(characterBible.characters) ? characterBible.characters.map(item => item?.name) : [])
-          ].filter(value => typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "film character")
-            .map(value => value.trim().toLowerCase()));
-          const priorCharacterReferences = requestAssets.filter(asset =>
-            asset.asset_type === "image" &&
-            asset.metadata?.identityReference === true &&
-            asset.metadata?.qualityStatus === "verified" &&
-            asset.metadata?.handoffReady === true &&
-            asset.metadata?.imageDecoded === true &&
-            (explicitCharacterReferenceIds.has(asset.id) ||
-              requestedCharacterNames.has(String(asset.metadata?.characterName || "").trim().toLowerCase()))
-          ).slice(0, 4).map(asset => asset.id);
-          try {
-            const generatedCharacter = await generateCharacterReference({
-              projectId: projectForRequest,
-              characterName,
-              prompt: characterPrompt,
-              characterBible,
-              referenceAssetIds: priorCharacterReferences,
-              imageMode: parameters.imageMode === "creative" ? "creative" : "character-reference",
-              width: Number(parameters.width) || 1024,
-              height: Number(parameters.height) || 576
-            });
-            requestAssets = await listProjectAssets({ projectId: projectForRequest });
-            setProjectAssets(requestAssets);
-            const imageVerified = generatedCharacter.metadata?.qualityStatus === "verified" &&
-              generatedCharacter.metadata?.handoffReady === true &&
-              generatedCharacter.metadata?.imageDecoded === true;
-            const verifiedIdentity = parameters.imageMode !== "creative" &&
-              imageVerified &&
-              generatedCharacter.metadata?.identityReference === true;
-            const characterOperationCompleted = imageVerified && (parameters.imageMode === "creative" || verifiedIdentity);
-            output = {
-              ...(output || {}),
-              response: String(output?.response || "Image production is underway.") +
-                (parameters.imageMode === "creative"
-                  ? " The image was generated, reopened from Project Files and verified." +
-                    (generatedCharacter.signedUrl ? "\n\n![Generated image](" + generatedCharacter.signedUrl + ")" : "")
-                  : verifiedIdentity
-                    ? " Character Studio generated, reopened and verified the visual identity for " + characterName + ". Its canon metadata is saved and the verified reference is available to assigned studios."
-                    : " Character Studio saved a local concept reference only. It is not an AI-generated or verified character identity, so it will not be handed to Animation and this Character stage remains incomplete."),
-              characterCreated: characterOperationCompleted,
-              characterIdentityVerified: verifiedIdentity,
-              characterReferenceOnly: parameters.imageMode !== "creative" && !verifiedIdentity,
-              characterAssetId: generatedCharacter.id
-            };
-          } catch (characterError) {
-            output = {
-              ...(output || {}),
-              response: String(output?.response || "Image production is underway.") +
-                (parameters.imageMode === "creative"
-                  ? " Image generation or stored-file verification failed: " + (characterError?.message || "the image engine did not return a verified image") + ". No unverified image will be handed off."
-                  : " Character image generation or identity verification failed: " + (characterError?.message || "no verified identity was saved") + ". Animation will not receive an unverified character reference; no paid video generator was started.")
-            };
-          }
+            prompt: characterPrompt,
+            characterBible,
+            referenceAssetIds: priorCharacterReferences,
+            imageMode,
+            width: Number(parameters.width) || 1024,
+            height: Number(parameters.height) || 576
+          });
+          requestAssets = await listProjectAssets({ projectId: projectForRequest });
+          setProjectAssets(requestAssets);
+          const imageVerified = generatedCharacter.metadata?.qualityStatus === "verified" &&
+            generatedCharacter.metadata?.handoffReady === true &&
+            generatedCharacter.metadata?.imageDecoded === true;
+          const verifiedIdentity = imageMode !== "creative" &&
+            imageVerified &&
+            generatedCharacter.metadata?.identityReference === true;
+          const characterOperationCompleted = imageVerified && (imageMode === "creative" || verifiedIdentity);
+          const message = imageMode === "creative"
+            ? "Character Studio generated, reopened and verified the requested image."
+            : verifiedIdentity
+              ? "Character Studio generated, reopened and verified the identity for " + characterName + ". Its canon metadata is saved for dependent studios."
+              : "Character Studio saved a local concept reference for " + characterName + " only. It is not an approved identity and will not be handed to Animation.";
+          characterMessages.push(message);
+          characterJobResults.push({
+            operationIndex, characterName, characterCreated: characterOperationCompleted,
+            characterIdentityVerified: verifiedIdentity, characterAssetId: generatedCharacter.id || null,
+            characterReferenceOnly: imageMode !== "creative" && !verifiedIdentity, imageMode
+          });
+        } catch (characterError) {
+          const reason = String(characterError?.message || "Character generation or identity verification failed.");
+          characterMessages.push("Character Studio could not verify " + characterName + ": " + reason + ". No unverified identity will be handed to Animation.");
+          characterJobResults.push({
+            operationIndex, characterName, characterCreated: false,
+            characterIdentityVerified: false, characterAssetId: null, error: reason, imageMode
+          });
         }
       }
-
+      if (characterJobResults.length) {
+        const verifiedCharacterAssetIds = characterJobResults
+          .filter(result => result.characterIdentityVerified === true && result.characterAssetId)
+          .map(result => result.characterAssetId);
+        const savedCharacterAssetIds = characterJobResults
+          .filter(result => result.characterAssetId)
+          .map(result => result.characterAssetId);
+        output = {
+          ...(output || {}),
+          response: [String(output?.response || "Character Studio is preparing the required visual identities."), ...characterMessages].filter(Boolean).join("\n\n"),
+          characterCreated: characterJobResults.every(result => result.characterCreated === true),
+          characterIdentityVerified: characterJobResults.length > 0 && characterJobResults.every(result => result.characterIdentityVerified === true),
+          characterAssetIds: [...new Set(verifiedCharacterAssetIds)],
+          characterAssetId: verifiedCharacterAssetIds[0] || savedCharacterAssetIds[0] || null,
+          characterReferenceOnly: characterJobResults.some(result => result.characterReferenceOnly === true)
+        };
+      }
 
       // NYX CORE's structured plan is the sole authority for Film creation,
       // editing and research. Do not reconstruct jobs from regex/keyword guesses
