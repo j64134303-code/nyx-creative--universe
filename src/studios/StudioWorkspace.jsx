@@ -3107,7 +3107,7 @@ export default function StudioWorkspace({
         const characterName = String(parameters.characterName || "Original character").slice(0, 120);
         const suppliedCharacterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
-        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || finalCreatorMessage).slice(0, 6500);
+        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || "").slice(0, 6500);
         const characterBible = Object.keys(suppliedCharacterBible).length
           ? suppliedCharacterBible
           : { description: characterPrompt, visualDescription: characterPrompt };
