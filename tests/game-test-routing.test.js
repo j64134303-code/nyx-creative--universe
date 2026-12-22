@@ -34,5 +34,5 @@ test("test_game completion requires creator-attested evidence against the existi
   assert.match(workspace, /validateStudioArtifact\(verifiedExistingArtifact, result\.studioId\)/);
   assert.match(workspace, /completionArtifacts\.map\(asset => asset\.id\)/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
-  assert.match(workspace, /operation\.studioId === "games" \? 600000/);
+  assert.match(workspace, /operation\.studioId === "games" \? 1800000/);
 });
