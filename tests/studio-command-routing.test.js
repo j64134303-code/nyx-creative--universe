@@ -1084,11 +1084,11 @@ test("required intake blocks every deterministic media fallback before execution
 });
 
 
-test("Books planner maps generic write_text and outline requests to the registered story-writing executor",()=>{
+test("Books planner maps outline requests to the registered outline document executor",()=>{
  assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.writestory,"write_book");
  assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.writetext,"write_book");
- assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.createoutline,"write_book");
- assert.deepEqual(STUDIO_OPERATION_REGISTRY.books.operations,["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript","create_cover_brief","create_document"]);
+ assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.createoutline,"create_outline");
+ assert.deepEqual(STUDIO_OPERATION_REGISTRY.books.operations,["write_book","write_chapter","create_outline","format_ebook","revise_manuscript","edit_manuscript","create_cover_brief","create_document"]);
 });
 
 
