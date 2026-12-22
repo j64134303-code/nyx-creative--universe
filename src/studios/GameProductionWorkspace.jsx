@@ -141,7 +141,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const assets=await listProjectAssets({projectId,studioId:"games"});
      const savedGame=assets.filter(asset=>asset.asset_type==="document"&&
        String(asset.metadata?.productionRunId||"")===productionRunId&&
-       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"))
+       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-2d-prototype"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"))
       .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
      if(!savedGame)throw new Error("No verified playable game for this production run was found in Project Files. NYX will not test a different game's file.");
      const refreshedGame=await refreshProjectAssetUrl(savedGame);
