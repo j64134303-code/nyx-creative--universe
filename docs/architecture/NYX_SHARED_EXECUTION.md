@@ -17,7 +17,7 @@ The deployed legacy `nyx-brain` function and its historical tables are intention
 5. `StudioExecutionPipeline.js` imports that same registry, canonicalizes operations, and orders required dependencies.
 6. `StudioWorkspace.jsx` owns one queue and durable `nyx_studio_execution_ledger` stage identity. It claims each stage before dispatch.
 7. Specialist workspaces execute their registered operation. Their service calls are worker actions on the same authenticated `nyx-core` API, not a second planner or orchestration system.
-8. Saved outputs pass through `StudioProductionContract.js` v3, are stored in the project asset library, and are not considered complete until the owning studio's required verification passes.
+8. Saved outputs pass through the canonical `supabase/functions/_shared/nyx-production-contract.js` v3 (re-exported to the browser by `StudioProductionContract.js`), are stored in the project asset library, and are not considered complete until the owning studio's required verification passes.
 
 ## Non-negotiable invariants
 
