@@ -93,9 +93,10 @@ test("a shorter but substantive creator brief can still be continued", () => {
 });
 
 
-test("bare acknowledgement does not bypass a question for missing details", () => {
+test("bare acknowledgement does not bypass a question when the brief is genuinely incomplete", () => {
+  const incompleteBrief = "I want to make a game.";
   const history = [
-    { role: "user", content: brief },
+    { role: "user", content: incompleteBrief },
     { role: "assistant", content: "Which gameplay style and control scheme would you like?" }
   ];
   for (const message of ["Ok", "Yeah", "Sure", "Okay, thanks"]) {
@@ -176,6 +177,21 @@ test("the full live Subway Escape transcript keeps Ok attached to the existing g
     { role: "assistant", content: "Got it. Let me know what you’d like to create or discuss next." }
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history: historyAfterGenericClose })?.intent, "continue");
+});
+
+
+test("complete Subway Escape brief overrides model meta-questions that call Ok non-actionable", () => {
+  const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume. Follow this exact description rather than substituting a preset game.";
+  const mistakenPlannerReply = "The creator's request is simply \"Ok\" without any actionable details or specifications for a game creation task. No concrete operation can be derived. Could you specify what you would like the Game Creation studio to produce (e.g., game concept, genre, core mechanics, story outline, prototype, etc.)?";
+  const result = resolveDeterministicConversationContinuation({
+    message: "Ok",
+    history: [
+      { role: "user", content: exactBrief },
+      { role: "assistant", content: mistakenPlannerReply }
+    ]
+  });
+  assert.equal(result?.intent, "continue");
+  assert.equal(result?.confidence, 0.99);
 });
 
 test("Ok after NYX says it is proceeding with a test continues that test", () => {
