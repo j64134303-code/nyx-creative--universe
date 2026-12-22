@@ -85,7 +85,7 @@ export async function saveProjectAsset({
   if (!quality.valid) {
     throw new Error("NYX quality check failed (" + quality.errors.join(", ") + "). The file was not uploaded or handed to another studio.");
   }
-  metadata = { ...metadata, qualityStatus: quality.status, qualityChecks: quality.checks, qualityEvidence: quality.evidence, qualityVerifiedAt: new Date().toISOString() };
+  metadata = { ...metadata, qualityStatus: metadata.qualityStatus === "reference_only" ? "reference_only" : quality.status, qualityChecks: quality.checks, qualityEvidence: quality.evidence, qualityVerifiedAt: new Date().toISOString() };
 
   const user = await getOwner();
   await assertProjectOwner(projectId, user.id);
@@ -274,6 +274,123 @@ export async function listProjectAssets({ projectId, studioId } = {}) {
       signedUrl: signedError ? null : signed?.signedUrl || null
     };
   }));
+}
+
+function verifyPlayableImageUrl(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    let settled = false;
+    const timeout = setTimeout(() => finish(new Error("The stored image did not decode in the browser before the verification timeout.")), 15000);
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+      image.src = "";
+      if (error) reject(error); else resolve(value);
+    };
+    image.decoding = "async";
+    image.onload = () => {
+      const width = Number(image.naturalWidth || image.width);
+      const height = Number(image.naturalHeight || image.height);
+      if (width <= 0 || height <= 0) {
+        finish(new Error("The stored image has no readable dimensions."));
+        return;
+      }
+      finish(null, { width, height });
+    };
+    image.onerror = () => finish(new Error("The stored image could not be decoded by the browser."));
+    image.src = url;
+  });
+}
+
+export async function verifySavedImageAsset(asset, { requireIdentity = false } = {}) {
+  const user = await getOwner();
+  if (!asset?.id) throw new Error("A saved project image is required for verification.");
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, user_id, storage_bucket, storage_path, studio_id, asset_type, metadata, mime_type, size_bytes, file_name")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("NYX could not reopen the saved image record.");
+  await assertProjectOwner(record.project_id, user.id);
+  const mime = String(record.mime_type || "").toLowerCase().split(";")[0];
+  if (record.asset_type !== "image" || !["image/png", "image/jpeg", "image/webp"].includes(mime) || Number(record.size_bytes || 0) <= 0) {
+    throw new Error("The saved file is not a supported, non-empty project image.");
+  }
+  const metadataBefore = record.metadata && typeof record.metadata === "object" ? record.metadata : {};
+  if (requireIdentity && (
+    record.studio_id !== "characters" ||
+    metadataBefore.identityReference !== true ||
+    !String(metadataBefore.characterName || "").trim() ||
+    !metadataBefore.characterBible || typeof metadataBefore.characterBible !== "object" ||
+    !Object.keys(metadataBefore.characterBible).length
+  )) {
+    throw new Error("The saved image is missing its Character Studio identity metadata or canon manifest.");
+  }
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(record.storage_bucket || BUCKET)
+    .createSignedUrl(record.storage_path, 60 * 5);
+  if (signedError || !signed?.signedUrl) throw new Error("NYX could not create a secure URL to verify the stored image.");
+  try {
+    const dimensions = await verifyPlayableImageUrl(signed.signedUrl);
+    const checks = [
+      ...(Array.isArray(metadataBefore.qualityChecks) ? metadataBefore.qualityChecks : []),
+      { id: "image_decodable", passed: true, evidence: dimensions },
+      ...(requireIdentity ? [
+        { id: "identity_metadata_present", passed: true, evidence: { characterName: metadataBefore.characterName } },
+        { id: "canon_manifest_saved", passed: true, evidence: { canonKeys: Object.keys(metadataBefore.characterBible).length } }
+      ] : [])
+    ];
+    const metadata = {
+      ...metadataBefore,
+      qualityStatus: "verified",
+      handoffReady: true,
+      outputStatus: "verified",
+      imageDecoded: true,
+      imageVerification: "stored-project-file-browser-decoded",
+      imageVerifiedAt: new Date().toISOString(),
+      imageWidth: dimensions.width,
+      imageHeight: dimensions.height,
+      qualityChecks: checks,
+      qualityEvidence: {
+        ...(metadataBefore.qualityEvidence && typeof metadataBefore.qualityEvidence === "object" ? metadataBefore.qualityEvidence : {}),
+        imageDecoded: true,
+        identityMetadataPresent: !requireIdentity || Boolean(metadataBefore.characterName),
+        canonManifestSaved: !requireIdentity || Boolean(Object.keys(metadataBefore.characterBible || {}).length),
+        ...dimensions
+      },
+      artifactValidation: {
+        valid: true, errors: [], studioId: record.studio_id,
+        deliverableType: "image", handoffReady: true,
+        mimeType: mime, sizeBytes: Number(record.size_bytes)
+      }
+    };
+    const { data: updated, error: updateError } = await supabase
+      .from("nyx_project_assets")
+      .update({ metadata })
+      .eq("id", record.id)
+      .eq("user_id", user.id)
+      .select("*")
+      .single();
+    if (updateError || !updated) throw new Error("The image decoded, but NYX could not save its verification record.");
+    return { ...updated, signedUrl: signed.signedUrl, imageWidth: dimensions.width, imageHeight: dimensions.height };
+  } catch (verificationError) {
+    const reason = String(verificationError?.message || "Image verification failed.").slice(0, 500);
+    const failedMetadata = {
+      ...metadataBefore,
+      qualityStatus: "failed",
+      handoffReady: false,
+      outputStatus: "needs_review",
+      imageDecoded: false,
+      imageVerificationError: reason
+    };
+    await supabase.from("nyx_project_assets").update({ metadata: failedMetadata })
+      .eq("id", record.id).eq("user_id", user.id);
+    throw new Error("The image was saved but failed stored-file verification: " + reason);
+  }
 }
 
 function verifyPlayableAudioUrl(url) {
