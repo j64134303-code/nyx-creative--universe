@@ -200,7 +200,10 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     const deliverables = plannedBookText.length ? plannedBookText :
       (!isFormatOnly && fallbackChapter ? [{ title: params.chapterTitle || params.title || "Chapter 1", type: "book-chapter", content: fallbackChapter }] : []);
     const fullManuscriptSource =
-      plannedBookText.find(item => /manuscript|full.?book|complete.?book|novel/i.test(String(item.type || "") + " " + String(item.title || "")))?.content ||
+      plannedBookText.find(item =>
+        /manuscript|full.?book|complete.?book|novel/i.test(String(item.type || "") + " " + String(item.title || "")) ||
+        (/^#\s+.+/m.test(item.content) && /^##\s+.+/m.test(item.content))
+      )?.content ||
       (/^#\s+.+/m.test(parameterChapter) && /^##\s+.+/m.test(parameterChapter) ? parameterChapter : "") ||
       (/^#\s+.+/m.test(responseChapter) && /^##\s+.+/m.test(responseChapter) ? responseChapter : "");
     const parsedFullManuscript = fullManuscriptSource
