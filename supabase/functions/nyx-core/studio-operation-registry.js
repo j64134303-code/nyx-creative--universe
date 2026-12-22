@@ -205,7 +205,7 @@ export function combineBooksStudioOperations(operations) {
   // Fold only manuscript/ebook work into the Book workspace. Cover briefs
   // and generic documents have their own StudioDocumentWorkspace executor and
   // must remain separate operations instead of disappearing inside write_book.
-  const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"]);
+  const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_outline", "save_document", "save_asset"]);
   const books = source.filter(item => item?.studioId === "books" && writing.has(item.operation));
   if (books.length < 2) return source;
 
