@@ -91,20 +91,20 @@ export function getRequiredGameVerificationChecks(brief = "") {
   const text = String(brief || "").toLowerCase();
   const checks = new Set(["desktopBrowser"]);
   const requirements = [
-    [/\\b(?:mobile|android|touch)\\b/, ["androidBrowser", "mobileControls"]],
-    [/\\bhealth\\b/, ["health"]],
-    [/\\b(?:combat|fight|attack|baton|weapon)\\b/, ["combat"]],
-    [/\\bobjective\\b/, ["objectiveTracking"]],
-    [/\\b(?:save|resume|progress)\\b/, ["saveResume"]],
-    [/\\b(?:guard|enemy|hostile)\\b/, ["guardAI"]],
-    [/\\b(?:aggressive|challenging)\\b/, ["aggressiveGuard"]],
-    [/\\bbrass key\\b/, ["brassKey"]],
-    [/\\bservice baton\\b/, ["serviceBaton"]],
-    [/\\b(?:locked emergency exit|locked exit)\\b/, ["lockedExit"]],
-    [/\\b(?:unlock|key)\\b.*\\bexit\\b|\\bexit\\b.*\\b(?:unlock|key)\\b/, ["exitUnlock"]],
-    [/\\b(?:subway|station)\\b/, ["abandonedStation"]],
-    [/\\bdark tunnels?\\b/, ["darkTunnels"]],
-    [/\\bflickering lights?\\b/, ["flickeringLights"]]
+    [/\b(?:mobile|android|touch)\b/, ["androidBrowser", "mobileControls"]],
+    [/\bhealth\b/, ["health"]],
+    [/\b(?:combat|fight|attack|baton|weapon)\b/, ["combat"]],
+    [/\bobjective\b/, ["objectiveTracking"]],
+    [/\b(?:save|resume|progress)\b/, ["saveResume"]],
+    [/\b(?:guard|enemy|hostile)\b/, ["guardAI"]],
+    [/\b(?:aggressive|challenging)\b/, ["aggressiveGuard"]],
+    [/\bbrass key\b/, ["brassKey"]],
+    [/\bservice baton\b/, ["serviceBaton"]],
+    [/\b(?:locked emergency exit|locked exit)\b/, ["lockedExit"]],
+    [/\b(?:unlock|key)\b.*\bexit\b|\bexit\b.*\b(?:unlock|key)\b/, ["exitUnlock"]],
+    [/\b(?:subway|station)\b/, ["abandonedStation"]],
+    [/\bdark tunnels?\b/, ["darkTunnels"]],
+    [/\bflickering lights?\b/, ["flickeringLights"]]
   ];
   for (const [pattern, names] of requirements) {
     if (pattern.test(text)) names.forEach(name => checks.add(name));
