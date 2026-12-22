@@ -516,7 +516,8 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
 test("Film and Character engines are invoked by their dedicated execution paths",()=>{
  assert.ok(workspace.includes("const characterJob = plannedOperations.find"));
  assert.ok(workspace.includes("generateCharacterReference("));
- assert.match(workspace, /characterCreated: verifiedIdentity/);
+ assert.match(workspace, /characterCreated: characterOperationCompleted/);
+ assert.match(workspace, /characterIdentityVerified: verifiedIdentity/);
  assert.ok(workspace.includes("FilmTimelineEditor"));
  assert.ok(workspace.includes("setFilmEditCommand("));
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
