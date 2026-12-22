@@ -23,7 +23,7 @@ export function buildConversationIntentHistory(history = [], recentLimit = 9) {
   if (!lastSubstantiveUser || recent.includes(lastSubstantiveUser)) {
     return entries.slice(-(Math.max(1, Number(recentLimit) || 9) + 1));
   }
-  return [lastSubstantiveUser, ...recent].slice(-Math.max(2, Number(recentLimit) || 9) + 1);
+  return [lastSubstantiveUser, ...recent].slice(-(Math.max(2, Number(recentLimit) || 9) + 1));
 }
 
 export function resolveDeterministicConversationContinuation({
