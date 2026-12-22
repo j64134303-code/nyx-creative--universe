@@ -12,3 +12,18 @@ export function isStudioExecutionCallbackCurrent(active, result) {
   if (result.executionId !== active.executionId) return false;
   return active.studioId === result.studioId && active.operation === result.operation;
 }
+
+
+/**
+ * A component can retain an in-memory operation after its durable ledger row
+ * has already failed. On explicit recovery, release that stale ref so it
+ * cannot block the selected run. Keep live work and work from another run.
+ */
+export function shouldKeepActiveStudioOperation(active, queue) {
+  if (!active?.executionId) return false;
+  const ledgerOperations = Array.isArray(queue?.ledgerOperations) ? queue.ledgerOperations : [];
+  const matching = ledgerOperations.find(item => item?.ledgerExecutionId === active.ledgerExecutionId);
+  const belongsToQueue = active.workerAssignment?.productionRunId === queue?.id || Boolean(matching);
+  if (!belongsToQueue) return true;
+  return matching?.ledgerState?.status === "dispatched";
+}
