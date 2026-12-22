@@ -79,7 +79,7 @@ test("production manifest carries the same versioned studio output contract", ()
     plan: { projectType: "game" },
     operations: [{ studioId: "games", operation: "create_game" }]
   });
-  assert.equal(manifest.artifactContractVersion, 2);
+  assert.equal(manifest.artifactContractVersion, 3);
   assert.deepEqual(manifest.stages[0].outputContract.qualityGates, [
     "game_html_structure_verified",
     "canvas_loop_present",
