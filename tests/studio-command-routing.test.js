@@ -516,7 +516,7 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
 test("Film and Character engines are invoked by their dedicated execution paths",()=>{
  assert.ok(workspace.includes("const characterJob = plannedOperations.find"));
  assert.ok(workspace.includes("generateCharacterReference("));
- assert.ok(workspace.includes("characterCreated: true, characterAssetId: generatedCharacter.id"));
+ assert.match(workspace, /characterCreated: verifiedIdentity/);
  assert.ok(workspace.includes("FilmTimelineEditor"));
  assert.ok(workspace.includes("setFilmEditCommand("));
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
@@ -926,7 +926,7 @@ test("direct image requests always route to the real Character Studio renderer w
  assert.match(workspace,/width: 1024/);
  assert.match(workspace,/height: 576/);
  assert.match(workspace,/generateCharacterReference\(\{/);
- assert.match(workspace,/Image generation failed:/);
+ assert.match(workspace,/Image generation or stored-file verification failed:/);
  assert.match(core,/const imageMode = body\.imageMode === "creative"/);
  assert.ok(core.includes("@cf/black-forest-labs/flux-2-klein-4b"));
  assert.match(core,/deliverableType: imageMode \? "generated-image-png"/);
@@ -936,7 +936,7 @@ test("direct image requests always route to the real Character Studio renderer w
 test("Research report assignments start the live research executor and hold the queue until evidence and report handoff finish",()=>{
  const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
- assert.match(research,/\["research_web","search_images","search_videos","search_audio","search_documents","verify_facts","create_research_report","create_document"\]\.includes\(item\.operation\)/);
+ assert.match(research,/\["research_web","search_images","search_videos","search_audio","search_documents","verify_facts","create_research_report"\]\.includes\(item\.operation\)/);
  assert.match(research,/action:"studio_research"/);
  assert.match(research,/onResearchAnswer\?\.\(\{executionId:execution\.id,research:nextResults,targetStudioId\}\)/);
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
