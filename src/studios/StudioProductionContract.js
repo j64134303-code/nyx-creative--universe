@@ -7,7 +7,7 @@
  * Capability declarations describe the current built-in engines honestly;
  * they are not claims that unsupported premium/3D/live services exist.
  */
-export const PRODUCTION_CONTRACT_VERSION = 2;
+export const PRODUCTION_CONTRACT_VERSION = 3;
 
 export const NYX_STUDIO_PRODUCTION_CONTRACTS = Object.freeze({
   film: { name: "Film & Video", deliverables: ["video", "audio", "image", "document", "project"], formats: ["video/mp4", "video/webm", "audio/wav", "image/png", "image/jpeg", "application/json", "text/plain"], qualityGates: ["timeline_valid", "media_decodable", "duration_verified", "audio_mix_valid", "export_reopened"] },
