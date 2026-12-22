@@ -2732,18 +2732,20 @@ export default function StudioWorkspace({
       const intakeGate = enforceStudioIntakeGate(intakePlan);
       executionPlan = intakeGate.plan;
       plannedOperations = intakeGate.operations;
-      const plannerNeedsClarification = intakeGate.required;
-      // A model response is not a production start. If a clear game-creation
-      // request has no executable Games work order, create the registered
-      // operation deterministically from the creator's exact brief.
+      let plannerNeedsClarification = intakeGate.required;
+      // A model's intake question cannot override a complete creator brief.
+      // The deterministic Games executor validates whether the supplied brief
+      // is sufficient; if it is, the same shared run proceeds despite a bad
+      // planner clarification. Truly incomplete game requests still clarify.
       const hasGameBuildOperation = plannedOperations.some(operation =>
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !plannerNeedsClarification && !hasGameBuildOperation
+      const deterministicGameOperation = !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {
+        plannerNeedsClarification = false;
         plannedOperations = [...plannedOperations, deterministicGameOperation];
         executionPlan = {
           ...(executionPlan || {}),
