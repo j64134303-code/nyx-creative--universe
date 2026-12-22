@@ -590,11 +590,10 @@ export default function StudioWorkspace({
             }
             const supersededRuntimeIds = new Set(supersededOperations
               .flatMap(operation => [operation.ledgerExecutionId, operation.executionId].filter(Boolean)));
-            queue.failedOperations = (queue.failedOperations || []).filter(item =>
-              !item.ledgerExecutionId || !supersededRuntimeIds.has(item.ledgerExecutionId)
-                ? (!item.executionId || !supersededRuntimeIds.has(item.executionId))
-                : false
-            );
+            queue.failedOperations = (queue.failedOperations || []).filter(item => {
+              const exactIds = [item.ledgerExecutionId, item.executionId].filter(Boolean);
+              return !exactIds.some(id => supersededRuntimeIds.has(id));
+            });
             queue.operations.push(...newLedgerOperations);
             queue.ledgerOperations.push(...newLedgerOperations);
             queue.baseExecution.plan = {
