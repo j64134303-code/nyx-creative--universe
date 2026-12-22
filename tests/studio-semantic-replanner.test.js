@@ -284,4 +284,5 @@ test("Subway Escape recovery excludes a wrong-title default prototype from the s
   assert.deepEqual(recovery.parameters.existingPrototypeAssetIds, ["subway-prototype"]);
   assert.deepEqual(recovery.parameters.upstreamAssetIds, ["subway-prototype"]);
   assert.equal(recovery.parameters.existingGameInstanceId, "original-run-operation-1");
+  assert.ok(recovery.parameters.requestedOperations.some(item => item.operation === "test_game"), "recovered build must open the saved playtest checkpoint");
 });
