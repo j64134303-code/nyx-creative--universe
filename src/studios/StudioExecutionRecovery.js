@@ -276,7 +276,6 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     if (row.status === "succeeded" && row.studio_id === "games" &&
         !hasCompleteExplicitStudioOutputSet(row, assets)) {
       const prototypeAsset = rowAssets(row, assets).find(asset =>
-        asset.metadata?.productionRunId === runId &&
         asset.metadata?.prototypeOnly === true &&
         asset.metadata?.finishedGame !== true &&
         Boolean(asset.signedUrl)
