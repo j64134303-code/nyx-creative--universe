@@ -159,6 +159,43 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
 
 
 /**
+ * Normalize planner dependency references into the canonical string form
+ * consumed by execution ordering. Missing dependencies mean no prerequisite;
+ * structured references are converted without discarding their identity.
+ */
+export function normalizePlannerDependencies(value) {
+  if (value == null) return [];
+  const entries = Array.isArray(value) ? value : [value];
+  const normalized = [];
+
+  for (const [index, entry] of entries.entries()) {
+    let reference = "";
+    if (typeof entry === "string") {
+      reference = entry.trim();
+    } else if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const studioId = entry.studioId ?? entry.studio ?? entry.owner;
+      const operation = entry.operation ?? entry.action;
+      if (typeof studioId === "string" && typeof operation === "string") {
+        const studio = studioId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        const action = normalizeRegisteredStudioOperation(studio, operation);
+        reference = studio && action ? `${studio}:${action}` : "";
+      } else {
+        const id = entry.operationId ?? entry.dependencyId ?? entry.id ?? entry.ref;
+        if (typeof id === "string") reference = id.trim();
+      }
+    }
+
+    if (!reference) {
+      throw new TypeError("dependency " + (index + 1) + " must be a non-empty string or a structured studio/operation reference");
+    }
+    normalized.push(reference.slice(0, 160));
+  }
+
+  return [...new Set(normalized)];
+}
+
+
+/**
  * Books & Writing has one production workspace per run. Fold a planner's
  * outline, manuscript, chapter and save sub-steps into one write_book work
  * order while preserving every instruction for the specialist writer.
