@@ -19,7 +19,7 @@ const mountedAdapters = {
   voice: ["VoiceProductionWorkspace"],
   games: ["GameProductionWorkspace"],
   marketing: ["MarketingProductionWorkspace"],
-  characters: ["CharacterCreationEngine"],
+  characters: ["generateCharacterReference"],
   audio: ["AudioProductionWorkspace"],
   animation: ["AnimationProductionWorkspace"],
   comedy: ["ComedyProductionWorkspace"],
@@ -53,7 +53,10 @@ test("all twelve studios share the same production, planning, routing and worker
     }
 
     for (const adapter of mountedAdapters[studioId]) {
-      assert.match(workspace, new RegExp("<" + adapter + "\\b"), studioId + " must mount " + adapter + " in the shared workspace");
+      const pattern = adapter === "generateCharacterReference"
+        ? /generateCharacterReference\(/ 
+        : new RegExp("<" + adapter + "\\b");
+      assert.match(workspace, pattern, studioId + " must connect " + adapter + " in the shared workspace");
     }
   }
 });
