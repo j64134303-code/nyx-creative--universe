@@ -22,14 +22,14 @@ test("semantic recovery preserves the original creator brief and uses actual sav
 test("semantic recovery rejects unregistered, duplicate and already verified operations", () => {
   const queue = {
     operations: [
-      { studioId: "music", operation: "create_beat", parameters: { bpm: 90 }, ledgerState: { status: "succeeded", handoff_ready: true } }
+      { studioId: "music", operation: "create_beat", parameters: { bpm: 90 }, ledgerExecutionId: "music-beat-verified", ledgerState: { status: "succeeded", handoff_ready: true } }
     ]
   };
   const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
-    { studioId: "music", operation: "create_beat", parameters: { bpm: 100 } },
+    { studioId: "music", operation: "create_beat", parameters: { bpm: 90 } },
     { studioId: "unknown", operation: "make_magic", parameters: {} },
     { studioId: "books", operation: "write_book", parameters: { title: "A" } },
-    { studioId: "books", operation: "write_book", parameters: { title: "B" } }
+    { studioId: "books", operation: "write_book", parameters: { title: "A" } }
   ] });
   assert.equal(result.operations.length, 1);
   assert.equal(result.operations[0].studioId, "books");
@@ -126,6 +126,7 @@ test("semantic recovery inspects held ledger stages and can replace one without 
   };
   const request = buildStudioSemanticReplanRequest(queue);
   assert.match(request.message, /games:create_level/);
+  assert.match(request.message, /executionId/);
   assert.match(request.message, /saved-game-1/);
   assert.match(request.message, /heldForReconciliation/);
   const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
@@ -285,4 +286,60 @@ test("Subway Escape recovery excludes a wrong-title default prototype from the s
   assert.deepEqual(recovery.parameters.upstreamAssetIds, ["subway-prototype"]);
   assert.equal(recovery.parameters.existingGameInstanceId, "original-run-operation-1");
   assert.ok(recovery.parameters.requestedOperations.some(item => item.operation === "test_game"), "recovered build must open the saved playtest checkpoint");
+});
+
+
+test("recovery replaces repeated failed stages by exact execution ID without merging siblings", () => {
+  const queue = {
+    originalBrief: "Create three distinct animated scenes.",
+    operations: [],
+    ledgerOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "anim-stage-1", parameters: { scene: "forest" }, ledgerState: { status: "failed" } },
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "anim-stage-2", parameters: { scene: "river" }, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "forest", corrected: true }, replaces: "animation:create_animation", replacesExecutionId: "anim-stage-1" },
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "river", corrected: true }, replaces: "animation:create_animation", replacesExecutionId: "anim-stage-2" }
+  ] });
+  assert.equal(result.operations.length, 2);
+  assert.deepEqual(result.operations.map(item => item.replacesExecutionId), ["anim-stage-1", "anim-stage-2"]);
+  assert.deepEqual(result.supersededExecutionIds.sort(), ["anim-stage-1", "anim-stage-2"]);
+  assert.deepEqual(result.supersededKeys, ["animation:create_animation"]);
+});
+
+test("ambiguous logical replacement is rejected when multiple failed stages share an operation", () => {
+  const queue = {
+    operations: [],
+    ledgerOperations: [
+      { studioId: "audio", operation: "mix_audio", ledgerExecutionId: "mix-1", parameters: { tracks: ["a"] }, ledgerState: { status: "failed" } },
+      { studioId: "audio", operation: "mix_audio", ledgerExecutionId: "mix-2", parameters: { tracks: ["b"] }, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "audio", operation: "mix_audio", parameters: { tracks: ["a", "fixed"] }, replaces: "audio:mix_audio" }
+  ] });
+  assert.equal(result.operations.length, 0);
+  assert.ok(result.rejected.some(item => item.reason === "ambiguous_replacement_stage_requires_execution_id"));
+});
+
+test("a successful sibling cannot satisfy a logical dependency while another sibling stage failed", () => {
+  const queue = {
+    operations: [],
+    ledgerOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "anim-ok", parameters: { scene: "one" }, ledgerState: { status: "succeeded", handoff_ready: true } },
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "anim-failed", parameters: { scene: "two" }, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "books", operation: "write_book", parameters: { title: "Recap" }, dependsOn: ["animation:create_animation"] }
+  ] });
+  assert.equal(result.operations.length, 0);
+});
+
+test("Core structured output preserves exact replacement execution IDs", () => {
+  const core = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /replacesExecutionId\?: string/);
+  assert.match(core, /operation\.replacesExecutionId/);
+  assert.match(core, /replacesExecutionId.*executionId/);
 });
