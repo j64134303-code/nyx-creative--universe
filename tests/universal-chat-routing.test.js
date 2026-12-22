@@ -52,7 +52,8 @@ test("a new chat does not auto-open a prior studio conversation", () => {
 
 test("character rendering can use the creator brief when the planner omits visualPrompt", () => {
   const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /parameters\.visualPrompt \|\| parameters\.prompt \|\| parameters\.description \|\| characterBible\?\.visualDescription \|\| characterBible\?\.description \|\| finalCreatorMessage/);
+  assert.match(workspace, /parameters\.visualPrompt \|\| parameters\.prompt \|\| parameters\.description \|\| suppliedCharacterBible\?\.visualDescription \|\| suppliedCharacterBible\?\.description \|\| finalCreatorMessage/);
+  assert.match(workspace, /const characterBible = Object\.keys\(suppliedCharacterBible\)\.length/);
 });
 
 
