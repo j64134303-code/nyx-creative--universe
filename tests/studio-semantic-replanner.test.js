@@ -215,6 +215,7 @@ test("a saved incomplete game prototype gets one deterministic replacement using
   assert.equal(fallback.parameters.title, "Subway Escape: Night Shift");
   assert.equal(fallback.parameters.brief, originalBrief);
   assert.deepEqual(fallback.parameters.existingPrototypeAssetIds, ["prototype-1"]);
+  assert.deepEqual(fallback.parameters.upstreamAssetIds, ["prototype-1"]);
   assert.deepEqual(fallback.parameters.mechanics, ["mobile controls", "health system", "combat", "objective tracking", "save/resume"]);
 
   const merged = mergeStudioSemanticReplan(queue, {
