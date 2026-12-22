@@ -357,7 +357,6 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
             }
           }
         };
-        pendingOperations.push(existingTestOperation);
       } else if (existingTestOperation?.ledgerState?.status === "succeeded") {
         blockedOperations.push({
           studioId: "games",
