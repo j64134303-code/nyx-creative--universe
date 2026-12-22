@@ -34,3 +34,26 @@ test("verified research claims must have matching source URLs",async()=>{
  const result=await inspectStudioArtifactFile(file,"research",{sourceCount:1,verifiedSourceCount:1});
  assert.equal(result.valid,false);assert.equal(result.errors[0],"verified_research_source_urls_missing");
 });
+
+test("research reports become handoff-verified only after inspected source URLs and reuse status are recorded", async () => {
+ const file = new File(["# Research\nhttps://publisher-one.example/story\nReuse status: unknown; do not reuse media.\nhttps://publisher-two.example/report\nReuse status: CC BY."], "research.md", { type: "text/markdown" });
+ const result = await inspectStudioArtifactFile(file, "research", {
+  sourceCount: 2, verifiedSourceCount: 2, independentInspectedPublisherCount: 2,
+  reuseStatusRecorded: true
+ });
+ assert.equal(result.valid, true);
+ assert.equal(result.status, "verified");
+ assert.equal(result.evidence.claimsTraceable, true);
+ assert.equal(result.evidence.reuseStatusRecorded, true);
+});
+
+test("research without a recorded reuse status remains reference-only", async () => {
+ const file = new File(["# Research\nhttps://publisher.example/story"], "research.md", { type: "text/markdown" });
+ const result = await inspectStudioArtifactFile(file, "research", {
+  sourceCount: 1, verifiedSourceCount: 1, independentInspectedPublisherCount: 1,
+  reuseStatusRecorded: false
+ });
+ assert.equal(result.valid, true);
+ assert.equal(result.status, "reference_only");
+ assert.equal(result.evidence.reuseStatusRecorded, false);
+});
