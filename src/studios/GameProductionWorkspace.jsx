@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
+import { getRequiredGameVerificationChecks } from "./StudioProductionContract.js";
 import { listProjectAssets, refreshProjectAssetUrl, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
@@ -51,26 +52,6 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  // incorrectly fail an otherwise successful build.
  return assets;
 }
-function buildManualPlaytestChecks(brief = "") {
- const text=String(brief||"").toLowerCase();
- const checks=["desktopBrowser"];
- if(/\b(?:mobile|android|touch)\b/.test(text))checks.push("androidBrowser","mobileControls");
- if(/\bhealth\b/.test(text))checks.push("health");
- if(/\b(?:combat|fight|attack)\b/.test(text))checks.push("combat");
- if(/\bobjective\b/.test(text))checks.push("objectiveTracking");
- if(/\b(?:save|resume)\b/.test(text))checks.push("saveResume");
- if(/\b(?:guard|enemy|hostile)\b/.test(text))checks.push("guardAI");
- if(/\b(?:aggressive|challenging)\b/.test(text))checks.push("aggressiveGuard");
- if(/\bbrass key\b/.test(text))checks.push("brassKey");
- if(/\bservice baton\b/.test(text))checks.push("serviceBaton");
- if(/\b(?:locked emergency exit|locked exit)\b/.test(text))checks.push("lockedExit");
- if(/\b(?:unlock|key)\b/.test(text)&&/\bexit\b/.test(text))checks.push("exitUnlock");
- if(/\b(?:subway|station)\b/.test(text))checks.push("abandonedStation");
- if(/\bdark tunnels?\b/.test(text))checks.push("darkTunnels");
- if(/\bflickering lights?\b/.test(text))checks.push("flickeringLights");
- return [...new Set(checks)];
-}
-
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const multiplayerRef=useRef(null),gameFrameRef=useRef(null),pressedKeysRef=useRef(new Set());
@@ -179,7 +160,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      setTitle(savedName.toLowerCase().endsWith(".html")?savedName.slice(0,-5):savedName);
      setPreviewHtml(source);setPreview(true);
      setManualTestNotes("");
-     setManualTestSession({executionId:execution.id,assetId:savedGame.id,fileName:savedName,openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:buildManualPlaytestChecks(String(execution.message||execution.prompt||"")+" "+savedName)});
+     setManualTestSession({executionId:execution.id,assetId:savedGame.id,fileName:savedName,openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:getRequiredGameVerificationChecks(String(execution.message||execution.prompt||"")+" "+savedName)});
      setStatus("Saved game reopened. This is only the start of the test: play it from beginning to end before confirming the result. NYX has not marked the test complete.");
     }catch(err){setError(err.message||"NYX could not open the saved game for testing.");onOperationFailed?.({studioId:"games",operation:"test_game",error:err.message||"Saved game test failed.",message:"Games Studio could not open the saved playable project. Independent stages will continue; dependent stages will be skipped."});}
     finally{setBusy(false);}
@@ -229,7 +210,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const prototypeSuffix=isBrowserGameCandidate?"-2d-prototype":(isAdaptation?"-adaptation-prototype":(is3D?"-3d-prototype":"-2d-prototype"));
    const prototypeSave=prototypeHtml?(async()=>{const fileNameForGame=fileName(next.title)+prototypeSuffix+".html";const checked=await verifyGeneratedGame(prototypeHtml,fileNameForGame,{deliverableType:prototypeType});return saveProjectAsset({projectId,studioId:"games",file:checked.file,assetType:"document",metadata:{deliverableType:prototypeType,qualityStatus:checked.evidence.status,qualityChecks:checked.evidence.checks,qualityEvidence:checked.evidence.evidence,selfRepairReport:checked.evidence.selfRepair,ageRating:projectSpec.maturity.ageRating,matureContent:projectSpec.maturity.mature,contentDescriptors:projectSpec.maturity.contentDescriptors,engine:isAdaptation?"NYX Branching Adaptation Engine":(is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D"),standalone:true,prototypeOnly:true,finishedGame:false,gameDimension:isBrowserGameCandidate?"2d":(is3D?"3d":"2d"),rightsReviewRequired:Boolean(projectSpec.adaptation?.rightsReviewRequired),gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,gameInstanceId:p.existingGameInstanceId||execution.id||projectId,studioOperation:op.operation,supersedesAssetIds:Array.isArray(p.existingPrototypeAssetIds)?p.existingPrototypeAssetIds:[],recoveryMode:p.recoveryMode||null}});})():Promise.resolve(null);
    Promise.all([prototypeSave,saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved,assetFiles:threeDAssets,runtimeAssetBundle:threeDRuntimeAssets})])
-    .then(async ([prototypeAsset])=>{if(prototypeAsset){await confirmStudioAssetHandoff(onProjectSaved,prototypeAsset,execution.id);setPreviewHtml(requiresManualPlaytest?await loadSavedGameHtml(prototypeAsset):prototypeHtml);setPreview(true);}if(prototypeAsset&&requiresManualPlaytest){setManualTestNotes("");setManualTestSession({executionId:execution.id,assetId:prototypeAsset.id,fileName:prototypeAsset.file_name||fileName(next.title)+prototypeSuffix+".html",openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:buildManualPlaytestChecks(creatorBrief)});setStatus("The saved game is ready for its required manual playtest. Play from beginning to end and confirm only if it passes.");return;}if(isBrowserGameCandidate&&prototypeAsset){setStatus("Playable 2D browser prototype generated and saved to NYX Project Files. It is not marked as a finished game: browser gameplay, objectives, save/resume and device playthrough still require verification.");onOperationCompleted?.({studioId:"games",operation:op.operation,executionId:execution.id,deliverableType:"playable-html5-2d-prototype",finishedGame:false,prototypeOnly:true});return;}const reason=(prototypeAsset?"Playable "+(isAdaptation?"creative adaptation":(is3D?"3D":"2D"))+" browser prototype, ":"")+"Game production blueprint, project specification, player guide and publishing plan saved. "+(prototypeAsset?"This is a vertical-slice prototype, not the finished requested game. ":"No playable build is available yet. ")+"Remaining production adapters: "+buildAssessment.adapterRequirements.join("; ")+".";
+    .then(async ([prototypeAsset])=>{if(prototypeAsset){await confirmStudioAssetHandoff(onProjectSaved,prototypeAsset,execution.id);setPreviewHtml(requiresManualPlaytest?await loadSavedGameHtml(prototypeAsset):prototypeHtml);setPreview(true);}if(prototypeAsset&&requiresManualPlaytest){setManualTestNotes("");setManualTestSession({executionId:execution.id,assetId:prototypeAsset.id,fileName:prototypeAsset.file_name||fileName(next.title)+prototypeSuffix+".html",openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:getRequiredGameVerificationChecks(creatorBrief)});setStatus("The saved game is ready for its required manual playtest. Play from beginning to end and confirm only if it passes.");return;}if(isBrowserGameCandidate&&prototypeAsset){setStatus("Playable 2D browser prototype generated and saved to NYX Project Files. It is not marked as a finished game: browser gameplay, objectives, save/resume and device playthrough still require verification.");onOperationCompleted?.({studioId:"games",operation:op.operation,executionId:execution.id,deliverableType:"playable-html5-2d-prototype",finishedGame:false,prototypeOnly:true});return;}const reason=(prototypeAsset?"Playable "+(isAdaptation?"creative adaptation":(is3D?"3D":"2D"))+" browser prototype, ":"")+"Game production blueprint, project specification, player guide and publishing plan saved. "+(prototypeAsset?"This is a vertical-slice prototype, not the finished requested game. ":"No playable build is available yet. ")+"Remaining production adapters: "+buildAssessment.adapterRequirements.join("; ")+".";
      setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .catch(err=>{const reason=err.message||"Game production package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
