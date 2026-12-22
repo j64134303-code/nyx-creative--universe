@@ -1,3 +1,4 @@
+import { PRODUCTION_CONTRACT_VERSION, getStudioProductionContract } from "./StudioProductionContract.js";
 /**
  * Project-level orchestration contract shared by every NYX production type.
  * Project type is data from the semantic planner, never a magic user keyword.
@@ -50,6 +51,7 @@ export function createNYXProductionManifest({ projectId, productionRunId, plan =
   const type = NYX_PROJECT_TYPES[projectType];
   return Object.freeze({
     contractVersion: 1,
+    artifactContractVersion: PRODUCTION_CONTRACT_VERSION,
     projectId: projectId || null,
     productionRunId: productionRunId || null,
     projectType,
@@ -63,6 +65,9 @@ export function createNYXProductionManifest({ projectId, productionRunId, plan =
       operation: operation.operation || null,
       order: index,
       dependsOn: Array.isArray(operation.dependsOn) ? [...operation.dependsOn] : [],
+      outputContract: getStudioProductionContract(operation.studioId)
+        ? { ...getStudioProductionContract(operation.studioId), contractVersion: PRODUCTION_CONTRACT_VERSION }
+        : null,
       status: "queued"
     })),
     inputAssetIds: [...new Set((Array.isArray(knownAssets) ? knownAssets : []).map(asset => asset?.id).filter(Boolean))]
