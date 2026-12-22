@@ -113,7 +113,13 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_document","create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
   if(!op)return;
   handledExecution.current=execution.id;
-  const p=op.parameters||{};
+  const rawParameters=op.parameters||{};
+  // Combined planner work orders preserve each specialist sub-operation. Fold
+  // their settings into the single Game workspace input, with the primary
+  // create_game parameters taking precedence on conflicting fields.
+  const p=Array.isArray(rawParameters.requestedOperations)
+   ? {...rawParameters.requestedOperations.reduce((merged,item)=>({...((item&&typeof item.parameters==="object"&&!Array.isArray(item.parameters))?item.parameters:{}),...merged}),{}),...rawParameters}
+   : rawParameters;
   const requireOperationTag=(execution.allOperations||execution.plan?.operations||[]).length>1;
   if(op.operation==="create_document"){
    const concept=(execution.output?.deliverables||[]).find(item=>
