@@ -69,8 +69,23 @@ export function resolveDeterministicConversationContinuation({
   if (!current) return null;
 
   const normalized = current.toLowerCase().replace(/[.!?]+$/g, "").trim();
+  const entries = Array.isArray(history) ? history : [];
+  const latestAssistantText = String([...entries].reverse().find(item => item?.role === "assistant")?.content || "");
+  const assistantAskedForPaidApproval =
+    activeWorkflow.hasPendingPaidApproval === true &&
+    /\\b(?:approve|approval|authorize|authorization|estimate|cost|price|paid generation)\\b/i.test(latestAssistantText);
+  const explicitPaidApproval =
+    assistantAskedForPaidApproval &&
+    /^(?:approve|approved|i approve(?: the estimate)?|yes(?:,)? approve(?: it| the estimate)?|yes(?:,)? go ahead|yes(?:,)? please proceed|go ahead with (?:the )?(?:paid )?(?:generation|render|video)|proceed with (?:the )?(?:paid )?(?:generation|render|video))$/i.test(normalized);
+  if (explicitPaidApproval) {
+    return {
+      intent: "approve",
+      confidence: 0.99,
+      reason: "The creator explicitly approved the pending paid generation after NYX presented its estimate and requested approval."
+    };
+  }
   const acknowledgement =
-    /^(?:ok|okay|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized) ||
+    /^(?:ok|okay|yes please|yes,? go ahead|yeah,? go ahead|please go ahead|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized) ||
     /^(?:please\\s+)?(?:proceed|continue|resume|recover|finish|complete)\\s+with\\s+(?:the\\s+)?(?:earlier|existing|same|saved)\\s+subway\\s+escape\\s+(?:recovery|production|game|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:earlier\s+|existing\s+|same\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah)\s+)?(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized);
@@ -87,14 +102,12 @@ export function resolveDeterministicConversationContinuation({
     /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
 
-  const entries = Array.isArray(history) ? history : [];
   const hasEarlierSubwayContext = entries.some(item =>
     ["user", "assistant"].includes(item?.role) &&
     typeof item.content === "string" &&
     /\bsubway\s+escape\b/i.test(item.content) &&
     /\b(?:recovery|production|prototype|game|earlier|existing|saved|continuing)\b/i.test(item.content)
   );
-  const latestAssistantText = String([...entries].reverse().find(item => item?.role === "assistant")?.content || "");
   const assistantPreviouslyOfferedGameCreation =
     /\b(?:i can|i could|i am ready to|i’m ready to)\b[\s\S]{0,180}\b(?:start\s+creating|create|build)\b/i.test(latestAssistantText) &&
     /\bif\s+you(?:['’]d|\s+would)?\s+like\b/i.test(latestAssistantText);
