@@ -86,7 +86,7 @@ export function resolveDeterministicConversationContinuation({
   }
   const acknowledgement =
     /^(?:ok|okay|yes please|yes,? go ahead|yeah,? go ahead|please go ahead|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized) ||
-    /^(?:please\\s+)?(?:proceed|continue|resume|recover|finish|complete)\\s+with\\s+(?:the\\s+)?(?:earlier|existing|same|saved)\\s+subway\\s+escape\\s+(?:recovery|production|game|run)$/i.test(normalized) ||
+    /^(?:please\s+)?(?:proceed|continue|resume|recover|finish|complete)\s+with\s+(?:the\s+)?(?:earlier|existing|same|saved)\s+subway\s+escape\s+(?:recovery|production|game|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:earlier\s+|existing\s+|same\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized) ||
     /^(?:(?:ok|okay|yes|yeah)\s+)?(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized);
   const explicitEarlierGameReference = /^(?:the\s+)?(?:earlier|previous|existing)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:subway\s+)?game$/i.test(normalized) || /^(?:the\s+)?earlier\s+subway\s+game$/i.test(normalized);
