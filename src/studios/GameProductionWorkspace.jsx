@@ -54,20 +54,20 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
 function buildManualPlaytestChecks(brief = "") {
  const text=String(brief||"").toLowerCase();
  const checks=["desktopBrowser"];
- if(/\\b(?:mobile|android|touch)\\b/.test(text))checks.push("androidBrowser","mobileControls");
- if(/\\bhealth\\b/.test(text))checks.push("health");
- if(/\\b(?:combat|fight|attack)\\b/.test(text))checks.push("combat");
- if(/\\bobjective\\b/.test(text))checks.push("objectiveTracking");
- if(/\\b(?:save|resume)\\b/.test(text))checks.push("saveResume");
- if(/\\b(?:guard|enemy|hostile)\\b/.test(text))checks.push("guardAI");
- if(/\\b(?:aggressive|challenging)\\b/.test(text))checks.push("aggressiveGuard");
- if(/\\bbrass key\\b/.test(text))checks.push("brassKey");
- if(/\\bservice baton\\b/.test(text))checks.push("serviceBaton");
- if(/\\b(?:locked emergency exit|locked exit)\\b/.test(text))checks.push("lockedExit");
- if(/\\b(?:unlock|key)\\b/.test(text)&&/\\bexit\\b/.test(text))checks.push("exitUnlock");
- if(/\\b(?:subway|station)\\b/.test(text))checks.push("abandonedStation");
- if(/\\bdark tunnels?\\b/.test(text))checks.push("darkTunnels");
- if(/\\bflickering lights?\\b/.test(text))checks.push("flickeringLights");
+ if(/\b(?:mobile|android|touch)\b/.test(text))checks.push("androidBrowser","mobileControls");
+ if(/\bhealth\b/.test(text))checks.push("health");
+ if(/\b(?:combat|fight|attack)\b/.test(text))checks.push("combat");
+ if(/\bobjective\b/.test(text))checks.push("objectiveTracking");
+ if(/\b(?:save|resume)\b/.test(text))checks.push("saveResume");
+ if(/\b(?:guard|enemy|hostile)\b/.test(text))checks.push("guardAI");
+ if(/\b(?:aggressive|challenging)\b/.test(text))checks.push("aggressiveGuard");
+ if(/\bbrass key\b/.test(text))checks.push("brassKey");
+ if(/\bservice baton\b/.test(text))checks.push("serviceBaton");
+ if(/\b(?:locked emergency exit|locked exit)\b/.test(text))checks.push("lockedExit");
+ if(/\b(?:unlock|key)\b/.test(text)&&/\bexit\b/.test(text))checks.push("exitUnlock");
+ if(/\b(?:subway|station)\b/.test(text))checks.push("abandonedStation");
+ if(/\bdark tunnels?\b/.test(text))checks.push("darkTunnels");
+ if(/\bflickering lights?\b/.test(text))checks.push("flickeringLights");
  return [...new Set(checks)];
 }
 
