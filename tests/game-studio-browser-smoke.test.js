@@ -62,3 +62,29 @@ test("generated 3D game script parses before it can be shipped", () => {
   assert.ok(start >= 8 && end > start, "3D HTML must include its runtime script");
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "3D runtime script must parse");
 });
+
+test("Subway Escape lets a player collect the baton and restore the saved inventory", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(560);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(240);
+    await page.keyboard.up("ArrowRight");
+    await page.getByRole("button", { name: "INTERACT" }).click();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("nyx.subway-escape-night-shift.level1.v1") || "null"));
+    assert.equal(saved?.hasBaton, true, "player should be able to collect the service baton");
+    await page.reload();
+    await page.waitForTimeout(80);
+    await page.getByText(/Baton/).waitFor();
+    assert.deepEqual(errors, [], "Subway Escape must not throw browser errors during movement, interaction or resume");
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
