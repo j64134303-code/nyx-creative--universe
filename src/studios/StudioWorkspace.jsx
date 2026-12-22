@@ -379,6 +379,7 @@ export default function StudioWorkspace({
   const [songProducerPinnedExecution, setSongProducerPinnedExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
+  const dispatchingStudioOperationRef = useRef(false);
   const studioExecutionTimeoutRef = useRef(null);
 
   const bottomRef = useRef(null);
@@ -461,6 +462,9 @@ export default function StudioWorkspace({
   }
 
   async function dispatchNextStudioOperation() {
+    if (dispatchingStudioOperationRef.current) return;
+    dispatchingStudioOperationRef.current = true;
+    try {
     const queue = studioExecutionQueueRef.current;
     // Only one specialist engine may own the queue at a time. Multiple save,
     // timeout and completion callbacks can arrive close together on mobile;
@@ -911,6 +915,9 @@ export default function StudioWorkspace({
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
     });
+    } finally {
+      dispatchingStudioOperationRef.current = false;
+    }
   }
 
   async function handleCreatorSampleReview(action, feedback = "") {
