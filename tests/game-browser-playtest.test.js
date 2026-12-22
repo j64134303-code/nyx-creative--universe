@@ -603,10 +603,14 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
       brief: "Create an original 2D racing game. Drive the rally car along a coastal route and reach the checkpoint.",
       design: { world: "Cliffside coastal rally course", camera: "top-down", mechanics: ["vehicle driving", "racing", "route navigation"], entities: [{ id: "rally-car", name: "Rally car", kind: "vehicle", vehicleType: "ground", x: 45, y: 245, width: 60, height: 50, routePoints: [{ x: 75, y: 270 }, { x: 500, y: 270 }, { x: 850, y: 400 }] }, { id: "checkpoint", name: "Coastal checkpoint", kind: "station", x: 820, y: 380 }], objectives: ["Board the rally car", "Reach the coastal checkpoint"] },
       verify: async page => {
+        // The player spawns at the world centre; travel to the rally car before boarding.
+        await page.keyboard.down("ArrowLeft");
+        await page.waitForTimeout(2200);
+        await page.keyboard.up("ArrowLeft");
         await page.getByRole("button", { name: "Interact" }).click();
-        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Driving: Rally car"));
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Boarded Rally car"), { timeout: 5000 });
         await page.keyboard.down("ArrowRight"); await page.waitForTimeout(250); await page.keyboard.up("ArrowRight");
-        assert.match(await page.locator("#status").textContent(), /Driving: Rally car/);
+        assert.match(await page.locator("#status").textContent(), /Boarded Rally car/);
       }
     },
     {
