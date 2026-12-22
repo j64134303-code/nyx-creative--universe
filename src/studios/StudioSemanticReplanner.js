@@ -68,6 +68,7 @@ export function buildDeterministicGameRecoveryOperation(queue = {}) {
       originalBrief: brief,
       recoveryMode: "complete_existing_incomplete_prototype",
       existingPrototypeAssetIds: incompleteAssets.map(asset => asset.id),
+      upstreamAssetIds: incompleteAssets.map(asset => asset.id),
       requestedOperations: sourceOperations.map(item => ({
         operation: normalizeStudioOperationName("games", item.operation),
         parameters: item.parameters || {},
