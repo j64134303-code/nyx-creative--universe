@@ -446,7 +446,7 @@ test("creator-directed 2D Level 1 plays through its authored objectives, enemy a
       title: "Creator-Directed Level 1",
       mode: "horror",
       creatorDirected: true,
-      brief: "A tense subway escape with a key, a guard and an emergency exit.",
+      brief: "A tense station escape with a key, a guard and an emergency exit.",
       gameDesign: {
         world: "Creator-designed underground subway",
         objectives,
