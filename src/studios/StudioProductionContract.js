@@ -14,7 +14,7 @@ export const NYX_STUDIO_PRODUCTION_CONTRACTS = Object.freeze({
   music: { name: "Music", deliverables: ["audio", "document", "project"], formats: ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac", "application/json", "text/plain", "text/markdown"], qualityGates: ["audio_decodable", "duration_verified", "stems_manifested"] },
   books: { name: "Books & Writing", deliverables: ["document", "image", "project"], formats: ["application/pdf", "application/epub+zip", "text/markdown", "text/plain", "application/json", "image/png"], qualityGates: ["manuscript_nonempty", "chapter_order_valid", "export_reopened"] },
   voice: { name: "Storytelling & Voice", deliverables: ["audio", "document", "project"], formats: ["audio/wav", "audio/mpeg", "text/plain", "text/markdown", "application/json"], qualityGates: ["script_present", "audio_decodable", "duration_verified"] },
-  games: { name: "Game Creation", deliverables: ["game", "document", "image", "audio", "project"], formats: ["text/html", "application/zip", "application/json", "image/png", "audio/wav"], qualityGates: ["game_html_structure_verified", "canvas_loop_present", "input_handlers_present"] },
+  games: { name: "Game Creation", deliverables: ["game", "document", "image", "audio", "project"], formats: ["text/html", "application/zip", "application/json", "image/png", "audio/wav"], qualityGates: ["game_html_structure_verified", "canvas_loop_present", "input_handlers_present", "desktop_browser_playtest", "requested_mechanics_verified", "mobile_browser_playtest_when_requested"] },
   marketing: { name: "Marketing", deliverables: ["campaign", "document", "image", "video", "project"], formats: ["application/pdf", "text/markdown", "text/plain", "application/json", "image/png", "video/mp4"], qualityGates: ["campaign_metadata_present", "objective_and_audience_present", "content_calendar_present", "cta_present"] },
   characters: { name: "Character Studio", deliverables: ["image", "document", "project"], formats: ["image/png", "image/jpeg", "image/webp", "application/json", "text/plain", "text/markdown"], qualityGates: ["image_decodable", "identity_metadata_present", "canon_manifest_saved"] },
   audio: { name: "Audio Production", deliverables: ["audio", "project"], formats: ["audio/wav", "audio/mpeg", "audio/ogg", "application/json"], qualityGates: ["source_tracks_resolved", "wav_mix_structure_verified", "mix_duration_verified"] },
@@ -80,4 +80,57 @@ export function validateStudioArtifact(asset, expectedStudioId) {
 /** Capability check shared by planners, studio workspaces and integration tests. */
 export function getStudioProductionContract(studioId) {
   return NYX_STUDIO_PRODUCTION_CONTRACTS[studioId] || null;
+}
+
+/**
+ * One source of truth for turning a creator's plain-language game brief into
+ * required verification evidence. The same checks are consumed by the Worker,
+ * completion gate and recovery reconciler.
+ */
+export function getRequiredGameVerificationChecks(brief = "") {
+  const text = String(brief || "").toLowerCase();
+  const checks = new Set(["desktopBrowser", "gameplay"]);
+  const requirements = [
+    [/\\b(?:mobile|android|touch)\\b/, ["androidBrowser", "mobileControls"]],
+    [/\\bhealth\\b/, ["health"]],
+    [/\\b(?:combat|fight|attack|baton|weapon)\\b/, ["combat"]],
+    [/\\bobjective\\b/, ["objectiveTracking"]],
+    [/\\b(?:save|resume|progress)\\b/, ["saveResume"]],
+    [/\\b(?:guard|enemy|hostile)\\b/, ["guardAI"]],
+    [/\\b(?:aggressive|challenging)\\b/, ["aggressiveGuard"]],
+    [/\\bbrass key\\b/, ["brassKey"]],
+    [/\\bservice baton\\b/, ["serviceBaton"]],
+    [/\\b(?:locked emergency exit|locked exit)\\b/, ["lockedExit"]],
+    [/\\b(?:unlock|key)\\b.*\\bexit\\b|\\bexit\\b.*\\b(?:unlock|key)\\b/, ["exitUnlock"]],
+    [/\\b(?:subway|station)\\b/, ["abandonedStation"]],
+    [/\\bdark tunnels?\\b/, ["darkTunnels"]],
+    [/\\bflickering lights?\\b/, ["flickeringLights"]]
+  ];
+  for (const [pattern, names] of requirements) {
+    if (pattern.test(text)) names.forEach(name => checks.add(name));
+  }
+  return [...checks];
+}
+
+/**
+ * A game build is not a completed game merely because an HTML file was saved.
+ * Completion requires the saved game artifact plus explicit verification for
+ * every feature inferred from the original brief.
+ */
+export function validateGameCompletionEvidence(asset, brief = "") {
+  const metadata = asset?.metadata && typeof asset.metadata === "object" ? asset.metadata : {};
+  const gameplay = metadata.gameplayVerification && typeof metadata.gameplayVerification === "object"
+    ? metadata.gameplayVerification : {};
+  const requiredChecks = getRequiredGameVerificationChecks(brief);
+  const errors = [];
+  if (!asset?.id || !asset?.signedUrl) errors.push("game_build_not_saved_and_reopenable");
+  if (metadata.deliverableType !== "playable-html5-game") errors.push("playable_game_artifact_missing");
+  if (metadata.prototypeOnly === true || metadata.finishedGame !== true) errors.push("prototype_not_finished_game");
+  if (metadata.qualityStatus !== "verified") errors.push("game_quality_not_verified");
+  if (metadata.handoffReady !== true || metadata.artifactValidation?.valid !== true) errors.push("game_artifact_not_handoff_verified");
+  if (gameplay.passed !== true) errors.push("gameplay_verification_not_passed");
+  for (const check of requiredChecks) {
+    if (gameplay[check] !== true) errors.push("missing_gameplay_check:" + check);
+  }
+  return { valid: errors.length === 0, errors, requiredChecks };
 }
