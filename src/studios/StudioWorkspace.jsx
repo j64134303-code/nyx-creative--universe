@@ -5337,7 +5337,7 @@ export default function StudioWorkspace({
               onProjectSaved={handleStudioProjectAssetSaved}
               onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: songProducerPinnedExecution.id || null })}
               onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: songProducerPinnedExecution.id || null })}
-              onCreatorRequest={brief => handleSubmit(null, brief)}
+              onCreatorRequest={brief => { setSongProducerPinnedExecution(null); return handleSubmit(null, brief); }}
             />
           </React.Suspense>
         </section>}
