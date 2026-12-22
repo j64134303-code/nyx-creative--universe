@@ -9,7 +9,7 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.equal(NYX_EXECUTION_FUNCTION, "nyx-core");
   assert.equal(PRODUCTION_CONTRACT_VERSION, 3);
 
-  const [engine, workspace, pipeline, app, core, contractModule, songProducer, brain] = await Promise.all([
+  const [engine, workspace, pipeline, app, core, contractModule, songProducer, brain, intelligence, legacyDeploy] = await Promise.all([
     read("../src/studios/StudioEngine.js"),
     read("../src/studios/StudioWorkspace.jsx"),
     read("../src/studios/StudioExecutionPipeline.js"),
@@ -17,7 +17,9 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
     read("../supabase/functions/nyx-core/index.ts"),
     read("../supabase/functions/_shared/nyx-production-contract.js"),
     read("../src/studios/SongProducerWorkspace.jsx"),
-    read("../supabase/functions/nyx-brain/index.ts")
+    read("../supabase/functions/nyx-brain/index.ts"),
+    read("../supabase/functions/nyx-intelligence/index.ts"),
+    read("../.github/workflows/deploy.yml")
   ]);
 
   assert.match(engine, /import \{ NYX_EXECUTION_FUNCTION \} from "\.\/StudioProductionContract\.js"/);
@@ -31,6 +33,11 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.match(brain, /NYX_BRAIN_RETIRED/);
   assert.match(brain, /canonicalEndpoint: "nyx-core"/);
   assert.doesNotMatch(brain, /runNYXRequest|nyx_brain_runs|nyx_brain_operations/);
+  assert.match(intelligence, /NYX_INTELLIGENCE_RETIRED/);
+  assert.match(intelligence, /canonicalEndpoint: "nyx-core"/);
+  assert.doesNotMatch(intelligence, /GEMINI_API_KEY|GROQ_API_KEY|generateContent|chat\\/completions/);
+  assert.match(legacyDeploy, /Assert the legacy endpoint remains a retirement-only handler/);
+  assert.match(legacyDeploy, /NYX_INTELLIGENCE_RETIRED/);
   assert.match(pipeline, /from "\.\.\/\.\.\/supabase\/functions\/nyx-core\/studio-operation-registry\.js"/);
   assert.match(engine, /NYX_EXECUTION_FUNCTION/);
   assert.match(core, /from "\.\.\/_shared\/nyx-production-contract\.js"/);
