@@ -107,6 +107,21 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
   });
   assert.equal(legacyQueue.operations.some(item => item.operation === "test_game"), true);
   assert.equal(legacyQueue.operations.find(item => item.operation === "test_game").parameters.existingGameAssetId, "game-prototype");
+
+  const persistedTestRow = ledgerRow("games", "test_game", "planned");
+  persistedTestRow.execution_id = "run-1-gameplay-verification";
+  persistedTestRow.details.operationSnapshot.parameters = { existingGameAssetId: "wrong-stale-id" };
+  const persistedQueue = buildStudioRecoveryQueue({
+    rows: [row, persistedTestRow],
+    assets: [prototype],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  const persistedTest = persistedQueue.operations.find(item => item.operation === "test_game");
+  assert.ok(persistedTest);
+  assert.equal(persistedTest.ledgerExecutionId, "run-1-gameplay-verification");
+  assert.equal(persistedTest.parameters.existingGameAssetId, "game-prototype");
+  assert.equal(persistedQueue.pendingOperations.some(item => item.operation === "test_game"), true);
 });
 
 
