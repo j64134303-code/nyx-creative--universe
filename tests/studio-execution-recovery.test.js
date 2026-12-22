@@ -643,6 +643,8 @@ test("named recovery searches saved projects despite a stale active project and 
   assert.ok(workspace.includes("inferRequestedProductionRunId(finalCreatorMessage)"));
   assert.ok(workspace.includes('.eq("production_run_id", requestedRunId)'));
   assert.ok(workspace.includes("if (!projectForRequest || (namedRecovery && !requestedRunId))"));
+  assert.ok(workspace.includes("requestedRunId\n          // The creator supplied the exact saved run ID above."));
+  assert.ok(workspace.includes("allowConversationMismatch: Boolean(requestedRunId)"));
   assert.match(workspace, /const requestedProjectRunTitle = inferRequestedProjectRunTitle\(finalCreatorMessage\)/);
   assert.match(workspace, /No new project or production run was created/);
 });
