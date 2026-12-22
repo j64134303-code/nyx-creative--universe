@@ -64,7 +64,7 @@ test("explicit Continue recognizes a run whose operations all failed or were ski
 
 test("a succeeded saved game prototype recovers into test_game without rebuilding the game", () => {
   const row = ledgerRow("games", "create_game", "succeeded");
-  row.handoff_ready = true;
+  row.handoff_ready = false;
   row.asset_ids = ["game-prototype"];
   row.details.runSnapshot.baseExecution.message = "Create Subway Escape as a fully playable horror game with mobile controls, combat and a brass key.";
   row.details.runSnapshot.baseExecution.plan.operations = [
@@ -81,8 +81,9 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
       productionRunId: "run-1",
       prototypeOnly: true,
       finishedGame: false,
-      deliverableType: "playable-html5-game",
-      artifactValidation: { valid: true }
+      deliverableType: "playable-html5-2d-prototype",
+      handoffReady: false,
+      artifactValidation: { valid: true, handoffReady: false, deliverableType: "game" }
     }
   };
   const queue = buildStudioRecoveryQueue({
