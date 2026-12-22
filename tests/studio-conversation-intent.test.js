@@ -293,3 +293,50 @@ test("server intent context does not replace a recent new brief with an older ta
   assert.ok(selected.includes(selected.find(item => item.content === newBrief)));
   assert.equal(selected.at(-1).content, "Continue");
 });
+
+
+test("Subway Escape recovery summaries preserve the original complete game brief", () => {
+  const recoverySummary = "Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.";
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Continuing the Subway Escape recovery: upgrading the saved prototype and completing the original game requirements within the existing production run." },
+    { role: "user", content: recoverySummary },
+    { role: "assistant", content: "I need a bit more detail to start building the new subway game. Could you describe the core vision?" }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: "The earlier subway game", history
+  })?.intent, "continue");
+});
+
+test("accepting NYX's offer to create the already-described game resumes the original brief", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I haven’t built a game yet, but I can start creating one for you if you’d like." }
+  ];
+  const result = resolveDeterministicConversationContinuation({ message: "Then create it", history });
+  assert.equal(result?.intent, "continue");
+  assert.equal(result?.confidence, 0.99);
+});
+
+test("asking whether the already-described game has been made remains a read-only question", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I can start creating the game if you’d like." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: "Have you made the game", history
+  })?.intent, "question");
+});
+
+test("a later distinct substantive request prevents reuse of the earlier Subway Escape brief", () => {
+  const newBrief = "Write a fantasy story about a queen who discovers an ancient city and must protect her people.";
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I am working on Subway Escape." },
+    { role: "user", content: newBrief },
+    { role: "assistant", content: "What kind of story would you like?" }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: "Then create it", history
+  }), null);
+});
