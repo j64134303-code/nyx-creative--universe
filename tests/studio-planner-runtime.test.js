@@ -298,3 +298,21 @@ test("adaptive recovery reads the original brief from a recovered run snapshot",
   assert.equal(plan.originalBrief, originalBrief);
   assert.equal(plan.requiresSemanticPlanner, true);
 });
+
+
+test("adaptive planner replans when failed stages are held outside the pending operation queue", () => {
+  const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game.";
+  const plan = buildStudioAdaptivePlan({
+    id: "mxxftvif-zgvddq",
+    originalBrief,
+    operations: [],
+    ledgerOperations: [
+      { studioId: "games", operation: "create_level", ledgerState: { status: "failed", error_code: "saved_output_after_failed_callback" } }
+    ],
+    blockedOperations: [{ studioId: "games", operation: "create_level", reason: "saved_output_requires_reconciliation" }]
+  });
+  assert.equal(plan.strategy, "request_semantic_replan");
+  assert.equal(plan.requiresSemanticPlanner, true);
+  assert.equal(plan.originalBrief, originalBrief);
+  assert.deepEqual(plan.failedOperations, ["games:create_level"]);
+});
