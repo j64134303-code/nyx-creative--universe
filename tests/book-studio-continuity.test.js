@@ -37,5 +37,5 @@ test("revision operations require a complete revised manuscript before replacing
 
 test("combined outline deliverables are not mistaken for manuscript chapters", async () => {
  const source = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(source, /audiobook\|outline\|cover\.?brief/i);
+ assert.match(source, /audiobook\|outline\|cover\.\?brief/i);
 });
