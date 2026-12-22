@@ -424,11 +424,20 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       const value = String(dependency || "");
       const matching = knownOperations.filter(item => operationKey(item) === value || item.studioId === value);
       if (!matching.length || matching.every(isVerifiedStage)) continue;
-      if (matching.some(item => ["failed", "skipped"].includes(item.ledgerState?.status))) {
+      const failedMatches = matching.filter(item => ["failed", "skipped"].includes(item.ledgerState?.status));
+      const unresolvedFailedMatches = failedMatches.filter(item => {
+        const id = stageExecutionId(item);
+        return id ? !supersededExecutionIds.has(id) : !supersededKeys.has(operationKey(item));
+      });
+      const replacementAccepted = accepted.some(item =>
+        operationKey(item) === value ||
+        (item.replacesExecutionId && failedMatches.some(previous => stageExecutionId(previous) === item.replacesExecutionId))
+      ) || (!value.includes(":") && accepted.some(item => item.studioId === value));
+      if (unresolvedFailedMatches.length || (failedMatches.length && !replacementAccepted)) {
         blocked = true;
         break;
       }
-      if (acceptedKeys.has(value) || accepted.some(item => item.studioId === value)) dependsOn.push(value);
+      if (replacementAccepted || acceptedKeys.has(value) || accepted.some(item => item.studioId === value)) dependsOn.push(value);
     }
     return blocked ? null : { ...operation, dependsOn };
   }).filter(Boolean);
