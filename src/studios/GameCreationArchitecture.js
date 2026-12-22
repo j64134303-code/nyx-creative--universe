@@ -389,8 +389,9 @@ export function assessGameBuildRequirements(spec = {}) {
   // Other unfamiliar genres remain adapter-required until their full systems
   // are actually implemented; a browser prototype is not a finished engine.
   const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
-  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") &&
-    (unsupportedGenres.length === 0 || (spec.gameMode === "custom" && unsupportedGenres.every(genre => creatorDirectedBrowserGenres.has(genre))));
+  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
+    (spec.gameMode === "custom" &&
+      (unsupportedGenres.length === 0 || unsupportedGenres.every(genre => creatorDirectedBrowserGenres.has(genre))));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
