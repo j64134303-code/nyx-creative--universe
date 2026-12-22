@@ -2,6 +2,11 @@ name: NYX Live Chat-to-Game Test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/live-chat-to-game-production.mjs'
+      - '.github/workflows/nyx-live-chat-to-game.yml'
 
 permissions:
   contents: read
