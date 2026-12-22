@@ -20,7 +20,7 @@ import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceA
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
-import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
+import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle } from "./StudioExecutionRecovery.js";
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
@@ -466,7 +466,16 @@ export default function StudioWorkspace({
     // timeout and completion callbacks can arrive close together on mobile;
     // without this guard they can advance nextIndex concurrently and replace
     // the active operation/timeout, leaving ledger rows stuck as dispatched.
-    if (!queue || queue.awaitingCreatorReview || activeStudioOperationRef.current) return;
+    if (!queue || queue.awaitingCreatorReview) return;
+    if (activeStudioOperationRef.current) {
+      // Explicit recovery may happen in the same mounted mobile session that
+      // owned the interrupted attempt. A stale in-memory ref must not block a
+      // run whose durable ledger no longer says that operation is dispatched.
+      if (shouldKeepActiveStudioOperation(activeStudioOperationRef.current, queue)) return;
+      clearStudioExecutionTimeout();
+      activeStudioOperationRef.current = null;
+      setStudioExecution(null);
+    }
     clearStudioExecutionTimeout();
     let sourceOperation = null;
     while (queue.nextIndex < queue.operations.length && !sourceOperation) {
