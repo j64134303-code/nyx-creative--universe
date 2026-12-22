@@ -279,3 +279,23 @@ test("creator-directed games embed separate progress identities even when titles
  assert.match(first,/nyx-game-progress:\"\+\(C\.gameInstanceId\|\|C\.title\)/);
  assert.notEqual(first,second,"separate game runs must embed distinct save identities");
 });
+
+
+test("Lanterns Below remains a test fixture and never leaks into unrelated creator game briefs",()=>{
+ const creatorGames=[
+  {title:"Orbit Garden",brief:"Grow a floating botanical sanctuary among small planets.",design:{world:"Zero-gravity orbital greenhouse",mechanics:["gardening","gravity-shift","resource-management"],entities:[{id:"seed",name:"Moonflower seed",kind:"item",x:180,y:180},{id:"garden",name:"Orbital planter",kind:"switch",x:420,y:220},{id:"habitat",name:"Glass habitat",kind:"goal",x:760,y:300}],objectives:["Plant the moonflower seed","Stabilize the orbital planter","Restore the glass habitat"]}},
+  {title:"Neon Beat Circuit",brief:"Play a futuristic rhythm challenge across a neon sound arena.",design:{world:"Neon sound arena",mechanics:["rhythm","timing","combo-scoring"],entities:[{id:"beat-core",name:"Pulse core",kind:"item",x:220,y:200},{id:"mix-console",name:"Beat console",kind:"switch",x:520,y:220},{id:"finale",name:"Encore portal",kind:"goal",x:820,y:300}],objectives:["Collect the pulse core","Activate the beat console","Reach the encore portal"]}}
+ ];
+ const html=creatorGames.map(game=>createGameHtml({title:game.title,mode:"custom",brief:game.brief,instructions:game.brief,gameDesign:game.design}));
+ assert.notEqual(html[0],html[1],"different creator briefs must not collapse into one default game");
+ for(let i=0;i<creatorGames.length;i++){
+  const game=creatorGames[i],output=html[i];
+  assert.ok(output.includes(game.design.world),game.design.world+" must remain the authored world");
+  for(const entity of game.design.entities)assert.ok(output.includes(entity.name),entity.name+" must remain in its own game");
+  for(const objective of game.design.objectives)assert.ok(output.includes(objective),objective+" must remain in its own game");
+  assert.doesNotMatch(output,/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"the Lanterns Below test fixture must not become a default design");
+  const script=output.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(script,"creator game must include its own playable runtime");
+  assert.doesNotThrow(()=>new Function(script),"creator game runtime must parse");
+ }
+});
