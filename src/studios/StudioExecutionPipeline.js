@@ -1,4 +1,4 @@
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations, combineGamesStudioOperations } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const DEFAULT_STUDIO_OPERATION_ORDER = [
   "characters", "books", "voice", "music", "audio",
@@ -104,7 +104,7 @@ export function normalizeStudioOperations(operations) {
     return { ...operation, operation: normalizeStudioOperationName(studioId, operation?.operation) };
   }).filter(operation => !(String(operation?.studioId || "").toLowerCase() === "film" &&
     String(operation?.operation || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "saveproject"));
-  const combined = combineBooksStudioOperations(normalized);
+  const combined = combineGamesStudioOperations(combineBooksStudioOperations(normalized));
   const hasRender = combined.some(operation =>
     operation?.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
   );
