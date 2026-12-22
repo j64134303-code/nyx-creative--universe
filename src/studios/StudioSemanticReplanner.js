@@ -32,19 +32,35 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
   const blockedKeys = new Set((queue.blockedOperations || []).map(item =>
     String(item?.studioId || "") + ":" + normalizeStudioOperationName(item?.studioId, item?.operation)
   ));
-  const statuses = ledgerOperations.map(operation => ({
+  // Recovery prompts must stay below NYX CORE's 20,000-character message
+  // contract. Prefer exact brief + every failed stage; bound historical context
+  // and only include assets referenced by this run's ledger.
+  const compactLedger = ledgerOperations.map(operation => ({
+    operation,
+    status: String(operation?.ledgerState?.status || "planned")
+  }));
+  const statuses = compactLedger.slice(-40).map(({ operation }) => ({
+    stage: operationKey(operation),
+    status: String(operation?.ledgerState?.status || "planned"),
+    error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 160),
+    assetIds: (Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : []).slice(0, 6),
+    heldForReconciliation: blockedKeys.has(operationKey(operation))
+  }));
+
     stage: operationKey(operation),
     status: String(operation?.ledgerState?.status || "planned"),
     error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 240),
     assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : [],
     heldForReconciliation: blockedKeys.has(operationKey(operation))
   }));
+  const referencedAssetIds = new Set(statuses.flatMap(item => item.assetIds));
   const assets = [...(queue.savedAssets || []), ...(queue.knownAssets || [])]
-    .filter((asset, index, all) => asset?.id && all.findIndex(item => item.id === asset.id) === index)
+    .filter((asset, index, all) => asset?.id && referencedAssetIds.has(asset.id) && all.findIndex(item => item.id === asset.id) === index)
+    .slice(0, 20)
     .map(asset => ({
       id: asset.id,
       studioId: asset.studio_id || asset.studioId || null,
-      name: asset.file_name || asset.name || null,
+      name: String(asset.file_name || asset.name || "").slice(0, 120) || null,
       type: asset.asset_type || asset.type || null,
       mimeType: asset.mime_type || asset.mimeType || null,
       handoffReady: asset.metadata?.handoffReady === true,
@@ -53,25 +69,44 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
   const failed = statuses.filter(item => ["failed", "skipped"].includes(item.status));
   const verified = statuses.filter(item => item.status === "succeeded");
   const message = [
-    "NYX is recovering an unfinished production run. Reconsider the original creator request using the verified work and failure evidence below.",
-    "ORIGINAL CREATOR REQUEST — preserve its meaning, scope, tone, format and constraints:",
-    brief || "The original brief is unavailable. Do not invent a replacement request.",
-    "EXECUTION HISTORY:",
+    "Recover this existing unfinished production run. Preserve the exact original creator request; do not invent or substitute a game.",
+    "ORIGINAL CREATOR REQUEST:",
+    brief || "Original brief unavailable; do not invent a replacement.",
+    "LEDGER (latest 40 stages; all failed stages in this window are retained):",
     JSON.stringify(statuses),
-    "VERIFIED SAVED ASSETS:",
+    "REFERENCED SAVED ASSETS:",
     JSON.stringify(assets),
     "FAILED OR SKIPPED STAGES:",
     JSON.stringify(failed),
-    "RECOVERY RULES:",
-    "- Keep every verified saved result. Do not recreate, overwrite or duplicate successful work.",
-    "- Plan only the missing work still necessary to satisfy the original creator request.",
-    "- Use only registered studio operations that genuinely contribute to the request.",
-    "- A different supported operation or studio may repair a failed stage when appropriate; do not repeat the same failed operation unchanged. If an operation replaces a failed stage, include a top-level replaces field with the exact failed stage key (studioId:operation).",
-    "- Do not depend on a failed or skipped stage unless the new plan explicitly repairs it first.",
-    "- Preserve independent work and avoid unnecessary collaboration.",
-    "- Return a structured execution plan. If no supported work remains, return an empty operations array and explain the genuine blocker.",
-    "- Do not claim any new output has already been created or saved."
+    "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. Replace failed stages with a changed supported operation and exact top-level replaces stage key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
   ].join("\n\n");
+  // Leave headroom for transport-side encoding while retaining the complete
+  // creator brief and the failure records required to recover this run.
+  const maxMessageLength = 18000;
+  if (message.length > maxMessageLength) {
+    const compactStatuses = statuses.slice(-16);
+    const compactFailed = failed.slice(-12);
+    const compactAssets = assets.slice(0, 8);
+    const bounded = [
+      "Recover this existing unfinished production run. Preserve the exact original creator request; do not invent or substitute a game.",
+      "ORIGINAL CREATOR REQUEST:",
+      brief || "Original brief unavailable; do not invent a replacement.",
+      "RECENT LEDGER:",
+      JSON.stringify(compactStatuses),
+      "REFERENCED SAVED ASSETS:",
+      JSON.stringify(compactAssets),
+      "FAILED OR SKIPPED STAGES:",
+      JSON.stringify(compactFailed),
+      "RULES: Keep verified outputs; never duplicate successful work. Plan only missing work. Use registered operations. Replace failed stages with a changed supported operation and exact top-level replaces stage key. Never depend on unrepaired failed stages. Return a structured plan; do not claim work is already created.",
+    ].join("\n\n");
+    if (bounded.length > maxMessageLength) {
+      throw new Error("Semantic recovery context exceeds the NYX CORE message budget even after removing nonessential history. The run was not modified.");
+    }
+    return {
+      message: bounded,
+      workspaceContext: "Internal NYX semantic recovery pass. Planning only. Original creator brief and bounded ledger evidence are in the message. Return only necessary registered replacement operations."
+    };
+  }
   return {
     message,
     workspaceContext: [
