@@ -343,3 +343,12 @@ test("Core structured output preserves exact replacement execution IDs", () => {
   assert.match(core, /operation\.replacesExecutionId/);
   assert.match(core, /replacesExecutionId.*executionId/);
 });
+
+
+test("workspace supersession and failed-record cleanup are scoped to exact ledger execution IDs", () => {
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const supersededExecutionIds = new Set\(mergedRecovery\.supersededExecutionIds \|\| \[\]\)/);
+  assert.match(workspace, /operation\.ledgerExecutionId && supersededExecutionIds\.has\(operation\.ledgerExecutionId\)/);
+  assert.match(workspace, /const exactIds = \[item\.ledgerExecutionId, item\.executionId\]\.filter\(Boolean\)/);
+  assert.doesNotMatch(workspace, /supersededKeys\.has\(operation\.studioId \+ ":" \+ operation\.operation\)/);
+});
