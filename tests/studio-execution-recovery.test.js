@@ -578,6 +578,7 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
   const row = ledgerRow("games", "create_game", "failed");
   row.asset_ids = ["finished-game"];
   row.handoff_ready = true;
+  row.details.runSnapshot.baseExecution.message = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume.";
   const gameplayVerification = {
     passed: true,
     desktopBrowser: true,
@@ -588,7 +589,14 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
     objectiveTracking: true,
     saveResume: true,
     guardAI: true,
-    keyAndExit: true
+    aggressiveGuard: true,
+    brassKey: true,
+    serviceBaton: true,
+    lockedExit: true,
+    exitUnlock: true,
+    abandonedStation: true,
+    darkTunnels: true,
+    flickeringLights: true
   };
   const completeAsset = {
     id: "finished-game",
@@ -612,6 +620,6 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
   }]), false);
   assert.equal(hasCompleteExplicitStudioOutputSet(row, [{
     ...completeAsset,
-    metadata: { ...completeAsset.metadata, gameplayVerification: { ...gameplayVerification, saveResume: false } }
+    metadata: { ...completeAsset.metadata, gameplayVerification: { ...gameplayVerification, flickeringLights: false } }
   }]), false);
 });
