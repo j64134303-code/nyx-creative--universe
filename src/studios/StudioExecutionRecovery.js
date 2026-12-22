@@ -253,6 +253,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   const ledgerOperations = [...operationGroups.values()].flatMap(group => {
     const canonicalRows = group.filter(operation => operation.sourceOperationName === operation.operation);
     const consumedCanonicalIds = new Set();
+    const pairedAliasWinners = [];
     const preservedAliases = [];
     for (const alias of group.filter(operation => operation.sourceOperationName !== operation.operation)) {
       const signature = stableParameters(alias);
@@ -262,10 +263,16 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
           recoveryStatusRank(b.ledgerState.status) - recoveryStatusRank(a.ledgerState.status) ||
           String(b.ledgerExecutionId).localeCompare(String(a.ledgerExecutionId))
         )[0];
-      if (canonicalMatch) consumedCanonicalIds.add(canonicalMatch.ledgerExecutionId);
-      else preservedAliases.push(alias);
+      if (canonicalMatch) {
+        consumedCanonicalIds.add(canonicalMatch.ledgerExecutionId);
+        pairedAliasWinners.push(
+          recoveryStatusRank(alias.ledgerState.status) > recoveryStatusRank(canonicalMatch.ledgerState.status)
+            ? alias : canonicalMatch
+        );
+      } else preservedAliases.push(alias);
     }
-    return [...canonicalRows, ...preservedAliases].sort((a, b) =>
+    const unpairedCanonicalRows = canonicalRows.filter(operation => !consumedCanonicalIds.has(operation.ledgerExecutionId));
+    return [...unpairedCanonicalRows, ...pairedAliasWinners, ...preservedAliases].sort((a, b) =>
       Math.max(0, Number(a.ledgerState.details?.creatorReview?.revision || a.parameters?.sampleRevision || 0)) -
         Math.max(0, Number(b.ledgerState.details?.creatorReview?.revision || b.parameters?.sampleRevision || 0)) ||
       String(a.ledgerExecutionId).localeCompare(String(b.ledgerExecutionId))
