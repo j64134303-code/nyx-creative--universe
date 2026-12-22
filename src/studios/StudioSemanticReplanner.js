@@ -93,11 +93,16 @@ export function buildDeterministicGameRecoveryOperation(queue = {}) {
       // progress is reopened by the upgraded build instead of starting over.
       existingGameInstanceId: String(incompleteAssets[0]?.metadata?.gameInstanceId || incompleteAssets[0]?.metadata?.studioExecutionId || incompleteAssets[0]?.id || ""),
       upstreamAssetIds: incompleteAssets.map(asset => asset.id),
-      requestedOperations: sourceOperations.map(item => ({
-        operation: normalizeStudioOperationName("games", item.operation),
-        parameters: item.parameters || {},
-        dependsOn: item.dependsOn || []
-      }))
+      requestedOperations: [
+        ...sourceOperations.map(item => ({
+          operation: normalizeStudioOperationName("games", item.operation),
+          parameters: item.parameters || {},
+          dependsOn: item.dependsOn || []
+        })),
+        // The recovered build must open in NYX's playtest checkpoint. It is
+        // not called finished until the saved game is played and confirmed.
+        { operation: "test_game", parameters: { title, brief, gameInstanceId: String(incompleteAssets[0]?.metadata?.gameInstanceId || incompleteAssets[0]?.metadata?.studioExecutionId || incompleteAssets[0]?.id || "") } }
+      ]
     },
     dependsOn: [],
     optionalDependsOn: []
