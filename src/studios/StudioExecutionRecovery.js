@@ -211,6 +211,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     if (!saved?.studioId || !saved?.operation) return null;
     return {
       ...saved,
+      sourceOperationName: String(saved.operation),
       operation: normalizeStudioOperationName(saved.studioId, saved.operation),
       ledgerExecutionId: row.execution_id,
       currentExecutionId: saved.executionId || null,
@@ -228,15 +229,20 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     };
   }).filter(Boolean);
 
-  // Legacy plans may record both a camelCase alias and its canonical engine
-  // operation. Collapse them by normalized identity so a successful equivalent
-  // is preserved and never generated again during recovery.
+  // Collapse only proven legacy alias duplicates: the raw saved operation name
+  // must differ from its canonical name and an equivalent canonical row with
+  // identical parameters must exist. Never collapse two repeated canonical
+  // stages merely because they share a studio and operation.
   const operationGroups = new Map();
   for (const operation of rawLedgerOperations) {
     const key = operation.studioId + ":" + operation.operation;
     if (!operationGroups.has(key)) operationGroups.set(key, []);
     operationGroups.get(key).push(operation);
   }
+  const stableParameters = operation => {
+    try { return JSON.stringify(operation?.parameters || {}); }
+    catch { return ""; }
+  };
   const recoveryStatusRank = status => ({
     succeeded: 5,
     planned: 4,
@@ -244,14 +250,27 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     failed: 2,
     skipped: 1
   }[status] || 0);
-  const ledgerOperations = [...operationGroups.values()].map(group =>
-    group.sort((a, b) =>
-      Math.max(0, Number(b.ledgerState.details?.creatorReview?.revision || b.parameters?.sampleRevision || 0)) -
-        Math.max(0, Number(a.ledgerState.details?.creatorReview?.revision || a.parameters?.sampleRevision || 0)) ||
-      recoveryStatusRank(b.ledgerState.status) - recoveryStatusRank(a.ledgerState.status) ||
-      String(b.ledgerExecutionId).localeCompare(String(a.ledgerExecutionId))
-    )[0]
-  );
+  const ledgerOperations = [...operationGroups.values()].flatMap(group => {
+    const canonicalRows = group.filter(operation => operation.sourceOperationName === operation.operation);
+    const consumedCanonicalIds = new Set();
+    const preservedAliases = [];
+    for (const alias of group.filter(operation => operation.sourceOperationName !== operation.operation)) {
+      const signature = stableParameters(alias);
+      const canonicalMatch = canonicalRows
+        .filter(operation => !consumedCanonicalIds.has(operation.ledgerExecutionId) && stableParameters(operation) === signature)
+        .sort((a, b) =>
+          recoveryStatusRank(b.ledgerState.status) - recoveryStatusRank(a.ledgerState.status) ||
+          String(b.ledgerExecutionId).localeCompare(String(a.ledgerExecutionId))
+        )[0];
+      if (canonicalMatch) consumedCanonicalIds.add(canonicalMatch.ledgerExecutionId);
+      else preservedAliases.push(alias);
+    }
+    return [...canonicalRows, ...preservedAliases].sort((a, b) =>
+      Math.max(0, Number(a.ledgerState.details?.creatorReview?.revision || a.parameters?.sampleRevision || 0)) -
+        Math.max(0, Number(b.ledgerState.details?.creatorReview?.revision || b.parameters?.sampleRevision || 0)) ||
+      String(a.ledgerExecutionId).localeCompare(String(b.ledgerExecutionId))
+    );
+  });
   if (!ledgerOperations.length) return null;
 
   const rowByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
