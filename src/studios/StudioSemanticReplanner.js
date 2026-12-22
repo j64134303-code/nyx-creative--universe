@@ -39,7 +39,12 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     operation,
     status: String(operation?.ledgerState?.status || "planned")
   }));
-  const statuses = compactLedger.slice(-40).map(({ operation }) => ({
+  const criticalLedger = compactLedger.filter(item => ["failed", "skipped"].includes(item.status));
+  const recentLedger = compactLedger.slice(-30);
+  const selectedLedger = [...criticalLedger, ...recentLedger]
+    .filter((item, index, all) => all.findIndex(other => other.operation === item.operation) === index)
+    .slice(-50);
+  const statuses = selectedLedger.map(({ operation }) => ({
     stage: operationKey(operation),
     status: String(operation?.ledgerState?.status || "planned"),
     error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 160),
