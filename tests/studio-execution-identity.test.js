@@ -276,3 +276,15 @@ test("internal studio checks are isolated from creator History and Projects", as
   assert.match(workspace, /let threadId = internalTestRequest \? null : activeConversationId/);
   assert.match(workspace, /internalTest: true, visibility: "internal"/);
 });
+
+
+test("Game Studio asset and completion callbacks retain the durable ledger execution identity", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const recovery = await readFile(new URL("../src/studios/StudioExecutionRecovery.js", import.meta.url), "utf8");
+  assert.match(workspace, /sourceOperation\.ledgerExecutionId \|\| \(queue\.id \+ "-operation-" \+ Math\.max\(0, queue\.nextIndex - 1\)\)/);
+  assert.match(workspace, /sourceOperation\.currentExecutionId = executionId/);
+  assert.match(workspace, /executionId: operation\.currentExecutionId \|\| null/);
+  assert.match(workspace, /result\?\.executionId \|\| studioExecution\?\.id \|\| null/);
+  assert.match(workspace, /operation\.studioId === "games" \? 600000/);
+  assert.match(recovery, /currentExecutionId: saved\.executionId \|\| null/);
+});
