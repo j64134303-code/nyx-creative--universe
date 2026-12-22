@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { combineGamesStudioOperations } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
@@ -54,4 +55,13 @@ test("primary create_game settings win conflicts while supporting stage settings
   assert.equal(result[0].parameters.title, "Subway Escape: Night Shift");
   assert.equal(result[0].parameters.environment, "abandoned subway");
   assert.equal(result[0].replaces, "games:create_level");
+});
+
+
+test("combined Game Studio creation waits for its requested manual playtest before completing", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const requiresManualPlaytest=Array\.isArray\(rawParameters\.requestedOperations\)/);
+  assert.match(workspace, /completionOperation:op\.operation/);
+  assert.match(workspace, /operation:manualTestSession\.completionOperation\|\|"test_game"/);
+  assert.match(workspace, /required manual playtest/);
 });
