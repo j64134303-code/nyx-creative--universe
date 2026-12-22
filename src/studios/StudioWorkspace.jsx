@@ -680,7 +680,11 @@ export default function StudioWorkspace({
         // assets here, while story/script text is passed in the directed command.
         const mixedAudioAsset = queue.savedAssets.find(asset =>
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
-          asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
+          asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.artifactValidation?.valid !== false &&
+          Boolean(asset.signedUrl) && asset.id
         );
         const allSpecialistAudioAssets = specialistOutputAssets.filter(asset =>
           asset.asset_type === "audio" &&
