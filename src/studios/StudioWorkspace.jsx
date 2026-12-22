@@ -17,7 +17,7 @@ const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWor
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
-import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
+import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION, getRequiredGameVerificationChecks } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
@@ -1005,10 +1005,14 @@ export default function StudioWorkspace({
       }
       if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
           result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
-        const requiredChecks = Array.isArray(result.manualPlaytestEvidence.requiredChecks)
+        const requiredChecks = getRequiredGameVerificationChecks(
+          queue.originalBrief || queue.baseExecution?.message || ""
+        );
+        const creatorChecks = requiredChecks.filter(check => !["desktopBrowser", "androidBrowser"].includes(check));
+        const attestedChecks = new Set(Array.isArray(result.manualPlaytestEvidence.requiredChecks)
           ? result.manualPlaytestEvidence.requiredChecks.filter(check => typeof check === "string" && check.trim())
-          : [];
-        if (!requiredChecks.length) {
+          : []);
+        if (!creatorChecks.length || !creatorChecks.every(check => attestedChecks.has(check))) {
           if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
             status: "failed", error_code: "game_playtest_checks_missing",
             error_message: "The manual playtest did not include the required gameplay checks.",
@@ -1019,22 +1023,34 @@ export default function StudioWorkspace({
           dispatchNextStudioOperation();
           return;
         }
+        // A creator-attested playthrough is useful evidence, but it is not
+        // NYX browser QA. Keep the saved build as a prototype until the actual
+        // desktop/mobile browser checks have run and passed.
         const gameplayVerification = {
-          version: 1,
-          method: "creator-attested-manual-playthrough+NYX-browser-qa",
-          passed: true,
+          version: 2,
+          method: "creator-attested-manual-playthrough",
+          passed: false,
+          creatorAttested: true,
           requiredChecks,
-          ...Object.fromEntries(requiredChecks.map(check => [check, true])),
+          creatorConfirmedChecks: [...attestedChecks],
           confirmedAt: result.manualPlaytestEvidence.confirmedAt || new Date().toISOString()
         };
         const finalizedMetadata = {
           ...(verifiedExistingArtifact.metadata || {}),
           deliverableType: "playable-html5-game",
-          prototypeOnly: false,
-          finishedGame: true,
-          handoffReady: true,
-          manualPlaytestEvidence: result.manualPlaytestEvidence,
-          gameplayVerification
+          prototypeOnly: true,
+          finishedGame: false,
+          qualityStatus: "needs_review",
+          handoffReady: false,
+          manualPlaytestEvidence: {
+            ...result.manualPlaytestEvidence,
+            method: "creator-attested-manual-playthrough"
+          },
+          gameplayVerification,
+          browserQa: {
+            status: "pending",
+            requiredChecks: requiredChecks.filter(check => ["desktopBrowser", "androidBrowser"].includes(check))
+          }
         };
         const { data: finalizedAsset, error: finalizeError } = await supabase
           .from("nyx_project_assets")
@@ -1045,11 +1061,11 @@ export default function StudioWorkspace({
           .single();
         if (finalizeError || !finalizedAsset) {
           if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
-            status: "failed", error_code: "game_finalization_failed",
-            error_message: finalizeError?.message || "The saved game could not be marked as finished.",
+            status: "failed", error_code: "game_playtest_record_failed",
+            error_message: finalizeError?.message || "The manual playthrough evidence could not be saved.",
             finished_at: new Date().toISOString()
           });
-          setError("The playthrough passed, but NYX could not safely mark the saved game as finished. The prototype remains preserved.");
+          setError("The playthrough was reported, but NYX could not save its evidence. The original prototype remains preserved.");
           setStudioExecution(null);
           dispatchNextStudioOperation();
           return;
@@ -1062,6 +1078,26 @@ export default function StudioWorkspace({
         queue.knownAssets = (queue.knownAssets || []).map(replaceFinalized);
         queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
         setProjectAssets(current => [finalizedAssetWithUrl, ...(current || []).filter(asset => asset.id !== finalizedAssetWithUrl.id)]);
+      }
+      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true) {
+        if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+          status: "dispatched",
+          asset_ids: [verifiedExistingArtifact.id],
+          handoff_ready: false,
+          error_code: "game_browser_qa_pending",
+          error_message: "Creator manual playthrough was recorded. NYX desktop/mobile browser QA is still required; this game remains a prototype.",
+          details: {
+            ...(ledgerOperation?.ledgerState?.details || {}),
+            workerReport,
+            manualPlaytestEvidence: result.manualPlaytestEvidence,
+            browserQa: { status: "pending", requiredChecks: requiredChecks.filter(check => ["desktopBrowser", "androidBrowser"].includes(check)) }
+          },
+          finished_at: null
+        });
+        setError("Manual playthrough recorded. This is still a prototype—not a finished game—until NYX runs and passes the required browser QA.");
+        setStudioExecution(null);
+        dispatchNextStudioOperation();
+        return;
       }
       queue.completedOperations = [...(queue.completedOperations || []), {
         studioId: result.studioId,
