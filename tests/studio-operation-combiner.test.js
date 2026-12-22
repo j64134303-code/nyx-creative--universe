@@ -70,3 +70,8 @@ test("Film scripts, storyboards and documents use the shared document executor i
   assert.match(workspace, /if \(asksForLocalEdit && !isTextOnlyProductionRequest\)/);
   assert.match(workspace, /operation\.studioId !== "film" \|\| isStudioDocumentOperation\(operation\)/);
 });
+
+test("standalone Book outlines route to the shared document executor", () => {
+ assert.ok(STUDIO_DOCUMENT_OPERATIONS.books.includes("create_outline"));
+ assert.equal(getStudioExecutionRoute({ studioId:"books", operation:"create_outline" }).component, "StudioDocumentWorkspace");
+});
