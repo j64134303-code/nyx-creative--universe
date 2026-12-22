@@ -670,11 +670,13 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
       await page.waitForTimeout(100);
       await scenario.verify(page);
       assert.deepEqual(errors, [], scenario.genre + ": generated game threw a browser error");
+      await page.waitForTimeout(450);
       const persisted = await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith("nyx-game-progress:")));
       assert.equal(persisted, true, scenario.genre + ": game did not persist its own progress");
       await page.close();
     }
   } finally {
     await browser.close();
+    await new Promise(resolve => server.close(resolve));
   }
 });
