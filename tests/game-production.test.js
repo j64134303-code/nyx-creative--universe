@@ -270,3 +270,27 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /const briefTitle=creatorBrief\.match/);
  assert.match(workspace, /if\(!p\.title&&briefTitle\)next\.title=briefTitle/);
 });
+
+test("Game Studio receives the single NYX execution, builds the creator brief, saves the exact run's playable game and gates completion on playtest", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ const game = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ const engine = await readFile(new URL("../src/studios/GameStudioEngine.js", import.meta.url), "utf8");
+ const mount = workspace.slice(workspace.indexOf("<GameProductionWorkspace"), workspace.indexOf("</React.Suspense>", workspace.indexOf("<GameProductionWorkspace")));
+ assert.match(mount, /execution=\{\{\.\.\.studioExecution, studioId: "games"\}\}/);
+ assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
+ assert.match(game, /execution\.productionRunId/);
+ assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
+ assert.match(game, /creatorDirected2DBrowser=explicitBrowser2DRequest/);
+ assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
+ assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
+ assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
+ assert.match(game, /productionRunId:execution\.productionRunId/);
+ assert.match(game, /await confirmStudioAssetHandoff\(onProjectSaved,prototypeAsset,execution\.id\)/);
+ assert.match(game, /setPreviewHtml\(requiresManualPlaytest\?await loadSavedGameHtml\(prototypeAsset\):prototypeHtml\)/);
+ assert.match(game, /if\(prototypeAsset&&requiresManualPlaytest\)/);
+ assert.match(game, /creator-attested-manual-playthrough/);
+ assert.match(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation/);
+ assert.match(game, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation/);
+ assert.match(game, /will not test a different game's file/);
+});
