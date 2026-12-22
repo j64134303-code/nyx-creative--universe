@@ -5,6 +5,7 @@ import {
   validateGameCompletionEvidence,
   createStableProductionRunId
 } from "./StudioProductionContract.js";
+import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 
 test("shared game checks always require desktop gameplay and add requested mobile and mechanics", () => {
   const checks = getRequiredGameVerificationChecks(
@@ -66,4 +67,24 @@ test("same conversation, project and unchanged brief always resolve to the same 
   assert.equal(createStableProductionRunId(input), createStableProductionRunId({ ...input, brief: "Create Subway Escape with mobile controls" }));
   assert.notEqual(createStableProductionRunId(input), createStableProductionRunId({ ...input, projectId: "project-2" }));
   assert.notEqual(createStableProductionRunId(input), createStableProductionRunId({ ...input, brief: "Create Subway Escape with keyboard controls" }));
+});
+
+test("production manifest carries the same versioned studio output contract", () => {
+  const manifest = createNYXProductionManifest({
+    projectId: "project-1",
+    productionRunId: "run-1",
+    leadStudio: "games",
+    brief: "Create a playable game",
+    plan: { projectType: "game" },
+    operations: [{ studioId: "games", operation: "create_game" }]
+  });
+  assert.equal(manifest.artifactContractVersion, 2);
+  assert.deepEqual(manifest.stages[0].outputContract.qualityGates, [
+    "game_html_structure_verified",
+    "canvas_loop_present",
+    "input_handlers_present",
+    "desktop_browser_playtest",
+    "requested_mechanics_verified",
+    "mobile_browser_playtest_when_requested"
+  ]);
 });
