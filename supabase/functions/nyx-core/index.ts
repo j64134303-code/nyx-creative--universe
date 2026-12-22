@@ -1,6 +1,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
+import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -5434,6 +5435,10 @@ function validateNYXStructuredOutput(
     .map((operation) => {
       const rawStudioId = getSafeText(operation.studioId, "unknown", 80);
       const studioId = normalizeNYXPlannerStudioId(rawStudioId);
+      const productionContract = getStudioProductionContract(studioId);
+      if (!productionContract) {
+        throw new Error("No shared production contract is registered for studio: " + studioId);
+      }
       const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
       const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
       if (studioId === "audio" && operationName === "create_sound_effect") {
@@ -5539,6 +5544,7 @@ function validateNYXStructuredOutput(
     projectCanon: validateProjectCanon(value.projectCanon ?? nestedPayload?.projectCanon),
     executionPlan: {
       mode: planMode,
+      contractVersion: PRODUCTION_CONTRACT_VERSION,
       leadStudio,
       supportingStudios: getSafeArray(rawSupport, 6)
         .filter((item): item is string => typeof item === "string")
