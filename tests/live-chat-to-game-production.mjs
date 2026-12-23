@@ -249,6 +249,9 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
     assert.ok(await gameFrame.locator('[data-command="follow"]').isHidden(), "A solo adventure should not show irrelevant squad controls.");
     assert.ok(await gameFrame.locator('[data-key="q"]').isHidden(), "A walking adventure should not show irrelevant vertical movement controls.");
+    const visibleControlLabels = (await gameFrame.locator(".controls button:visible").allInnerTexts()).map(label => label.trim()).filter(Boolean);
+    assert.ok(!visibleControlLabels.some(label => /attack|squad|ascend|descend|hide|glasses|binoculars|night vision|wall scan/i.test(label)),
+      "The adventure should expose only the controls its mechanics require. Visible controls: " + visibleControlLabels.join(", "));
     assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
 
     const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
@@ -375,6 +378,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       chatOnlyWasActive,
       chatOnlyStillActive,
       gameResultVisibleInChatOnlyMode: gameResultVisible,
+      visibleControlLabels,
       followUpReply,
       executionPlan: payload.executionPlan,
       plannerMode: payload.executionPlan.mode,
