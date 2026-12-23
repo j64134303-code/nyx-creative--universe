@@ -177,8 +177,14 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   }
   const rawControls=Array.isArray(p.controls)?p.controls.join(", "):String(p.controls||p.controlScheme||p.control_scheme||"").trim();
   const simpleControlsRequested=/\b(simple|basic|easy)\s+controls?\b/i.test(brief);
-  const briefControls=simpleControlsRequested?"Move with the on-screen arrow buttons or keyboard WASD/arrow keys. Tap Interact or press Space/Enter to use items and solve puzzles. Use Restart to start over.":"";
-  const controlInstructions=rawControls?((/\b(wasd|arrow|touch|keyboard|mouse|gamepad|controller)\b/i.test(rawControls)?rawControls:"Move with the arrow buttons or WASD.")+(/\b(interact|tap|press|action|space|enter|click)\b/i.test(rawControls)?"":" Tap Interact or press Space/Enter to use items and solve puzzles.")+(/\brestart\b/i.test(rawControls)?"":" Use Restart to start over.")):briefControls;
+  const hasSpecificMovement=/\b(wasd|arrow|mouse|gamepad|controller)\b/i.test(rawControls);
+  const hasInteractionInstructions=/\b(interact|tap|press|action|space|enter|click)\b/i.test(rawControls);
+  const hasRestartInstructions=/\brestart\b/i.test(rawControls);
+  const controlInstructions=(rawControls||simpleControlsRequested)?[
+    hasSpecificMovement?rawControls:"Move with the on-screen arrow buttons or keyboard WASD/arrow keys.",
+    hasInteractionInstructions?"":"Tap Interact or press Space/Enter to use items and solve puzzles.",
+    hasRestartInstructions?"":"Use Restart to start over."
+  ].filter(Boolean).join(" "):"";
   const next={title:String(p.title||p.gameTitle||p.game_title||p.projectTitle||p.project_name||p.projectName||p.game_name||p.name||title),mode:String(p.mode||p.gameMode||p.game_mode||p.gameType||mode),instructions:String(p.instructions||controlInstructions||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??p.local_player_count??localPlayerCount)||1,gameDesign:p.gameDesign||p.game_design||p.design||p.worldDesign||p.world_design||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
   const creatorBrief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||execution.baseExecution?.productionManifest?.brief||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||next.instructions);
   // When a recovery/replan operation has no title parameters, recover the
