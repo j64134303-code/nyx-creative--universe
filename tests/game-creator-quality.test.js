@@ -25,6 +25,18 @@ test("a hostile guard alone never exposes squad commands in the shared instructi
   assert.match(html, /Abandoned (?:underground )?subway station/);
 });
 
+test("every creator-directed game explains touch, keyboard, interaction and restart controls", () => {
+  const html = createInstructionDrivenGameHtml({
+    title: "Signal in the Fog",
+    brief: "A solo adventure on a misty island.",
+    instructions: "Find the radio fragments and open the lighthouse gate."
+  });
+  assert.match(html, /rounded on-screen movement controls or keyboard WASD\\/arrow keys/);
+  assert.match(html, /Tap Interact or press Space\\/Enter to interact/);
+  assert.match(html, /Use Restart to start over/);
+  assert.match(html, /class="movement-pad"/);
+});
+
 test("generic planner titles cannot override a concrete creator title extracted from the brief", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
