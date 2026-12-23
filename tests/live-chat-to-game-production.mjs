@@ -463,3 +463,126 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     await browser.close();
   }
 });
+
+
+test("real NYX chat builds Subway Escape: Night Shift from the creator brief", { timeout: 18 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const browserErrors = [];
+  const subwayBrief = [
+    "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers.",
+    "Level 1 is an abandoned subway station with dark tunnels, flickering fluorescent lights and abandoned platforms.",
+    "The player must find a brass key, collect and use a service baton, survive an aggressive intelligent station guard that hunts, chases and attacks, and unlock the locked emergency exit with the key.",
+    "Include health, damage, collisions, combat, clear objectives and progress tracking, atmospheric horror lighting and sound, win and lose states, restart, and save/resume.",
+    "Use touch controls on phones and keyboard controls on computers. Build the actual playable game now, not a plan, mockup or design document."
+  ].join(" ");
+
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+    }
+  });
+
+  try {
+    const testSupabase = createClient(
+      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
+      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+    );
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true,
+      "Isolated anonymous test sign-in failed. " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      localStorage.setItem(key, JSON.stringify(session));
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+
+    await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+    const studiosNavigation = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+    await studiosNavigation.waitFor({ state: "visible", timeout: 30000 });
+    await studiosNavigation.click();
+    await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+    await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+
+    const composer = page.locator(".nyx-chat-composer textarea").first();
+    await composer.waitFor({ state: "visible", timeout: 30000 });
+    await composer.fill(subwayBrief);
+    const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
+    await page.locator(".nyx-chat-composer button[type='submit']").click();
+    const nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
+    assert.doesNotMatch(nyxReply, /NYX CORE request failed:|no connected studio executor/i);
+    assert.doesNotMatch(nyxReply, /which game engine|choose (?:a |the )?engine|Unity or Godot/i,
+      "NYX should apply the cross-platform HTML5 default rather than ask the creator to choose an optional engine.");
+
+    let workspaceWait = await waitForWorkspaceMount(page, 90000);
+    if (!workspaceWait.mounted) {
+      const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
+      await page.waitForFunction(() => {
+        const input = document.querySelector(".nyx-chat-composer textarea");
+        return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
+      }, null, { timeout: 30000 });
+      const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
+      await followUpComposer.fill(
+        "Continue the existing Subway Escape: Night Shift build from the original brief. Do not restart or replace work. Finish the playable game and open the actual game preview."
+      );
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
+      assert.doesNotMatch(followUpReply, /NYX CORE request failed:|no connected studio executor/i);
+      workspaceWait = await waitForWorkspaceMount(page, 90000);
+    }
+    assert.equal(workspaceWait.mounted, true,
+      "NYX did not mount a playable Game Production workspace from the Subway Escape creator brief.");
+
+    await waitForManualPlaytest(page, 6 * 60 * 1000);
+    const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+    assert.ok(payload?.executionPlan, "NYX's actual chat response did not include an execution plan.");
+    assert.ok(coreCalls.length > 0 && coreCalls.every(call => call.status >= 200 && call.status < 300),
+      "NYX Core returned an unsuccessful response: " + JSON.stringify(coreCalls.map(call => call.status)));
+    const operations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+    assert.ok(operations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game"),
+      "NYX did not turn the Subway Escape brief into a Games Studio create_game operation.");
+
+    const workspace = page.locator(".nyx-game-workspace");
+    const gameFrame = page.frameLocator(".nyx-game-preview");
+    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    const gameBody = await gameFrame.locator("body").innerText();
+    const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    assert.match(gameBody, /Subway Escape: Night Shift/i, "The playable result lost the creator's game title.");
+    for (const feature of [
+      "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT",
+      "LOCKED · KEY REQUIRED", "GUARD · HUNTING", "BATON / ATTACK",
+      "INTERACT", "RESTART", "YOU ESCAPED", "nyx.subway-escape-night-shift.level1.v1",
+      "localStorage", "data-move"
+    ]) {
+      assert.ok(gameSource.includes(feature), "NYX's generated Subway Escape game is missing: " + feature);
+    }
+    assert.doesNotMatch(gameSource, /<title>My NYX Game<\/title>|World: City/i,
+      "NYX must not replace the creator's named subway game with a generic placeholder.");
+    assert.ok(await gameFrame.locator('[data-move="left"]').isVisible(), "Subway Escape is missing its touch movement controls.");
+    assert.ok(await gameFrame.locator("#interact").isVisible(), "Subway Escape is missing its interact control.");
+    assert.ok(await gameFrame.locator("#attack").isVisible(), "Subway Escape is missing its baton combat control.");
+    assert.ok(await gameFrame.locator("#restart").isVisible(), "Subway Escape is missing its restart control.");
+    assert.ok(await workspace.locator('[aria-label="Manual playtest confirmation"]').isVisible(),
+      "The creator playtest confirmation must remain visible; automated preview checks must not falsely mark the game manually verified.");
+    assert.deepEqual(browserErrors, [], "The NYX-created Subway Escape preview threw browser errors.");
+    console.log(JSON.stringify({
+      result: "NYX_SUBWAY_ESCAPE_CREATOR_HANDOFF_AND_PREVIEW_VERIFIED",
+      testUserId: authData.user.id,
+      appUrl,
+      nyxReply,
+      operationCount: operations.length,
+      operations: operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation })),
+      title: "Subway Escape: Night Shift",
+      verifiedFeatures: ["subway identity", "brass key", "service baton", "hostile guard", "locked emergency exit", "touch controls", "interaction", "combat", "restart", "save/resume namespace"],
+      manualPlaytestStillAwaitingCreatorConfirmation: true,
+      browserErrors
+    }, null, 2));
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
