@@ -450,7 +450,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       asset?.metadata?.productionRunId === runId &&
       (asset.studio_id || asset.studioId) === operation.studioId &&
       asset.metadata?.studioOperation === operation.operation &&
-      (operation.studioId !== "games" || asset.metadata?.studioExecutionId === row.execution_id) &&
+      (operation.studioId !== "games" || operation.operation !== "create_game" || asset.metadata?.studioExecutionId === row.execution_id) &&
       asset.metadata?.artifactValidation?.valid !== false
     );
     if (row.status === "failed" && savedOperationEvidence.length) {
