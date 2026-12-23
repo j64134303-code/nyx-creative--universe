@@ -83,6 +83,7 @@ test("creator-directed adventure briefs become a real island collectible-puzzle-
   assert.deepEqual(puzzle.requiresItems, ["Radio signal fragment 1", "Radio signal fragment 2", "Radio signal fragment 3"]);
   assert.equal(puzzle.grantsItem, "Lighthouse frequency code");
   assert.equal(gate.requiresItem, "Lighthouse frequency code");
+  assert.equal(design.entities.some(entity => entity.kind === "npc" && /^person$/i.test(entity.name)), false);
   assert.deepEqual(design.objectives, [
     "Find radio signal fragment 1", "Find radio signal fragment 2", "Find radio signal fragment 3",
     "Solve the lighthouse signal puzzle", "Open the lighthouse gate"
