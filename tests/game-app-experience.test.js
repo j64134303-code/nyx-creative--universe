@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameAppIdentity, buildPortableGameAppHtml } from "../src/studios/GameAppExperience.js";
 import { onRequestGet } from "../functions/game-manifest/[assetId].webmanifest.js";
+import { onRequestGet as getGameIcon } from "../functions/game-icon/[assetId].svg.js";
 
 test("saved games receive their own app identity and genre-aware contents", () => {
   const racing = createGameAppIdentity({ file_name: "Neon-Rush.html", metadata: { genres: ["racing"] } });
@@ -47,6 +48,11 @@ test("per-game install manifest opens the exact saved game as a standalone app",
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.icons[0].sizes, "192x192");
+  assert.match(manifest.icons[0].src, /^\\/game-icon\\/asset-123\\.svg/);
+  const iconResponse = await getGameIcon({ params: { assetId: "asset-123" }, request: new Request("https://nyx.example/game-icon/asset-123.svg?initials=SF&accent=%23a78bfa") });
+  assert.equal(iconResponse.status, 200);
+  assert.match(iconResponse.headers.get("content-type"), /image\\/svg\\+xml/);
+  assert.match(await iconResponse.text(), /SF/);
 });
 
 test("per-game install manifest rejects an invalid game identifier", async () => {
