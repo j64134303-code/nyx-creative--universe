@@ -2,6 +2,8 @@ name: NYX Live Chat-to-Game Test
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -15,6 +17,7 @@ on:
       - 'src/studios/GameProductionWorkspace.jsx'
       - 'src/studios/StudioExecutionPipeline.js'
       - 'src/studios/StudioExecutionRecovery.js'
+      - 'src/App.jsx'
       - 'src/studios/StudioWorkspace.jsx'
       - 'supabase/functions/nyx-core/index.ts'
       - 'supabase/functions/nyx-core/studio-operation-registry.js'
@@ -46,9 +49,20 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build production frontend
         run: npm run build
+      - name: Wait for the matching Cloudflare Pages preview
+        if: github.event_name == 'pull_request'
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Cloudflare Pages branch preview did not become ready."
+          exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: https://nyx-creative--universe.pages.dev
+          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
