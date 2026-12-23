@@ -73,7 +73,7 @@ test("instruction-driven games persist and restore progress through the sandbox-
 
 test("creator-directed adventure briefs become a real island collectible-puzzle-gate loop", async () => {
   const { normalizeInstructionGameDesign, createInstructionDrivenGameHtml } = await import("../src/studios/GameInstructionRuntime.js");
-  const brief = "A person is stranded on a misty island. Find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.";
+  const brief = "You play as a person who gets stranded on a misty island. Find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.";
   const design = normalizeInstructionGameDesign({}, brief);
   assert.deepEqual(design.entities.filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name)).map(entity => entity.name), [
     "Radio signal fragment 1", "Radio signal fragment 2", "Radio signal fragment 3"
