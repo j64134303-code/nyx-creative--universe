@@ -176,6 +176,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const rawControls=Array.isArray(p.controls)?p.controls.join(", "):String(p.controls||p.controlScheme||p.control_scheme||"").trim();
+  const brief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||"");
   const simpleControlsRequested=/\b(simple|basic|easy)\s+controls?\b/i.test(brief);
   const hasSpecificMovement=/\b(wasd|arrow|mouse|gamepad|controller)\b/i.test(rawControls);
   const hasInteractionInstructions=/\b(interact|tap|press|action|space|enter|click)\b/i.test(rawControls);
