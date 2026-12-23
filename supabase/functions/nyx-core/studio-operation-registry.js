@@ -63,8 +63,8 @@ export const STUDIO_OPERATION_ALIASES = Object.freeze(
 export const STUDIO_ID_ALIASES = Object.freeze({
   filmandvideo: "film", filmandvideostudio: "film", filmvideo: "film", filmvideostudio: "film", videostudio: "film",
   musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
-  bookswriting: "books", booksandwriting: "books", booksandwritingstudio: "books", writingstudio: "books",
-  storytellingvoice: "voice", storytellingandvoice: "voice", storytellingandvoicestudio: "voice", voicestudio: "voice",
+  bookswriting: "books", bookswritingstudio: "books", booksandwriting: "books", booksandwritingstudio: "books", writingstudio: "books",
+  storytellingvoice: "voice", storytellingvoicestudio: "voice", storytellingandvoice: "voice", storytellingandvoicestudio: "voice", voicestudio: "voice",
   gamecreation: "games", gamecreationgames: "games", gamecreationstudio: "games", gamestudio: "games", gamesstudio: "games",
   marketingstudio: "marketing",
   characterstudio: "characters", charactercreationstudio: "characters",
@@ -72,7 +72,7 @@ export const STUDIO_ID_ALIASES = Object.freeze({
   animationstudio: "animation",
   comedyentertainment: "comedy", comedyandentertainment: "comedy", comedyentertainmentstudio: "comedy", comedyandentertainmentstudio: "comedy",
   audiobookproduction: "audiobooks", audiobookproductionstudio: "audiobooks", audiobookstudio: "audiobooks",
-  researchdiscovery: "research", researchanddiscovery: "research", researchanddiscoverystudio: "research", researchstudio: "research"
+  researchdiscovery: "research", researchdiscoverystudio: "research", researchanddiscovery: "research", researchanddiscoverystudio: "research", researchstudio: "research"
 });
 
 export function normalizeRegisteredStudioId(studioId) {
