@@ -182,7 +182,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const hasInteractionInstructions=/\b(interact|tap|press|action|space|enter|click)\b/i.test(rawControls);
   const hasRestartInstructions=/\brestart\b/i.test(rawControls);
   const controlInstructions=(rawControls||simpleControlsRequested)?[
-    hasSpecificMovement?rawControls:"Move with the on-screen arrow buttons or keyboard WASD/arrow keys.",
+    hasSpecificMovement?rawControls:"Move with the rounded on-screen movement controls or keyboard WASD/arrow keys.",
     hasInteractionInstructions?"":"Tap Interact or press Space/Enter to use items and solve puzzles.",
     hasRestartInstructions?"":"Use Restart to start over."
   ].filter(Boolean).join(" "):"";
