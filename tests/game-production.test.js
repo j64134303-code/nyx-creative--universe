@@ -309,3 +309,25 @@ test("ordinary phone-and-computer game requests use the shared responsive browse
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
 });
+
+test("2D games use readable touch buttons, distinct level palettes and scene-aware theme changes", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const platformer = await readFile(new URL("../src/studios/GamePlatformerRuntime.js", import.meta.url), "utf8");
+ const instruction = await readFile(new URL("../src/studios/GameInstructionRuntime.js", import.meta.url), "utf8");
+ const genres = await readFile(new URL("../src/studios/GameGenrePlayableEngines.js", import.meta.url), "utf8");
+ assert.match(platformer, /snow:\["#172d48"/);
+ assert.match(platformer, /forest:\["#102d25"/);
+ assert.match(platformer, /desert:\["#57351e"/);
+ assert.match(platformer, /function loadLevel\(next\)/);
+ assert.match(platformer, />LEFT<\/button>/);
+ assert.match(platformer, />RIGHT<\/button>/);
+ assert.match(platformer, />JUMP<\/button>/);
+ assert.doesNotMatch(platformer, /data-hold="left">◀|data-hold="right">▶/);
+ assert.match(instruction, /function applySceneTheme\(environment\)/);
+ assert.match(instruction, /applySceneTheme\(level\.environment\|\|D\.world\)/);
+ assert.match(instruction, /activeSceneText=activeSceneText/);
+ assert.match(genres, /button\("LEFT"/);
+ assert.match(genres, /button\("RIGHT"/);
+ assert.match(genres, /button\("UP"/);
+ assert.match(genres, /button\("DOWN"/);
+});
