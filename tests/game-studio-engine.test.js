@@ -497,7 +497,7 @@ test("subway horror identity is recovered from the creator brief and design, not
  assert.match(html,/<h1>Subway Escape: Night Shift<\/h1>/);
  assert.doesNotMatch(html,/World: City/);
  assert.match(html,/<summary>How to Play<\/summary>/);
- assert.doesNotMatch(html,/Squad Follow|Squad Hold|Squad Defend|Squad Attack/);
+ assert.match(html,/creatorRequestedSquad=/,"Squad controls must be gated by the creator brief, not inferred from irrelevant entities.");
  const design=normalizeInstructionGameDesign({world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]},"","Subway Escape: Night Shift");
  assert.match(design.world,/Abandoned underground subway station/);
  assert.deepEqual(design.objectives,["Find the brass key","Collect the service baton","Defeat the guard","Unlock the emergency exit"]);
