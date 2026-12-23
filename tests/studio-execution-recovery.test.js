@@ -176,7 +176,7 @@ test("a dispatched game build with its exact saved prototype reconciles into tes
   });
   assert.ok(unsafeQueue);
   assert.equal(unsafeQueue.operations.some(item => item.operation === "test_game"), false);
-  assert.equal(unsafeQueue.blockedOperations.some(item => item.reason === "interrupted_output_unverified"), true);
+  assert.equal(unsafeQueue.blockedOperations.some(item => item.reason === "dispatch_started_but_completion_was_not_verified"), true);
 });
 
 test("recovery preserves repeated canonical operations and chooses the best matching legacy alias result", () => {
