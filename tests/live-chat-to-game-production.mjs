@@ -241,6 +241,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
+    assert.match(gameBody, /touch/i, "The generated game did not retain the planner's touch-control requirement.");
+    assert.match(gameBody, /tap to interact/i, "The generated game did not retain the planner's simple interaction instruction.");
     assert.ok(await gameFrame.locator("#restart").count(), "The generated game is missing its restart control.");
     assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
 
