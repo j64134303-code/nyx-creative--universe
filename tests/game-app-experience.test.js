@@ -25,6 +25,10 @@ test("portable app keeps title menu separate from the live game and embeds the e
   assert.match(packaged, /NYX_GAME_PROGRESS/);
   assert.match(packaged, /NYX_GAME_RESTORE_PROGRESS/);
   assert.match(packaged, /NYX_GAME_EXIT_TO_LIBRARY/);
+  assert.match(packaged, /document.getElementById\('play'\)\.onclick=\(\)=>\{resetGame\(\);startGame\(\)\}/);
+  assert.match(packaged, /document.getElementById\('continue'\)\.onclick=startGame/);
+  assert.match(packaged, /NYX_GAME_RESET_PROGRESS/);
+  assert.match(packaged, /if\(pendingRestore\)/);
 });
 
 test("portable app refuses to package missing or non-HTML game output", () => {
