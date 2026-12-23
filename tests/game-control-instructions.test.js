@@ -44,3 +44,14 @@ test("existing instructions remain unchanged when simple controls were not reque
   });
   assert.equal(result, "Use the left stick to move.");
 });
+
+test("new game production always receives actionable movement, interaction and restart guidance", () => {
+  const result = buildGameControlInstructions({
+    instructions: "walk,collect three radio pieces,environmental puzzle,open lighthouse gate",
+    controls: "",
+    requirePlayerGuidance: true
+  });
+  assert.match(result, /Move with the rounded on-screen movement controls or keyboard WASD\/arrow keys\./);
+  assert.match(result, /Tap Interact or press Space\/Enter to use items and solve puzzles\./);
+  assert.match(result, /Use Restart to start over\./);
+});

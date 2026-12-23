@@ -1,5 +1,5 @@
 
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles, Film, Music, BookOpen, Mic, Gamepad2,
   Megaphone, UserRound, AudioLines, Clapperboard, Laugh,
@@ -11,23 +11,7 @@ import {
 
 import { supabase } from "./lib/supabase";
 import Home from "./Home";
-const loadStudioWorkspace = () =>
-  import("./studios/StudioWorkspace")
-    .then((module) => {
-      try { sessionStorage.removeItem("nyx-studio-chunk-reload"); } catch {}
-      return module;
-    })
-    .catch((error) => {
-      const retryKey = "nyx-studio-chunk-reload";
-      try {
-        if (!sessionStorage.getItem(retryKey)) {
-          sessionStorage.setItem(retryKey, "1");
-          window.location.reload();
-        }
-      } catch {}
-      throw error;
-    });
-const StudioWorkspace = lazy(loadStudioWorkspace);
+import StudioWorkspace from "./studios/StudioWorkspace";
 import MessageContent from "./components/MessageContent";
 import TikTokAccountPanel from "./components/TikTokAccountPanel";
 import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
@@ -1227,18 +1211,16 @@ export default function App() {
           <span className="nyx-workspace-menu-title">NYX · Visual Production</span>
         </header>
         <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
-          <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
-            <StudioWorkspace
-              key={workspaceConversationId || workspaceStudioId}
-              studioId={workspaceStudioId}
-              chatOnly
-              universalMode={workspaceUniversalMode}
-              newProjectOnStart={workspaceNewProject}
-              initialConversationId={workspaceConversationId}
-              onBack={() => setPage("studio")}
-              onResearch={() => {}}
-            />
-          </Suspense>
+          <StudioWorkspace
+            key={workspaceConversationId || workspaceStudioId}
+            studioId={workspaceStudioId}
+            chatOnly
+            universalMode={workspaceUniversalMode}
+            newProjectOnStart={workspaceNewProject}
+            initialConversationId={workspaceConversationId}
+            onBack={() => setPage("studio")}
+            onResearch={() => {}}
+          />
         </StudioWorkspaceErrorBoundary>
 
         <BottomNavigation
