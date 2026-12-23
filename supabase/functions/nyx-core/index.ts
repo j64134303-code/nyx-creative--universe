@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 
 /* =========================================================
@@ -5316,22 +5316,7 @@ function parseNestedResponsePayload(value: unknown): Record<string, unknown> | n
 }
 
 function normalizeNYXPlannerStudioId(studioId: string): string {
-  const raw = String(studioId || "").trim().toLowerCase();
-  const compact = raw.replace(/[^a-z0-9]/g, "");
-  const aliases: Record<string, string> = {
-    filmvideo: "film", filmvideostudio: "film", videostudio: "film",
-    musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
-    bookswriting: "books", booksandwriting: "books", writingstudio: "books",
-    storytellingvoice: "voice", storytellingandvoice: "voice", voicestudio: "voice",
-    gamecreation: "games", gamecreationgames: "games", gamestudio: "games",
-    marketingstudio: "marketing", characterstudio: "characters",
-    audioproduction: "audio", audioproductionstudio: "audio",
-    animationstudio: "animation", comedyentertainment: "comedy",
-    comedyandentertainment: "comedy", audiobookproduction: "audiobooks",
-    audiobookstudio: "audiobooks", researchdiscovery: "research",
-    researchanddiscovery: "research", researchstudio: "research"
-  };
-  return aliases[compact] || raw;
+  return normalizeRegisteredStudioId(studioId);
 }
 
 function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
