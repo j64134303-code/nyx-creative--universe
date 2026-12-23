@@ -144,6 +144,7 @@ test("planner canonicalizes natural studio names and music-composition action sy
  const registry = await read("../supabase/functions/nyx-core/studio-operation-registry.js");
  assert.match(registry, /musicproductionstudio: "music"/);
  assert.match(registry, /gamecreationstudio: "games"/);
+ assert.match(registry, /gamedevelopmentstudio: "games"/);
  assert.match(normalizers, /return normalizeRegisteredStudioId\(studioId\)/);
  for (const alias of ["composeinstrument", "composeinstrumental", "createinstrumental", "createinstrumentaltrack", "composeandrenderinstrumental", "composeandrendertrack", "composeandrender", "renderinstrumental", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
   assert.equal(normalizeRegisteredStudioOperation("music", alias), "create_beat", "missing music operation alias " + alias);
