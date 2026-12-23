@@ -510,3 +510,15 @@ test("yes go ahead resolves a clear proceed question and a paid estimate only wi
   });
   assert.equal(vague, null, "a vague acknowledgement must not authorize paid generation");
 });
+
+
+test("a complete cross-device Signal in the Fog brief bypasses unnecessary platform clarification", () => {
+  const brief = "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island. I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate. Please make it into a real game I can play on my phone or computer. Give me simple controls, tell me what to do, let me restart, and save my progress. Please build the game now rather than just giving me ideas or a design document.";
+  const operation = buildDeterministicGameCreationOperation(brief, { studioId: "games" });
+  assert.equal(operation?.studioId, "games");
+  assert.equal(operation?.operation, "create_game");
+  assert.equal(operation?.parameters?.title, "Signal in the Fog");
+  assert.deepEqual(operation?.parameters?.targetPlatforms, ["browser"]);
+  assert.equal(operation?.parameters?.creatorDirected, true);
+  assert.equal(operation?.parameters?.originalBrief, brief);
+});
