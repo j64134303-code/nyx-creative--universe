@@ -36,9 +36,11 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const briefGameTitle = creatorBrief.match(/\b(?:create|build|make|develop)\s+(.{2,90}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
   if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title: genericGameTitle && briefGameTitle ? briefGameTitle : title, gameInstanceId });
-  // Creator-directed builds use the instruction runtime for every 2D genre.
-  // Genre labels describe the design intent; they must not select a preset scene.
-  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
+  // Route creator-directed games through their actual genre engine where one exists.
+  // The instruction-driven runtime is reserved for genuinely custom/open-ended 2D games.
+  if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
+  if (creatorDirected && SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
+  if (creatorDirected && mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   const resolvedMode = resolveGameEngineMode(mode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
