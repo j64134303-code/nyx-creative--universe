@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'tests/live-chat-to-game-production.mjs'
+      - 'tests/game-production.test.js'
+      - 'tests/studio-command-routing.test.js'
       - 'src/studios/GameInstructionRuntime.js'
       - 'src/studios/GameProductionWorkspace.jsx'
       - 'src/studios/StudioWorkspace.jsx'
