@@ -301,3 +301,39 @@ test("Lanterns Below remains a test fixture and never leaks into unrelated creat
   assert.doesNotThrow(()=>new Function(script),"creator game runtime must parse");
  }
 });
+
+
+test("generic campaign placeholders inherit every creator objective and numbered items match only their own objective", () => {
+ const brief = "Find radio signal fragment 1, find radio signal fragment 2, find radio signal fragment 3, solve the lighthouse signal puzzle and open the lighthouse gate.";
+ const design = {
+  world: "Misty island with lighthouse",
+  entities: [
+   { id: "fragment-1", name: "Radio signal fragment 1", kind: "item", x: 200, y: 150 },
+   { id: "fragment-2", name: "Radio signal fragment 2", kind: "item", x: 300, y: 250 },
+   { id: "fragment-3", name: "Radio signal fragment 3", kind: "item", x: 400, y: 350 },
+   { id: "puzzle", name: "Lighthouse signal puzzle", kind: "switch", requiresItems: ["Radio signal fragment 1", "Radio signal fragment 2", "Radio signal fragment 3"], grantsItem: "Lighthouse frequency code" },
+   { id: "gate", name: "Lighthouse gate", kind: "door", requiresItem: "Lighthouse frequency code" }
+  ],
+  objectives: [
+   "Find radio signal fragment 1",
+   "Find radio signal fragment 2",
+   "Find radio signal fragment 3",
+   "Solve the lighthouse signal puzzle",
+   "Open the lighthouse gate"
+  ]
+ };
+ const html = createGameHtml({
+  title: "Signal in the Fog",
+  mode: "custom",
+  brief,
+  gameDesign: design,
+  levelCampaign: { version: 1, title: "Signal in the Fog", activeLevelId: "level-001", levels: [{ id: "level-001", title: "Level 1", objective: "Complete the level objective.", environment: "Misty island" }] }
+ });
+ const script = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ assert.ok(script);
+ assert.match(script, /genericObjective/);
+ assert.match(script, /objectives:levelObjectives/);
+ assert.match(script, /entityNumbers=name\\.match/);
+ assert.match(script, /objectiveNumbers=objective\\.match/);
+ assert.doesNotThrow(() => new Function(script));
+});
