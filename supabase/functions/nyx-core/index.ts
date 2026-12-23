@@ -6837,12 +6837,18 @@ function buildNYXResponseData(
       operation.studioId === "audio" &&
       ["create_sound_effect", "mix_audio"].includes(operation.operation)
     );
-  const responseText = [
-    hasExplicitAudioGeneration ? "NYX is generating and saving your audio now." : parsed.response,
-    !hasExplicitAudioGeneration && parsed.followUpQuestion
-      ? "\n\n" + parsed.followUpQuestion
-      : ""
-  ].join("");
+  const hasCrossPlatformGameRequest = /\\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\\b/i.test(context.message);
+  const hasExecutableGameCreation = parsed.executionPlan.operations.some(operation =>
+    operation.studioId === "games" && operation.operation === "create_game"
+  );
+  const responseText = hasCrossPlatformGameRequest && hasExecutableGameCreation
+    ? "I’ll use a cross-platform HTML5 browser build so the game works on phones and computers, and proceed with creation."
+    : [
+        hasExplicitAudioGeneration ? "NYX is generating and saving your audio now." : parsed.response,
+        !hasExplicitAudioGeneration && parsed.followUpQuestion
+          ? "\n\n" + parsed.followUpQuestion
+          : ""
+      ].join("");
 
   const responseData = {
     response: responseText,
@@ -6854,9 +6860,11 @@ function buildNYXResponseData(
       leadStudio: orchestration.leadStudio,
       supportingStudios: orchestration.supportingStudios,
       researchRequired: research.requested,
-      operations: parsed.executionPlan.operations.filter(operation =>
-        orchestration.selectedStudios.includes(operation.studioId)
-      )
+      operations: parsed.executionPlan.operations
+        .filter(operation => orchestration.selectedStudios.includes(operation.studioId))
+        .map(operation => hasCrossPlatformGameRequest && operation.studioId === "games" && operation.operation === "create_game"
+          ? { ...operation, parameters: { ...operation.parameters, enginePreference: operation.parameters.enginePreference || "html5", platforms: Array.isArray(operation.parameters.platforms) && operation.parameters.platforms.length ? operation.parameters.platforms : ["mobile", "desktop"] } }
+          : operation)
     },
     deliverables: normalizeNYXDeliverables(
       parsed.deliverables
