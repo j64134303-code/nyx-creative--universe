@@ -57,7 +57,7 @@ test("game export escapes title and instructions and validates colours", () => {
   const html=createGameHtml({title:'<script>alert("x")</script>',instructions:'<img src=x onerror=alert(1)>',playerColor:"red"});
   assert.ok(!html.includes('<script>alert("x")</script>'));
   assert.ok(!html.includes('<img src=x'));
-  assert.ok(html.includes("#a78bfa"));
+  assert.ok(html.includes("#55a987"));
 });
 
 test("unsupported game modes are blocked instead of silently becoming a different game", () => {
