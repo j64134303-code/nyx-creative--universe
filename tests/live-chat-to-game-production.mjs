@@ -426,7 +426,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       gameplay: {
         title: gameConfig.title,
         fragmentsCollected: savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length,
-        progressRestoredAfterIframeReload: /Items\s*3/.test(restoredStatus),
+        progressRestoredAfterIframeReload: /Items\s*:?\s*3/.test(restoredStatus),
         restartResetVerified: true,
         puzzleSolved: completedProgress.inventory.includes("Lighthouse frequency code"),
         lighthouseGateOpened: completedProgress.ended && completedProgress.objectiveDone.length === 5,
