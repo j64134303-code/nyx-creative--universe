@@ -345,7 +345,11 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         void (async () => {
           if (progressSaveRef.current) await progressSaveRef.current.catch(() => {});
           try {
-            await updateProjectAssetMetadata({ assetId: selected.id, metadata: { gameProgress: null } });
+            const saved = await updateProjectAssetMetadata({ assetId: selected.id, metadata: { gameProgress: null } });
+            const resetAsset = { ...selected, ...saved, metadata: { ...(saved.metadata || {}), gameProgress: null } };
+            setSelected(resetAsset);
+            setGames(previous => previous.map(item => item.id === selected.id ? resetAsset : item));
+            setProjectAssets(previous => previous.map(item => item.id === selected.id ? resetAsset : item));
             setProgressStatus("New game started · previous progress cleared.");
           } catch (err) {
             setProgressStatus("New game started on this device; cloud progress reset failed: " + (err?.message || "storage unavailable"));
