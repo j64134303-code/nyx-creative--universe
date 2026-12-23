@@ -3,7 +3,7 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "
 
 export function createGameAppIdentity(asset = {}) {
   const metadata = asset.metadata || {};
-  const title = clean(metadata.gameTitle || asset.file_name || asset.projectTitle || "NYX Game") || "NYX Game";
+  const title = clean(metadata.gameTitle || metadata.title || asset.file_name || asset.projectTitle || "NYX Game").replace(/(?:-2d)?-prototype$/i, "").replace(/[-_]+/g, " ") || "NYX Game";
   const genres = Array.isArray(metadata.genres) ? metadata.genres.map(value => String(value).toLowerCase()) : [];
   const genre = genres[0] || "adventure";
   const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join("") || "G";
