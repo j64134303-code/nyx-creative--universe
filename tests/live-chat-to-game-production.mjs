@@ -372,8 +372,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     }
     await moveTo(puzzle);
     await interactAndWait("Lighthouse frequency code");
-    await moveTo(gate);
-    await gameFrame.locator("#action").click();
+    // The generated game may open the gate immediately when the final puzzle is solved.
+    // Do not issue movement or interaction after its own completion state has fired.
     await page.waitForFunction(key => {
       const progress = JSON.parse(localStorage.getItem(key) || "null");
       return progress?.ended === true && progress.objectiveDone?.length === 5;
