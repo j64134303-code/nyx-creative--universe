@@ -476,7 +476,8 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     "Level 1 is an abandoned subway station with dark tunnels, flickering fluorescent lights and abandoned platforms.",
     "The player must find a brass key, collect and use a service baton, survive an aggressive intelligent station guard that hunts, chases and attacks, and unlock the locked emergency exit with the key.",
     "Include health, damage, collisions, combat, clear objectives and progress tracking, atmospheric horror lighting and sound, win and lose states, restart, and save/resume.",
-    "Use touch controls on phones and keyboard controls on computers. Build the actual playable game now, not a plan, mockup or design document."
+    "Build distinct playable areas within the station, such as the entrance concourse, platform, service tunnel and emergency exit corridor. NYX must choose a distinct colour theme for each area from its actual environment and mood, and transition the scene colours as the player moves between areas. Do not use purple as the game's theme colour.",
+    "Use visible labelled movement buttons reading UP, LEFT, DOWN and RIGHT on phones, not arrow-symbol buttons. Keep keyboard WASD support on computers. Build the actual playable game now, not a plan, mockup or design document."
   ].join(" ");
 
   page.on("pageerror", error => browserErrors.push(error.message));
@@ -562,7 +563,12 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     }
     assert.doesNotMatch(gameSource, /<title>My NYX Game<\/title>|World: City/i,
       "NYX must not replace the creator's named subway game with a generic placeholder.");
-    assert.ok(await gameFrame.locator('[data-move="left"]').isVisible(), "Subway Escape is missing its touch movement controls.");
+    for (const direction of ["UP", "LEFT", "DOWN", "RIGHT"]) {
+      assert.ok(await gameFrame.locator("[data-move]").filter({ hasText: new RegExp("^" + direction + "$", "i") }).isVisible(),
+        "Subway Escape is missing its labelled " + direction + " movement button.");
+    }
+    assert.doesNotMatch(gameSource, /[▲▼◀▶↑↓←→]/, "Movement controls must use labelled buttons, not arrow symbols.");
+    assert.doesNotMatch(gameSource, /#(?:2b203b|28192c|514056|302d40)/i, "Subway Escape must not use the previous purple palette.");
     assert.ok(await gameFrame.locator("#interact").isVisible(), "Subway Escape is missing its interact control.");
     assert.ok(await gameFrame.locator("#attack").isVisible(), "Subway Escape is missing its baton combat control.");
     assert.ok(await gameFrame.locator("#restart").isVisible(), "Subway Escape is missing its restart control.");
