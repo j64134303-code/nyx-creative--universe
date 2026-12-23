@@ -159,7 +159,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     await page.waitForTimeout(200);
     assert.equal(await resumedFrame.locator("#coinCount").textContent(), "Coins: 1 / 7");
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
-    assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
+    assert.equal(assets.get("game-2").metadata.gameProgress, null);
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser.close();
