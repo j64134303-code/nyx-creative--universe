@@ -563,8 +563,8 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
     assert.match(gameBody, /Subway Escape: Night Shift/i, "The playable result lost the creator's game title.");
     for (const feature of [
-      "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT",
-      "LOCKED · KEY REQUIRED", "GUARD · HUNTING", "BATON / ATTACK",
+      "PLATFORM 1", "PLATFORM 4", "MARA", "ELI", "CREW LOG", "POWER ROOM", "CONTROL ROOM", "MAINTENANCE WORKSHOP", "TICKET HALL", "SERVICE TUNNEL", "HIDING",
+      "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "GUARD · HUNTING", "BATON / ATTACK",
       "INTERACT", "RESTART", "YOU ESCAPED", "nyx.subway-escape-night-shift.level1.v1",
       "localStorage", "data-move"
     ]) {
