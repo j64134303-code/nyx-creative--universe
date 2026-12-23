@@ -68,7 +68,7 @@ canvas{width:100%;max-width:720px;aspect-ratio:16/9;background:#203a36;border:1p
 #status{margin:12px 0;font-weight:700}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}
 button{border:1px solid #52766b;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}button:active{background:#315b52}
 </style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable game"></canvas><div id="party" role="status">Offline local party: ${config.localPlayers} player(s) · gamepads supported</div><div id="status" role="status">Score: 0</div>
-<div class="controls"><span></span><button data-key="TouchUp">↑</button><span></span><button data-key="TouchLeft">←</button><button data-key="TouchDown">↓</button><button data-key="TouchRight">→</button></div><button id="fire" type="button">Fire / Action</button><button id="restart">Restart</button></main>
+<div class="controls" role="group" aria-label="Movement controls"><span></span><button type="button" data-key="TouchUp">UP</button><span></span><button type="button" data-key="TouchLeft">LEFT</button><button type="button" data-key="TouchDown">DOWN</button><button type="button" data-key="TouchRight">RIGHT</button></div><button id="fire" type="button">Fire / Action</button><button id="restart">Restart</button></main>
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
