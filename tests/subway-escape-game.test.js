@@ -4,23 +4,24 @@ import assert from "node:assert/strict";
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
 
-test("Subway Escape builds its own playable Level 1 instead of a generic horror preset", () => {
+test("Subway Escape creator briefs use the creator-authored game runtime and compact saved-game header", () => {
   const html = createGameHtml({
     title: "Subway Escape: Night Shift",
     mode: "horror",
-    brief: "Fully playable 2D horror game in an abandoned subway. Brass key, hostile guard, service baton, locked emergency exit, health, combat, objectives and save/resume.",
-    creatorDirected: true
+    brief: "Subway Escape: Night Shift. A maintenance worker returns after a distress call from a colleague. Investigate the missing night crew, restore emergency power, find the access card, evade a hunting guard and rescue the trapped colleague before escaping.",
+    gameDesign: { world: "Abandoned underground subway station", objectives: ["Investigate the missing night crew", "Restore emergency power", "Find the control-room access card", "Rescue the trapped colleague", "Unlock the emergency exit"], entities: [
+      {id:"worker",name:"Maintenance worker",kind:"npc"},
+      {id:"colleague",name:"Missing colleague",kind:"npc"},
+      {id:"guard",name:"Station guard",kind:"enemy",enemyType:"hunter",hearingRange:420,sightRange:360},
+      {id:"keycard",name:"Control-room access card",kind:"item"},
+      {id:"power",name:"Emergency power switch",kind:"switch"},
+      {id:"exit",name:"Emergency exit",kind:"door",requiresItem:"Control-room access card"}
+    ]}
   });
-  for (const feature of [
-    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "Deep, unlit tunnel mouths", "flicker",
-    "GUARD · HUNTING", "BATON / ATTACK", "INTERACT", "RESTART",
-    "nyx.subway-escape-night-shift.level1.v1", "localStorage",
-    "data-move", "Objective:", "YOU ESCAPED"
-  ]) assert.ok(html.includes(feature), "missing requested game feature: " + feature);
-  assert.match(html, /function tick\(dt\)/);
-  assert.match(html, /g\.alert=true/);
-  assert.match(html, /S\.hp=Math\.max\(0,S\.hp-1\)/);
-  assert.match(html, /S\.g\.hp--/);
+  assert.match(html, /<h1>Subway Escape: Night Shift<\\/h1>/);
+  assert.match(html, /<summary>How to Play<\\/summary>/);
+  assert.doesNotMatch(html, /World: City|Squad Follow|Squad Hold/);
+  for (const feature of ["Investigate the missing night crew","Restore emergency power","Control-room access card","Missing colleague","Station guard"]) assert.ok(html.includes(feature), "missing creator-authored story/game feature: "+feature);
 });
 
 test("Subway Escape game runtime is independently callable", () => {
@@ -34,11 +35,11 @@ test("separate Subway Escape game runs receive isolated save keys", () => {
   const brief = "Subway Escape: Night Shift with an emergency exit.";
   const first = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-alpha" });
   const second = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-beta" });
-  assert.ok(first.includes('nyx.subway-escape-night-shift.level1.v1.run-alpha'));
-  assert.ok(second.includes('nyx.subway-escape-night-shift.level1.v1.run-beta'));
+  assert.ok(first.includes('nyx.game.progress.Subway-Escape--Night-Shift.run-alpha'));
+  assert.ok(second.includes('nyx.game.progress.Subway-Escape--Night-Shift.run-beta'));
   assert.notEqual(
-    first.match(/K="([^"]+)"/)?.[1],
-    second.match(/K="([^"]+)"/)?.[1],
+    first.match(new RegExp('STORAGE_KEY="([^"]+)"'))?.[1],
+    second.match(new RegExp('STORAGE_KEY="([^"]+)"'))?.[1],
     "two saved games must never share the same local progress key"
   );
 });
