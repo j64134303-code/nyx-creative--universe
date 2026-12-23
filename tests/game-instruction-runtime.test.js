@@ -337,3 +337,11 @@ test("generic campaign placeholders inherit every creator objective and numbered
  assert.match(script, /objectiveNumbers=objective\\.match/);
  assert.doesNotThrow(() => new Function(script));
 });
+
+
+test("Games workspace preserves planner project_name and control instructions", () => {
+ const workspaceSource = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspaceSource, /p\\.project_name/);
+ assert.match(workspaceSource, /p\\.projectName/);
+ assert.match(workspaceSource, /p\\.controls/);
+});
