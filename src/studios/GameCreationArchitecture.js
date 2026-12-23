@@ -391,7 +391,7 @@ export function assessGameBuildRequirements(spec = {}) {
   const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
-      genres.every(genre => creatorDirectedBrowserGenres.has(genre)));
+      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
