@@ -547,6 +547,7 @@ test("creator-directed 2D Level 1 plays through its authored objectives, enemy a
         entities: [
           { id: "brass-key", name: "Brass key", kind: "item", x: 80, y: 250, width: 30, height: 30 },
           { id: "station-guard", name: "Station guard", kind: "enemy", command: "hold", x: 140, y: 250, width: 34, height: 34, health: 3, speed: 0.1, attackRange: 20, sightRange: 80 },
+          { id: "station-survivor", name: "Station survivor", kind: "ally", command: "hold", x: 300, y: 350, width: 30, height: 30 },
           { id: "emergency-exit", name: "Emergency exit", kind: "goal", x: 90, y: 250, width: 30, height: 30 }
         ]
       },
