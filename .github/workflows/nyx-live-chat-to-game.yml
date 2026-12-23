@@ -54,3 +54,5 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 # Re-run production chat-to-game checks whenever the shared studio loader changes.
+
+# Keep the live creator workflow aligned with the iframe keyboard-input regression check.
