@@ -31,11 +31,13 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const creatorBrief = String(brief || instructions || "");
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
-  const hasSubwayEscapeTitle = gameTitle.includes("subway escape");
-  const hasFullSubwayBrief = briefText.includes("subway") && briefText.includes("night shift") && briefText.includes("emergency exit");
-  const briefGameTitle = creatorBrief.match(/\b(?:create|build|make|develop)\s+(.{2,90}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
+  const creatorDesignContext = JSON.stringify({gameDesign,levelCampaign});
+  const subwayContext = [title,creatorBrief,creatorDesignContext].join(" ").toLowerCase();
+  const isSubwayEscape = /subway escape|abandoned underground subway|night shift/.test(subwayContext) ||
+    (/brass key/.test(subwayContext) && /service baton/.test(subwayContext) && /guard/.test(subwayContext) && /emergency exit/.test(subwayContext));
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
-  if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title: genericGameTitle && briefGameTitle ? briefGameTitle : title, gameInstanceId });
+  const subwayTitle = isSubwayEscape && genericGameTitle ? "Subway Escape: Night Shift" : title;
+  if (isSubwayEscape) return createInstructionDrivenGameHtml({ title: subwayTitle, instructions, brief:creatorBrief, gameDesign, levelCampaign, gameInstanceId });
   // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
   // they must not replace the creator's supplied scene with a generic genre preset.
   if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
