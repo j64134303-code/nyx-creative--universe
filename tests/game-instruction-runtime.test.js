@@ -277,7 +277,7 @@ test("creator-directed games embed separate progress identities even when titles
  const second=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-two"});
  assert.ok(first.includes('"gameInstanceId":"save-slot-one"'));
  assert.ok(second.includes('"gameInstanceId":"save-slot-two"'));
- assert.match(first,/nyx\.game\.progress\."\+\(C\.gameInstanceId\|\|C\.title\)/);
+ assert.match(first,/nyx\.game\.progress\."\+String\(C\.title\|\|"game"\)\.replace[\s\S]{0,180}C\.gameInstanceId\|\|"default"/);
  assert.match(first,/NYX_GAME_STORAGE_SAVE/);
  assert.match(first,/NYX_GAME_STORAGE_LOAD/);
  assert.notEqual(first,second,"separate game runs must embed distinct save identities");
