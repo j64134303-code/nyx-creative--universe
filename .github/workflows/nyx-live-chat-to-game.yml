@@ -8,9 +8,16 @@ on:
       - 'tests/live-chat-to-game-production.mjs'
       - 'tests/game-production.test.js'
       - 'tests/studio-command-routing.test.js'
+      - 'tests/studio-execution-recovery.test.js'
+      - 'tests/studio-registry.test.js'
+      - 'src/studios/GameControlInstructions.js'
       - 'src/studios/GameInstructionRuntime.js'
       - 'src/studios/GameProductionWorkspace.jsx'
+      - 'src/studios/StudioExecutionPipeline.js'
+      - 'src/studios/StudioExecutionRecovery.js'
       - 'src/studios/StudioWorkspace.jsx'
+      - 'supabase/functions/nyx-core/index.ts'
+      - 'supabase/functions/nyx-core/studio-operation-registry.js'
       - '.github/workflows/nyx-live-chat-to-game.yml'
 
 permissions:
