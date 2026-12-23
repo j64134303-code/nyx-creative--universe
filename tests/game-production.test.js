@@ -189,7 +189,7 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=explicitBrowser2DRequest&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
@@ -217,7 +217,7 @@ test("unsupported creator-defined genres remain adapter-required and cannot be m
 test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=explicitBrowser2DRequest&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
 });
@@ -282,7 +282,7 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
  assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
- assert.match(game, /creatorDirected2DBrowser=explicitBrowser2DRequest/);
+ assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
  assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
  assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
