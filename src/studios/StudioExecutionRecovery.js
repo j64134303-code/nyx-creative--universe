@@ -295,27 +295,66 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   for (const operation of ledgerOperations) {
     const row = rowByExecutionId.get(operation.ledgerExecutionId);
     if (!row) continue;
+    // A browser interruption can occur after Games has durably saved its
+    // HTML prototype but before the specialist completion callback updates the
+    // ledger. Reconcile only the exact artifact owned by this dispatched
+    // execution; never infer completion from a similarly named project file.
+    const interruptedGamePrototype = row.status === "dispatched" && row.studio_id === "games"
+      ? rowAssets(row, assets).find(asset =>
+          asset?.metadata?.productionRunId === runId &&
+          asset?.metadata?.studioExecutionId === row.execution_id &&
+          asset?.metadata?.studioOperation === "create_game" &&
+          asset?.metadata?.artifactValidation?.valid === true &&
+          asset?.metadata?.prototypeOnly === true &&
+          asset?.metadata?.finishedGame !== true &&
+          /^playable-html5-.*-prototype$/i.test(String(asset?.metadata?.deliverableType || "")) &&
+          /\.html?$/i.test(String(asset?.file_name || "")) &&
+          Boolean(asset?.signedUrl)
+        )
+      : null;
     // Older runners marked a saved game prototype as succeeded even though
     // the creator's full brief had not been playtested. Preserve that build,
     // but recover a dedicated test_game stage instead of treating it as final
-    // or regenerating the game from scratch.
-    if (row.status === "succeeded" && row.studio_id === "games" &&
+    // or regenerating the game from scratch. The same path now handles a
+    // dispatched build only when its exact execution-owned artifact is proven.
+    if ((row.status === "succeeded" || interruptedGamePrototype) && row.studio_id === "games" &&
         !hasCompleteExplicitStudioOutputSet(row, assets)) {
       const isSavedPrototype = asset =>
         asset?.metadata?.prototypeOnly === true &&
         asset?.metadata?.finishedGame !== true &&
         Boolean(asset?.signedUrl);
-      const prototypeAsset = rowAssets(row, assets).find(isSavedPrototype) ||
+      const prototypeAsset = interruptedGamePrototype ||
+        rowAssets(row, assets).find(isSavedPrototype) ||
         (Array.isArray(assets) ? assets : []).find(asset =>
           (asset.studio_id || asset.studioId) === "games" &&
           asset.metadata?.productionRunId === runId &&
           isSavedPrototype(asset)
         );
-      operation.ledgerState.status = "succeeded";
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "succeeded",
+        asset_ids: prototypeAsset ? [prototypeAsset.id] : (Array.isArray(row.asset_ids) ? row.asset_ids : []),
+        handoff_ready: false,
+        error_code: null,
+        error_message: null,
+        finished_at: row.finished_at || null,
+        details: {
+          ...(operation.ledgerState.details || {}),
+          ...(interruptedGamePrototype ? {
+            recovery: {
+              reason: "saved_prototype_reconciled_after_interruption",
+              sourceAssetId: prototypeAsset.id,
+              sourceExecutionId: row.execution_id
+            }
+          } : {})
+        }
+      };
       completedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
-        completionType: "saved-prototype-preserved-for-gameplay-verification"
+        completionType: interruptedGamePrototype
+          ? "saved-prototype-reconciled-after-interruption"
+          : "saved-prototype-preserved-for-gameplay-verification"
       });
       const existingTestOperation = ledgerOperations.find(item =>
         item.studioId === "games" && item.operation === "test_game"
@@ -411,6 +450,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       asset?.metadata?.productionRunId === runId &&
       (asset.studio_id || asset.studioId) === operation.studioId &&
       asset.metadata?.studioOperation === operation.operation &&
+      (operation.studioId !== "games" || operation.operation !== "create_game" || asset.metadata?.studioExecutionId === row.execution_id) &&
       asset.metadata?.artifactValidation?.valid !== false
     );
     if (row.status === "failed" && savedOperationEvidence.length) {
