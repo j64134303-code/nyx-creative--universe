@@ -246,7 +246,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       if (cachedHtml) {
         const offlineGame = progressToRestore ? { ...game, metadata: { ...(game.metadata || {}), gameProgress: progressToRestore } } : game;
         setSelected(offlineGame);
-        setSource(cachedHtml);
+        setSource(buildPortableGameAppHtml(cachedHtml, createGameAppIdentity(offlineGame)));
         setSessionKey(value => value + 1);
         setProgressStatus("Network unavailable · playing the cached offline copy.");
       } else {
