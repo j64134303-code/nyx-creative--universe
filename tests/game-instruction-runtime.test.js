@@ -349,6 +349,6 @@ test("Games workspace preserves planner project_name and control instructions", 
  assert.match(workspaceSource, /p\.project_name/);
  assert.match(workspaceSource, /p\.projectName/);
  assert.match(workspaceSource, /p\.controls/);
- assert.match(workspaceSource, /hasSpecificMovement/);
- assert.match(workspaceSource, /hasInteractionInstructions/);
+ assert.match(workspaceSource, /buildGameControlInstructions/);
+ assert.match(workspaceSource, /requireSimpleControls:simpleControlsRequested/);
 });
