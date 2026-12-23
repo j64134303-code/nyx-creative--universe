@@ -8,7 +8,7 @@ const subwayBrief = "Create Subway Escape: Night Shift as a complete fully playa
 
 test("creator-directed subway brief selects its named game engine, not the generic city template", () => {
   const html = createGameHtml({ title: "My NYX Game", mode: "custom", brief: subwayBrief, creatorDirected: true, gameInstanceId: "subway-regression" });
-  assert.match(html, /<title>Subway Escape: Night Shift<\\/title>/);
+  assert.match(html, /<title>Subway Escape: Night Shift<\/title>/);
   assert.match(html, /PLATFORM 1/);
   assert.match(html, /SERVICE BATON/);
   assert.match(html, /BRASS KEY/);
@@ -27,5 +27,5 @@ test("a hostile guard alone never exposes squad commands in the shared instructi
 
 test("generic planner titles cannot override a concrete creator title extracted from the brief", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /briefTitle&&\\(!p\\.title[\\s\\S]{0,250}my nyx game/i);
+  assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
 });
