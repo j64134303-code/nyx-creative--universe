@@ -19,6 +19,7 @@ function inferBriefEntities(brief=""){
   const i=entities.length;entities.push({id:"brief-"+i,name:name[0].toUpperCase()+name.slice(1),kind,x:110+(i%6)*145,y:100+Math.floor(i/6)*170});
  }
  const asksThreeRadioFragments=/\b(?:three|3)\s+(?:pieces|parts|fragments)\b[^.!?]{0,70}\b(?:radio|signal)\b|\b(?:radio|signal)\b[^.!?]{0,70}\b(?:three|3)\s+(?:pieces|parts|fragments)\b/i.test(brief);
+ if(/\bplay as (?:a )?person\b/i.test(brief))entities=entities.filter(entity=>!(entity.kind==="npc"&&/^person$/i.test(entity.name)));
  if(asksThreeRadioFragments){
   entities=entities.filter(entity=>!(entity.kind==="item"&&/^(piece|fragment|signal)$/i.test(entity.name)));
   for(const name of ["Radio signal fragment 1","Radio signal fragment 2","Radio signal fragment 3"]){
