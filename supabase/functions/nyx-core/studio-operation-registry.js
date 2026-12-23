@@ -318,7 +318,12 @@ export function combineGamesStudioOperations(operations) {
       requestedOperations,
       combinedGameWorkflow: true
     },
-    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))].filter(dependency => !/^games:(create_document|create_game|create_level|implement_mechanics|test_game)$/i.test(String(dependency))),
+    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))].filter(dependency => {
+      const [dependencyStudio, dependencyOperation] = String(dependency).split(":", 2);
+      if (normalizeRegisteredStudioId(dependencyStudio) !== "games") return true;
+      const canonicalDependencyOperation = normalizeRegisteredStudioOperation("games", dependencyOperation);
+      return !["create_document", "create_game", "create_level", "implement_mechanics", "test_game"].includes(canonicalDependencyOperation);
+    }),
     optionalDependsOn: [...new Set(games.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
   };
   const result = source.filter(item => !games.includes(item));
