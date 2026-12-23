@@ -191,14 +191,14 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // When a recovery/replan operation has no title parameters, recover the
   // project title from the creator's saved brief rather than naming it
   // "My NYX Game". This keeps the same game identity across retries.
-  const explicitBriefTitle=creatorBrief.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,80})/i)?.[1]?.trim();
-  const briefTitle=explicitBriefTitle||creatorBrief.match(/\\b(?:create|build|make|develop)\\s+([^.!?]{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
+  const explicitBriefTitle=creatorBrief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,80})/i)?.[1]?.trim();
+  const briefTitle=explicitBriefTitle||creatorBrief.match(/\b(?:create|build|make|develop)\s+([^.!?]{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
   if(explicitBriefTitle)next.title=explicitBriefTitle;
   else if(!p.title&&!p.gameTitle&&!p.game_title&&!p.projectTitle&&!p.project_name&&!p.projectName&&!p.game_name&&!p.name&&briefTitle)next.title=briefTitle;
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
   const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
-  const browserPlatformerRequest=explicitPlatformer&&!p.multiplayer&&!p.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&dimension!=="3d"&&!/\\b3d\\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
+  const browserPlatformerRequest=explicitPlatformer&&!p.multiplayer&&!p.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&dimension!=="3d"&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
   // A responsive HTML5 platformer is the shared desktop + Android browser
   // target. Planner labels such as ["desktop", "android"] describe devices,
   // not separate native engine adapters.
