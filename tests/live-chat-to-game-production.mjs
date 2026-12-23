@@ -283,27 +283,34 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const readProgress = async () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
     const initialProgress = await readProgress();
     assert.ok(initialProgress?.player && Number.isFinite(initialProgress.player.x), "The game did not persist an initial player save through NYX's sandbox-safe storage bridge.");
+    assert.equal(initialProgress.ended, false, "A newly-created production run must not inherit a completed game session.");
+    assert.equal((initialProgress.inventory || []).length, 0, "A fresh game must start with an empty inventory, not stale progress from another run.");
+    assert.equal((initialProgress.objectiveDone || []).length, 0, "A fresh game must start with its objectives uncompleted.");
     const startX = initialProgress.player.x;
     const startY = initialProgress.player.y;
-    const holdDirection = async (direction, durationMs) => {
+    const moveAxis = async (direction, axis, target) => {
       const control = gameFrame.locator('[data-key="' + direction + '"]');
-      await control.dispatchEvent("pointerdown");
-      await page.waitForTimeout(Math.min(3500, Math.max(120, durationMs)));
-      await control.dispatchEvent("pointerup");
-      await page.waitForTimeout(500);
+      for (let step = 0; step < 90; step++) {
+        const progress = await readProgress();
+        const difference = target - progress.player[axis];
+        if (Math.abs(difference) < 22) return;
+        await control.dispatchEvent("pointerdown");
+        await page.waitForTimeout(100);
+        await control.dispatchEvent("pointerup");
+        await page.waitForTimeout(80);
+      }
+      throw new Error("Movement control " + direction + " could not reach " + axis + "=" + target + ". Latest save: " + JSON.stringify(await readProgress()));
     };
     const moveTo = async entity => {
-      let progress = await readProgress();
       const targetX = entity.x + (entity.w || 32) / 2;
       const targetY = entity.y + (entity.h || 32) / 2;
-      const dx = targetX - progress.player.x;
-      if (Math.abs(dx) > 12) await holdDirection(dx > 0 ? "right" : "left", Math.ceil(Math.abs(dx) / (3.5 * 60) * 1000) + 100);
+      let progress = await readProgress();
+      if (Math.abs(targetX - progress.player.x) > 22) await moveAxis(targetX > progress.player.x ? "right" : "left", "x", targetX);
       progress = await readProgress();
-      const dy = targetY - progress.player.y;
-      if (Math.abs(dy) > 12) await holdDirection(dy > 0 ? "down" : "up", Math.ceil(Math.abs(dy) / (3.5 * 60) * 1000) + 100);
+      if (Math.abs(targetY - progress.player.y) > 22) await moveAxis(targetY > progress.player.y ? "down" : "up", "y", targetY);
       progress = await readProgress();
       assert.ok(Math.hypot(targetX - progress.player.x, targetY - progress.player.y) < 45,
-        "The player could not reach " + entity.name + " using the real movement controls.");
+        "The player could not reach " + entity.name + " using the real movement controls. Latest save: " + JSON.stringify(progress));
     };
     const interactAndWait = async expectedInventoryItem => {
       await gameFrame.locator("#action").click();
