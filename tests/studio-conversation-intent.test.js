@@ -519,6 +519,10 @@ test("a complete cross-device Signal in the Fog brief bypasses unnecessary platf
   assert.equal(operation?.operation, "create_game");
   assert.equal(operation?.parameters?.title, "Signal in the Fog");
   assert.deepEqual(operation?.parameters?.targetPlatforms, ["browser"]);
+  assert.equal(operation?.parameters?.genre, "adventure");
+  assert.match(operation?.parameters?.controls, /on-screen arrow buttons.*WASD/i);
+  assert.match(operation?.parameters?.controls, /Tap Interact.*Space\/Enter/i);
+  assert.equal(operation?.parameters?.controlScheme, "touch-and-keyboard");
   assert.equal(operation?.parameters?.creatorDirected, true);
   assert.equal(operation?.parameters?.originalBrief, brief);
 });
