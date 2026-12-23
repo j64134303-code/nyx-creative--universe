@@ -124,3 +124,19 @@ test("read-only project canon retrieval uses the initialized lead orchestration"
  assert.match(branch, /orchestration:\s*planningOrchestration/);
  assert.doesNotMatch(branch, /\borchestration\s*,/);
 });
+
+test("Game Creation requires a meaningful premise, player purpose, stakes and genre-specific challenge for every game", () => {
+  const engine = readFileSync(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
+  const runtime = readFileSync(new URL("../src/studios/GameInstructionRuntime.js", import.meta.url), "utf8");
+  for (const requirement of [
+    "GAME CREATION — MEANING, PLAYER PURPOSE AND REAL CHALLENGE — EVERY GENRE, EVERY GAME:",
+    "meaningful premise",
+    "defined identity, role, personal motivation",
+    "real stakes and consequences",
+    "coherent mission/quest/objective arc",
+    "meaningful decisions",
+    "complete, explorable game world",
+    "represented in actual gameplay"
+  ]) assert.ok(engine.includes(requirement), "Missing universal game creation requirement: " + requirement);
+  assert.doesNotMatch(runtime, /ensure\("Brass key"|ensure\("Service baton"|ensure\("Emergency exit"/, "The shared runtime must not inject a one-screen Subway Escape template.");
+});
