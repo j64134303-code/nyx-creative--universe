@@ -253,7 +253,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  .nyx-game-chat-result-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:8px;color:#eee6f7;font-size:12px}
  .nyx-game-chat-result-heading span{color:#aa9ab9;font-size:10px}
  .nyx-game-chat-result .nyx-game-preview{display:block;width:100%;height:370px;margin-top:10px}
- .nyx-studio-workspace.nyx-chat-only .nyx-chat-content > .nyx-game-workspace{display:block!important;margin:8px 12px 12px;padding:10px}
+ .nyx-studio-workspace.nyx-chat-only .nyx-chat-content > .nyx-game-workspace:not(.nyx-chat-scroll):not(.nyx-chat-composer):not(.nyx-chat-status):not(.nyx-chat-typing):not(.nyx-chat-error){display:block!important;margin:8px 12px 12px;padding:10px}
  .nyx-studio-workspace.nyx-chat-only .nyx-game-workspace > :not(style):not(.nyx-game-chat-result):not(.nyx-game-error):not(.nyx-game-result-status){display:none!important}
  @media(max-width:390px){.nyx-game-grid{grid-template-columns:1fr}.nyx-game-preview{height:370px}}
  `}</style>
