@@ -226,12 +226,9 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
-    if (chatOnlyWasActive) {
-      // Chat-only mode intentionally keeps the specialist engine mounted but
-      // visually hidden. Reveal it in this QA browser so real controls can be
-      // exercised without changing the user's production preference.
-      await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.remove("nyx-chat-only"));
-    }
+    const gameResultVisible = await page.locator(".nyx-game-chat-result").isVisible();
+    assert.ok(chatOnlyWasActive, "The live creator flow should remain in chat-first mode.");
+    assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
@@ -354,7 +351,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       delayedFollowUpSent: followUpSent,
       followUpReason,
       chatOnlyWasActive,
-      specialistWorkspaceRevealedForPlaytest: true,
+      gameResultVisibleInChatOnlyMode: gameResultVisible,
       followUpReply,
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
