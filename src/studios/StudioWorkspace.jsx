@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
+import GameProductionWorkspace from "./GameProductionWorkspace";
+import GameCreatorCompass from "./GameCreatorCompass";
 function lazyWithDeploymentRefresh(importer, moduleName) {
   const retryKey = "nyx.lazy-chunk-retry." + String(moduleName || "workspace");
   return React.lazy(() => importer().then(module => {
@@ -27,8 +29,6 @@ const BookProductionWorkspace = lazyWithDeploymentRefresh(() => import("./BookPr
 const AudiobookProductionWorkspace = lazyWithDeploymentRefresh(() => import("./AudiobookProductionWorkspace"), "AudiobookProductionWorkspace");
 const BeatMakerWorkspace = lazyWithDeploymentRefresh(() => import("./BeatMakerWorkspace"), "BeatMakerWorkspace");
 const SongProducerWorkspace = lazyWithDeploymentRefresh(() => import("./SongProducerWorkspace"), "SongProducerWorkspace");
-const GameProductionWorkspace = lazyWithDeploymentRefresh(() => import("./GameProductionWorkspace"), "GameProductionWorkspace");
-const GameCreatorCompass = lazyWithDeploymentRefresh(() => import("./GameCreatorCompass"), "GameCreatorCompass");
 const VoiceProductionWorkspace = lazyWithDeploymentRefresh(() => import("./VoiceProductionWorkspace"), "VoiceProductionWorkspace");
 const ResearchProductionWorkspace = lazyWithDeploymentRefresh(() => import("./ResearchProductionWorkspace"), "ResearchProductionWorkspace");
 const AudioProductionWorkspace = lazyWithDeploymentRefresh(() => import("./AudioProductionWorkspace"), "AudioProductionWorkspace");
