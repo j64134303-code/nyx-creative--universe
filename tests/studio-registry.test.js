@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STUDIO_REGISTRY, getStudio, getStudioCollaborators } from "../src/studios/StudioRegistry.js";
+import { normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const expectedIds = [
   "film", "music", "books", "voice", "games", "marketing",
@@ -46,4 +47,31 @@ test("studio lookup and collaboration lookup are safe", () => {
     assert.equal(getStudio(id)?.id, id);
     assert.ok(Array.isArray(getStudioCollaborators(id)));
   }
+});
+
+
+test("all studio label variants normalize to the canonical IDs across Core, dependencies and browser routing", () => {
+  const cases = [
+    ["Film & Video Studio", "film"],
+    ["Music Production Studio", "music"],
+    ["Books & Writing Studio", "books"],
+    ["Storytelling & Voice Studio", "voice"],
+    ["game_creation_studio", "games"],
+    ["Game Creation Studio", "games"],
+    ["Marketing Studio", "marketing"],
+    ["Character Creation Studio", "characters"],
+    ["Audio Production Studio", "audio"],
+    ["Animation Studio", "animation"],
+    ["Comedy & Entertainment Studio", "comedy"],
+    ["Audiobook Production Studio", "audiobooks"],
+    ["Research & Discovery Studio", "research"]
+  ];
+  for (const [label, expected] of cases) {
+    assert.equal(normalizeRegisteredStudioId(label), expected, label);
+  }
+  assert.equal(normalizeRegisteredStudioOperation("game_creation_studio", "continue_development"), "create_game");
+  assert.deepEqual(
+    normalizePlannerDependencies([{ studioId: "game_creation_studio", operation: "continue_development" }]),
+    ["games:create_game"]
+  );
 });
