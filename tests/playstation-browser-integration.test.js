@@ -26,6 +26,13 @@ test("Play Station launches saved games, syncs progress and resumes each game in
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   };
+  const waitForCloudReset = async assetId => {
+    const started = Date.now();
+    while (assets.get(assetId)?.metadata?.gameProgress !== null) {
+      if (Date.now() - started > 5000) throw new Error("Timed out waiting for the mocked Project Files progress reset for " + assetId);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  };
 
   const assets = new Map([
     ["game-1", {
@@ -135,6 +142,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     const secondFrame = secondWrapper.frameLocator("iframe#game");
     await secondFrame.locator("#coinCount").waitFor({ state: "visible" });
     assert.equal(await secondFrame.locator("#coinCount").textContent(), "Coins: 0 / 7");
+    await waitForCloudReset("game-2");
     await secondWrapper.locator("#menu").click();
     await secondWrapper.getByRole("button", { name: /EXIT TO NYX/i }).click();
 
