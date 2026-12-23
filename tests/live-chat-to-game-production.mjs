@@ -241,11 +241,15 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
+    assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
     assert.match(gameBody, /on-screen arrow buttons or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
     assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
     assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
     assert.doesNotMatch(gameBody, /^(?:touch, keyboard|simple walk)$/im, "Generic control labels are not actionable instructions.");
     assert.ok(await gameFrame.locator('[data-key="up"]').isVisible(), "The mobile movement control is not visible.");
+    assert.ok(await gameFrame.locator(".movement-pad").isVisible(), "The rounded mobile movement pad is not visible.");
+    const movementPadRadius = await gameFrame.locator(".movement-pad").evaluate(element => Number.parseFloat(getComputedStyle(element).borderRadius));
+    assert.ok(movementPadRadius >= 18, "The touch movement pad should use rounded, polished controls.");
     assert.ok(await gameFrame.locator("#action").isVisible(), "The simple Interact control is not visible.");
     assert.ok(await gameFrame.locator("#restart").isVisible(), "The simple Restart control is not visible.");
     assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
@@ -264,6 +268,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const configMatch = gameSource.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
     assert.ok(configMatch, "The generated game preview did not include its serialized gameplay design.");
     const gameConfig = JSON.parse(configMatch[1]);
+    assert.equal(gameConfig.levelCampaign?.title, gameConfig.title, "The default campaign title must inherit the creator game title.");
     const fragments = gameConfig.design.entities
       .filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -380,6 +385,26 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(!browserErrors.some(error => /uncaught|typeerror|referenceerror/i.test(error)),
       "Browser runtime errors occurred: " + browserErrors.join("\n"));
 
+    // Continue the same NYX-built game in a desktop-sized viewport and verify keyboard movement.
+    await gameFrame.locator("#restart").click();
+    await page.waitForFunction(({ key, x, y }) => {
+      const progress = JSON.parse(localStorage.getItem(key) || "null");
+      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
+        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
+    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(350);
+    await gameFrame.locator("canvas#game").click({ position: { x: 70, y: 270 } });
+    const desktopStart = await readProgress();
+    await page.keyboard.down("d");
+    await page.waitForTimeout(600);
+    await page.keyboard.up("d");
+    await page.waitForTimeout(450);
+    const desktopMoved = await readProgress();
+    assert.ok(desktopMoved.player.x > desktopStart.player.x + 15,
+      "The same saved game did not respond to desktop WASD movement after the mobile playthrough.");
+    const desktopKeyboardMovementVerified = true;
+
     console.log(JSON.stringify({
       result: "CHAT_TO_PLAYABLE_GAME_FULL_PLAYTHROUGH_VERIFIED",
       testUserId: auth.userId,
@@ -405,6 +430,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
         restartResetVerified: true,
         puzzleSolved: completedProgress.inventory.includes("Lighthouse frequency code"),
         lighthouseGateOpened: completedProgress.ended && completedProgress.objectiveDone.length === 5,
+        desktopKeyboardMovementVerified,
         manualPlaytestStillAwaitingCreatorConfirmation: true
       },
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
