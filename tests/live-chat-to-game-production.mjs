@@ -394,11 +394,11 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(350);
-    await gameFrame.locator("canvas#game").click({ position: { x: 70, y: 270 } });
+    const desktopCanvas = gameFrame.locator("canvas#game");
+    await desktopCanvas.click({ position: { x: 70, y: 270 } });
+    await desktopCanvas.focus();
     const desktopStart = await readProgress();
-    await page.keyboard.down("d");
-    await page.waitForTimeout(600);
-    await page.keyboard.up("d");
+    await desktopCanvas.press("d", { delay: 600 });
     await page.waitForTimeout(450);
     const desktopMoved = await readProgress();
     assert.ok(desktopMoved.player.x > desktopStart.player.x + 15,
