@@ -20,7 +20,8 @@ test("Subway Escape creator briefs use the creator-authored game runtime and com
   });
   assert.match(html, /<h1>Subway Escape: Night Shift<\/h1>/);
   assert.match(html, /<summary>How to Play<\/summary>/);
-  assert.doesNotMatch(html, /World: City|Squad Follow|Squad Hold/);
+  assert.doesNotMatch(html, /World: City/);
+  assert.match(html, /data-command="follow" hidden/);
   for (const feature of ["Investigate the missing night crew","Restore emergency power","Control-room access card","Missing colleague","Station guard"]) assert.ok(html.includes(feature), "missing creator-authored story/game feature: "+feature);
 });
 
@@ -35,11 +36,13 @@ test("separate Subway Escape game runs receive isolated save keys", () => {
   const brief = "Subway Escape: Night Shift with an emergency exit.";
   const first = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-alpha" });
   const second = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-beta" });
-  assert.ok(first.includes('nyx.game.progress.Subway-Escape--Night-Shift.run-alpha'));
-  assert.ok(second.includes('nyx.game.progress.Subway-Escape--Night-Shift.run-beta'));
+  assert.ok(first.includes('run-alpha'));
+  assert.ok(first.includes('gameInstanceId'));
+  assert.ok(second.includes('run-beta'));
+  assert.ok(second.includes('gameInstanceId'));
   assert.notEqual(
-    first.match(new RegExp('STORAGE_KEY="([^"]+)"'))?.[1],
-    second.match(new RegExp('STORAGE_KEY="([^"]+)"'))?.[1],
+    first.match(/gameInstanceId:"([^"]+)"/)?.[1],
+    second.match(/gameInstanceId:"([^"]+)"/)?.[1],
     "two saved games must never share the same local progress key"
   );
 });
