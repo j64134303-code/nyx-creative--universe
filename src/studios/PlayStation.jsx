@@ -471,7 +471,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
                     <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5 browser game"}</small>
                     {game.metadata?.gameProgress?.savedAt && <small className="nyx-play-save-state">● Progress saved</small>}
                   </div>
-                  <button className="nyx-play-launch" type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Open game</button>
+                  <button className="nyx-play-launch" type="button" aria-label="Open game and Continue from saved progress" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Open game</button>
                   <button type="button" onClick={() => shareGameApp(game)}>Send game file</button>
                   <button type="button" onClick={() => shareGameLink(game)}>Share game link</button>
                   <button type="button" onClick={() => prepareGameInstall(game)}>Prepare install</button>
