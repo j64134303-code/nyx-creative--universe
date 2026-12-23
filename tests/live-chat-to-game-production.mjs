@@ -297,13 +297,22 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       }, { key: progressKey, item: expectedInventoryItem }, { timeout: 15000 });
     };
 
-    for (const fragment of fragments) {
+    for (let index = 0; index < fragments.length; index++) {
+      const fragment = fragments[index];
       await moveTo(fragment);
       await interactAndWait(fragment.name);
+      const progressAfterFragment = await readProgress();
+      assert.ok(progressAfterFragment.objectiveDone.includes(index),
+        "Collecting " + fragment.name + " must complete only its matching numbered objective. Progress: " + JSON.stringify(progressAfterFragment));
+      const expectedNextObjective = index < 2 ? "Find " + fragments[index + 1].name : "Solve the lighthouse signal puzzle";
+      const objectiveText = await gameFrame.locator("#objective").innerText();
+      assert.ok(objectiveText.toLowerCase().includes(expectedNextObjective.toLowerCase()),
+        "The game must advance to the next creator objective after collecting " + fragment.name + ". Actual: " + objectiveText);
     }
     const savedWithFragments = await readProgress();
     assert.equal(savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length, 3);
-    assert.ok(savedWithFragments.objectiveDone.length >= 3, "Collecting fragments must complete the first three objectives.");
+    assert.deepEqual([...savedWithFragments.objectiveDone].sort((a, b) => a - b), [0, 1, 2],
+      "The three fragments must complete exactly the first three objectives.");
 
     await page.locator(".nyx-game-preview").evaluate(iframe => {
       const source = iframe.srcdoc;
