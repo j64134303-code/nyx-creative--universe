@@ -31,8 +31,8 @@ test("every creator-directed game explains touch, keyboard, interaction and rest
     brief: "A solo adventure on a misty island.",
     instructions: "Find the radio fragments and open the lighthouse gate."
   });
-  assert.match(html, /rounded on-screen movement controls or keyboard WASD\\/arrow keys/);
-  assert.match(html, /Tap Interact or press Space\\/Enter to interact/);
+  assert.ok(html.includes("rounded on-screen movement controls or keyboard WASD/arrow keys"));
+  assert.ok(html.includes("Tap Interact or press Space/Enter to interact"));
   assert.match(html, /Use Restart to start over/);
   assert.match(html, /class="movement-pad"/);
 });
