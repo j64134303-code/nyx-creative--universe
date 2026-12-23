@@ -50,3 +50,4 @@ jobs:
             /tmp/nyx-live-chat-failure.json
           if-no-files-found: ignore
           retention-days: 7
+# Re-run the production chat-to-game flow after the workspace crash fix.
