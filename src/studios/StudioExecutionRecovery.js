@@ -337,7 +337,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
         handoff_ready: false,
         error_code: null,
         error_message: null,
-        finished_at: row.finished_at || (interruptedGamePrototype ? new Date().toISOString() : null),
+        finished_at: row.finished_at || null,
         details: {
           ...(operation.ledgerState.details || {}),
           ...(interruptedGamePrototype ? {
@@ -450,6 +450,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       asset?.metadata?.productionRunId === runId &&
       (asset.studio_id || asset.studioId) === operation.studioId &&
       asset.metadata?.studioOperation === operation.operation &&
+      (operation.studioId !== "games" || asset.metadata?.studioExecutionId === row.execution_id) &&
       asset.metadata?.artifactValidation?.valid !== false
     );
     if (row.status === "failed" && savedOperationEvidence.length) {
