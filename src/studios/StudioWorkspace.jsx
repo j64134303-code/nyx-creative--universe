@@ -2502,7 +2502,7 @@ export default function StudioWorkspace({
                 asset_ids: operation.ledgerState.asset_ids || previousRow.asset_ids || [],
                 handoff_ready: false,
                 error_code: null,
-                error_message: "The exact saved HTML prototype was reconciled after interruption. Full gameplay verification is still required.",
+                error_message: null,
                 finished_at: operation.ledgerState.finished_at || new Date().toISOString()
               });
             } else if (previousRow?.production_run_id === recoveredQueue.id &&
