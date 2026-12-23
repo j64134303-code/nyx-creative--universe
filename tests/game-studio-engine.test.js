@@ -6,7 +6,7 @@ import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";
-import { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
+import { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";\nimport { normalizeInstructionGameDesign } from "../src/studios/GameInstructionRuntime.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 import { generateWorldChunk } from "../src/studios/GameWorldGeneration.js";
@@ -489,4 +489,15 @@ test("3D terrain renderer keeps GPU cache separate from immutable generated worl
   assert.match(html, /chunk=\{\.\.\.runtime\.generateWorldChunk\(\{chunkX,chunkZ,size:chunkSize\}\),renderMeshes:\{\}\}/,
     "renderer must wrap generated data before attaching mutable GPU mesh buffers");
   assert.match(html, /chunk\.renderMeshes\[key\]/);
+});
+
+test("subway horror identity is recovered from the creator brief and design, not generic planner labels", () => {
+ const html=createGameHtml({title:"My NYX Game",mode:"horror",creatorDirected:true,brief:"Create Subway Escape: Night Shift as a 2D horror survival game. Find the brass key and service baton, survive the station guard and unlock the emergency exit.",gameDesign:{world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]}});
+ assert.match(html,/<h1>Subway Escape: Night Shift<\/h1>/);
+ assert.doesNotMatch(html,/World: City/);
+ assert.match(html,/<summary>How to Play<\/summary>/);
+ assert.doesNotMatch(html,/Squad Follow|Squad Hold|Squad Defend|Squad Attack/);
+ const design=normalizeInstructionGameDesign({world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]},"","Subway Escape: Night Shift");
+ assert.match(design.world,/Abandoned underground subway station/);
+ assert.deepEqual(design.objectives,["Find the brass key","Collect the service baton","Defeat the guard","Unlock the emergency exit"]);
 });
