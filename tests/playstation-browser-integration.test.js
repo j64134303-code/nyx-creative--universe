@@ -26,6 +26,13 @@ test("Play Station launches saved games, syncs progress and resumes each game in
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   };
+  const waitForCloudReset = async assetId => {
+    const started = Date.now();
+    while (assets.get(assetId)?.metadata?.gameProgress !== null) {
+      if (Date.now() - started > 5000) throw new Error("Timed out waiting for the mocked Project Files progress reset for " + assetId);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  };
 
   const assets = new Map([
     ["game-1", {
@@ -105,9 +112,11 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     const firstCard = page.locator(".nyx-play-card").filter({ hasText: "Coin-Quest-One" });
     const secondCard = page.locator(".nyx-play-card").filter({ hasText: "Coin-Quest-Two" });
     await firstCard.waitFor({ state: "visible" });
-    await firstCard.getByRole("button", { name: /Play now/ }).click();
+    await firstCard.getByRole("button", { name: /Open game/ }).click();
 
-    const frame = page.frameLocator("#nyx-play-frame");
+    const wrapper = page.frameLocator("#nyx-play-frame");
+    await wrapper.getByRole("button", { name: "PLAY" }).click();
+    const frame = wrapper.frameLocator("iframe#game");
     await frame.locator("#coinCount").waitFor({ state: "visible" });
     await frame.locator("#game").click({ position: { x: 20, y: 20 } });
     await page.keyboard.down("d");
@@ -121,19 +130,26 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     assert.equal(await frame.locator("#coinCount").textContent(), "Coins: 1 / 7");
 
     await page.waitForFunction(() => document.querySelector(".nyx-play-error")?.textContent?.includes("Progress backed up on this device"), undefined, { timeout: 5000 });
-    await page.getByRole("button", { name: "Exit game and return to game library" }).click();
+    await wrapper.locator("#menu").click();
+    await wrapper.getByRole("button", { name: /EXIT TO NYX/i }).click();
     await waitForCloudSave("game-1");
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
     assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
 
-    await secondCard.getByRole("button", { name: /Play now/ }).click();
-    const secondFrame = page.frameLocator("#nyx-play-frame");
+    await secondCard.getByRole("button", { name: /Open game/ }).click();
+    const secondWrapper = page.frameLocator("#nyx-play-frame");
+    await secondWrapper.getByRole("button", { name: "PLAY" }).click();
+    const secondFrame = secondWrapper.frameLocator("iframe#game");
     await secondFrame.locator("#coinCount").waitFor({ state: "visible" });
     assert.equal(await secondFrame.locator("#coinCount").textContent(), "Coins: 0 / 7");
-    await page.getByRole("button", { name: "Exit game and return to game library" }).click();
+    await waitForCloudReset("game-2");
+    await secondWrapper.locator("#menu").click();
+    await secondWrapper.getByRole("button", { name: /EXIT TO NYX/i }).click();
 
-    await firstCard.getByRole("button", { name: /Continue playing/ }).click();
-    const resumedFrame = page.frameLocator("#nyx-play-frame");
+    await firstCard.getByRole("button", { name: /Open game/ }).click();
+    const resumedWrapper = page.frameLocator("#nyx-play-frame");
+    await resumedWrapper.getByRole("button", { name: "Continue" }).click();
+    const resumedFrame = resumedWrapper.frameLocator("iframe#game");
     await resumedFrame.locator("#coinCount").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.querySelector(".nyx-play-error")?.textContent?.includes("Saved progress found"), undefined, { timeout: 5000 });
     await page.waitForFunction(() => {
@@ -143,7 +159,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     await page.waitForTimeout(200);
     assert.equal(await resumedFrame.locator("#coinCount").textContent(), "Coins: 1 / 7");
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
-    assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
+    assert.equal(assets.get("game-2").metadata.gameProgress, null);
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser.close();

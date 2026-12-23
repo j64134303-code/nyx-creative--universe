@@ -314,7 +314,7 @@ export default function App() {
   const [workspaceUniversalMode, setWorkspaceUniversalMode] = useState(false);
   const [workspaceConversationId, setWorkspaceConversationId] = useState(null);
 
-  const [page, setPage] = useState("home");
+  const [page, setPage] = useState(() => new URLSearchParams(window.location.search).has("game") ? "play" : "home");
   const [menuSection, setMenuSection] = useState("overview");
   const [researchReturnPage, setResearchReturnPage] = useState("home");
 
@@ -1537,6 +1537,7 @@ export default function App() {
           activeProjectId={activeSharedProjectId}
           onNavigate={navigate}
           onOpenGameCreation={() => openStudioWorkspace(findStudio("games"))}
+          launchGameId={new URLSearchParams(window.location.search).get("game") || ""}
         />
       ) : page === "reels" ? (
         <section className="nyx-page-content">
