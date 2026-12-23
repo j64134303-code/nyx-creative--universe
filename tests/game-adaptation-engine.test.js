@@ -24,6 +24,14 @@ test("movie, series, song and documentary adaptation requests receive a playable
     assert.match(html, /The crossroads/);
     assert.match(html, /Play another path/);
     assert.match(html, /addEventListener/);
+    assert.match(html, /NYX_GAME_PROGRESS/);
+    assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+    assert.match(html, /NYX_GAME_PAUSE/);
+    assert.match(html, /NYX_GAME_RESUME/);
+    assert.match(html, /NYX_GAME_RESTART/);
+    const scriptStart = html.indexOf("<script>") + 8;
+    const scriptEnd = html.indexOf("</script>", scriptStart);
+    assert.doesNotThrow(() => new Function(html.slice(scriptStart, scriptEnd)));
   }
 });
 
