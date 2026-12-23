@@ -51,14 +51,23 @@ jobs:
         run: npm run build
       - name: Wait for the matching Cloudflare Pages preview
         if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for attempt in $(seq 1 60); do
-            if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
-              exit 0
+            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
+            if [ "$deployment_state" = "success" ]; then
+              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+                exit 0
+              fi
+            elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
+              echo "Cloudflare Pages deployment failed: $deployment_state"
+              exit 1
             fi
             sleep 5
           done
-          echo "Cloudflare Pages branch preview did not become ready."
+          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
