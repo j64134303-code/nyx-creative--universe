@@ -99,7 +99,7 @@ test("creator-directed adventure briefs become a real island collectible-puzzle-
 test("Games planner project-initialization steps resolve to the registered create_game executor", async () => {
   const { normalizeRegisteredStudioOperation, combineGamesStudioOperations } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
   const { getStudioExecutionRoute } = await import("../src/studios/StudioExecutionPipeline.js");
-  for (const phrase of ["init_project", "initialize_project", "create_project", "setup_project", "setup_game_project", "start_game_project"]) {
+  for (const phrase of ["init_project", "initialize_project", "initialise_project", "create_project", "setup_project", "start_project", "setup_game_project", "start_game_project", "init_game", "initialize_game", "new_game", "design_game", "generate_game", "build_game", "generate_assets", "create_assets", "package_game", "export_game", "save_game", "build_world", "design_world", "generate_level"]) {
     assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
   }
   const normalized = [
