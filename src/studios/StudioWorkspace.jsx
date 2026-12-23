@@ -2,18 +2,39 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
-const BookProductionWorkspace = React.lazy(() => import("./BookProductionWorkspace"));
-const AudiobookProductionWorkspace = React.lazy(() => import("./AudiobookProductionWorkspace"));
-const BeatMakerWorkspace = React.lazy(() => import("./BeatMakerWorkspace"));
-const SongProducerWorkspace = React.lazy(() => import("./SongProducerWorkspace"));
-const GameProductionWorkspace = React.lazy(() => import("./GameProductionWorkspace"));
-const GameCreatorCompass = React.lazy(() => import("./GameCreatorCompass"));
-const VoiceProductionWorkspace = React.lazy(() => import("./VoiceProductionWorkspace"));
-const ResearchProductionWorkspace = React.lazy(() => import("./ResearchProductionWorkspace"));
-const AudioProductionWorkspace = React.lazy(() => import("./AudioProductionWorkspace"));
-const AnimationProductionWorkspace = React.lazy(() => import("./AnimationProductionWorkspace"));
-const MarketingProductionWorkspace = React.lazy(() => import("./MarketingProductionWorkspace"));
-const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWorkspace"));
+function lazyWithDeploymentRefresh(importer, moduleName) {
+  const retryKey = "nyx.lazy-chunk-retry." + String(moduleName || "workspace");
+  return React.lazy(() => importer().then(module => {
+    try { window.sessionStorage.removeItem(retryKey); } catch {}
+    return module;
+  }).catch(error => {
+    const message = String(error?.message || error || "");
+    if (!/Failed to fetch dynamically imported module|Loading chunk .* failed|ChunkLoadError|Expected a JavaScript-or-Wasm module script/i.test(message)) throw error;
+    let shouldReload = false;
+    try {
+      shouldReload = window.sessionStorage.getItem(retryKey) !== "1";
+      if (shouldReload) window.sessionStorage.setItem(retryKey, "1");
+    } catch {}
+    if (shouldReload && typeof window !== "undefined") {
+      window.location.reload();
+      return new Promise(() => {});
+    }
+    throw error;
+  }));
+}
+
+const BookProductionWorkspace = lazyWithDeploymentRefresh(() => import("./BookProductionWorkspace"), "BookProductionWorkspace");
+const AudiobookProductionWorkspace = lazyWithDeploymentRefresh(() => import("./AudiobookProductionWorkspace"), "AudiobookProductionWorkspace");
+const BeatMakerWorkspace = lazyWithDeploymentRefresh(() => import("./BeatMakerWorkspace"), "BeatMakerWorkspace");
+const SongProducerWorkspace = lazyWithDeploymentRefresh(() => import("./SongProducerWorkspace"), "SongProducerWorkspace");
+const GameProductionWorkspace = lazyWithDeploymentRefresh(() => import("./GameProductionWorkspace"), "GameProductionWorkspace");
+const GameCreatorCompass = lazyWithDeploymentRefresh(() => import("./GameCreatorCompass"), "GameCreatorCompass");
+const VoiceProductionWorkspace = lazyWithDeploymentRefresh(() => import("./VoiceProductionWorkspace"), "VoiceProductionWorkspace");
+const ResearchProductionWorkspace = lazyWithDeploymentRefresh(() => import("./ResearchProductionWorkspace"), "ResearchProductionWorkspace");
+const AudioProductionWorkspace = lazyWithDeploymentRefresh(() => import("./AudioProductionWorkspace"), "AudioProductionWorkspace");
+const AnimationProductionWorkspace = lazyWithDeploymentRefresh(() => import("./AnimationProductionWorkspace"), "AnimationProductionWorkspace");
+const MarketingProductionWorkspace = lazyWithDeploymentRefresh(() => import("./MarketingProductionWorkspace"), "MarketingProductionWorkspace");
+const ComedyProductionWorkspace = lazyWithDeploymentRefresh(() => import("./ComedyProductionWorkspace"), "ComedyProductionWorkspace");
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
