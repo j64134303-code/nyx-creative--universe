@@ -215,7 +215,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       document.head.appendChild(manifest);
     }
     const params = new URLSearchParams({ title: identity.title, initials: identity.initials, accent: identity.accent, background: identity.background });
-    manifest.href = "/game-manifest/" + encodeURIComponent(game.id) + ".webmanifest?" + params.toString();
+    manifest.href = "/game-manifest/" + encodeURIComponent(game.id) + "?" + params.toString();
     setInstallStatus("Install profile prepared for " + identity.title + ". In your browser menu choose Install app or Add to Home screen. On another phone, open the shared link and sign in to the same NYX account.");
   };
 
