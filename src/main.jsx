@@ -61,6 +61,14 @@ class NYXErrorBoundary extends React.Component {
   }
 }
 
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(error => {
+      console.warn("NYX offline app shell could not be registered:", error?.message || error);
+    });
+  });
+}
+
 const path = window.location.pathname.replace(new RegExp("/+$"), "") || "/";
 const legalType = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
 
