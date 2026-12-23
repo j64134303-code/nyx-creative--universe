@@ -2492,6 +2492,20 @@ export default function StudioWorkspace({
           for (const operation of recoveredQueue.ledgerOperations) {
             const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
             if (previousRow?.production_run_id === recoveredQueue.id &&
+                previousRow.status === "dispatched" &&
+                operation.studioId === "games" &&
+                operation.operation === "create_game" &&
+                operation.ledgerState?.status === "succeeded" &&
+                operation.ledgerState?.details?.recovery?.reason === "saved_prototype_reconciled_after_interruption") {
+              await persistStudioLedger(recoveredQueue, operation, {
+                status: "succeeded",
+                asset_ids: operation.ledgerState.asset_ids || previousRow.asset_ids || [],
+                handoff_ready: false,
+                error_code: null,
+                error_message: "The exact saved HTML prototype was reconciled after interruption. Full gameplay verification is still required.",
+                finished_at: operation.ledgerState.finished_at || new Date().toISOString()
+              });
+            } else if (previousRow?.production_run_id === recoveredQueue.id &&
                 ["dispatched", "failed"].includes(previousRow.status) && ["interrupted_output_unverified", "saved_output_after_failed_callback", "failure_not_proven_safe_to_replay"].includes(operation.ledgerState?.error_code)) {
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "failed",
