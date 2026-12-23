@@ -150,5 +150,5 @@ test("Game Creation preserves explicit titles and the original chat brief throug
   assert.match(workspace, /execution(?:\?\.|\.)workerAssignment\?\.originalBrief/);
   assert.match(workspace, /p\.projectTitle/);
   assert.match(workspace, /called\|titled/);
-  assert.match(workspace, /if\(!p\.title&&!p\.gameTitle&&!p\.projectTitle&&!p\.name&&briefTitle\)/);
+  assert.match(workspace, /if\(!p\.title&&!p\.gameTitle&&!p\.game_title&&!p\.projectTitle&&!p\.project_name&&!p\.projectName&&!p\.game_name&&!p\.name&&briefTitle\)/);
 });
