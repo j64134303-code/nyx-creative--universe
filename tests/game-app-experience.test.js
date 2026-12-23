@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameAppIdentity, buildPortableGameAppHtml } from "../src/studios/GameAppExperience.js";
-import { onRequestGet } from "../functions/game-manifest/[assetId].webmanifest.js";
-import { onRequestGet as getGameIcon } from "../functions/game-icon/[assetId].svg.js";
+import { onRequestGet } from "../functions/game-manifest/[assetId].js";
+import { onRequestGet as getGameIcon } from "../functions/game-icon/[assetId].js";
 
 test("saved games receive their own app identity and genre-aware contents", () => {
   const racing = createGameAppIdentity({ file_name: "Neon-Rush.html", metadata: { genres: ["racing"] } });
