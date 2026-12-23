@@ -177,7 +177,6 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const rawControls=Array.isArray(p.controls)?p.controls.join(", "):String(p.controls||p.controlScheme||p.control_scheme||"").trim();
-  const brief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||"");
   // Every playable game needs actionable player guidance, even when the
   // planner returns only compressed mechanics and drops the creator's control
   // instructions. Preserve authored guidance and fill any missing essentials.
