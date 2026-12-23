@@ -18,8 +18,8 @@ test("Subway Escape creator briefs use the creator-authored game runtime and com
       {id:"exit",name:"Emergency exit",kind:"door",requiresItem:"Control-room access card"}
     ]}
   });
-  assert.match(html, /<h1>Subway Escape: Night Shift<\\/h1>/);
-  assert.match(html, /<summary>How to Play<\\/summary>/);
+  assert.match(html, /<h1>Subway Escape: Night Shift<\/h1>/);
+  assert.match(html, /<summary>How to Play<\/summary>/);
   assert.doesNotMatch(html, /World: City|Squad Follow|Squad Hold/);
   for (const feature of ["Investigate the missing night crew","Restore emergency power","Control-room access card","Missing colleague","Station guard"]) assert.ok(html.includes(feature), "missing creator-authored story/game feature: "+feature);
 });
