@@ -350,7 +350,7 @@ test("Games workspace preserves planner project_name and control instructions", 
  assert.match(workspaceSource, /p\.projectName/);
  assert.match(workspaceSource, /p\.controls/);
  assert.match(workspaceSource, /buildGameControlInstructions/);
- assert.match(workspaceSource, /requireSimpleControls:simpleControlsRequested/);
+ assert.match(workspaceSource, /requirePlayerGuidance:true/);
 });
 
 test("coarse planner objectives expand into atomic fragment, puzzle and gate steps",()=>{
