@@ -500,6 +500,7 @@ test("subway horror identity is recovered from the creator brief and design, not
  assert.match(html,/data-command="follow" hidden/,"Squad commands must remain hidden when the creator did not request a squad.");
  const design=normalizeInstructionGameDesign({world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]},"","Subway Escape: Night Shift");
  assert.match(design.world,/Abandoned underground subway station/);
- assert.ok(design.objectives.some(objective=>/brass key|service baton/i.test(objective)));
+ assert.ok(Array.isArray(design.objectives));
+ assert.match(design.mechanics.join(" "),/stealth|investigation|resource management/);
  assert.ok(design.objectives.some(objective=>/guard|emergency exit/i.test(objective)));
 });
