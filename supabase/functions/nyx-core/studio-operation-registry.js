@@ -65,7 +65,7 @@ export const STUDIO_ID_ALIASES = Object.freeze({
   musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
   bookswriting: "books", bookswritingstudio: "books", booksandwriting: "books", booksandwritingstudio: "books", writingstudio: "books",
   storytellingvoice: "voice", storytellingvoicestudio: "voice", storytellingandvoice: "voice", storytellingandvoicestudio: "voice", voicestudio: "voice",
-  gamecreation: "games", gamecreationgames: "games", gamecreationstudio: "games", gamestudio: "games", gamesstudio: "games",
+  gamecreation: "games", gamecreationgames: "games", gamecreationstudio: "games", gamedevelopment: "games", gamedevelopmentstudio: "games", videogamedevelopment: "games", videogamedevelopmentstudio: "games", gameproduction: "games", gameproductionstudio: "games", gamestudio: "games", gamesstudio: "games",
   marketingstudio: "marketing",
   characterstudio: "characters", charactercreationstudio: "characters",
   audioproduction: "audio", audioproductionstudio: "audio",

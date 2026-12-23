@@ -58,6 +58,10 @@ test("all studio label variants normalize to the canonical IDs across Core, depe
     ["Storytelling & Voice Studio", "voice"],
     ["game_creation_studio", "games"],
     ["Game Creation Studio", "games"],
+    ["Game Development Studio", "games"],
+    ["game development", "games"],
+    ["Video Game Development Studio", "games"],
+    ["Game Production Studio", "games"],
     ["Marketing Studio", "marketing"],
     ["Character Creation Studio", "characters"],
     ["Audio Production Studio", "audio"],
@@ -70,8 +74,13 @@ test("all studio label variants normalize to the canonical IDs across Core, depe
     assert.equal(normalizeRegisteredStudioId(label), expected, label);
   }
   assert.equal(normalizeRegisteredStudioOperation("game_creation_studio", "continue_development"), "create_game");
+  assert.equal(normalizeRegisteredStudioOperation("game development studio", "create_game"), "create_game");
   assert.deepEqual(
     normalizePlannerDependencies([{ studioId: "game_creation_studio", operation: "continue_development" }]),
+    ["games:create_game"]
+  );
+  assert.deepEqual(
+    normalizePlannerDependencies([{ studioId: "game development studio", operation: "create_game" }]),
     ["games:create_game"]
   );
 });
