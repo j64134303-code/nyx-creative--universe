@@ -56,7 +56,6 @@ export function normalizeInstructionGameDesign(input={},brief="",title=""){
  const subwayContext=[title,brief,raw.world,raw.environment,raw.setting,raw.description,raw.theme,...entities.map(entity=>entity.name)].filter(Boolean).join(" ").toLowerCase();
   const subwayEscape=/subway escape|abandoned underground subway|night shift/i.test(subwayContext)||(/brass key/i.test(subwayContext)&&/service baton/i.test(subwayContext)&&/guard/i.test(subwayContext)&&/emergency exit/i.test(subwayContext));
  if(subwayEscape){
-  entities=entities.filter(entity=>!(entity.kind==="goal"&&/exit/i.test(entity.name))&&!(entity.kind==="item"&&/^(key|baton|weapon)$/i.test(entity.name)));
   const ensure=(name,kind,props)=>{
    const existing=entities.find(entity=>entity.kind===kind&&entity.name.toLowerCase()===name.toLowerCase());
    if(existing){Object.assign(existing,props);return existing;}
