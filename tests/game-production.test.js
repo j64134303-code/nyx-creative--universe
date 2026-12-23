@@ -284,7 +284,11 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
  assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
- assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
+  assert.match(engine, /if \(creatorDirected && mode === "platformer"\) return createPlatformerHtml/);
+  assert.match(engine, /if \(creatorDirected && mode === "horror"\) return createInstructionDrivenGameHtml/);
+  assert.match(engine, /if \(creatorDirected && SPECIALIZED_GAME_MODE_IDS\.includes\(mode\)\) return createSpecializedGameHtml/);
+  assert.match(engine, /if \(creatorDirected && \(mode === "custom" \|\| !resolveGameEngineMode\(mode\)\.supported\)\) return createInstructionDrivenGameHtml/);
+  assert.doesNotMatch(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
  assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
  assert.match(game, /productionRunId:execution\.productionRunId/);
  assert.match(game, /await confirmStudioAssetHandoff\(onProjectSaved,prototypeAsset,execution\.id\)/);
