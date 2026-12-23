@@ -249,6 +249,10 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
     assert.ok(await gameFrame.locator('[data-command="follow"]').isHidden(), "A solo adventure should not show irrelevant squad controls.");
     assert.ok(await gameFrame.locator('[data-key="q"]').isHidden(), "A walking adventure should not show irrelevant vertical movement controls.");
+    assert.ok(await gameFrame.locator("#glasses").isHidden(), "A simple adventure should not show irrelevant vision tools.");
+    assert.ok(await gameFrame.locator("#binoculars").isHidden(), "A simple adventure should not show irrelevant binocular controls.");
+    assert.ok(await gameFrame.locator("#nightvision").isHidden(), "A simple adventure should not show irrelevant night-vision controls.");
+    assert.ok(await gameFrame.locator("#scan").isHidden(), "A simple adventure should not show irrelevant wall-scan controls.");
     const visibleControlLabels = (await gameFrame.locator(".controls button:visible").allInnerTexts()).map(label => label.trim()).filter(Boolean);
     assert.ok(!visibleControlLabels.some(label => /attack|squad|ascend|descend|hide|glasses|binoculars|night vision|wall scan/i.test(label)),
       "The adventure should expose only the controls its mechanics require. Visible controls: " + visibleControlLabels.join(", "));
