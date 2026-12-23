@@ -36,7 +36,7 @@ test("per-game install manifest opens the exact saved game as a standalone app",
   const request = new Request("https://nyx.example/game-manifest/asset-123.webmanifest?title=Signal%20in%20the%20Fog&initials=SF&accent=%23a78bfa");
   const response = await onRequestGet({ params: { assetId: "asset-123" }, request });
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /application\\/manifest\\+json/);
+  assert.match(response.headers.get("content-type"), /application\/manifest\+json/);
   const manifest = await response.json();
   assert.equal(manifest.name, "Signal in the Fog");
   assert.equal(manifest.start_url, "/?game=asset-123");
