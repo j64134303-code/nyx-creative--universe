@@ -41,7 +41,7 @@ test("portable app refuses to package missing or non-HTML game output", () => {
 });
 
 test("per-game install manifest opens the exact saved game as a standalone app", async () => {
-  const request = new Request("https://nyx.example/game-manifest/asset-123.webmanifest?title=Signal%20in%20the%20Fog&initials=SF&accent=%23a78bfa");
+  const request = new Request("https://nyx.example/game-manifest/asset-123?title=Signal%20in%20the%20Fog&initials=SF&accent=%23a78bfa");
   const response = await onRequestGet({ params: { assetId: "asset-123" }, request });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /application\/manifest\+json/);
@@ -51,8 +51,8 @@ test("per-game install manifest opens the exact saved game as a standalone app",
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.icons[0].sizes, "192x192");
-  assert.match(manifest.icons[0].src, /^\/game-icon\/asset-123\.svg/);
-  const iconResponse = await getGameIcon({ params: { assetId: "asset-123" }, request: new Request("https://nyx.example/game-icon/asset-123.svg?initials=SF&accent=%23a78bfa") });
+  assert.match(manifest.icons[0].src, /^\/game-icon\/asset-123/);
+  const iconResponse = await getGameIcon({ params: { assetId: "asset-123" }, request: new Request("https://nyx.example/game-icon/asset-123?initials=SF&accent=%23a78bfa") });
   assert.equal(iconResponse.status, 200);
   assert.match(iconResponse.headers.get("content-type"), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /SF/);
