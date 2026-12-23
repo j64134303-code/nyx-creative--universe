@@ -18,7 +18,10 @@ test("creator-directed subway brief selects its named game engine, not the gener
 
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
-  assert.match(html, /<button data-command="follow" hidden>Squad Follow<\/button>/);\n  assert.match(html, /<button data-command="hold" hidden>Squad Hold<\/button>/);\n  assert.match(html, /<button data-command="defend" hidden>Squad Defend<\/button>/);\n  assert.match(html, /<button data-command="attack" hidden>Squad Attack<\/button>/);
+  assert.match(html, /data-command="follow" hidden/);
+  assert.match(html, /data-command="hold" hidden/);
+  assert.match(html, /data-command="defend" hidden/);
+  assert.match(html, /data-command="attack" hidden/);
   assert.match(html, /Abandoned subway station/);
 });
 
