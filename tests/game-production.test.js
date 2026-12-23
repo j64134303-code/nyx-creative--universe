@@ -295,3 +295,13 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation/);
  assert.match(game, /will not test a different game's file/);
 });
+
+test("ordinary phone-and-computer game requests use the shared responsive browser runtime instead of planner-inferred native engine adapters", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
+ assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+});
