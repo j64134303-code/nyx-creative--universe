@@ -244,6 +244,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.match(gameBody, /on-screen arrow buttons or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
     assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
     assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
+    assert.doesNotMatch(gameBody, /^(?:touch, keyboard|simple walk)$/im, "Generic control labels are not actionable instructions.");
     assert.ok(await gameFrame.locator('[data-key="up"]').isVisible(), "The mobile movement control is not visible.");
     assert.ok(await gameFrame.locator("#action").isVisible(), "The simple Interact control is not visible.");
     assert.ok(await gameFrame.locator("#restart").isVisible(), "The simple Restart control is not visible.");
