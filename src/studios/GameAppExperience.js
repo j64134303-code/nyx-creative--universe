@@ -1,4 +1,4 @@
-const clean = value => String(value || "").replace(/\\.html?$/i, "").replace(/[<>]/g, "").trim().slice(0, 100);
+const clean = value => String(value || "").replace(/\.html?$/i, "").replace(/[<>]/g, "").trim().slice(0, 100);
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 
 export function createGameAppIdentity(asset = {}) {
@@ -6,7 +6,7 @@ export function createGameAppIdentity(asset = {}) {
   const title = clean(metadata.gameTitle || asset.file_name || asset.projectTitle || "NYX Game") || "NYX Game";
   const genres = Array.isArray(metadata.genres) ? metadata.genres.map(value => String(value).toLowerCase()) : [];
   const genre = genres[0] || "adventure";
-  const initials = title.split(/\\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join("") || "G";
+  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join("") || "G";
   const palettes = {
     racing: ["#102b45", "#e05b38"], platformer: ["#182f25", "#83c96b"],
     puzzle: ["#24204b", "#a78bfa"], rpg: ["#332016", "#d6a45e"],
@@ -31,7 +31,7 @@ export function createGameAppIdentity(asset = {}) {
 export function buildPortableGameAppHtml(gameHtml, identity) {
   const app = { ...identity, title: clean(identity?.title || "NYX Game") };
   const source = String(gameHtml || "");
-  if (!/^\\s*(?:<!doctype html|<html)/i.test(source)) throw new Error("A valid saved HTML game is required before it can be packaged.");
+  if (!/^\s*(?:<!doctype html|<html)/i.test(source)) throw new Error("A valid saved HTML game is required before it can be packaged.");
   const title = escapeHtml(app.title);
   const initials = escapeHtml(app.initials || "G");
   const genre = escapeHtml(app.genre || "adventure");
