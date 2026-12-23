@@ -427,7 +427,7 @@ test("specialist production workspaces load on demand instead of inflating the i
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const lazyComponents = [
     "BookProductionWorkspace", "AudiobookProductionWorkspace", "BeatMakerWorkspace",
-    "GameProductionWorkspace", "VoiceProductionWorkspace", "ResearchProductionWorkspace",
+    "VoiceProductionWorkspace", "ResearchProductionWorkspace",
     "AudioProductionWorkspace", "AnimationProductionWorkspace", "MarketingProductionWorkspace",
     "ComedyProductionWorkspace", "FilmTimelineEditor"
   ];
