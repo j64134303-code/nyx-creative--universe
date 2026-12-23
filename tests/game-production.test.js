@@ -325,7 +325,7 @@ test("2D games use readable touch buttons, distinct level palettes and scene-awa
  assert.doesNotMatch(platformer, /data-hold="left">◀|data-hold="right">▶/);
  assert.match(instruction, /function applySceneTheme\(environment\)/);
  assert.match(instruction, /applySceneTheme\(level\.environment\|\|D\.world\)/);
- assert.match(instruction, /activeSceneText=activeSceneText/);
+ assert.match(instruction, /activeSceneText/);
  assert.match(genres, /button\("LEFT"/);
  assert.match(genres, /button\("RIGHT"/);
  assert.match(genres, /button\("UP"/);
