@@ -8,6 +8,7 @@ on:
       - 'tests/live-chat-to-game-production.mjs'
       - 'src/studios/GameInstructionRuntime.js'
       - 'src/studios/GameProductionWorkspace.jsx'
+      - 'src/studios/StudioWorkspace.jsx'
       - '.github/workflows/nyx-live-chat-to-game.yml'
 
 permissions:
@@ -52,4 +53,4 @@ jobs:
             /tmp/nyx-live-chat-failure.json
           if-no-files-found: ignore
           retention-days: 7
-# Re-run the production chat-to-game flow after the workspace crash fix.
+# Re-run production chat-to-game checks whenever the shared studio loader changes.
