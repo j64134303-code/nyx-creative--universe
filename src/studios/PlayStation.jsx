@@ -3,6 +3,7 @@ import { listProjectAssets, refreshProjectAssetUrl, updateProjectAssetMetadata }
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
 import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
+import { createGameAppIdentity, buildPortableGameAppHtml } from "./GameAppExperience.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay, ArrowLeft } from "lucide-react";
 
 const localProgressKey = (assetId, userId) => "nyx-game-progress:" + String(userId || "guest") + ":" + String(assetId || "");
@@ -177,6 +178,32 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     return text.includes(query.toLowerCase());
   }), [games, query, releasedOnly]);
 
+  const shareGameApp = async game => {
+    try {
+      const refreshed = await refreshProjectAssetUrl(game);
+      const response = await fetch(refreshed.signedUrl);
+      if (!response.ok) throw new Error("NYX could not retrieve this saved game for export.");
+      const html = await response.text();
+      const identity = createGameAppIdentity(game);
+      const packaged = buildPortableGameAppHtml(html, identity);
+      const file = new File([packaged], (identity.title || "NYX-Game").replace(/[^a-z0-9-_]+/gi, "-") + ".html", { type: "text/html" });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: identity.title, text: "A standalone game app exported from NYX." });
+      } else {
+        const url = URL.createObjectURL(file);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = file.name;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } catch (err) {
+      setError(err?.message || "NYX could not export this game.");
+    }
+  };
+
   const openGame = async game => {
     setOpening(true);
     setOpenError("");
@@ -194,7 +221,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       if (navigator.onLine === false && cachedHtml) {
         const offlineGame = progressToRestore ? { ...game, metadata: { ...(game.metadata || {}), gameProgress: progressToRestore } } : game;
         setSelected(offlineGame);
-        setSource(cachedHtml);
+        setSource(buildPortableGameAppHtml(cachedHtml, createGameAppIdentity(offlineGame)));
         setSessionKey(value => value + 1);
         setProgressStatus("Offline cached copy · local co-op and device saves are available.");
         return;
@@ -211,7 +238,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       if (!trimmed.startsWith("<!doctype html") && !trimmed.startsWith("<html")) {
         throw new Error("This saved file is not a standalone HTML game, so it cannot be launched here.");
       }
-      setSource(html);
+      setSource(buildPortableGameAppHtml(html, createGameAppIdentity(launchGame)));
       setSessionKey(value => value + 1);
       void cacheGameHtml(game.id, user?.id, html).catch(() => {});
     } catch (err) {
@@ -261,7 +288,12 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 1000);
     }
     const receiveProgress = event => {
-      if (event.source !== document.getElementById("nyx-play-frame")?.contentWindow || event.data?.type !== "NYX_GAME_PROGRESS") return;
+      if (event.source !== document.getElementById("nyx-play-frame")?.contentWindow) return;
+      if (event.data?.type === "NYX_GAME_EXIT_TO_LIBRARY") {
+        void closeGame();
+        return;
+      }
+      if (event.data?.type !== "NYX_GAME_PROGRESS") return;
       const normalized = normalizeGameProgress(event.data.payload);
       if (!normalized) return;
       progressRef.current = normalized;
@@ -321,6 +353,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-play-cover:before,.nyx-play-cover:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:190px;height:190px;transform:rotate(-25deg)}
         .nyx-play-cover:after{width:130px;height:130px}
         .nyx-play-cover svg{position:relative;z-index:1;filter:drop-shadow(0 5px 14px #0009)}
+        .nyx-game-app-logo{position:relative;z-index:1;width:82px;height:82px;border-radius:23px;display:grid;place-items:center;border:2px solid var(--game-accent,#b99af5);background:linear-gradient(145deg,var(--game-accent,#b99af5)55%,#171020);color:#fff;font-size:27px;font-weight:950;letter-spacing:-.08em;text-shadow:0 2px 8px #000;box-shadow:0 10px 30px #0008,0 0 28px var(--game-accent,#b99af5)66}
+
         .nyx-play-cover span{position:absolute;left:11px;top:10px;padding:5px 7px;border-radius:6px;background:#090611a8;color:#e7d8ff;font-size:9px;text-transform:uppercase;letter-spacing:.09em}
         .nyx-play-cover-glow{position:absolute;width:90px;height:90px;border-radius:50%;background:#9d69e8;filter:blur(48px);opacity:.55}
         .nyx-play-card-info{display:grid;gap:6px;padding:13px 13px 10px;min-width:0}
@@ -330,11 +364,6 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-play-card button,.nyx-play-actions button{border:1px solid #72539b;background:#38234e;color:#fff;border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:center;gap:7px}
         .nyx-play-card .nyx-play-launch{margin:0 12px 12px;background:linear-gradient(100deg,#6941a2,#49306e);border:1px solid #a78bfa;border-radius:10px;padding:11px;font-weight:800}
         .nyx-play-tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#d6c2ff}.nyx-play-stage{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#000;color:#fff;isolation:isolate}
-        .nyx-play-stage header{position:absolute;z-index:4;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 9px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(8,5,15,.82),rgba(8,5,15,.28),transparent);border:0;pointer-events:none}
-        .nyx-play-stage header strong{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 5px #000}
-        .nyx-play-actions{display:flex;gap:7px;flex-shrink:0;pointer-events:auto}
-        .nyx-play-actions button{padding:8px 10px;background:rgba(27,17,42,.78);border-color:#8065a5;backdrop-filter:blur(10px)}
-        .nyx-play-actions .nyx-play-back{background:rgba(42,28,62,.92);border-color:#a78bfa;min-width:76px}
         .nyx-play-frame{position:absolute;inset:0;display:block;width:100%;height:100%;height:100dvh;border:0;background:#000}
         .nyx-play-stage .nyx-play-empty,.nyx-play-stage .nyx-play-error{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));margin:0;padding:18px;border:1px solid #59466d;border-radius:14px;color:#f5efff;background:rgba(18,12,29,.94);text-align:center;box-shadow:0 15px 50px #0009}
         .nyx-play-stage .nyx-play-error[role="status"]{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);font-size:12px;pointer-events:none}
@@ -346,7 +375,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-release-reasons{margin:12px 0;padding:10px;background:#241622;border-radius:10px;color:#f4c2d2;font-size:12px}
         .nyx-release-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
         .nyx-release-actions button:disabled{opacity:.45;cursor:not-allowed}
-        @media(max-width:520px){.nyx-play-stage header strong{max-width:28vw;font-size:12px}.nyx-play-actions{gap:5px}.nyx-play-actions button{padding:7px}.nyx-play-actions button span{display:none}}
+
       `}</style>
 
       <div className="nyx-play-hero">
@@ -370,14 +399,15 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
               {visibleGames.map(game => {
                 const label = game.metadata?.deliverableType === "playable-html5-game" && !game.metadata?.prototypeOnly ? "Browser game" : isCompletedGameRelease(game) ? "Released game" : "Playable prototype";
                 return <article className="nyx-play-card" key={game.id}>
-                  <div className="nyx-play-cover"><div className="nyx-play-cover-glow"/><Gamepad2 size={42}/><span>{label}</span></div>
+                  <div className="nyx-play-cover"><div className="nyx-play-cover-glow"/><div className="nyx-game-app-logo" style={{ "--game-accent": createGameAppIdentity(game).accent }}>{createGameAppIdentity(game).initials}</div><span>{label}</span></div>
                   <div className="nyx-play-card-info">
                     <strong>{String(game.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
                     <small>{game.projectTitle}</small>
                     <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5 browser game"}</small>
                     {game.metadata?.gameProgress?.savedAt && <small className="nyx-play-save-state">● Progress saved</small>}
                   </div>
-                  <button className="nyx-play-launch" type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> {game.metadata?.gameProgress ? "Continue playing" : "Play now"}</button>
+                  <button className="nyx-play-launch" type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Open game</button>
+                  <button type="button" onClick={() => shareGameApp(game)}>Send / export game</button>
                   {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
                 </article>;
               })}
@@ -411,14 +441,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       </div>}
 
       {selected && <div id="nyx-game-player" className="nyx-play-stage" role="dialog" aria-modal="true" aria-label={"Playing " + selected.file_name}>
-        <header>
-          <strong>{String(selected.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
-          <div className="nyx-play-actions">
-            <button type="button" onClick={() => setSessionKey(value => value + 1)} title="Restart game"><RotateCcw size={17}/><span>Restart</span></button>
-            <button type="button" onClick={() => { const player = document.getElementById("nyx-game-player"); if (player?.requestFullscreen) Promise.resolve(player.requestFullscreen()).catch(() => {}); }} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
-            <button type="button" className="nyx-play-back" onClick={closeGame} title="Exit game and return to library" aria-label="Exit game and return to game library"><ArrowLeft size={19}/><span>Games</span></button>
-          </div>
-        </header>
+
         {progressStatus && <div className="nyx-play-error" role="status">{progressStatus}</div>}
         {opening && <div className="nyx-play-empty">Loading game…</div>}
         {openError && <div className="nyx-play-error" role="alert">{openError}</div>}
