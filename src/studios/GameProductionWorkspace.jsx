@@ -135,7 +135,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    );
    if(!concept){const reason="Games Studio did not receive a complete game concept. No placeholder document was saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,message:"Games Studio could not create a verified concept deliverable. Independent studios will continue."});return;}
    if(!projectId){const reason="Open a NYX project before saving the game concept.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
-   const conceptTitle=String(concept.title||p.title||"A Small Beginning — Game Concept");
+   const conceptTitle=String(concept.title||p.title||p.project_name||p.projectName||p.gameTitle||"A Small Beginning — Game Concept");
    setTitle(conceptTitle);
    setBusy(true);setError("");setStatus("Saving the complete game concept to NYX Project Files…");
    const file=new File([concept.content],fileName(conceptTitle)+".md",{type:"text/markdown;charset=utf-8"});
@@ -175,7 +175,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    })();
    return;
   }
-  const next={title:String(p.title||p.gameTitle||p.projectTitle||p.name||title),mode:String(p.mode||p.gameMode||p.gameType||mode),instructions:String(p.instructions||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??localPlayerCount)||1,gameDesign:p.gameDesign||p.design||p.worldDesign||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
+  const next={title:String(p.title||p.gameTitle||p.game_title||p.projectTitle||p.project_name||p.projectName||p.game_name||p.name||title),mode:String(p.mode||p.gameMode||p.game_mode||p.gameType||mode),instructions:String(p.instructions||p.controls||p.controlScheme||p.control_scheme||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??p.local_player_count??localPlayerCount)||1,gameDesign:p.gameDesign||p.game_design||p.design||p.worldDesign||p.world_design||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
   const creatorBrief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||execution.baseExecution?.productionManifest?.brief||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||next.instructions);
   // When a recovery/replan operation has no title parameters, recover the
   // project title from the creator's saved brief rather than naming it
@@ -183,7 +183,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const explicitBriefTitle=creatorBrief.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,80})/i)?.[1]?.trim();
   const briefTitle=explicitBriefTitle||creatorBrief.match(/\\b(?:create|build|make|develop)\\s+([^.!?]{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
   if(explicitBriefTitle)next.title=explicitBriefTitle;
-  else if(!p.title&&!p.gameTitle&&!p.projectTitle&&!p.name&&briefTitle)next.title=briefTitle;
+  else if(!p.title&&!p.gameTitle&&!p.game_title&&!p.projectTitle&&!p.project_name&&!p.projectName&&!p.game_name&&!p.name&&briefTitle)next.title=briefTitle;
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
   const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
