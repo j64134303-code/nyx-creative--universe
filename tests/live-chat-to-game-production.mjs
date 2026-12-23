@@ -239,9 +239,11 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    await gameFrame.locator(".how-to-play summary").click();
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
-    assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
+    assert.match(gameBody, /How to Play/i, "The saved game should present player guidance in a compact How to Play panel.");
+    assert.doesNotMatch(gameBody, /World: Misty island/i, "Internal world labels must not appear as production metadata above the game.");
     assert.match(gameBody, /(?:rounded on-screen movement controls|on-screen arrow buttons) or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
     assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
     assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
@@ -476,7 +478,9 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     "Level 1 is an abandoned subway station with dark tunnels, flickering fluorescent lights and abandoned platforms.",
     "The player must find a brass key, collect and use a service baton, survive an aggressive intelligent station guard that hunts, chases and attacks, and unlock the locked emergency exit with the key.",
     "Include health, damage, collisions, combat, clear objectives and progress tracking, atmospheric horror lighting and sound, win and lose states, restart, and save/resume.",
-    "Build distinct playable areas within the station, such as the entrance concourse, platform, service tunnel and emergency exit corridor. NYX must choose a distinct colour theme for each area from its actual environment and mood, and transition the scene colours as the player moves between areas. Do not use purple as the game's theme colour.",
+    "Build a complete connected underground station, not one screen or a simple route. Include the entrance concourse, multiple platforms, at least two connected tunnel sections, ticket hall, staff-only rooms, maintenance workshop, control room, power room, service corridors and emergency exit corridors. The player must physically navigate between these areas with doors, locked access, shortcuts, hiding places and backtracking; the world must feel like a real abandoned subway station.",
+    "Create a multi-stage survival campaign with distinct objectives and escalating threats: restore emergency lighting or power, find tools and access cards, investigate what happened to the night crew, manage limited batteries and health, avoid noise-sensitive patrols, use hiding places, evade and outsmart an intelligent guard that searches, hears and tracks the player, and make a difficult escape. The baton is a last-resort defensive tool, not a way to easily defeat the threat.",
+    "Each station area must have its own creator-authored environment, layout, lighting and colour theme, and transition as the player explores. Do not reuse a single room or simple route as the whole subway. Do not use purple as the game theme.",
     "Use visible labelled movement buttons reading UP, LEFT, DOWN and RIGHT on phones, not arrow-symbol buttons. Keep keyboard WASD support on computers. Build the actual playable game now, not a plan, mockup or design document."
   ].join(" ");
 
