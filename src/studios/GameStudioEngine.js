@@ -27,7 +27,7 @@ export function resolveGameEngineMode(mode = "collect") {
   return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
 }
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId=""}={}){
+export function createGameHtml({title="NYX Game",mode=null,instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId=""}={}){
   const creatorBrief = String(brief || instructions || "");
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
@@ -36,12 +36,14 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const briefGameTitle = creatorBrief.match(/\b(?:create|build|make|develop)\s+(.{2,90}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
   if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title: genericGameTitle && briefGameTitle ? briefGameTitle : title, gameInstanceId });
-  // Creator-directed builds use the instruction runtime for every 2D genre.
-  // Genre labels describe the design intent; they must not select a preset scene.
-  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
-  const resolvedMode = resolveGameEngineMode(mode);
+  // A creator-directed request must use the gameplay engine for its chosen genre.
+  // The instruction-driven runtime is a custom-game fallback, not the universal 2D template.
+  const requestedMode = String(mode || (creatorDirected ? "custom" : "collect")).trim().toLowerCase();
+  const resolvedMode = resolveGameEngineMode(requestedMode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
+  if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
+  if (creatorDirected && SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
   if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
