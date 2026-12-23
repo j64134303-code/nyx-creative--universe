@@ -490,3 +490,15 @@ test("3D terrain renderer keeps GPU cache separate from immutable generated worl
     "renderer must wrap generated data before attaching mutable GPU mesh buffers");
   assert.match(html, /chunk\.renderMeshes\[key\]/);
 });
+
+test("creator-directed 2D builds route to genre-specific gameplay engines instead of one universal template", () => {
+  const horror = createGameHtml({ title: "Subway After Dark", mode: "horror", instructions: "Find the key and avoid the creature.", creatorDirected: true });
+  assert.match(horror, /NYX HORROR SURVIVAL/);
+  assert.match(horror, /Flashlight: 100%/);
+  const platformer = createGameHtml({ title: "Skybound", mode: "platformer", instructions: "Jump across platforms.", creatorDirected: true });
+  assert.match(platformer, /coinCount/);
+  assert.match(platformer, /goalState/);
+  const custom = createGameHtml({ title: "Signal in the Fog", instructions: "Explore the island.", brief: "Explore a misty island.", creatorDirected: true, gameDesign: { world: "Misty island", objectives: ["Find the signal"] } });
+  assert.match(custom, /Misty island/);
+  assert.match(custom, /Find the signal/);
+});
