@@ -34,7 +34,7 @@ jobs:
   live-chat-to-game:
     name: Real creator chat intake and Game Production handoff
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Check out exact commit
         uses: actions/checkout@v4
