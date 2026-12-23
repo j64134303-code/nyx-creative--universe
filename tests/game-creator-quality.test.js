@@ -40,7 +40,7 @@ test("every creator-directed game explains touch, keyboard, interaction and rest
 
 test("NYX Core defaults cross-platform game requests to HTML5 without optional engine clarification", async () => {
   const core = await readTextFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.ok(core.includes(String.raw`const hasCrossPlatformGameRequest = /\\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\\b/i.test(context.message);`));
+  assert.ok(core.includes(String.raw`const hasCrossPlatformGameRequest = /\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\b/i.test(context.message);`));
   assert.match(core, /enginePreference: operation\.parameters\.enginePreference \|\| "html5"/);
   assert.match(core, /cross-platform HTML5 browser build/);
 });
