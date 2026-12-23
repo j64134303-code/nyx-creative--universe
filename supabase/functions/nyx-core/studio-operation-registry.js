@@ -60,6 +60,29 @@ export const STUDIO_OPERATION_ALIASES = Object.freeze(
   Object.fromEntries(Object.entries(STUDIO_OPERATION_REGISTRY).map(([studioId, entry]) => [studioId, entry.aliases]))
 );
 
+export const STUDIO_ID_ALIASES = Object.freeze({
+  filmandvideo: "film", filmandvideostudio: "film", filmvideo: "film", filmvideostudio: "film", videostudio: "film",
+  musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
+  bookswriting: "books", booksandwriting: "books", booksandwritingstudio: "books", writingstudio: "books",
+  storytellingvoice: "voice", storytellingandvoice: "voice", storytellingandvoicestudio: "voice", voicestudio: "voice",
+  gamecreation: "games", gamecreationgames: "games", gamecreationstudio: "games", gamestudio: "games", gamesstudio: "games",
+  marketingstudio: "marketing",
+  characterstudio: "characters", charactercreationstudio: "characters",
+  audioproduction: "audio", audioproductionstudio: "audio",
+  animationstudio: "animation",
+  comedyentertainment: "comedy", comedyandentertainment: "comedy", comedyentertainmentstudio: "comedy", comedyandentertainmentstudio: "comedy",
+  audiobookproduction: "audiobooks", audiobookproductionstudio: "audiobooks", audiobookstudio: "audiobooks",
+  researchdiscovery: "research", researchanddiscovery: "research", researchanddiscoverystudio: "research", researchstudio: "research"
+});
+
+export function normalizeRegisteredStudioId(studioId) {
+  const raw = String(studioId || "").trim().toLowerCase();
+  const compact = raw.replace(/[^a-z0-9]/g, "");
+  if (Object.prototype.hasOwnProperty.call(STUDIO_OPERATION_REGISTRY, raw)) return raw;
+  const withoutNyxPrefix = compact.startsWith("nyx") ? compact.slice(3) : compact;
+  return STUDIO_ID_ALIASES[compact] || STUDIO_ID_ALIASES[withoutNyxPrefix] || raw;
+}
+
 const STUDIO_INTENT_RULES = Object.freeze({
   film: [
     [/\b(screenplay|screen play|film script|movie script)\b/, "develop_script"],
@@ -129,7 +152,7 @@ const STUDIO_INTENT_RULES = Object.freeze({
  * the requested capability to that studio's real operation contract.
  */
 export function normalizeRegisteredStudioOperation(studioId, operation) {
-  const id = String(studioId || "").trim().toLowerCase();
+  const id = normalizeRegisteredStudioId(studioId);
   const raw = String(operation || "").trim();
   if (!raw) return "";
   const entry = STUDIO_OPERATION_REGISTRY[id];
@@ -177,7 +200,7 @@ export function normalizePlannerDependencies(value) {
       const studioId = entry.studioId ?? entry.studio ?? entry.owner;
       const operation = entry.operation ?? entry.action;
       if (typeof studioId === "string" && typeof operation === "string") {
-        const studio = studioId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        const studio = normalizeRegisteredStudioId(studioId);
         const action = normalizeRegisteredStudioOperation(studio, operation);
         reference = studio && action ? `${studio}:${action}` : "";
       } else {
