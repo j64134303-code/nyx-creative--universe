@@ -81,7 +81,7 @@ export function normalizeInstructionGameDesign(input={},brief=""){
 export function createInstructionDrivenGameHtml({title="NYX Original Game",instructions="",brief="",gameDesign={},levelCampaign=null,gameInstanceId=""}={}){
  const design=normalizeInstructionGameDesign(gameDesign,brief||instructions);
  const worldText=[design.world,design.description].filter(Boolean).join(" ").toLowerCase();
- const campaignWorld=/mist|fog|lighthouse/.test(worldText)?"Misty island":/island|coast|beach|ocean|sea/.test(worldText)?"Island coast":/snow|ice|arctic|glacier|winter/.test(worldText)?"Snowy wilderness":/desert|sand|dune|canyon/.test(worldText)?"Desert":/forest|jungle|woodland/.test(worldText)?"Forest":/space|galaxy|spaceship|planet/.test(worldText)?"Space":/city|street|urban|subway|station/.test(worldText)?"City":safe(design.world,"Creator-designed world",80);
+ const campaignWorld=/subway|underground station/.test(worldText)?"Abandoned subway station":/mist|fog|lighthouse/.test(worldText)?"Misty island":/island|coast|beach|ocean|sea/.test(worldText)?"Island coast":/snow|ice|arctic|glacier|winter/.test(worldText)?"Snowy wilderness":/desert|sand|dune|canyon/.test(worldText)?"Desert":/forest|jungle|woodland/.test(worldText)?"Forest":/space|galaxy|spaceship|planet/.test(worldText)?"Space":/city|street|urban/.test(worldText)?"City":safe(design.world,"Creator-designed world",80);
  const normalizedLevelCampaign=Array.isArray(levelCampaign?.levels)?{
   ...levelCampaign,
   title:/^(?:my nyx game|game campaign)$/i.test(String(levelCampaign.title||"").trim())?safe(title,140):levelCampaign.title,
@@ -96,7 +96,7 @@ export function createInstructionDrivenGameHtml({title="NYX Original Game",instr
  const mechanicText=[brief,instructions,...design.mechanics,...campaignMechanics,...allEntities.map(entity=>[entity.name,entity.kind,entity.interaction,entity.command,entity.enemyType].filter(Boolean).join(" ")),explicitWeapon?JSON.stringify(design.weapon):""].join(" ").toLowerCase();
  const showVerticalControls=/\b(climb|jump|fly|ascend|descend|vertical movement)\b/i.test(mechanicText);
  const showStealthControls=/\b(stealth|hide|sneak|crouch|cover)\b/i.test(mechanicText);
- const showSquadControls=commandableEntity||/\b(squad|companion|teammate|team commands|party member|allies)\b/i.test(mechanicText);
+ const showSquadControls=allEntities.some(entity=>String(entity.kind||"").toLowerCase()==="ally"&&["follow","hold","defend","attack","escort","patrol"].includes(String(entity.command||"").toLowerCase()))||/\b(squad|companion|teammate|team commands|party member|allies)\b/i.test(mechanicText);
  const showCombatControls=explicitWeapon||allEntities.some(entity=>["enemy","hostile","boss"].includes(String(entity.kind||"").toLowerCase()))||/\b(combat|attack|fight|weapon|shoot|guard|monster|zombie)\b/i.test(mechanicText);
  const showVisionControls=/\b(glasses|binoculars|night vision|wall scan|xray|detective vision|vision tool)\b/i.test(mechanicText);
  const sceneText=[brief,instructions,design.world,design.description,design.theme].filter(Boolean).join(" ").toLowerCase();
