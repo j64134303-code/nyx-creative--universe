@@ -55,19 +55,7 @@ export function normalizeInstructionGameDesign(input={},brief="",title=""){
  }));
  const subwayContext=[title,brief,raw.world,raw.environment,raw.setting,raw.description,raw.theme,...entities.map(entity=>entity.name)].filter(Boolean).join(" ").toLowerCase();
   const subwayEscape=/subway escape|abandoned underground subway|night shift/i.test(subwayContext)||(/brass key/i.test(subwayContext)&&/service baton/i.test(subwayContext)&&/guard/i.test(subwayContext)&&/emergency exit/i.test(subwayContext));
- if(subwayEscape){
-  const ensure=(name,kind,props)=>{
-   const existing=entities.find(entity=>entity.kind===kind&&entity.name.toLowerCase()===name.toLowerCase());
-   if(existing){Object.assign(existing,props);return existing;}
-   const entity={id:"subway-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name,kind,x:props.x??480,y:props.y??270,w:props.w??34,h:props.h??34,color:props.color??"#6b9585",active:true,solid:props.solid===true,requiresItem:props.requiresItem||"",interaction:props.interaction||"",damage:props.damage??1,health:props.health??1,maxHealth:props.maxHealth??props.health??1,speed:props.speed??1,enemyType:props.enemyType||"hunter",attackRange:props.attackRange??42,attackCooldown:props.attackCooldown??40,sightRange:props.sightRange??460,hearingRange:props.hearingRange??280,command:props.command||"hunt",guardPoint:props.guardPoint||null};
-   entities.push(entity);return entity;
-  };
-  const guard=ensure("Guard","enemy",{x:710,y:245,w:38,h:48,color:"#b64055",health:9,maxHealth:9,speed:2.35,damage:1,attackRange:54,attackCooldown:34,sightRange:480,hearingRange:320,command:"guard",guardPoint:{x:825,y:270}});
 
-  ensure("Brass key","item",{x:205,y:365,w:22,h:18,color:"#e4b94f",interaction:"Collect the brass key"});
-  ensure("Service baton","item",{x:420,y:365,w:24,h:14,color:"#c4c8d1",interaction:"Collect and equip the service baton"});
-  ensure("Emergency exit","door",{x:850,y:215,w:48,h:100,color:"#a64c3f",requiresItem:"Brass key",solid:true,interaction:"Unlock the emergency exit"});
- }
  const suppliedObjectives=list(raw.objectives||raw.missions);
  const radioFragmentPuzzle=/\b(?:three|3)\s+(?:pieces|parts|fragments)\b[^.!?]{0,70}\b(?:radio|signal)\b|\b(?:radio|signal)\b[^.!?]{0,70}\b(?:three|3)\s+(?:pieces|parts|fragments)\b/i.test(brief)&&/\blighthouse gate\b/i.test(brief);
  const objectives=(suppliedObjectives.length?suppliedObjectives.map((v,i)=>safe(typeof v==="string"?v:v?.description||v?.title||"Objective "+(i+1),180)).filter(Boolean):inferBriefObjectives(brief)).slice(0,12);
