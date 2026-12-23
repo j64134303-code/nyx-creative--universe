@@ -1,7 +1,7 @@
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { combineGamesStudioOperations } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+import { combineGamesStudioOperations, normalizeRegisteredStudioOperation } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 test("Games Studio folds game, level and mechanics stages into one workspace operation", () => {
   const input = [
@@ -151,4 +151,61 @@ test("Game Creation preserves explicit titles and the original chat brief throug
   assert.match(workspace, /p\.projectTitle/);
   assert.match(workspace, /called\|titled/);
   assert.match(workspace, /if\(!p\.title&&!p\.gameTitle&&!p\.game_title&&!p\.projectTitle&&!p\.project_name&&!p\.projectName&&!p\.game_name&&!p\.name&&briefTitle\)/);
+});
+
+
+test("Games concept and outline planner stages resolve to the real create_game executor", () => {
+  for (const phrase of [
+    "outline_concept", "outline concept", "game_concept", "concept_game",
+    "design_concept", "develop_concept", "plan_game", "game_outline",
+    "create_game_concept"
+  ]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
+  }
+});
+
+test("a planner outline_concept stage is folded into the actual Games production work order", () => {
+  const outlineOperation = normalizeRegisteredStudioOperation("games", "outline_concept");
+  const input = [
+    {
+      studioId: "games",
+      operation: outlineOperation,
+      parameters: {
+        concept: "Subway Escape: Night Shift",
+        originalBrief: "Create a fully playable 2D horror survival game with a guard, baton, key and locked exit."
+      },
+      dependsOn: []
+    },
+    {
+      studioId: "games",
+      operation: "create_game",
+      parameters: {
+        title: "Subway Escape: Night Shift",
+        brief: "Create a fully playable 2D horror survival game."
+      },
+      dependsOn: ["games:outline_concept"]
+    },
+    {
+      studioId: "games",
+      operation: "create_level",
+      parameters: { levelTitle: "Abandoned Subway Station" },
+      dependsOn: []
+    },
+    {
+      studioId: "games",
+      operation: "implement_mechanics",
+      parameters: { mechanics: ["guard AI", "combat", "health", "key and exit"] },
+      dependsOn: []
+    }
+  ];
+  const result = combineGamesStudioOperations(input);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].operation, "create_game");
+  assert.equal(result[0].parameters.combinedGameWorkflow, true);
+  assert.equal(result[0].parameters.concept, "Subway Escape: Night Shift");
+  assert.equal(result[0].parameters.originalBrief.includes("baton"), true);
+  assert.deepEqual(result[0].parameters.requestedOperations.map(item => item.operation), [
+    "create_game", "create_game", "create_level", "implement_mechanics"
+  ]);
+  assert.deepEqual(result[0].dependsOn, []);
 });
