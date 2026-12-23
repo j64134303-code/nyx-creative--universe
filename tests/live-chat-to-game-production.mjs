@@ -11,15 +11,51 @@ const brief = [
   "Please build the game now rather than just giving me ideas or a design document."
 ].join(" ");
 
-const waitForAssistant = async (page, previousCount, timeout = 240000) => {
+const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) => {
   await page.waitForFunction((count) => {
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
-    return nodes.length > count && !document.querySelector(".nyx-chat-typing");
+    const body = document.body?.innerText || "";
+    const coreFailure = /NYX CORE request failed:|no connected studio executor/i.test(body);
+    return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || coreFailure;
   }, previousCount, { timeout });
-  return page.locator(".nyx-chat-message.assistant").last().innerText();
+  const assistantCount = await page.locator(".nyx-chat-message.assistant").count();
+  if (assistantCount > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
+  const body = await page.locator("body").innerText();
+  return body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || body.slice(-1500);
 };
 
-test("real NYX chat intake reaches its own Game Production workspace", { timeout: 15 * 60 * 1000 }, async () => {
+const waitForWorkspaceMount = async (page, timeout) => {
+  try {
+    await page.waitForFunction(() => {
+      const workspace = document.querySelector(".nyx-game-workspace");
+      const visible = Boolean(workspace && workspace.getClientRects().length && getComputedStyle(workspace).visibility !== "hidden");
+      const body = document.body?.innerText || "";
+      return visible || /NYX CORE request failed:|no connected studio executor/i.test(body);
+    }, null, { timeout });
+  } catch {}
+  return page.evaluate(() => {
+    const workspace = document.querySelector(".nyx-game-workspace");
+    const visible = Boolean(workspace && workspace.getClientRects().length && getComputedStyle(workspace).visibility !== "hidden");
+    const body = document.body?.innerText || "";
+    return { mounted: visible, error: body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || null };
+  });
+};
+
+const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
+  await page.waitForFunction(() => {
+    const workspace = document.querySelector(".nyx-game-workspace");
+    const iframe = workspace?.querySelector("iframe.nyx-game-preview");
+    const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
+    const body = document.body?.innerText || "";
+    return Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest) ||
+      /NYX CORE request failed:|no connected studio executor/i.test(body);
+  }, null, { timeout });
+  const body = await page.locator("body").innerText();
+  const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
+  if (error) throw new Error(error);
+};
+
+test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
@@ -129,17 +165,25 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
     await page.locator(".nyx-chat-composer button[type='submit']").click();
     await captureProgress("initial-message-submitted");
     progressTimer = setInterval(() => { void captureProgress("waiting-for-initial-reply"); }, 1000);
-    const nyxReply = await waitForAssistant(page, assistantBefore);
+    const nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
     clearInterval(progressTimer);
     progressTimer = null;
-    await saveProgress("initial-reply-received");
     const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
+    await saveProgress("initial-reply-received");
+    if (/NYX CORE request failed:|no connected studio executor/i.test(nyxReply)) {
+      throw new Error("NYX Core rejected the creator request before studio execution: " + nyxReply);
+    }
+    await page.waitForTimeout(300);
+    assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
+    assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
+      "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
+
     let followUpReply = null;
     let followUpSent = false;
-    // Do not interrupt an in-flight request: StudioWorkspace disables its
-    // composer while loading. If the first response took 90s+, send a real
-    // follow-up in the same creator conversation once the composer is ready.
-    if (initialResponseSeconds >= 90) {
+    let followUpReason = null;
+    const workspaceWait = await waitForWorkspaceMount(page, initialResponseSeconds >= 90 ? 30000 : 90000);
+    if (workspaceWait.error) throw new Error("NYX Core error before Game Production mounted: " + workspaceWait.error);
+    if (!workspaceWait.mounted) {
       const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
       await followUpComposer.waitFor({ state: "visible", timeout: 30000 });
       await page.waitForFunction(() => {
@@ -152,27 +196,29 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       );
       await page.locator(".nyx-chat-composer button[type='submit']").click();
       followUpSent = true;
+      followUpReason = initialResponseSeconds >= 90
+        ? "Initial response was delayed and Game Production had not mounted."
+        : "Game Production had not mounted 90 seconds after the initial response.";
       await captureProgress("delayed-follow-up-submitted");
       progressTimer = setInterval(() => { void captureProgress("waiting-for-follow-up-reply"); }, 1000);
-      followUpReply = await waitForAssistant(page, followUpBefore, 240000);
+      followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
       clearInterval(progressTimer);
       progressTimer = null;
       await saveProgress("follow-up-reply-received");
+      if (/NYX CORE request failed:|no connected studio executor/i.test(followUpReply)) {
+        throw new Error("NYX Core rejected the Game Studio follow-up: " + followUpReply);
+      }
     }
+
     assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
-    assert.ok(coreCalls.some(call => call.status >= 200 && call.status < 300),
-      "NYX CORE did not return a successful response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
-    const payload = coreCalls.map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+    assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
+      "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
+    const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
-    assert.ok(/signal in the fog/i.test(JSON.stringify(payload)) || /signal in the fog/i.test(nyxReply),
+    assert.ok(/signal in the fog/i.test(JSON.stringify(payload)) || /signal in the fog/i.test(nyxReply) || /signal in the fog/i.test(followUpReply || ""),
       "NYX's actual response/plan did not retain the creator's game title.");
 
-    await page.waitForFunction(() => {
-      const workspace = document.querySelector(".nyx-game-workspace");
-      const iframe = workspace?.querySelector("iframe.nyx-game-preview");
-      const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
-      return Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest);
-    }, null, { timeout: 8 * 60 * 1000 });
+    await waitForManualPlaytest(page, 6 * 60 * 1000);
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
@@ -180,31 +226,132 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
     assert.ok(await gameFrame.locator("#restart").count(), "The generated game is missing its restart control.");
+    assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
+
+    const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    const configMatch = gameSource.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
+    assert.ok(configMatch, "The generated game preview did not include its serialized gameplay design.");
+    const gameConfig = JSON.parse(configMatch[1]);
+    const fragments = gameConfig.design.entities
+      .filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const puzzle = gameConfig.design.entities.find(entity => entity.kind === "switch" && /lighthouse signal puzzle/i.test(entity.name));
+    const gate = gameConfig.design.entities.find(entity => entity.kind === "door" && /lighthouse gate/i.test(entity.name));
+    assert.equal(fragments.length, 3, "The game must contain all three radio signal fragments.");
+    assert.ok(puzzle, "The game is missing its environmental lighthouse puzzle.");
+    assert.ok(gate, "The game is missing its lighthouse gate.");
+    assert.deepEqual(puzzle.requiresItems, fragments.map(entity => entity.name), "The puzzle must require all three fragments.");
+    assert.equal(puzzle.grantsItem, "Lighthouse frequency code");
+    assert.equal(gate.requiresItem, "Lighthouse frequency code", "The lighthouse gate must remain locked until the puzzle is solved.");
+    assert.equal(gameConfig.design.objectives.length, 5, "The game must expose all five creator objectives.");
+    assert.match(gameSource, /MISTY ISLAND/);
+
     await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
     const progressKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.startsWith("nyx.game.save.")));
-    const initialProgress = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
+    const readProgress = async () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
+    const initialProgress = await readProgress();
     assert.ok(initialProgress?.player && Number.isFinite(initialProgress.player.x), "The game did not persist an initial player save through NYX's sandbox-safe storage bridge.");
-    await gameFrame.locator('button[data-key="right"]').dispatchEvent("pointerdown");
-    await page.waitForTimeout(650);
-    await gameFrame.locator('button[data-key="right"]').dispatchEvent("pointerup");
-    await page.waitForFunction(({ key, initialX }) => {
+    const startX = initialProgress.player.x;
+    const startY = initialProgress.player.y;
+    const holdDirection = async (direction, durationMs) => {
+      const control = gameFrame.locator('[data-key="' + direction + '"]');
+      await control.dispatchEvent("pointerdown");
+      await page.waitForTimeout(Math.min(3500, Math.max(120, durationMs)));
+      await control.dispatchEvent("pointerup");
+      await page.waitForTimeout(500);
+    };
+    const moveTo = async entity => {
+      let progress = await readProgress();
+      const targetX = entity.x + (entity.w || 32) / 2;
+      const targetY = entity.y + (entity.h || 32) / 2;
+      const dx = targetX - progress.player.x;
+      if (Math.abs(dx) > 12) await holdDirection(dx > 0 ? "right" : "left", Math.ceil(Math.abs(dx) / (3.5 * 60) * 1000) + 100);
+      progress = await readProgress();
+      const dy = targetY - progress.player.y;
+      if (Math.abs(dy) > 12) await holdDirection(dy > 0 ? "down" : "up", Math.ceil(Math.abs(dy) / (3.5 * 60) * 1000) + 100);
+      progress = await readProgress();
+      assert.ok(Math.hypot(targetX - progress.player.x, targetY - progress.player.y) < 45,
+        "The player could not reach " + entity.name + " using the real movement controls.");
+    };
+    const interactAndWait = async expectedInventoryItem => {
+      await gameFrame.locator("#action").click();
+      await page.waitForFunction(({ key, item }) => {
+        const progress = JSON.parse(localStorage.getItem(key) || "null");
+        return Array.isArray(progress?.inventory) && progress.inventory.includes(item);
+      }, { key: progressKey, item: expectedInventoryItem }, { timeout: 15000 });
+    };
+
+    for (const fragment of fragments) {
+      await moveTo(fragment);
+      await interactAndWait(fragment.name);
+    }
+    const savedWithFragments = await readProgress();
+    assert.equal(savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length, 3);
+    assert.ok(savedWithFragments.objectiveDone.length >= 3, "Collecting fragments must complete the first three objectives.");
+
+    await page.locator(".nyx-game-preview").evaluate(iframe => {
+      const source = iframe.srcdoc;
+      iframe.srcdoc = source;
+    });
+    await gameFrame.locator("#status").waitFor({ state: "visible", timeout: 30000 });
+    let restoredStatus = "";
+    for (let attempt = 0; attempt < 30; attempt++) {
+      restoredStatus = await gameFrame.locator("#status").innerText();
+      if (/Items\s*3/.test(restoredStatus)) break;
+      await page.waitForTimeout(250);
+    }
+    assert.match(restoredStatus, /Items\s*3/, "Collected fragments did not restore after reloading the game.");
+    const restoredObjective = await gameFrame.locator("#objective").innerText();
+    assert.match(restoredObjective, /Solve the lighthouse signal puzzle/i, "The game did not restore the next objective.");
+
+    await gameFrame.locator("#restart").click();
+    await page.waitForFunction(({ key, x, y }) => {
       const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return Number(progress?.player?.x) > initialX;
-    }, { key: progressKey, initialX: initialProgress.player.x }, { timeout: 12000 });
+      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
+        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
+    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
+    assert.match(await gameFrame.locator("#objective").innerText(), /Find radio signal fragment 1/i,
+      "Restart did not reset the game's objectives.");
+
+    for (const fragment of fragments) {
+      await moveTo(fragment);
+      await interactAndWait(fragment.name);
+    }
+    await moveTo(puzzle);
+    await interactAndWait("Lighthouse frequency code");
+    await moveTo(gate);
+    await gameFrame.locator("#action").click();
+    await page.waitForFunction(key => {
+      const progress = JSON.parse(localStorage.getItem(key) || "null");
+      return progress?.ended === true && progress.objectiveDone?.length === 5;
+    }, progressKey, { timeout: 15000 });
+    const completedProgress = await readProgress();
+    assert.ok(completedProgress.inventory.includes("Lighthouse frequency code"));
+    assert.equal(completedProgress.objectiveDone.length, 5);
+    assert.equal(completedProgress.ended, true, "Opening the lighthouse gate must finish the adventure.");
     assert.ok(!browserErrors.some(error => /uncaught|typeerror|referenceerror/i.test(error)),
       "Browser runtime errors occurred: " + browserErrors.join("\n"));
 
     console.log(JSON.stringify({
-      result: "CHAT_INTAKE_AND_PLAYABLE_GAME_PREVIEW_REACHED",
+      result: "CHAT_TO_PLAYABLE_GAME_FULL_PLAYTHROUGH_VERIFIED",
       testUserId: auth.userId,
       appUrl,
       nyxReply,
       initialResponseSeconds,
       delayedFollowUpSent: followUpSent,
+      followUpReason,
       followUpReply,
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
-      gamePreview: { canvasVisible: true, restartControlVisible: true, initialProgressSaved: true, movementSaved: true, gameBody: gameBody.slice(0, 1200) },
+      gameplay: {
+        title: gameConfig.title,
+        fragmentsCollected: savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length,
+        progressRestoredAfterIframeReload: /Items\s*3/.test(restoredStatus),
+        restartResetVerified: true,
+        puzzleSolved: completedProgress.inventory.includes("Lighthouse frequency code"),
+        lighthouseGateOpened: completedProgress.ended && completedProgress.objectiveDone.length === 5,
+        manualPlaytestStillAwaitingCreatorConfirmation: true
+      },
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
       browserErrors,
       coreRequests,
