@@ -308,7 +308,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
           asset?.metadata?.prototypeOnly === true &&
           asset?.metadata?.finishedGame !== true &&
           /^playable-html5-.*-prototype$/i.test(String(asset?.metadata?.deliverableType || "")) &&
-          /\\.html?$/i.test(String(asset?.file_name || "")) &&
+          /\.html?$/i.test(String(asset?.file_name || "")) &&
           Boolean(asset?.signedUrl)
         )
       : null;
