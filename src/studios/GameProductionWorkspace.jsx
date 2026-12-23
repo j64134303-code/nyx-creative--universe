@@ -178,15 +178,13 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   }
   const rawControls=Array.isArray(p.controls)?p.controls.join(", "):String(p.controls||p.controlScheme||p.control_scheme||"").trim();
   const brief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||"");
-  const simpleControlsRequested=/\b(simple|basic|easy)\s+controls?\b/i.test(brief);
-  // Preserve planner-authored instructions, but never let them suppress
-  // essential movement, interaction or restart guidance when the creator
-  // requested simple controls. The controls field may contain only labels,
-  // while instructions may describe movement but omit puzzle interaction.
+  // Every playable game needs actionable player guidance, even when the
+  // planner returns only compressed mechanics and drops the creator's control
+  // instructions. Preserve authored guidance and fill any missing essentials.
   const controlInstructions=buildGameControlInstructions({
     instructions:p.instructions||p.mechanics||p.coreMechanics||instructions,
     controls:rawControls,
-    requireSimpleControls:simpleControlsRequested
+    requirePlayerGuidance:true
   });
   const next={title:String(p.title||p.gameTitle||p.game_title||p.projectTitle||p.project_name||p.projectName||p.game_name||p.name||title),mode:String(p.mode||p.gameMode||p.game_mode||p.gameType||mode),instructions:String(controlInstructions||p.instructions||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??p.local_player_count??localPlayerCount)||1,gameDesign:p.gameDesign||p.game_design||p.design||p.worldDesign||p.world_design||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
   const creatorBrief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||execution.baseExecution?.productionManifest?.brief||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||next.instructions);
