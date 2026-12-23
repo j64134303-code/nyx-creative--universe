@@ -329,19 +329,19 @@ test("generic campaign placeholders inherit every creator objective and numbered
   gameDesign: design,
   levelCampaign: { version: 1, title: "Signal in the Fog", activeLevelId: "level-001", levels: [{ id: "level-001", title: "Level 1", objective: "Complete the level objective.", environment: "Misty island" }] }
  });
- const script = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script);
  assert.match(script, /genericObjective/);
  assert.match(script, /objectives:levelObjectives/);
- assert.match(script, /entityNumbers=name\\.match/);
- assert.match(script, /objectiveNumbers=objective\\.match/);
+ assert.match(script, /entityNumbers=name\.match/);
+ assert.match(script, /objectiveNumbers=objective\.match/);
  assert.doesNotThrow(() => new Function(script));
 });
 
 
 test("Games workspace preserves planner project_name and control instructions", () => {
  const workspaceSource = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspaceSource, /p\\.project_name/);
- assert.match(workspaceSource, /p\\.projectName/);
- assert.match(workspaceSource, /p\\.controls/);
+ assert.match(workspaceSource, /p\.project_name/);
+ assert.match(workspaceSource, /p\.projectName/);
+ assert.match(workspaceSource, /p\.controls/);
 });
