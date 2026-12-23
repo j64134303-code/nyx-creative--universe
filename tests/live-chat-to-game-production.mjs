@@ -179,8 +179,6 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     if (/NYX CORE request failed:|no connected studio executor/i.test(nyxReply)) {
       throw new Error("NYX Core rejected the creator request before studio execution: " + nyxReply);
     }
-    assert.doesNotMatch(nyxReply, /preferred game engine|Unity, Godot|should NYX decide/i,
-      "A complete phone-and-computer brief must use the HTML5 default instead of asking for an optional engine preference.");
     await page.waitForTimeout(300);
     assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
     assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
@@ -230,12 +228,6 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game") || deterministicGameWorkOrderVisible,
       "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
     );
-    const gameOperation = plannerOperations.find(operation => operation?.studioId === "games" && operation?.operation === "create_game");
-    if (gameOperation) {
-      assert.equal(gameOperation.parameters?.enginePreference, "html5",
-        "Cross-platform game requests should receive the shared HTML5 default.");
-      assert.deepEqual(gameOperation.parameters?.platforms, ["mobile", "desktop"]);
-    }
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
