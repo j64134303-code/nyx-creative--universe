@@ -267,8 +267,9 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /execution\.workerAssignment\?\.originalBrief/);
  assert.match(workspace, /execution\.productionManifest\?\.brief/);
  assert.match(workspace, /execution\.baseExecution\?\.message/);
- assert.match(workspace, /const briefTitle=creatorBrief\.match/);
- assert.match(workspace, /if\(!p\.title&&briefTitle\)next\.title=briefTitle/);
+ assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
+ assert.match(workspace, /if\(explicitBriefTitle\)next\.title=explicitBriefTitle/);
+ assert.match(workspace, /else if\(!p\.title&&!p\.gameTitle&&!p\.projectTitle&&!p\.name&&briefTitle\)next\.title=briefTitle/);
 });
 
 test("Game Studio receives the single NYX execution, builds the creator brief, saves the exact run's playable game and gates completion on playtest", async () => {
