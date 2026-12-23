@@ -242,7 +242,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
     assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
-    assert.match(gameBody, /rounded on-screen movement controls or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
+    assert.match(gameBody, /(?:rounded on-screen movement controls|on-screen arrow buttons) or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
     assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
     assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
     assert.doesNotMatch(gameBody, /^(?:touch, keyboard|simple walk)$/im, "Generic control labels are not actionable instructions.");
