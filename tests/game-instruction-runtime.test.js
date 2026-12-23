@@ -352,3 +352,31 @@ test("Games workspace preserves planner project_name and control instructions", 
  assert.match(workspaceSource, /buildGameControlInstructions/);
  assert.match(workspaceSource, /requireSimpleControls:simpleControlsRequested/);
 });
+
+test("coarse planner objectives expand into atomic fragment, puzzle and gate steps",()=>{
+ const brief="I want to make a little adventure game called Signal in the Fog. Find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.";
+ const plannerDesign={
+  world:"Misty island with lighthouse",
+  entities:[
+   {id:"fragment-1",name:"Radio signal fragment 1",kind:"item",x:275,y:350},
+   {id:"fragment-2",name:"Radio signal fragment 2",kind:"item",x:380,y:140},
+   {id:"fragment-3",name:"Radio signal fragment 3",kind:"item",x:485,y:350},
+   {id:"gate",name:"Lighthouse gate",kind:"door",x:865,y:235,requiresItem:"Lighthouse frequency code"},
+   {id:"puzzle",name:"Lighthouse signal puzzle",kind:"switch",x:720,y:350,requiresItems:["Radio signal fragment 1","Radio signal fragment 2","Radio signal fragment 3"],grantsItem:"Lighthouse frequency code"}
+  ],
+  objectives:["collect three radio pieces","solve island puzzle","open lighthouse gate"]
+ };
+ const design=normalizeInstructionGameDesign(plannerDesign,brief);
+ assert.deepEqual(design.objectives,[
+  "Find radio signal fragment 1",
+  "Find radio signal fragment 2",
+  "Find radio signal fragment 3",
+  "Solve the lighthouse signal puzzle",
+  "Open the lighthouse gate"
+ ]);
+ const html=createGameHtml({title:"Signal in the Fog",mode:"custom",brief,gameDesign:plannerDesign});
+ const script=html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1]||"";
+ assert.match(script,/entityNumbers=name\\.match\\(\\/\\\\d\\+\\/g\\)/);
+ assert.match(script,/switch:\\/(?:[^,}]*\\|)*solve/);
+ assert.doesNotThrow(()=>new Function(script));
+});
