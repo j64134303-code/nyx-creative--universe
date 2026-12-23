@@ -147,6 +147,20 @@ export async function runStudioRequest({
     "- ADAPTIVE SCOPE: support the requested genre, scale, complexity and experimental form rather than forcing every request into a fixed template. Scale the workflow to the request and state genuine infrastructure limits without inventing arbitrary product restrictions."
   ].join("\n");
 
+  const gameCreationDirective = studio.id === "games" ? [
+    "GAME CREATION — MEANING, PLAYER PURPOSE AND REAL CHALLENGE — EVERY GENRE, EVERY GAME:",
+    "- Every game must have a meaningful premise. Establish why this world and conflict exist, what happened before play begins, and why the player is involved. Never create an arbitrary world with disconnected collectible tasks.",
+    "- Give the player a defined identity, role, personal motivation and immediate reason to act. The player must know what they are trying to achieve and why it matters.",
+    "- Establish real stakes and consequences: what can be lost, who or what is at risk, what failure changes, and what success resolves. Keep the premise appropriate to the genre and intended audience.",
+    "- Build a coherent mission/quest/objective arc. Each major objective must advance the central purpose, reveal information, change the world, unlock a meaningful capability or create a consequential choice. Do not pad the game with arbitrary fetch tasks.",
+    "- Gameplay must make the player actively participate in the premise. Translate story into systems, interactions, investigation, resource decisions, tactics, traversal, relationships, construction, competition or other genre-appropriate mechanics. Do not substitute exposition, screaming, running, clicking or collecting for meaningful play.",
+    "- Give the player meaningful decisions with understandable trade-offs and consequences. Include failure states, recovery or progression rules, escalating challenge and a satisfying ending or intentionally unresolved narrative payoff.",
+    "- Design a complete, explorable game world appropriate to the brief. Preserve creator-authored locations, characters, objects, routes, mission logic and world scale. Never shrink a requested city, station, island, facility, open world or multi-room environment into one screen, a linear corridor or a decorative background.",
+    "- Create a distinct identity and presentation for every game: title, world art direction, interface, audio direction, controls, menus, progression and gameplay loop must fit that specific game's premise and genre. Shared engine infrastructure must not produce a one-size-fits-all game.",
+    "- Use the creator's original brief and authored game design as the source of truth. Genre detection may guide mechanics but must never invent a replacement story, overwrite the world, add irrelevant squad/vision/combat controls, or silently replace authored characters and objectives.",
+    "- Before calling a game playable or complete, verify that the premise, player role, purpose, stakes, mission progression, core mechanics, challenge, failure/recovery and ending are represented in actual gameplay—not only in a plan or descriptive text."
+  ].join("\\n") : "";
+
   const characterCreationDirective = studio.id === "characters" ? [
     "UNIVERSAL CHARACTER CREATION DIRECTIVE:",
     "- Character creation is species-, genre- and form-agnostic. Never assume a character must be human, humanoid, biological, friendly, alive, physical, or realistic.",
@@ -280,6 +294,8 @@ ${genreScopeDirective}
 ${universalResearchDirective}
 
 ${universalProductionDirective}
+
+${gameCreationDirective}
 
 ${filmProductionDirective}
 
