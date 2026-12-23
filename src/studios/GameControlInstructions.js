@@ -22,13 +22,15 @@ function hasRestartGuidance(value = "") {
 export function buildGameControlInstructions({
   instructions = "",
   controls = "",
-  requireSimpleControls = false
+  requireSimpleControls = false,
+  requirePlayerGuidance = false
 } = {}) {
+  const requireGuidance = requireSimpleControls || requirePlayerGuidance;
   const existing = String(instructions || "").trim();
   const controlText = Array.isArray(controls)
     ? controls.map(value => String(value || "").trim()).filter(Boolean).join(", ")
     : String(controls || "").trim();
-  if (!controlText && !requireSimpleControls) return existing;
+  if (!controlText && !requireGuidance) return existing;
 
   const context = [existing, controlText].filter(Boolean).join(" ");
   const controlTextIsGuidance = /\b(?:move|movement|walk|navigate|steer|interact|action|tap|press|click|restart|start over|begin again)\b/i.test(controlText);
