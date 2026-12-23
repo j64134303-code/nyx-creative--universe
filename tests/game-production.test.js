@@ -269,7 +269,7 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /execution\.baseExecution\?\.message/);
  assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
  assert.match(workspace, /if\(explicitBriefTitle\)next\.title=explicitBriefTitle/);
- assert.match(workspace, /else if\(!p\.title&&!p\.gameTitle&&!p\.game_title&&!p\.projectTitle&&!p\.project_name&&!p\.projectName&&!p\.game_name&&!p\.name&&briefTitle\)next\.title=briefTitle/);
+ assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
 });
 
 test("Game Studio receives the single NYX execution, builds the creator brief, saves the exact run's playable game and gates completion on playtest", async () => {

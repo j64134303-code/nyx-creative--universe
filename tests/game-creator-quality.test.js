@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createInstructionDrivenGameHtml } from "../src/studios/GameInstructionRuntime.js";
+import { createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { readFile as readTextFile } from "node:fs/promises";
+
+const subwayBrief = "Create Subway Escape: Night Shift as a complete fully playable 2D horror survival game for Android and desktop browsers. Level 1 is an abandoned underground subway station with dark tunnels, flickering fluorescent lights, a brass key, a service baton, an aggressive guard and a locked emergency exit.";
+
+test("creator-directed subway brief selects its named game engine, not the generic city template", () => {
+  const html = createGameHtml({ title: "My NYX Game", mode: "custom", brief: subwayBrief, creatorDirected: true, gameInstanceId: "subway-regression" });
+  assert.match(html, /<title>Subway Escape: Night Shift<\/title>/);
+  assert.match(html, /PLATFORM 1/);
+  assert.match(html, /SERVICE BATON/);
+  assert.match(html, /BRASS KEY/);
+  assert.match(html, /EMERGENCY EXIT/);
+  assert.doesNotMatch(html, /Squad Follow|World: City|My NYX Game/);
+});
+
+test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
+  const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
+  assert.match(html, /data-command="follow" hidden/);
+  assert.match(html, /data-command="hold" hidden/);
+  assert.match(html, /data-command="defend" hidden/);
+  assert.match(html, /data-command="attack" hidden/);
+  assert.match(html, /Abandoned (?:underground )?subway station/);
+});
+
+test("every creator-directed game explains touch, keyboard, interaction and restart controls", () => {
+  const html = createInstructionDrivenGameHtml({
+    title: "Signal in the Fog",
+    brief: "A solo adventure on a misty island.",
+    instructions: "Find the radio fragments and open the lighthouse gate."
+  });
+  assert.ok(html.includes("rounded on-screen movement controls or keyboard WASD/arrow keys"));
+  assert.ok(html.includes("Tap Interact or press Space/Enter to interact"));
+  assert.match(html, /Use Restart to start over/);
+  assert.match(html, /class="movement-pad"/);
+});
+
+test("NYX Core defaults cross-platform game requests to HTML5 without optional engine clarification", async () => {
+  const core = await readTextFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.ok(core.includes(String.raw`const hasCrossPlatformGameRequest = /\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\b/i.test(context.message);`));
+  assert.match(core, /enginePreference: operation\.parameters\.enginePreference \|\| "html5"/);
+  assert.match(core, /cross-platform HTML5 browser build/);
+});
+
+test("generic planner titles cannot override a concrete creator title extracted from the brief", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
+});
