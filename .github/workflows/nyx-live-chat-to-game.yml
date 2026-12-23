@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'tests/live-chat-to-game-production.mjs'
+      - 'src/studios/GameInstructionRuntime.js'
+      - 'src/studios/GameProductionWorkspace.jsx'
       - '.github/workflows/nyx-live-chat-to-game.yml'
 
 permissions:
