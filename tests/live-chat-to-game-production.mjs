@@ -28,16 +28,22 @@ const waitForWorkspaceMount = async (page, timeout) => {
   try {
     await page.waitForFunction(() => {
       const workspace = document.querySelector(".nyx-game-workspace");
-      const visible = Boolean(workspace && workspace.getClientRects().length && getComputedStyle(workspace).visibility !== "hidden");
+      const iframe = workspace?.querySelector("iframe.nyx-game-preview");
+      const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
+      const mounted = Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest);
       const body = document.body?.innerText || "";
-      return visible || /NYX CORE request failed:|no connected studio executor/i.test(body);
+      return mounted || /NYX CORE request failed:|no connected studio executor/i.test(body);
     }, null, { timeout });
   } catch {}
   return page.evaluate(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
-    const visible = Boolean(workspace && workspace.getClientRects().length && getComputedStyle(workspace).visibility !== "hidden");
+    const iframe = workspace?.querySelector("iframe.nyx-game-preview");
+    const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
     const body = document.body?.innerText || "";
-    return { mounted: visible, error: body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || null };
+    return {
+      mounted: Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest),
+      error: body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || null
+    };
   });
 };
 
@@ -219,6 +225,13 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       "NYX's actual response/plan did not retain the creator's game title.");
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
+    const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
+    if (chatOnlyWasActive) {
+      // Chat-only mode intentionally keeps the specialist engine mounted but
+      // visually hidden. Reveal it in this QA browser so real controls can be
+      // exercised without changing the user's production preference.
+      await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.remove("nyx-chat-only"));
+    }
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
@@ -340,6 +353,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       initialResponseSeconds,
       delayedFollowUpSent: followUpSent,
       followUpReason,
+      chatOnlyWasActive,
+      specialistWorkspaceRevealedForPlaytest: true,
       followUpReply,
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
