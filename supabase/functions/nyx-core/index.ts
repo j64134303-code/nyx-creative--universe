@@ -6837,7 +6837,7 @@ function buildNYXResponseData(
       operation.studioId === "audio" &&
       ["create_sound_effect", "mix_audio"].includes(operation.operation)
     );
-  const hasCrossPlatformGameRequest = /\\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\\b/i.test(context.message);
+  const hasCrossPlatformGameRequest = /\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\b/i.test(context.message);
   const hasExecutableGameCreation = parsed.executionPlan.operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_game"
   );
