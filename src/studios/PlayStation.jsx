@@ -68,7 +68,7 @@ function readLocalGameProgress(assetId, userId) {
   }
 }
 
-export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate, onOpenGameCreation }) {
+export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate, onOpenGameCreation, launchGameId = "" }) {
   const [games, setGames] = useState([]);
   const [projectAssets, setProjectAssets] = useState([]);
   const [releaseTarget, setReleaseTarget] = useState(null);
@@ -85,6 +85,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const [openError, setOpenError] = useState("");
   const [sessionKey, setSessionKey] = useState(0);
   const [progressStatus, setProgressStatus] = useState("");
+  const [installStatus, setInstallStatus] = useState("");
+  const autoLaunchedGameRef = useRef("");
   const progressRef = useRef(null);
   const progressTimerRef = useRef(null);
   const progressSaveRef = useRef(null);
@@ -204,6 +206,35 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     }
   };
 
+  const prepareGameInstall = game => {
+    const identity = createGameAppIdentity(game);
+    let manifest = document.querySelector('link[rel="manifest"]');
+    if (!manifest) {
+      manifest = document.createElement("link");
+      manifest.rel = "manifest";
+      document.head.appendChild(manifest);
+    }
+    const params = new URLSearchParams({ title: identity.title, initials: identity.initials, accent: identity.accent, background: identity.background });
+    manifest.href = "/game-manifest/" + encodeURIComponent(game.id) + ".webmanifest?" + params.toString();
+    setInstallStatus("Install profile prepared for " + identity.title + ". In your browser menu choose Install app or Add to Home screen. On another phone, open the shared link and sign in to the same NYX account.");
+  };
+
+  const shareGameLink = async game => {
+    const identity = createGameAppIdentity(game);
+    const url = window.location.origin + "/?game=" + encodeURIComponent(game.id);
+    try {
+      if (navigator.share) await navigator.share({ title: identity.title, text: "Open this saved NYX game. Sign in to the same NYX account to play and sync progress.", url });
+      else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setInstallStatus("Game link copied. Open it on another phone and sign in to the same NYX account.");
+      } else {
+        setInstallStatus(url);
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") setError(err?.message || "Could not share the game link.");
+    }
+  };
+
   const openGame = async game => {
     setOpening(true);
     setOpenError("");
@@ -256,6 +287,15 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       setOpening(false);
     }
   };
+
+  useEffect(() => {
+    if (!launchGameId || !games.length || autoLaunchedGameRef.current === launchGameId) return;
+    const game = games.find(item => String(item.id) === String(launchGameId));
+    if (!game) return;
+    autoLaunchedGameRef.current = launchGameId;
+    prepareGameInstall(game);
+    void openGame(game);
+  }, [launchGameId, games]);
 
   const persistGameProgress = async (game = selected) => {
     const snapshot = progressRef.current;
@@ -393,6 +433,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
             <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search games, projects or genres…" aria-label="Search games"/>
             <button type="button" aria-pressed={releasedOnly} onClick={() => setReleasedOnly(value => !value)}><Trophy size={15}/> {releasedOnly ? "All saved games" : "Released only"}</button>
           </div>
+          {installStatus && <div className="nyx-play-error" role="status">{installStatus}</div>}
           {error && <div className="nyx-play-error" role="status">{error}</div>}
           {loading ? <div className="nyx-play-empty">Loading your saved games…</div> :
             visibleGames.length ? <div className="nyx-play-grid">
@@ -407,7 +448,9 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
                     {game.metadata?.gameProgress?.savedAt && <small className="nyx-play-save-state">● Progress saved</small>}
                   </div>
                   <button className="nyx-play-launch" type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Open game</button>
-                  <button type="button" onClick={() => shareGameApp(game)}>Send / export game</button>
+                  <button type="button" onClick={() => shareGameApp(game)}>Send game file</button>
+                  <button type="button" onClick={() => shareGameLink(game)}>Share game link</button>
+                  <button type="button" onClick={() => prepareGameInstall(game)}>Prepare install</button>
                   {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
                 </article>;
               })}
