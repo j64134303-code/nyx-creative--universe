@@ -67,7 +67,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "board-game": "board", "tabletop": "board", "dice-game": "board", "turn-based": "board",
   "fighting": "fighting", "beat-em-up": "fighting", "arena-combat": "fighting"
 });
-export const SUPPORTED_BROWSER_2D_MODES = Object.freeze([...new Set(["collect", "runner", "topdown", "platformer", "shooter", "survival", "custom", ...Object.values(GAME_GENRE_TO_BROWSER_MODE), ...SPECIALIZED_GAME_MODE_IDS])]);
+export const SUPPORTED_BROWSER_2D_MODES = Object.freeze([...new Set(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...Object.values(GAME_GENRE_TO_BROWSER_MODE), ...SPECIALIZED_GAME_MODE_IDS])]);
 
 const GENRE_HINTS = Object.freeze([
   [/\b(sliding.?tile|logic puzzle|puzzle game|puzzle)\b/i, "puzzle"],
@@ -212,7 +212,7 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
   if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
   if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
-  if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && spec.gameMode !== "custom")) required.add("custom-gameplay-systems");
+  if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && !assessment.modeSupported)) required.add("custom-gameplay-systems");
   return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
     ...adapter,
     required: true,
@@ -409,6 +409,7 @@ export function assessGameBuildRequirements(spec = {}) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
   return {
+    modeSupported,
     browser2DStarterAvailable: targets.includes("browser") && !requires3D && (modeSupported || spec.gameMode === "custom"),
     browser3DStarterAvailable,
     browserAdaptationStarterAvailable,
