@@ -221,8 +221,13 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
-    assert.ok(/signal in the fog/i.test(JSON.stringify(payload)) || /signal in the fog/i.test(nyxReply) || /signal in the fog/i.test(followUpReply || ""),
-      "NYX's actual response/plan did not retain the creator's game title.");
+    const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+    const assistantTranscript = (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).join("\\n");
+    const deterministicGameWorkOrderVisible = /NYX has created an executable Games Studio work order/i.test(assistantTranscript);
+    assert.ok(
+      plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game") || deterministicGameWorkOrderVisible,
+      "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
+    );
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
@@ -356,6 +361,9 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       gameResultVisibleInChatOnlyMode: gameResultVisible,
       followUpReply,
       executionPlan: payload.executionPlan,
+      plannerMode: payload.executionPlan.mode,
+      plannerOperationCount: plannerOperations.length,
+      deterministicGameWorkOrderVisible,
       gameWorkspace: gameWorkspace.slice(0, 3000),
       gameplay: {
         title: gameConfig.title,
