@@ -5,7 +5,7 @@ import { onRequestGet } from "../functions/game-manifest/[assetId].webmanifest.j
 
 test("saved games receive their own app identity and genre-aware contents", () => {
   const racing = createGameAppIdentity({ file_name: "Neon-Rush.html", metadata: { genres: ["racing"] } });
-  assert.equal(racing.title, "Neon-Rush");
+  assert.equal(racing.title, "Neon Rush");
   assert.equal(racing.routes.includes("Garage"), true);
   const puzzle = createGameAppIdentity({ file_name: "The-Quiet-Code.html", metadata: { genres: ["puzzle"] } });
   assert.equal(puzzle.routes.includes("Chapters"), true);
@@ -16,7 +16,7 @@ test("portable app keeps title menu separate from the live game and embeds the e
   const html = "<!doctype html><html><body><main id='game-world'>Exact NYX game</main></body></html>";
   const identity = createGameAppIdentity({ file_name: "Signal-in-the-Fog.html", metadata: { genres: ["adventure"] } });
   const packaged = buildPortableGameAppHtml(html, identity);
-  assert.match(packaged, /Signal-in-the-Fog/);
+  assert.match(packaged, /Signal in the Fog/);
   assert.match(packaged, /id="home"/);
   assert.match(packaged, /id="playArea"/);
   assert.match(packaged, /id="settings"/);
