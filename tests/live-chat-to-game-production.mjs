@@ -338,10 +338,10 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     let restoredStatus = "";
     for (let attempt = 0; attempt < 30; attempt++) {
       restoredStatus = await gameFrame.locator("#status").innerText();
-      if (/Items\s*3/.test(restoredStatus)) break;
+      if (/Items\s*:?\s*3/.test(restoredStatus)) break;
       await page.waitForTimeout(250);
     }
-    assert.match(restoredStatus, /Items\s*3/, "Collected fragments did not restore after reloading the game.");
+    assert.match(restoredStatus, /Items\s*:?\s*3/, "Collected fragments did not restore after reloading the game.");
     const restoredObjective = await gameFrame.locator("#objective").innerText();
     assert.match(restoredObjective, /Solve the lighthouse signal puzzle/i, "The game did not restore the next objective.");
 
