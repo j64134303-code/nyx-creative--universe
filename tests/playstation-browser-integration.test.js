@@ -105,7 +105,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     const firstCard = page.locator(".nyx-play-card").filter({ hasText: "Coin-Quest-One" });
     const secondCard = page.locator(".nyx-play-card").filter({ hasText: "Coin-Quest-Two" });
     await firstCard.waitFor({ state: "visible" });
-    await firstCard.getByRole("button", { name: /Play now/ }).click();
+    await firstCard.getByRole("button", { name: /Open game/ }).click();
 
     const frame = page.frameLocator("#nyx-play-frame");
     await frame.locator("#coinCount").waitFor({ state: "visible" });
