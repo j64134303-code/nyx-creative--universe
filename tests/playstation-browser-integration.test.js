@@ -127,7 +127,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     await wrapper.getByRole("button", { name: /EXIT TO NYX/i }).click();
     await waitForCloudSave("game-1");
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
-    assert.equal(assets.get("game-2").metadata.gameProgress, null);
+    assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
 
     await secondCard.getByRole("button", { name: /Open game/ }).click();
     const secondWrapper = page.frameLocator("#nyx-play-frame");
