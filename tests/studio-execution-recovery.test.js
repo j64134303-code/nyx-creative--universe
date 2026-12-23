@@ -126,6 +126,59 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
 });
 
 
+test("a dispatched game build with its exact saved prototype reconciles into test_game without rebuilding", () => {
+  const row = ledgerRow("games", "create_game", "dispatched");
+  row.execution_id = "run-1-operation-games";
+  row.asset_ids = ["game-prototype"];
+  row.details.operationSnapshot.executionId = row.execution_id;
+  row.details.runSnapshot.baseExecution.message = "Create Signal in the Fog as a playable 2D adventure for mobile and desktop.";
+  row.details.runSnapshot.baseExecution.plan.operations = [
+    { studioId: "games", operation: "create_game", parameters: { title: "Signal in the Fog" }, dependsOn: [] }
+  ];
+  const prototype = {
+    id: "game-prototype",
+    studio_id: "games",
+    asset_type: "document",
+    file_name: "Signal-in-the-Fog-prototype.html",
+    signedUrl: "https://files.example/signal-prototype.html",
+    metadata: {
+      productionRunId: "run-1",
+      studioExecutionId: row.execution_id,
+      studioOperation: "create_game",
+      prototypeOnly: true,
+      finishedGame: false,
+      deliverableType: "playable-html5-2d-prototype",
+      artifactValidation: { valid: true, handoffReady: false, deliverableType: "game" }
+    }
+  };
+  const queue = buildStudioRecoveryQueue({
+    rows: [row], assets: [prototype], projectId: "project-1", conversationId: "conversation-1"
+  });
+  assert.ok(queue);
+  assert.equal(queue.operations.some(item => item.operation === "create_game"), false);
+  const testOperation = queue.operations.find(item => item.operation === "test_game");
+  assert.ok(testOperation);
+  assert.equal(testOperation.parameters.existingGameAssetId, "game-prototype");
+  const recoveredBuild = queue.ledgerOperations.find(item => item.operation === "create_game");
+  assert.equal(recoveredBuild.ledgerState.status, "succeeded");
+  assert.equal(recoveredBuild.ledgerState.handoff_ready, false);
+  assert.deepEqual(recoveredBuild.ledgerState.asset_ids, ["game-prototype"]);
+  assert.equal(recoveredBuild.ledgerState.details.recovery.reason, "saved_prototype_reconciled_after_interruption");
+  assert.equal(queue.completedOperations.some(item => item.completionType === "saved-prototype-reconciled-after-interruption"), true);
+  assert.equal(queue.blockedOperations.length, 0);
+
+  const mismatched = {
+    ...prototype,
+    metadata: { ...prototype.metadata, studioExecutionId: "another-execution" }
+  };
+  const unsafeQueue = buildStudioRecoveryQueue({
+    rows: [row], assets: [mismatched], projectId: "project-1", conversationId: "conversation-1"
+  });
+  assert.ok(unsafeQueue);
+  assert.equal(unsafeQueue.operations.some(item => item.operation === "test_game"), false);
+  assert.equal(unsafeQueue.blockedOperations.some(item => item.reason === "interrupted_output_unverified"), true);
+});
+
 test("recovery preserves repeated canonical operations and chooses the best matching legacy alias result", () => {
   const first = ledgerRow("animation", "create_animation", "failed");
   first.execution_id = "run-1-animation-scene-1";
