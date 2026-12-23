@@ -241,9 +241,14 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
-    assert.match(gameBody, /touch/i, "The generated game did not retain the planner's touch-control requirement.");
-    assert.match(gameBody, /tap to interact/i, "The generated game did not retain the planner's simple interaction instruction.");
-    assert.ok(await gameFrame.locator("#restart").count(), "The generated game is missing its restart control.");
+    assert.match(gameBody, /arrow buttons or WASD/i, "The generated game did not provide clear movement instructions.");
+    assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
+    assert.ok(await gameFrame.locator('[data-key="up"]').isVisible(), "The mobile movement control is not visible.");
+    assert.ok(await gameFrame.locator("#action").isVisible(), "The simple Interact control is not visible.");
+    assert.ok(await gameFrame.locator("#restart").isVisible(), "The simple Restart control is not visible.");
+    assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
+    assert.ok(await gameFrame.locator('[data-command="follow"]').isHidden(), "A solo adventure should not show irrelevant squad controls.");
+    assert.ok(await gameFrame.locator('[data-key="q"]').isHidden(), "A walking adventure should not show irrelevant vertical movement controls.");
     assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
 
     const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
