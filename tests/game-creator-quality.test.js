@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createInstructionDrivenGameHtml } from "../src/studios/GameInstructionRuntime.js";
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { readFile as readTextFile } from "node:fs/promises";
 
 const subwayBrief = "Create Subway Escape: Night Shift as a complete fully playable 2D horror survival game for Android and desktop browsers. Level 1 is an abandoned underground subway station with dark tunnels, flickering fluorescent lights, a brass key, a service baton, an aggressive guard and a locked emergency exit.";
 
@@ -35,6 +36,13 @@ test("every creator-directed game explains touch, keyboard, interaction and rest
   assert.ok(html.includes("Tap Interact or press Space/Enter to interact"));
   assert.match(html, /Use Restart to start over/);
   assert.match(html, /class="movement-pad"/);
+});
+
+test("NYX Core defaults cross-platform game requests to HTML5 without optional engine clarification", async () => {
+  const core = await readTextFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /hasCrossPlatformGameRequest = \/\\b\(\?:phone\|phones\|mobile\|android\|computer\|computers\|desktop\|cross\[- \]platform\)\\b\/i\.test\(context\.message\)/);
+  assert.match(core, /enginePreference: operation\.parameters\.enginePreference \|\| "html5"/);
+  assert.match(core, /cross-platform HTML5 browser build/);
 });
 
 test("generic planner titles cannot override a concrete creator title extracted from the brief", async () => {
