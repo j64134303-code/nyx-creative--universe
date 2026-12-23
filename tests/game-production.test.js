@@ -323,6 +323,10 @@ test("2D games use readable touch buttons, distinct level palettes and scene-awa
  assert.match(platformer, />RIGHT<\/button>/);
  assert.match(platformer, />JUMP<\/button>/);
  assert.doesNotMatch(platformer, /data-hold="left">◀|data-hold="right">▶/);
+ for (const purple of ["#a78bfa","#b58be2","#b88be1","#c49be8","#65378a","#30203e","#62408a"]) {
+  assert.equal(platformer.includes(purple), false, "platformer shared defaults must not force purple");
+  assert.equal(genres.includes(purple), false, "specialized 2D games must not force purple");
+ }
  assert.match(instruction, /function applySceneTheme\(environment\)/);
  assert.match(instruction, /applySceneTheme\(level\.environment\|\|D\.world\)/);
  assert.match(instruction, /activeSceneText/);
