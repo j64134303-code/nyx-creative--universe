@@ -99,8 +99,14 @@ test("creator-directed adventure briefs become a real island collectible-puzzle-
 test("Games planner project-initialization steps resolve to the registered create_game executor", async () => {
   const { normalizeRegisteredStudioOperation, combineGamesStudioOperations } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
   const { getStudioExecutionRoute } = await import("../src/studios/StudioExecutionPipeline.js");
-  for (const phrase of ["init_project", "initialize_project", "initialise_project", "create_project", "setup_project", "start_project", "setup_game_project", "start_game_project", "init_game", "initialize_game", "new_game", "design_game", "generate_game", "build_game", "generate_assets", "create_assets", "package_game", "export_game", "save_game", "new_project", "begin_project", "begin_new_game", "build_game_project", "generate_game_project", "create_adventure", "create_puzzle", "build_world", "design_world", "generate_world", "initialize_world", "generate_level", "playtest_game", "debug_game", "verify_game"]) {
+  for (const phrase of ["init_project", "initialize_project", "initialise_project", "create_project", "setup_project", "start_project", "setup_game_project", "start_game_project", "init_game", "initialize_game", "new_game", "design_game", "generate_game", "build_game", "generate_assets", "create_assets", "package_game", "export_game", "save_game", "new_project", "begin_project", "begin_new_game", "build_game_project", "generate_game_project", "create_adventure", "create_puzzle"]) {
     assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
+  }
+  for (const phrase of ["build_world", "design_world", "generate_world", "initialize_world", "generate_level"]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_level", phrase);
+  }
+  for (const phrase of ["playtest_game", "debug_game", "verify_game"]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "test_game", phrase);
   }
   const normalized = [
     { studioId: "games", operation: normalizeRegisteredStudioOperation("games", "init_project"), parameters: { title: "Signal in the Fog" } },
