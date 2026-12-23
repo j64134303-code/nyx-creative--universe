@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "NYX Creative Universe",
+  "short_name": "NYX",
+  "description": "Your creative universe and saved games.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0712",
+  "theme_color": "#0b0712",
+  "icons": [
+    {
+      "src": "/nyx-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
