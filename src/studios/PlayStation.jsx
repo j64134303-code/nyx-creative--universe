@@ -333,6 +333,26 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         void closeGame();
         return;
       }
+      if (event.data?.type === "NYX_GAME_RESET_PROGRESS") {
+        clearTimeout(progressTimerRef.current);
+        progressRef.current = null;
+        localProgressPendingRef.current = false;
+        try { window.localStorage.removeItem(localProgressKey(selected.id, user?.id)); } catch {}
+        const cleared = { ...selected, metadata: { ...(selected.metadata || {}), gameProgress: null } };
+        setSelected(cleared);
+        setGames(previous => previous.map(item => item.id === selected.id ? cleared : item));
+        setProjectAssets(previous => previous.map(item => item.id === selected.id ? cleared : item));
+        void (async () => {
+          if (progressSaveRef.current) await progressSaveRef.current.catch(() => {});
+          try {
+            await updateProjectAssetMetadata({ assetId: selected.id, metadata: { gameProgress: null } });
+            setProgressStatus("New game started · previous progress cleared.");
+          } catch (err) {
+            setProgressStatus("New game started on this device; cloud progress reset failed: " + (err?.message || "storage unavailable"));
+          }
+        })();
+        return;
+      }
       if (event.data?.type !== "NYX_GAME_PROGRESS") return;
       const normalized = normalizeGameProgress(event.data.payload);
       if (!normalized) return;
