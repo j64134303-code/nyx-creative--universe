@@ -220,7 +220,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // genre/mode tags. Those tags may be unfamiliar (for example, horror), but
   // the instruction-driven runtime is the supported path for creator-defined
   // single-player 2D games. Do not let an inferred 3D/custom blocker downgrade it.
-  const creatorDirected2DBrowser=(explicitBrowser2DRequest||crossDeviceBrowserRequest)&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!p.requires3D;
+  const explicit3DRequest=/\b(?:3d|first.?person|third.?person|webgl|photorealistic)\b/i.test(creatorBrief);const explicitMultiplayerRequest=/\b(?:multiplayer|co.?op|cooperative|online match|play together|with friends)\b/i.test(creatorBrief);const creatorDirected2DBrowser=projectSpec.targetPlatforms.includes("browser")&&!explicitMultiplayerRequest&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!explicit3DRequest;
   if(creatorDirected2DBrowser){buildAssessment.browser3DStarterAvailable=false;buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
   const isAdaptation=buildAssessment.browserAdaptationStarterAvailable&&!creatorDirected2DBrowser;
   const isBrowserGameCandidate=(simpleBrowserPlatformer||creatorDirected2DBrowser)&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
