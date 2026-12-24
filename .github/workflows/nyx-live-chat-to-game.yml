@@ -19,6 +19,8 @@ on:
       - 'src/studios/StudioExecutionRecovery.js'
       - 'src/App.jsx'
       - 'src/studios/StudioWorkspace.jsx'
+      - 'src/studios/StudioConversationIntent.js'
+      - 'tests/studio-conversation-intent.test.js'
       - 'supabase/functions/nyx-core/index.ts'
       - 'supabase/functions/nyx-core/studio-operation-registry.js'
       - '.github/workflows/nyx-live-chat-to-game.yml'
