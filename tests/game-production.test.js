@@ -399,7 +399,8 @@ test("creator-authored game title overrides generic planner fallback labels", as
 });
 
 
+
 test("default creator-directed browser build forwards the resolved genre list to the game renderer", async () => {
  const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/createGameHtml\\(\\{\\.\\.\\.next,brief:creatorBrief,genres:projectSpec\\.genres,gameDesign:next\\.gameDesign,levelCampaign:next\\.levelCampaign,creatorDirected:true/);
+ assert.ok(workspace.includes("createGameHtml({...next,brief:creatorBrief,genres:projectSpec.genres,gameDesign:next.gameDesign,levelCampaign:next.levelCampaign,creatorDirected:true"),"default creator build must forward the resolved genre list");
 });
