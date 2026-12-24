@@ -15,6 +15,25 @@ import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
  * it must never shadow the original brief carried by the worker assignment.
  */
 export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallback = "") {
+  // The nested worker contract carries the uncompressed creator request.
+  // Treat it as authoritative: generated planner summaries can be longer than
+  // the source brief, so choosing the longest candidate can silently replace
+  // the creator's title, setting, or objectives.
+  const authoritativeBriefs = [
+    execution.workerAssignment?.assignment?.creatorIntent,
+    execution.workerAssignment?.assignment?.parameters?.originalBrief,
+    execution.workerAssignment?.assignment?.parameters?.creatorBrief,
+    execution.workerAssignment?.originalBrief,
+    execution.productionManifest?.brief,
+    execution.originalBrief
+  ].map(value => String(value ?? "").trim()).filter(Boolean);
+  const authoritativeDurable = authoritativeBriefs.find(value =>
+    value.length >= 80 &&
+    /\\b(create|build|make|develop)\\b/i.test(value) &&
+    /\\b(game|playable|level|world|character|objective)\\b/i.test(value)
+  );
+  if (authoritativeDurable) return authoritativeDurable;
+
   const candidates = [
     execution.workerAssignment?.assignment?.creatorIntent,
     execution.workerAssignment?.assignment?.parameters?.originalBrief,
