@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isExplicitContinuationCommand } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2236,6 +2236,7 @@ export default function StudioWorkspace({
         conversationalIntent?.intent !== "question" &&
         /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
+        isExplicitContinuationCommand(finalCreatorMessage) &&
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
         !isNewSongCreationRequest;
