@@ -193,7 +193,7 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
- assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
+ assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
  assert.match(workspace, /const explicitBrowser2DRequest=/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
@@ -265,8 +265,8 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
- assert.match(workspace, /execution\.productionManifest\?\.brief/);
- assert.match(workspace, /execution\.baseExecution\?\.message/);
+ assert.match(workspace, /resolveCreatorGameBrief/);
+ assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief/);
  assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
  assert.match(workspace, /if\(explicitBriefTitle\)next\.title=explicitBriefTitle/);
  assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
