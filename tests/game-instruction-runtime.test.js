@@ -380,3 +380,27 @@ test("coarse planner objectives expand into atomic fragment, puzzle and gate ste
  assert.ok(script.includes("switch:/activate|disable|turn|restore|power|deactivate|solve|assemble/"),"puzzle switches must accept solve objectives");
  assert.doesNotThrow(()=>new Function(script));
 });
+
+
+test("numbered creator item IDs advance only their matching numbered objective", () => {
+ const html=createGameHtml({
+  title:"Signal in the Fog",
+  mode:"custom",
+  brief:"Find radio signal fragment 1, find radio signal fragment 2 and find radio signal fragment 3.",
+  gameDesign:{world:"Misty island",entities:[],objectives:["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"]}
+ });
+ const script=html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ assert.ok(script,"creator game must include its runtime");
+ const match=script.match(/function markObjectiveProgress\\(entity,verb\\)\\{[\\s\\S]*?\\}\\s*function enterLinkedCampaignLevel/);
+ assert.ok(match,"generated game must include the shared objective matcher");
+ const declaration=match[0].replace(/\\s*function enterLinkedCampaignLevel$/,"");
+ const objectives=["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"];
+ const objectiveDone=new Set();
+ const mark=new Function("objectives","objectiveDone",declaration+"; return markObjectiveProgress;")(objectives,objectiveDone);
+ mark({id:"brief-radio-signal-fragment-1",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0],"fragment 1 must complete objective 1 only");
+ mark({id:"brief-radio-signal-fragment-2",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0,1],"fragment 2 must complete objective 2 without changing objective 1");
+ mark({id:"brief-radio-signal-fragment-3",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0,1,2],"fragment 3 must complete objective 3");
+});
