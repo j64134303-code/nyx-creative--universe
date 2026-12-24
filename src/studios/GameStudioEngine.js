@@ -37,7 +37,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
     (/brass key/.test(subwayContext) && /service baton/.test(subwayContext) && /guard/.test(subwayContext) && /emergency exit/.test(subwayContext));
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
   const subwayTitle = isSubwayEscape && genericGameTitle ? "Subway Escape: Night Shift" : title;
-  if (isSubwayEscape) return createInstructionDrivenGameHtml({ title: subwayTitle, instructions, brief:creatorBrief, gameDesign, levelCampaign, gameInstanceId });
+  if (isSubwayEscape) return createSubwayEscapeGameHtml({ title: subwayTitle, gameInstanceId });
   // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
   // they must not replace the creator's supplied scene with a generic genre preset.
   if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
