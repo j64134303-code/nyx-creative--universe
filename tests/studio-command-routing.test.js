@@ -628,13 +628,14 @@ test("fresh song requests do not get trapped by an unrelated active production r
 });
 
 test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
- assert.match(workspace,/const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace,/const explicitResumeRequest =\s*\(isExplicitContinuationCommand\(finalCreatorMessage\)[\s\S]*?conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/No duplicate project or run was created/);
  assert.match(workspace,/if \(explicitResumeRequest\)/);
- assert.doesNotMatch(workspace,/shortContinuationAcknowledgement|affirmativeContinuation/);
+  assert.match(workspace,/isExplicitContinuationCommand\(finalCreatorMessage\)/);
+  assert.match(workspace,/isShortContinuationAcknowledgement\(finalCreatorMessage\)/);
 });
 
 test("unverified MP4 completion text cannot become a narration script",()=>{
