@@ -441,7 +441,7 @@ test("Audiobook and Game plans use only operations with connected executors",()=
  assert.match(core,/Do not issue edit_narration as an Audiobook operation/);
  assert.match(core,/assign mix_audio to Audio Production/);
  assert.match(core,/For every create_game, parameters MUST preserve the full creator brief/);
- assert.match(core,/Connect areas using door entities whose linkedTo is the exact destination level id/);
+ assert.match(core,/Connect areas using door entities with linkedTo set to the exact destination level id/);
  assert.match(core,/test_game opens the exact saved game for creator-led manual testing/);
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
