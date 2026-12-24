@@ -93,38 +93,49 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await frame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameText = await frame.locator("body").innerText();
 
-    // Identity is a hard gate: an unrelated but playable game must fail this test.
+    // This title selects NYX's dedicated Subway Escape runtime, not the generic
+    // instruction-runtime JSON design. Verify its actual world and mechanics.
     assert.match(gameText, /Subway Escape: Night Shift/i, "NYX substituted the requested title.");
     assert.match(gameText, /abandoned underground subway station/i, "NYX substituted the requested setting.");
-    assert.match(gameText, /BRASS KEY|Brass key/i, "The requested brass key is missing.");
-    assert.match(gameText, /SERVICE BATON|Service baton/i, "The requested service baton is missing.");
-    assert.match(gameText, /EMERGENCY EXIT|Emergency exit/i, "The requested locked emergency exit is missing.");
+    assert.match(gameText, /Find the brass key/i, "The brass-key objective is missing.");
     assert.match(gameText, /guard/i, "The hostile station guard is missing.");
-    assert.ok(await frame.locator('[data-key="up"]').isVisible(), "Mobile movement controls are missing.");
-    assert.ok(await frame.locator(".movement-pad").isVisible(), "The touch movement pad is missing.");
-    assert.ok(await frame.locator("#action").isVisible(), "The interaction control is missing.");
+    assert.match(gameText, /Find the brass key to unlock the exit/i, "The locked-exit rule is missing.");
+    assert.ok(await frame.locator('[data-move="up"]').isVisible(), "Mobile movement controls are missing.");
+    assert.ok(await frame.locator(".pad").isVisible(), "The touch movement pad is missing.");
+    assert.ok(await frame.locator("#interact").isVisible(), "The interaction control is missing.");
     assert.ok(await frame.locator("#restart").isVisible(), "The restart control is missing.");
     assert.ok(await frame.locator("#attack").isVisible(), "The combat control is missing.");
 
     const source = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
-    const configMatch = source.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
-    assert.ok(configMatch, "The generated preview has no serialized game design.");
-    const config = JSON.parse(configMatch[1]);
-    assert.equal(config.title, "Subway Escape: Night Shift", "The persisted game config title must match the creator's exact title.");
-    const entities = config.design?.entities || [];
-    assert.ok(entities.some(entity => entity.kind === "item" && /brass key/i.test(entity.name)), "The game design lacks the brass-key entity.");
-    assert.ok(entities.some(entity => entity.kind === "item" && /service baton/i.test(entity.name)), "The game design lacks the service-baton entity.");
-    assert.ok(entities.some(entity => entity.kind === "enemy" && /guard/i.test(entity.name)), "The game design lacks the hostile guard entity.");
-    assert.ok(entities.some(entity => entity.kind === "door" && /emergency exit/i.test(entity.name)), "The game design lacks the emergency-exit entity.");
-    assert.ok((config.design?.objectives || []).length >= 4, "The game must have a multi-step survival objective chain.");
+    assert.match(source, /SERVICE BATON/, "The dedicated game world must contain a service-baton pickup.");
+    assert.match(source, /BRASS KEY/, "The dedicated game world must contain a brass-key pickup.");
+    assert.match(source, /EMERGENCY EXIT/, "The dedicated game world must contain the locked emergency exit.");
+    assert.match(source, /GUARD · HUNTING/, "The dedicated game must expose the hostile guard state.");
+    assert.match(source, /function interact\(\)/, "The dedicated game must implement item interaction.");
+    assert.match(source, /function attack\(\)/, "The dedicated game must implement baton combat.");
+    assert.match(source, /localStorage\.setItem\(K,value\)/, "The dedicated game must persist its own save.");
 
-    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
-    const saveKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.startsWith("nyx.game.save.")));
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), saveKey);
-    assert.ok(saved?.player && Number.isFinite(saved.player.x), "The playable game did not persist a player save.");
-    assert.equal(saved.ended, false, "A fresh production run must not inherit a completed session.");
-    assert.deepEqual(saved.inventory || [], [], "A new game must not inherit inventory from another project.");
-    assert.deepEqual(saved.objectiveDone || [], [], "A new game must start with its objectives incomplete.");
+    // The baton is a world pickup, not starting inventory. Walk to it and
+    // interact, then assert the real runtime state and persisted save.
+    await frame.locator("body").click({ position: { x: 10, y: 10 } });
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(560);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(240);
+    await page.keyboard.up("ArrowRight");
+    await frame.locator("#interact").click();
+    await frame.locator("#inventory").filter({ hasText: "Baton" }).waitFor({ timeout: 5000 });
+    const gameSave = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(item => item.startsWith("nyx.subway-escape-night-shift.level1.v1"));
+      return key ? JSON.parse(localStorage.getItem(key) || "null") : null;
+    });
+    assert.equal(gameSave?.hasBaton, true, "The player must collect the service baton through real gameplay.");
+    assert.equal(gameSave?.baton?.taken, true, "The service-baton pickup must be removed from the world after collection.");
+    assert.equal(gameSave?.hasKey, false, "The brass key must remain a separate uncollected objective at this point.");
+    assert.equal(gameSave?.open, false, "The emergency exit must remain locked before the brass key is collected.");
+    assert.ok(Number.isFinite(gameSave?.p?.x) && Number.isFinite(gameSave?.p?.y), "The playable game did not persist the player's position.");
+    assert.equal(gameSave?.hp, 3, "The fresh game must start with full health.");
     assert.deepEqual(browserErrors.filter(error => /uncaught|typeerror|referenceerror/i.test(error)), [], "The live game emitted runtime errors.");
 
     console.log(JSON.stringify({
