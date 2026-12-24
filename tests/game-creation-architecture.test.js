@@ -433,3 +433,16 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(spec.gameMode, "investigation");
   assert.equal(assessGameBuildRequirements(spec).browser2DStarterAvailable, true);
 });
+
+test("creator-directed planner fallback is inferred from the original game brief", () => {
+  const spec = createGameProjectSpec({
+    title: "Neon Pulse",
+    brief: "Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
+    genre: "creator-directed",
+    gameMode: "custom",
+    platforms: ["browser"]
+  });
+  assert.ok(spec.genres.includes("rhythm"), JSON.stringify(spec.genres));
+  assert.equal(spec.genres.includes("creator-directed"), false);
+  assert.equal(spec.gameMode, "rhythm");
+});
