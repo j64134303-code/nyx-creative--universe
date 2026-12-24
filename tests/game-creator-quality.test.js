@@ -5,7 +5,7 @@ import { createInstructionDrivenGameHtml } from "../src/studios/GameInstructionR
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { readFile as readTextFile } from "node:fs/promises";
 
-const subwayBrief = "Create Subway Escape: Night Shift as a complete fully playable 2D horror survival game for Android and desktop browsers. Level 1 is an abandoned underground subway station with dark tunnels, flickering fluorescent lights, a brass key, a service baton, an aggressive guard and a locked emergency exit.";
+const subwayBrief = "Create Subway Escape: Night Shift as a complete fully playable 2D horror survival game for Android and desktop browsers. Level 1 is an abandoned underground subway station with Platform 1, Platform 4, dark tunnels, flickering fluorescent lights, the crew log area, power room, control room, maintenance workshop, ticket hall, service tunnel, hiding spaces, a brass key, a service baton, an aggressive guard and a locked emergency exit.";
 
 test("creator-directed subway brief selects its named game engine, not the generic city template", () => {
   const html = createGameHtml({ title: "My NYX Game", mode: "custom", brief: subwayBrief, creatorDirected: true, gameInstanceId: "subway-regression" });
