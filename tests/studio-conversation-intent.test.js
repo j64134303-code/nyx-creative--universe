@@ -547,3 +547,13 @@ test("an explicit request to resume a saved game remains a recovery request", ()
   });
   assert.equal(result?.intent, "continue");
 });
+
+
+test("a complete new-game brief mentioning save/resume and creator-authored content is never treated as a continuation", () => {
+  const fullBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers. Build Level 1 in an abandoned underground subway station with dark tunnels, flickering fluorescent lights, platforms, tracks and shadows. Include a locked emergency exit, hidden brass key, service baton combat, an aggressive intelligent guard that hunts, chases and attacks the player, health, damage, collision, movement, objectives, sound, lighting, win/lose and restart. Each station area must have its own creator-authored environment and gameplay. Save progress and support save/resume.";
+  const result = resolveDeterministicConversationContinuation({
+    message: fullBrief,
+    history: [{ role: "assistant", content: "What would you like to create?" }]
+  });
+  assert.equal(result, null);
+});
