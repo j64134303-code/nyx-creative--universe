@@ -72,6 +72,15 @@ test("genre labels override custom mode for all newly connected specialist adapt
   }
 });
 
+test("creator-directed horror requests use the dedicated horror survival engine", () => {
+  const html = createGameHtml({ title: "The Quiet House", mode: "custom", genres: ["horror"], brief: "A horror survival game with keys, a flashlight and a creature that hunts the player.", creatorDirected: true });
+  assert.match(html, /Find three keys/i);
+  assert.match(html, /flashlight/i);
+  assert.match(html, /HIDE/i);
+  assert.match(html, /NYX_GAME_PROGRESS/);
+  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+});
+
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
   assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
