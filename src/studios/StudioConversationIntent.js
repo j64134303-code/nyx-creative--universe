@@ -63,6 +63,17 @@ export function buildDeterministicGameCreationOperation(message = "", {
   };
 }
 
+
+/**
+ * A semantic classifier may mistake a long new-creation brief mentioning
+ * save/resume or existing projects for a continuation. Only let the frontend
+ * enter saved-run recovery when the user's own message begins with a command.
+ */
+export function isExplicitContinuationCommand(message = "") {
+  const current = String(message || "").trim();
+  return /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets|ok|okay|yes|yeah|now)[,\\s]+)*(?:resume|recover|continue|pick\\s+up|proceed)\\b/i.test(current);
+}
+
 export function resolveDeterministicConversationContinuation({
   message = "",
   history = [],
