@@ -13,6 +13,8 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
   { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
   { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] },
   { id: "horror", label: "Horror survival", genreFamilies: ["horror", "survival-horror", "psychological-horror", "slasher-horror", "paranormal-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror"] },
+  { id: "adventure", label: "Adventure exploration", genreFamilies: ["adventure", "exploration", "adventure-puzzle"] },
+  { id: "survival", label: "Wilderness survival", genreFamilies: ["survival", "wilderness-survival", "survival-adventure"] },
   { id: "investigation", label: "Detective & case investigation", genreFamilies: ["mystery", "detective", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] },
   { id: "thriller", label: "Thriller & pursuit", genreFamilies: ["thriller", "serial-killer-thriller"] },
   { id: "role-playing", label: "Role-playing & quests", genreFamilies: ["role-playing", "rpg", "jrpg", "action-rpg"] },
@@ -200,6 +202,8 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math
 function reset(){
  frame=0;ended=false;
  if(C.mode==="role-playing")S={player:{x:80,y:430,hp:100,xp:0,gold:0,potions:2},enemies:[{x:330,y:160,hp:30},{x:590,y:320,hp:40},{x:770,y:110,hp:60,boss:true}],relic:false};
+ if(C.mode==="adventure")S={player:{x:75,y:445,hp:100},clues:[{x:230,y:140,found:false},{x:480,y:330,found:false},{x:700,y:120,found:false}],switches:[{x:330,y:350,on:false},{x:620,y:390,on:false}],mentor:{x:805,y:440,rescued:false},gate:false};
+ if(C.mode==="survival")S={player:{x:75,y:445,hp:100,hunger:100,thirst:100,warmth:100},resources:{wood:0,stone:0,berries:0},nodes:[{x:250,y:150,type:"wood",taken:false},{x:450,y:350,type:"stone",taken:false},{x:700,y:150,type:"berries",taken:false}],shelter:false,radio:false,weather:0};
  if(C.mode==="rescue")S={player:{x:70,y:450,hp:100,supplies:3},survivors:[{x:240,y:130,rescued:false},{x:510,y:380,rescued:false},{x:760,y:160,rescued:false}],rescued:0};
  if(C.mode==="city-builder")S={budget:1200,population:0,happiness:55,power:0,water:0,homes:0,roads:0,buildings:[],selected:"road",month:0};
  if(C.mode==="thriller")S={player:{x:65,y:455,hp:3},clues:[{x:210,y:130,found:false},{x:475,y:350,found:false},{x:735,y:120,found:false}],pursuer:{x:820,y:450},evidence:0,time:180};
@@ -208,6 +212,8 @@ function reset(){
 function status(){
  const o=$("objective"),s=$("status");
  if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
+ if(C.mode==="adventure"){o.textContent="Explore the sunken archive, solve its mechanisms and rescue your missing mentor";s.textContent="Clues "+S.clues.filter(c=>c.found).length+"/3 · Switches "+S.switches.filter(v=>v.on).length+"/2 · Mentor "+(S.mentor.rescued?"rescued":"missing");}
+ if(C.mode==="survival"){o.textContent="Survive the frozen range, build shelter and repair the rescue radio";s.textContent="HP "+S.player.hp+" · Hunger "+Math.round(S.player.hunger)+" · Thirst "+Math.round(S.player.thirst)+" · Warmth "+Math.round(S.player.warmth)+" · Wood "+S.resources.wood+" · Stone "+S.resources.stone;}
  if(C.mode==="rescue"){o.textContent="Mission: Reach and evacuate all stranded survivors";s.textContent="Rescued "+S.rescued+"/3 · Health "+S.player.hp+" · Supplies "+S.player.supplies;}
  if(C.mode==="city-builder"){o.textContent="Goal: Grow a connected town with homes, roads, power and water";s.textContent="Budget "+S.budget+" · Population "+S.population+" · Happiness "+S.happiness+"% · Utilities "+S.power+"/"+S.water;}
  if(C.mode==="thriller"){o.textContent="Objective: Find 3 pieces of evidence and reach the safehouse";s.textContent="Evidence "+S.evidence+"/3 · Health "+S.player.hp+" · Time "+Math.max(0,Math.ceil(S.time))+"s";}
@@ -272,7 +278,7 @@ reset();requestAnimationFrame(tick);
 }
 
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
-  if (["role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions });
+  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions });
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
