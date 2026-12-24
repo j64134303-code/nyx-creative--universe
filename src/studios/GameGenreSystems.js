@@ -105,7 +105,7 @@ export function resolveGameGenreEngine({ genres = [], genre, requestedMode = "",
     genres: normalizedGenres,
     mode: mode || "custom",
     engineId: mode ? "nyx-" + mode + "-2d" : "nyx-creator-directed-instruction-runtime",
-    adapterStatus: details?.adapterStatus || (mode ? "vertical-slice" : "adapter-required"),
+    adapterStatus: mode === "custom" && normalizedGenres.includes("adventure") ? "instruction-driven" : mode ? "vertical-slice" : "adapter-required",
     adapterConnected: Boolean(mode),
     productionReady: false,
     reason: mode ? null : "No dedicated browser engine is registered for this genre combination."
