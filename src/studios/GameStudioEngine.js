@@ -31,6 +31,9 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const creatorBrief = String(brief || instructions || "");
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
+  // Keep the original creator brief available to the selected playable engine;
+  // planner-compressed instructions must not erase setting, stakes, or objectives.
+  const playerInstructions = [String(instructions || "").trim(), String(brief || "").trim()].filter(Boolean).join("\n\n");
   const hasSubwayEscapeTitle = gameTitle.includes("subway escape");
   const hasFullSubwayBrief = briefText.includes("subway") && briefText.includes("night shift") && briefText.includes("emergency exit");
   const briefGameTitle = creatorBrief.match(/\b(?:create|build|make|develop)\s+(.{2,90}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
@@ -43,12 +46,12 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
-  if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
-  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
+  if (mode === "platformer") return createPlatformerHtml({ title, instructions:playerInstructions, playerColor, levelCampaign });
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions:playerInstructions, localPlayers });
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode,
-    instructions:escapeHtml(instructions)||"Move with arrow keys or WASD. On touch screens, use the controls below.",
+    instructions:escapeHtml(playerInstructions)||"Move with arrow keys or WASD. On touch screens, use the controls below.",
     playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
     goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
     difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal",
