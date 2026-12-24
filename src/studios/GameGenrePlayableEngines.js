@@ -188,16 +188,18 @@ window.addEventListener("message",e=>{if(e.source===window.parent&&e.data?.type=
 }
 
 
-function createAdditionalGenreGameHtml({ title = "NYX Game", mode, instructions = "" } = {}) {
+function createAdditionalGenreGameHtml({ title = "NYX Game", mode, instructions = "", gameInstanceId = "" } = {}) {
   const safeTitle = escapeHtml(title) || "NYX Game";
   const safeInstructions = escapeHtml(instructions) || "Use the on-screen controls or WASD. Complete the mission objectives.";
-  const config = JSON.stringify({ title: safeTitle, mode, instructions: safeInstructions }).replace(/</g, "\\u003c");
+  const storageKeySuffix = String(gameInstanceId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+  const storageKey = "nyx.genre." + mode + ".v1" + (storageKeySuffix ? "." + storageKeySuffix : "");
+  const config = JSON.stringify({ title: safeTitle, mode, instructions: safeInstructions, storageKey }).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${safeTitle}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101a1e;color:#f2f5ee;font:15px system-ui;padding:12px}main{max-width:900px;margin:auto}h1{font-size:clamp(22px,5vw,34px);margin:0}p{color:#c2d4ce}canvas{width:100%;height:auto;display:block;border:1px solid #68817c;border-radius:12px;touch-action:none;background:#172b2b}.hud,.controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:10px 0}.hud span{background:#203a36;border:1px solid #63877a;border-radius:8px;padding:7px 10px}button{background:#315b52;color:white;border:1px solid #83a58f;border-radius:9px;padding:10px 13px;min-height:44px;font:inherit}button:focus-visible{outline:3px solid #f2c36b}
 </style></head><body><main><h1>${safeTitle}</h1><p>${safeInstructions}</p><div class="hud"><span id="objective"></span><span id="status" role="status"></span></div><canvas id="game" width="900" height="520" aria-label="${mode} game"></canvas><div class="controls" id="controls"></div><div class="controls"><button data-move="up">UP</button><button data-move="left">LEFT</button><button data-move="down">DOWN</button><button data-move="right">RIGHT</button><button id="action">INTERACT</button><button id="restart">RESTART</button></div></main>
 <script>
-(()=>{const C=${config},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),$=id=>document.getElementById(id),keys=new Set(),touch=new Set(),W=900,H=520;let S,frame=0,ended=false,lastSave=0;
+(()=>{const C=${config},K=C.storageKey,canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),$=id=>document.getElementById(id),keys=new Set(),touch=new Set(),W=900,H=520;let S,frame=0,ended=false,lastSave=0,storageLoaded=false;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function reset(){
  frame=0;ended=false;
@@ -217,7 +219,8 @@ function status(){
  if(C.mode==="city-builder"){o.textContent="Goal: Grow a connected town with homes, roads, power and water";s.textContent="Budget "+S.budget+" · Population "+S.population+" · Happiness "+S.happiness+"% · Utilities "+S.power+"/"+S.water;}
  if(C.mode==="thriller"){o.textContent="Objective: Find 3 pieces of evidence and reach the safehouse";s.textContent="Evidence "+S.evidence+"/3 · Health "+S.player.hp+" · Time "+Math.max(0,Math.ceil(S.time))+"s";}
 }
-function save(force=false){if(!force&&frame-lastSave<90)return;lastSave=frame;parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score:C.mode==="role-playing"?S.player.xp:C.mode==="rescue"?S.rescued:C.mode==="city-builder"?S.population:S.evidence,health:C.mode==="thriller"?S.player.hp:(S.player?.hp??100),ended,frame,specialistState:{mode:C.mode,state:S}}},"*");}
+function save(force=false){if(!storageLoaded||(!force&&frame-lastSave<90))return;lastSave=frame;const value=JSON.stringify({state:S,frame,ended});if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_SAVE",key:K,value},"*");}else{try{localStorage.setItem(K,value);}catch{}}}
+function load(){if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_LOAD",key:K},"*");return false;}try{const value=JSON.parse(localStorage.getItem(K)||"null");storageLoaded=true;if(value?.state){S=value.state;frame=Number(value.frame)||0;ended=value.ended===true;return true;}}catch{}return false;}
 function draw(){
  ctx.clearRect(0,0,W,H);
  if(C.mode==="adventure"){
@@ -284,12 +287,12 @@ if(C.mode==="survival"){const b=document.createElement("button");b.textContent="
 if(C.mode==="role-playing"){const a=document.createElement("button");a.textContent="Use potion";a.onclick=()=>{if(S.player.potions>0){S.player.potions--;S.player.hp=Math.min(100,S.player.hp+35);status();save(true);}};$("controls").append(a);}
 if(C.mode==="city-builder"){for(const type of ["road","home","power","water"]){const b=document.createElement("button");b.textContent="Place "+type;b.onclick=()=>{S.selected=type;status();};$("controls").append(b);}}
 window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="NYX_GAME_RESTORE_PROGRESS")return;const s=e.data.payload?.specialistState;if(s?.mode!==C.mode||!s.state)return;S=s.state;frame=Math.max(0,Number(e.data.payload.frame)||0);ended=e.data.payload.ended===true;status();draw();});
-reset();requestAnimationFrame(tick);
+reset();load();window.addEventListener("message",e=>{if(e.source!==parent||e.data?.key!==K)return;if(e.data.type==="NYX_GAME_STORAGE_LOADED"){try{const value=JSON.parse(e.data.value||"null");if(value?.state){S=value.state;frame=Number(value.frame)||0;ended=value.ended===true;}}catch{}storageLoaded=true;status();draw();}else if(e.data.type==="NYX_GAME_STORAGE_SAVED")$("status").textContent+=" · Saved";else if(e.data.type==="NYX_GAME_STORAGE_ERROR")$("status").textContent+=" · Save unavailable";});window.addEventListener("beforeunload",save);requestAnimationFrame(tick);
 })();</script></body></html>`;
 }
 
-export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
-  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions });
+export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1, gameInstanceId = "" } = {}) {
+  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, gameInstanceId });
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
