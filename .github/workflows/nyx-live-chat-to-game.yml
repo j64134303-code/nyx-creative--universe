@@ -50,16 +50,20 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build production frontend
         run: npm run build
-      - name: Wait for the matching Cloudflare Pages preview
+      - name: Wait for the exact Cloudflare Pages commit preview
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for attempt in $(seq 1 60); do
+            preview_summary=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | .output.summary] | last // ""')
             deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
             if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+              preview_url=$(printf '%s' "$preview_summary" | grep -oE 'https://[^<"]+\.pages\.dev' | head -n 1)
+              if [ -n "$preview_url" ] && curl --fail --silent --show-error "$preview_url/" >/dev/null; then
+                echo "NYX_E2E_APP_URL=$preview_url" >> "$GITHUB_ENV"
+                echo "Testing exact commit preview: $preview_url"
                 exit 0
               fi
             elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
@@ -68,11 +72,12 @@ jobs:
             fi
             sleep 5
           done
-          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
+          echo "Cloudflare Pages did not expose a working preview for the exact PR commit."
           exit 1
+      - name: Set production test URL
+        if: github.event_name != 'pull_request'
+        run: echo "NYX_E2E_APP_URL=https://nyx-creative--universe.pages.dev" >> "$GITHUB_ENV"
       - name: Exercise the real NYX chat and Game Production workspace
-        env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
         run: node --test --test-concurrency=1 --test-name-pattern='real NYX chat builds Subway Escape' tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
