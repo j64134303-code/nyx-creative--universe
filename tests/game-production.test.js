@@ -86,6 +86,14 @@ test("simple browser game candidates remain prototypes until gameplay verificati
  assert.match(workspace,/finishedGame:false,prototypeOnly:true/);
 });
 
+test("chat-authored multi-level game campaigns are preserved through project spec and runtime generation", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /levelCampaign:p\.levelCampaign\|\|p\.level_campaign\|\|p\.campaign\|\|levelCampaign/);
+ assert.match(workspace, /levelCampaign:next\.levelCampaign/);
+ assert.match(workspace, /gameDesign:next\.gameDesign,levelCampaign:next\.levelCampaign,creatorDirected:true/);
+});
+
 test("Game Studio playtests reopen only the playable artifact from the same production run", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
