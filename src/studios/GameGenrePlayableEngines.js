@@ -188,12 +188,12 @@ window.addEventListener("message",e=>{if(e.source===window.parent&&e.data?.type=
 }
 
 
-function createAdditionalGenreGameHtml({ title = "NYX Game", mode, instructions = "", gameInstanceId = "" } = {}) {
+function createAdditionalGenreGameHtml({ title = "NYX Game", mode, instructions = "", brief = "", gameInstanceId = "" } = {}) {
   const safeTitle = escapeHtml(title) || "NYX Game";
-  const safeInstructions = escapeHtml(instructions) || "Use the on-screen controls or WASD. Complete the mission objectives.";
+  const safeInstructions = escapeHtml(instructions) || escapeHtml(brief).slice(0, 220) || "Use the on-screen controls or WASD. Complete the mission objectives.";
   const storageKeySuffix = String(gameInstanceId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   const storageKey = "nyx.genre." + mode + ".v1" + (storageKeySuffix ? "." + storageKeySuffix : "");
-  const config = JSON.stringify({ title: safeTitle, mode, instructions: safeInstructions, storageKey }).replace(/</g, "\\u003c");
+  const config = JSON.stringify({ title: safeTitle, mode, instructions: safeInstructions, brief: escapeHtml(brief).slice(0, 12000), storageKey }).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${safeTitle}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101a1e;color:#f2f5ee;font:15px system-ui;padding:12px}main{max-width:900px;margin:auto}h1{font-size:clamp(22px,5vw,34px);margin:0}p{color:#c2d4ce}canvas{width:100%;height:auto;display:block;border:1px solid #68817c;border-radius:12px;touch-action:none;background:#172b2b}.hud,.controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:10px 0}.hud span{background:#203a36;border:1px solid #63877a;border-radius:8px;padding:7px 10px}button{background:#315b52;color:white;border:1px solid #83a58f;border-radius:9px;padding:10px 13px;min-height:44px;font:inherit}button:focus-visible{outline:3px solid #f2c36b}
@@ -224,15 +224,15 @@ function load(){if(window.parent!==window){parent.postMessage({type:"NYX_GAME_ST
 function draw(){
  ctx.clearRect(0,0,W,H);
  if(C.mode==="adventure"){
-  ctx.fillStyle="#174b60";ctx.fillRect(0,0,W,H);ctx.fillStyle="#4c7655";ctx.fillRect(20,35,860,450);ctx.fillStyle="#8d7c5d";ctx.fillRect(120,90,650,340);ctx.fillStyle="#a69a7a";ctx.fillRect(270,160,360,190);ctx.fillStyle="#e2d09a";ctx.font="bold 18px system-ui";ctx.fillText("THE SUNKEN ARCHIVE · OUTER COURTYARD",28,25);S.clues.forEach(q=>{if(!q.found){ctx.fillStyle="#f0d36f";ctx.beginPath();ctx.arc(q.x,q.y,10,0,7);ctx.fill();ctx.fillText("ARCHIVE CLUE",q.x-36,q.y-18);}});S.switches.forEach(q=>{ctx.fillStyle=q.on?"#5ee0a1":"#bf7953";ctx.fillRect(q.x-12,q.y-12,24,24);});ctx.fillStyle=S.gate?"#67d89d":"#a64e49";ctx.fillRect(770,390,60,90);ctx.fillStyle="#f5e5c3";ctx.fillText(S.gate?"GATE OPEN":"SEALED GATE",735,380);if(!S.mentor.rescued){ctx.fillStyle="#d9e6d0";ctx.beginPath();ctx.arc(S.mentor.x,S.mentor.y,13,0,7);ctx.fill();ctx.fillText("MISSING MENTOR",745,470);}ctx.fillStyle="#67d6bd";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
+  ctx.fillStyle="#174b60";ctx.fillRect(0,0,W,H);ctx.fillStyle="#4c7655";ctx.fillRect(20,35,860,450);ctx.fillStyle="#8d7c5d";ctx.fillRect(120,90,650,340);ctx.fillStyle="#a69a7a";ctx.fillRect(270,160,360,190);ctx.fillStyle="#e2d09a";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · EXPLORATION AREA",28,25);S.clues.forEach(q=>{if(!q.found){ctx.fillStyle="#f0d36f";ctx.beginPath();ctx.arc(q.x,q.y,10,0,7);ctx.fill();ctx.fillText("ARCHIVE CLUE",q.x-36,q.y-18);}});S.switches.forEach(q=>{ctx.fillStyle=q.on?"#5ee0a1":"#bf7953";ctx.fillRect(q.x-12,q.y-12,24,24);});ctx.fillStyle=S.gate?"#67d89d":"#a64e49";ctx.fillRect(770,390,60,90);ctx.fillStyle="#f5e5c3";ctx.fillText(S.gate?"GATE OPEN":"SEALED GATE",735,380);if(!S.mentor.rescued){ctx.fillStyle="#d9e6d0";ctx.beginPath();ctx.arc(S.mentor.x,S.mentor.y,13,0,7);ctx.fill();ctx.fillText("MISSING MENTOR",745,470);}ctx.fillStyle="#67d6bd";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
  }
  if(C.mode==="survival"){
-  ctx.fillStyle="#b9d0d8";ctx.fillRect(0,0,W,H);ctx.fillStyle="#eaf3f4";for(let i=0;i<20;i++){ctx.beginPath();ctx.arc((i*83+frame*.2)%W,(i*47)%H,18,0,7);ctx.fill();}ctx.fillStyle="#526b5e";ctx.fillRect(20,330,860,170);ctx.fillStyle="#6f8170";ctx.fillRect(80,350,190,120);ctx.fillStyle="#6c5a46";ctx.fillRect(720,60,130,95);ctx.fillStyle="#263f4a";ctx.font="bold 18px system-ui";ctx.fillText("NORTH RANGE · WHITEOUT",24,28);S.nodes.forEach(n=>{if(!n.taken){ctx.fillStyle=n.type==="wood"?"#805a3c":n.type==="stone"?"#67747c":"#bd4651";ctx.beginPath();ctx.arc(n.x,n.y,13,0,7);ctx.fill();ctx.fillStyle="#20323a";ctx.fillText(n.type.toUpperCase(),n.x-22,n.y-20);}});if(S.shelter){ctx.fillStyle="#7d5a3d";ctx.fillRect(320,345,170,115);ctx.fillStyle="#e8c98a";ctx.fillText("SHELTER",365,335);}ctx.fillStyle=S.radio?"#4db88a":"#d3a44f";ctx.fillRect(770,80,38,30);ctx.fillStyle="#263f4a";ctx.fillText(S.radio?"RADIO REPAIRED":"DISTRESS RADIO",720,58);ctx.fillStyle="#bd5960";ctx.beginPath();ctx.arc(800,250,17,0,7);ctx.fill();ctx.fillText("WOLF",780,225);ctx.fillStyle="#3b9b89";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
+  ctx.fillStyle="#b9d0d8";ctx.fillRect(0,0,W,H);ctx.fillStyle="#eaf3f4";for(let i=0;i<20;i++){ctx.beginPath();ctx.arc((i*83+frame*.2)%W,(i*47)%H,18,0,7);ctx.fill();}ctx.fillStyle="#526b5e";ctx.fillRect(20,330,860,170);ctx.fillStyle="#6f8170";ctx.fillRect(80,350,190,120);ctx.fillStyle="#6c5a46";ctx.fillRect(720,60,130,95);ctx.fillStyle="#263f4a";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · SURVIVAL ZONE",24,28);S.nodes.forEach(n=>{if(!n.taken){ctx.fillStyle=n.type==="wood"?"#805a3c":n.type==="stone"?"#67747c":"#bd4651";ctx.beginPath();ctx.arc(n.x,n.y,13,0,7);ctx.fill();ctx.fillStyle="#20323a";ctx.fillText(n.type.toUpperCase(),n.x-22,n.y-20);}});if(S.shelter){ctx.fillStyle="#7d5a3d";ctx.fillRect(320,345,170,115);ctx.fillStyle="#e8c98a";ctx.fillText("SHELTER",365,335);}ctx.fillStyle=S.radio?"#4db88a":"#d3a44f";ctx.fillRect(770,80,38,30);ctx.fillStyle="#263f4a";ctx.fillText(S.radio?"RADIO REPAIRED":"DISTRESS RADIO",720,58);ctx.fillStyle="#bd5960";ctx.beginPath();ctx.arc(800,250,17,0,7);ctx.fill();ctx.fillText("WOLF",780,225);ctx.fillStyle="#3b9b89";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
  }
  if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
  if(C.mode==="role-playing"){
   ctx.fillStyle="#173c2d";ctx.fillRect(0,0,W,H);for(let y=25;y<500;y+=65)for(let x=25;x<880;x+=75){ctx.fillStyle=(x+y)%3?"#244b38":"#31563b";ctx.fillRect(x,y,56,44);}
-  ctx.fillStyle="#8d6a42";ctx.fillRect(0,475,W,45);ctx.fillStyle="#e7c77c";ctx.font="bold 18px system-ui";ctx.fillText("THE ASHEN WOOD · RAIDERS' CAMP",25,30);
+  ctx.fillStyle="#8d6a42";ctx.fillRect(0,475,W,45);ctx.fillStyle="#e7c77c";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · QUEST REGION",25,30);
   S.enemies.forEach(e=>{if(e.hp<=0)return;ctx.fillStyle=e.boss?"#a33d36":"#c56b43";ctx.beginPath();ctx.arc(e.x,e.y,e.boss?22:17,0,7);ctx.fill();ctx.fillStyle="#f4e8d4";ctx.fillRect(e.x-18,e.y-29,36,4);ctx.fillStyle="#d64a43";ctx.fillRect(e.x-18,e.y-29,36*e.hp/(e.boss?60:40),4);});
   ctx.fillStyle="#e9d28b";ctx.beginPath();ctx.arc(825,465,13,0,7);ctx.fill();ctx.fillText("LOST RELIC",780,495);ctx.fillStyle="#5ec8ad";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
  }
@@ -240,12 +240,12 @@ function draw(){
   ctx.fillStyle="#345d68";ctx.fillRect(0,0,W,H);ctx.fillStyle="#426e77";for(let y=0;y<H;y+=26)for(let x=0;x<W;x+=55)ctx.fillRect(x+Math.sin((frame+x)/22)*7,y,35,2);
   ctx.fillStyle="#756b53";[[0,0,900,55],[0,465,900,55],[160,110,130,80],[390,270,170,65],[680,70,130,95]].forEach(r=>ctx.fillRect(...r));
   ctx.fillStyle="#f0c36b";S.survivors.forEach(p=>{if(!p.rescued){ctx.beginPath();ctx.arc(p.x,p.y,13,0,7);ctx.fill();ctx.fillText("HELP",p.x-17,p.y-20);}});
-  ctx.fillStyle="#d9f0d9";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();ctx.fillStyle="#f3d7a0";ctx.fillText("EVAC POINT",790,500);
+  ctx.fillStyle="#d9f0d9";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();ctx.fillStyle="#f3d7a0";ctx.fillText(C.title.toUpperCase()+" · EVAC POINT",735,500);
  }
  if(C.mode==="city-builder"){
   ctx.fillStyle="#a7b99a";ctx.fillRect(0,0,W,H);for(let y=35;y<495;y+=46)for(let x=30;x<870;x+=52){ctx.strokeStyle="#80947a";ctx.strokeRect(x,y,48,42);}
   S.buildings.forEach(b=>{ctx.fillStyle=b.type==="home"?"#d7a36a":b.type==="power"?"#e5ce59":b.type==="water"?"#69b7d0":"#6e777d";ctx.fillRect(b.x,b.y,44,38);ctx.fillStyle="#24342e";ctx.font="10px system-ui";ctx.fillText(b.type.toUpperCase(),b.x,b.y+50);});
-  ctx.fillStyle="#3d5a47";ctx.font="bold 18px system-ui";ctx.fillText("HARBOR CITY · PLANNING DISTRICT",24,25);
+  ctx.fillStyle="#3d5a47";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · PLANNING DISTRICT",24,25);
  }
  if(C.mode==="thriller"){
   ctx.fillStyle="#111a27";ctx.fillRect(0,0,W,H);ctx.fillStyle="#27313e";for(let x=0;x<W;x+=90){ctx.fillRect(x,80,62,340);ctx.fillStyle="#3c4551";ctx.fillRect(x+12,105,38,65);ctx.fillStyle="#27313e";}
@@ -291,8 +291,8 @@ reset();load();window.addEventListener("message",e=>{if(e.source!==parent||e.dat
 })();</script></body></html>`;
 }
 
-export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1, gameInstanceId = "" } = {}) {
-  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, gameInstanceId });
+export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", brief = "", localPlayers = 1, gameInstanceId = "" } = {}) {
+  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, brief, gameInstanceId });
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
