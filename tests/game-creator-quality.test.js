@@ -51,8 +51,9 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
     const html = createGameHtml({ title: "Creator Test", mode, creatorDirected: true, brief: "A distinct genre-specific game." });
     assert.match(html, scene, mode + " should render its own scene");
     assert.match(html, mechanic, mode + " should expose its core action");
-    assert.match(html, /NYX_GAME_PROGRESS/);
-    assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+    assert.match(html, /NYX_GAME_STORAGE_SAVE/);
+    assert.match(html, /NYX_GAME_STORAGE_LOAD/);
+    assert.match(html, /storageKey/);
   }
 });
 
