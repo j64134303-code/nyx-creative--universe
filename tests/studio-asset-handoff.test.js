@@ -66,8 +66,8 @@ test("Games preserves an explicit platformer request from the user brief or plan
   assert.match(games, /const platformerRoutingContext=\[creatorBrief,JSON\.stringify\(p\),JSON\.stringify\(execution\.plan\|\|\{\}\)\]\.join\(" "\)/);
   assert.match(games, /const explicitPlatformer=\/\\b\(platformer\|platform game\|2d platform\|platform jumper\|side\.\?scrolling\)\\b\/i\.test\(platformerRoutingContext\)/);
   assert.match(games, /genres:explicitPlatformer\?\["platformer"\]:\(p\.genres\|\|p\.genre\)/);
-  assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(GAME_MODES\.some\(item=>item\.id===String\(p\.gameMode\|\|p\.mode\|\|""\)\)\?\(p\.gameMode\|\|p\.mode\):"custom"\)/);
-  assert.match(games, /const simpleBrowserPlatformer=explicitPlatformer/);
+  assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(GAME_MODES\.some\(item=>item\.id===String\(p\.gameMode\|\|p\.mode\|\|""\)&&String\(p\.gameMode\|\|p\.mode\|\|""\)!=="custom"\)\?\(p\.gameMode\|\|p\.mode\):undefined\)/);
+  assert.match(games, /const simpleBrowserPlatformer=explicitPlatformer/);\n  assert.match(games, /creatorDirected:next\.mode==="custom"/);
   assert.match(games, /if\(simpleBrowserPlatformer\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false/);
 });
 
