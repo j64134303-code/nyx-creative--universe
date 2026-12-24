@@ -115,13 +115,13 @@ const waitForWorkspace = async (page, timeout = 4 * 60 * 1000) => {
     const manual = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
     const body = document.body?.innerText || "";
     return Boolean(workspace && frame && frame.srcdoc.length > 500 && manual) ||
-      /NYX CORE request failed:|no connected studio executor/i.test(body);
+      /NYX CORE request failed:|no connected studio executor|AI planner is temporarily unavailable|original game brief is preserved|no placeholder game was created/i.test(body);
   }, null, { timeout });
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
   if (/AI planner is temporarily unavailable|original game brief is preserved|no placeholder game was created/i.test(body)) {
-    throw new Error("NYX returned an intake-only fallback instead of creating an executable game. " + body.split("\\n").filter(line => /planner is temporarily unavailable|brief is preserved|placeholder game was not created/i.test(line)).slice(-3).join(" | "));
+    throw new Error("NYX returned an intake-only fallback instead of creating an executable game. " + body.split("\n").filter(line => /planner is temporarily unavailable|brief is preserved|placeholder game was not created/i.test(line)).slice(-3).join(" | "));
   }
   assert.ok(await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count(), "NYX did not mount the Game Production preview.");
 };
