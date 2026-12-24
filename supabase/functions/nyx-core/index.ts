@@ -6265,11 +6265,64 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
-      throw new Error(
-        "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
-        (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
-      );
+      // The creator has already explicitly selected Games Studio. If its
+      // planner and one repair both fail to return the envelope, preserve the
+      // exact brief as a registered create_game work order rather than strand
+      // an unambiguous game-creation request. This scoped recovery never runs
+      // for conversation, other studios, or requests that prohibit creation.
+      const gameBrief = String(context.message || "").trim();
+      const explicitlyRequestsGameCreation =
+        context.studio.id === "games" &&
+        /\\b(?:create|build|make|develop|generate)\\b/i.test(gameBrief) &&
+        /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\\b/i.test(gameBrief) &&
+        !/\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,80}\\b(?:create|build|make|generate)\\b/i.test(gameBrief);
+      if (explicitlyRequestsGameCreation) {
+        const namedTitle = gameBrief.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,100})/i)?.[1]?.trim();
+        const describedTitle = gameBrief.match(/\\b(?:create|build|make|develop|generate)\\s+(.{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
+        const gameTitle = (namedTitle || describedTitle || "Creator-directed game").slice(0, 120);
+        const empty = createEmptyStructuredOutput(
+          "NYX is passing your original game brief to the Games Studio executor. The game is not complete until a playable build is generated, saved and tested."
+        );
+        parsed = {
+          ...empty,
+          response: "NYX is passing your original game brief to the Games Studio executor. The game is not complete until a playable build is generated, saved and tested.",
+          summary: "Games Studio creation request recovered from the original brief.",
+          productionStatus: "preparing",
+          executionPlan: {
+            ...empty.executionPlan,
+            mode: "create",
+            leadStudio: "games",
+            supportingStudios: [],
+            operations: [{
+              studioId: "games",
+              operation: "create_game",
+              parameters: {
+                title: gameTitle,
+                gameTitle,
+                mode: "custom",
+                gameMode: "custom",
+                creatorDirected: true,
+                brief: gameBrief,
+                originalBrief: gameBrief,
+                prompt: gameBrief,
+                instructions: gameBrief
+              },
+              dependsOn: []
+            }]
+          }
+        };
+        result = { ...result, content: JSON.stringify(parsed) };
+        console.warn("NYX scoped Games work-order recovery applied after planner envelope failure.", {
+          leadStudio: "games",
+          failure: safeFailure
+        });
+      } else {
+        throw new Error(
+          "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
+          (safeFailure || "No valid structured plan was returned.") +
+          " No studio work was started."
+        );
+      }
     }
   }
 
