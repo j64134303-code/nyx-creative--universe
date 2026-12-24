@@ -887,40 +887,7 @@ export default function StudioWorkspace({
       sourceOperation.ledgerExecutionId ||
       (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))
     );
-    // Claim the durable stage before mounting any specialist workspace.
-    // The conditional status update is an atomic cross-tab/process lock: only
-    // one NYX session can move a planned/retryable row into dispatched.
-    if (sourceOperation.needsLedgerInsert) {
-      const inserted = await persistStudioLedger(queue, sourceOperation, { status: "planned" });
-      if (!inserted) {
-        setError("NYX could not register the recovered gameplay test. The saved prototype remains untouched.");
-        return;
-      }
-      sourceOperation.needsLedgerInsert = false;
-    }
-    const claimStartedAt = new Date().toISOString();
-    const { data: claimedStage, error: claimError } = await supabase
-      .from("nyx_studio_execution_ledger")
-      .update({
-        status: "dispatched",
-        started_at: claimStartedAt,
-        updated_at: claimStartedAt,
-        error_code: null,
-        error_message: null
-      })
-      .eq("project_id", queue.projectId)
-      .eq("execution_id", sourceOperation.ledgerExecutionId)
-      .in("status", ["planned", "failed", "skipped"])
-      .select("execution_id")
-      .maybeSingle();
-    if (claimError || !claimedStage?.execution_id) {
-      const message = claimError
-        ? "NYX could not claim this stage safely: " + claimError.message
-        : "Another NYX session already owns this stage, or its ledger state is not safe to retry. No second execution was started.";
-      queue.errors = [...(queue.errors || []), message];
-      setError(message);
-      return;
-    }
+    // Mount the specialist in a gated state before the network-backed ledger claim.
     const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
     sourceOperation.currentExecutionId = executionId;
     const operation = { ...sourceOperation, parameters, currentExecutionId: executionId };
@@ -949,7 +916,8 @@ export default function StudioWorkspace({
       handoffAssets: upstreamAssetManifest,
       handoffAssetRecords: handoffAssets,
       workerAssignment,
-      workerState
+      workerState,
+      executionAuthorized: false
     };
     setStudioExecution(mountedExecution);
     // Keep Song Producer mounted after the short-lived specialist execution
@@ -993,9 +961,54 @@ export default function StudioWorkspace({
       }
     }, operationTimeoutMs);
 
-    // Do not make studio execution wait for Supabase. persistStudioLedger
-    // handles and records its own errors; the studio has already been mounted
-    // and its timeout is now active even if this write is slow.
+    // The workspace and timeout are mounted before any network-backed ledger call.
+    // Production remains gated until the atomic claim confirms exclusive ownership.
+    try {
+      if (sourceOperation.needsLedgerInsert) {
+        const inserted = await persistStudioLedger(queue, sourceOperation, { status: "planned" });
+        if (!inserted) throw new Error("NYX could not register this studio operation in the execution ledger.");
+        sourceOperation.needsLedgerInsert = false;
+      }
+      const claimStartedAt = new Date().toISOString();
+      const { data: claimedStage, error: claimError } = await supabase
+        .from("nyx_studio_execution_ledger")
+        .update({
+          status: "dispatched",
+          started_at: claimStartedAt,
+          updated_at: claimStartedAt,
+          error_code: null,
+          error_message: null
+        })
+        .eq("project_id", queue.projectId)
+        .eq("execution_id", sourceOperation.ledgerExecutionId)
+        .in("status", ["planned", "failed", "skipped"])
+        .select("execution_id")
+        .maybeSingle();
+      if (claimError || !claimedStage?.execution_id) {
+        throw new Error(claimError
+          ? "NYX could not claim this stage safely: " + claimError.message
+          : "Another NYX session already owns this stage, or its ledger state is not safe to retry. No second execution was started.");
+      }
+      if (activeStudioOperationRef.current?.executionId !== executionId) return;
+      setStudioExecution(current => current?.id === executionId
+        ? { ...current, executionAuthorized: true }
+        : current);
+    } catch (ledgerError) {
+      const message = String(ledgerError?.message || "NYX could not safely claim this studio operation.");
+      if (studioExecutionTimeoutRef.current) window.clearTimeout(studioExecutionTimeoutRef.current);
+      studioExecutionTimeoutRef.current = null;
+      if (activeStudioOperationRef.current?.executionId === executionId) activeStudioOperationRef.current = null;
+      setStudioExecution(current => current?.id === executionId ? null : current);
+      queue.errors = [...(queue.errors || []), message];
+      queue.failedOperations = [...(queue.failedOperations || []), {
+        studioId: sourceOperation.studioId,
+        operation: sourceOperation.operation,
+        ledgerExecutionId: sourceOperation.ledgerExecutionId
+      }];
+      setError(message + " The studio was not allowed to start without an exclusive claim.");
+      queue.dispatchRequested = true;
+      return;
+    }
     void persistStudioLedger(queue, sourceOperation, {
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
