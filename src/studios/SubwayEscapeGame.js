@@ -15,9 +15,49 @@ function blocked(a,b,r){return walls.some(w=>a+r>w.x&&a-r<w.x+w.w&&b+r>w.y&&b-r<
 function move(o,dx,dy){if(!blocked(o.x+dx,o.y,o.r))o.x+=dx;if(!blocked(o.x,o.y+dy,o.r))o.y+=dy;o.x=Math.max(40,Math.min(W-40,o.x));o.y=Math.max(40,Math.min(H-40,o.y))}
 function held(...a){return a.some(k=>keys.has(k)||touch.has(k))}function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function hud(){$("health").textContent="Health: "+("♥ ".repeat(S.hp))+("♡ ".repeat(3-S.hp));$("inventory").textContent="Inventory: "+[S.hasLog?"Crew log":"",S.hasBaton?"Baton":"",S.hasFuse?"Fuse":"",S.powerOn?"Power restored":"",S.hasCard?"Access card":"",S.hasKey?"Brass key":""].filter(Boolean).join(" · ");$("objective").textContent=won?"LEVEL 1 COMPLETE — YOU ESCAPED":S.hp<=0?"CAUGHT — Restart to try again":!S.hasLog?"Objective: Investigate the missing night crew and find the crew log.":!S.hasBaton?"Objective: Find the service baton on Platform 1.":!S.hasFuse?"Objective: Find a fuse in the power room.":!S.powerOn?"Objective: Restore emergency power.":!S.hasCard?"Objective: Retrieve the control-room access card.":!S.hasKey?"Objective: Find the brass key on Platform 4.":!S.eliRescued?"Objective: Rescue Eli from the service tunnel.":"Objective: Reach the emergency exit with Eli."}
-function interact(){if(dist(S.p,S.baton)<38&&!S.baton.taken){S.baton.taken=true;S.hasBaton=true;say("Service baton collected. You can fight back.");}else if(dist(S.p,S.key)<38&&!S.key.taken){S.key.taken=true;S.hasKey=true;say("Brass key collected. The emergency exit is unlocked.");}else if(dist(S.p,{x:890,y:520})<70){if(!S.hasKey){say("Exit locked. Find the brass key.");return}S.open=true;won=true;say("You escaped the night shift!")}else say("Nothing to interact with here.");save();hud()}
-function attack(){if(!S.hasBaton){say("Find the service baton first.");return}if(attackWait>0)return;attackWait=30;if(dist(S.p,S.g)<65&&S.g.hp>0){S.g.hp--;S.g.stun=40;say(S.g.hp?"Baton strike! Guard stunned.":"Guard defeated. Reach the exit.");if(!S.g.hp){S.g.x=-100;S.g.y=-100}}else say("Move closer to the guard to strike.");save()}
-function tick(dt){if(paused||won)return;let dx=(held("ArrowRight","d","D","right")?1:0)-(held("ArrowLeft","a","A","left")?1:0),dy=(held("ArrowDown","s","S","down")?1:0)-(held("ArrowUp","w","W","up")?1:0);if(dx&&dy){dx*=.707;dy*=.707}move(S.p,dx*S.p.s*dt,dy*S.p.s*dt);let g=S.g,d=dist(S.p,g);if(g.hp>0){if(g.stun>0)g.stun-=dt;else{if(d<320)g.alert=true;if(g.alert){let vx=(S.p.x-g.x)/(d||1),vy=(S.p.y-g.y)/(d||1);const chaseSpeed=d<120?2.05:1.65;move(g,vx*chaseSpeed*dt,vy*chaseSpeed*dt);if(d<30&&hitWait<=0){S.hp=Math.max(0,S.hp-1);hitWait=80;say(S.hp?"The guard hit you! Keep moving.":"You were caught. Restart the level.");if(!S.hp)paused=true}}else{g.patrol+=.015*dt;let tx=790+Math.cos(g.patrol)*48,ty=100+Math.sin(g.patrol)*36,q=Math.hypot(tx-g.x,ty-g.y)||1;move(g,(tx-g.x)/q*.65*dt,(ty-g.y)/q*.65*dt)}}}if(hitWait>0)hitWait-=dt;if(attackWait>0)attackWait-=dt;S.seconds+=dt/60;if(++frame>45){frame=0;save()}hud()}
+function interact(){
+ if(dist(S.p,S.crewLog)<42&&!S.crewLog.taken){S.crewLog.taken=true;S.hasLog=true;say("Crew log recovered. Eli's last entry points to Platform 4.");}
+ else if(dist(S.p,S.baton)<42&&!S.baton.taken){S.baton.taken=true;S.hasBaton=true;say("Service baton collected. Keep it for emergencies.");}
+ else if(dist(S.p,S.fuse)<42&&!S.fuse.taken){S.fuse.taken=true;S.hasFuse=true;say("Industrial fuse collected. The power room can be restored.");}
+ else if(dist(S.p,S.powerSwitch)<58){if(!S.hasFuse)say("The emergency switch needs a replacement fuse.");else if(!S.powerOn){S.powerOn=true;say("Emergency power restored. Lights are on — and the guard is more alert.");}else say("Emergency power is already online.");}
+ else if(dist(S.p,S.card)<45&&!S.card.taken){if(!S.powerOn)say("The control-room cabinet is sealed without power.");else{S.card.taken=true;S.hasCard=true;say("Control-room access card recovered.");}}
+ else if(dist(S.p,S.key)<42&&!S.key.taken){S.key.taken=true;S.hasKey=true;say("Brass key recovered from Platform 4.");}
+ else if(dist(S.p,S.eli)<58&&!S.eli.rescued){if(!S.hasCard||!S.hasLog||!S.powerOn)say("Eli is trapped behind the service access door. You need the crew log, power and access card.");else{S.eli.rescued=true;S.eliRescued=true;S.seconds+=20;say("Eli rescued. The detour cost time, but he can identify the incident.");}}
+ else if(dist(S.p,S.exit)<78){if(!S.hasKey||!S.powerOn||!S.eliRescued){say("Exit locked. Restore power, find the brass key and rescue Eli.");}else{S.open=true;won=true;say("You escaped with Eli and the crew evidence.");}}
+ else say("Search this area. Check the crew log, service rooms and marked hiding places.");
+ save();hud();
+}
+function hide(){if(S.hiding){S.hiding=false;say("You leave the hiding place.");}else if(dist(S.p,S.hidingSpot)<70){S.hiding=true;S.g.lastKnown={x:S.p.x,y:S.p.y};say("You are hidden. Stay quiet while the guard searches.");}else say("Move to a marked HIDING SPACE before hiding.");save();hud();}
+function attack(){if(!S.hasBaton){say("The service baton is in the Platform 1 area.");return}if(attackWait>0)return;attackWait=30;if(dist(S.p,S.g)<65&&S.g.hp>0){S.g.hp--;S.g.stun=42;say(S.g.hp?"Baton strike. The guard is stunned — escape or hide.":"The guard is down for now. Reach the exit.");if(!S.g.hp){S.g.x=-100;S.g.y=-100}}else say("The baton is a last resort. Get closer to the guard.");save();}
+function tick(dt){
+ if(paused||won)return;
+ let dx=(held("ArrowRight","d","D","right")?1:0)-(held("ArrowLeft","a","A","left")?1:0),dy=(held("ArrowDown","s","S","down")?1:0)-(held("ArrowUp","w","W","up")?1:0);
+ if(dx&&dy){dx*=.707;dy*=.707}
+ if(!S.hiding)move(S.p,dx*S.p.s*dt,dy*S.p.s*dt);
+ const g=S.g,d=dist(S.p,g);
+ if(g.hp>0){
+  if(g.stun>0)g.stun-=dt;
+  else if(S.hiding){
+   const target=g.lastKnown||S.p,q=dist(g,target)||1;
+   if(q>18)move(g,(target.x-g.x)/q*1.1*dt,(target.y-g.y)/q*1.1*dt);
+   else if(frame%180===0){g.alert=false;g.patrol+=1;}
+  }else{
+   if(d<390){g.alert=true;g.lastKnown={x:S.p.x,y:S.p.y};}
+   if(g.alert){
+    const vx=(S.p.x-g.x)/(d||1),vy=(S.p.y-g.y)/(d||1),speed=S.powerOn?2.45:(d<120?2.05:1.65);
+    move(g,vx*speed*dt,vy*speed*dt);
+    if(d<30&&hitWait<=0){S.hp=Math.max(0,S.hp-1);hitWait=80;say(S.hp?"The guard hit you. Break line of sight or hide.":"You were caught. Restart the shift.");if(!S.hp)paused=true;}
+   }else{
+    g.patrol+=.015*dt;const tx=1510+Math.cos(g.patrol)*85,ty=600+Math.sin(g.patrol)*55,q=Math.hypot(tx-g.x,ty-g.y)||1;
+    move(g,(tx-g.x)/q*.75*dt,(ty-g.y)/q*.75*dt);
+   }
+  }
+ }
+ if(hitWait>0)hitWait-=dt;if(attackWait>0)attackWait-=dt;
+ S.seconds+=dt/60;
+ if(++frame>45){frame=0;save();}
+ hud();
+}
 function draw(){
 x.fillStyle="#0b1421";x.fillRect(0,0,W,H);const ambient=x.createLinearGradient(0,0,W,H);ambient.addColorStop(0,"#14283a");ambient.addColorStop(.55,"#1b1d2c");ambient.addColorStop(1,"#202e3c");x.fillStyle=ambient;x.fillRect(0,0,W,H);
 // Deep, unlit tunnel mouths frame the abandoned platform.
