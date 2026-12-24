@@ -6415,7 +6415,7 @@ async function generateNYXStructuredResponse(
   const explicitGameBuildVerb = /\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
   const explicitGameSubject = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg)\b/i.test(gameBriefForRecovery);
   const isQuestionAboutBuilding = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(gameBriefForRecovery);
-  const isNegatedGameBuild = /\b(?:do not|don't|never|without)\b[\s\\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
+  const isNegatedGameBuild = /\b(?:do not|don't|never|without)\b[\s\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
   const plannerAlreadyAssignedGameCreator = parsed.executionPlan.operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_game"
   );
