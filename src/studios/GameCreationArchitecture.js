@@ -357,7 +357,7 @@ export function assessGameBuildRequirements(spec = {}) {
     (spec.gameMode === "custom" && genres.length > 0 &&
       genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
   const incompleteGenreEngines = new Set(["adventure", "survival", "role-playing", "rescue-adventure", "rescue", "city-builder", "thriller"]);
-  const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre)) || incompleteGenreEngines.has(spec.gameMode);
+  const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
