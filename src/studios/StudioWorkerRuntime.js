@@ -74,6 +74,14 @@ export function createStudioWorkerAssignment({
     studioName: STUDIO_LABELS[operation.studioId] || String(operation.studioId),
     operation: String(operation.operation),
     attempt: Math.max(0, Number(attempt) || 0),
+    // One canonical creator-request envelope travels unchanged from chat to
+    // every specialist workspace. Keep creator wording separate from planner
+    // parameters so a planner summary can never silently replace the brief.
+    creatorRequest: Object.freeze({
+      version: 1,
+      source: "creator",
+      text: creatorIntent
+    }),
     assignment: {
       creatorIntent,
       parameters,
