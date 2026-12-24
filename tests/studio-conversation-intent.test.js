@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation, isExplicitContinuationCommand } from "../src/studios/StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation, isExplicitContinuationCommand, isShortContinuationAcknowledgement } from "../src/studios/StudioConversationIntent.js";
 
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
@@ -569,4 +569,11 @@ test("frontend recovery gate requires a leading explicit continuation command", 
   ]) {
     assert.equal(isExplicitContinuationCommand(message), false, message);
   }
+});
+
+test("short acknowledgements remain recoverable without matching creation-feature words", () => {
+  for (const message of ["Ok", "Okay.", "Yes, go ahead", "Continue"]) {
+    assert.equal(isShortContinuationAcknowledgement(message), true, message);
+  }
+  assert.equal(isShortContinuationAcknowledgement("Create a new game with save/resume and existing-game support."), false);
 });
