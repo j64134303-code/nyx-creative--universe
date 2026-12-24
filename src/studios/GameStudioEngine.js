@@ -29,6 +29,10 @@ export function resolveGameEngineMode(mode = "collect") {
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#55a987",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId="",genres=[]}={}){
   const creatorBrief = String(brief || instructions || "");
+  const requestedGenres = [...(Array.isArray(genres) ? genres : genres ? [genres] : []), ...(Array.isArray(gameDesign?.genres) ? gameDesign.genres : []), genre || gameDesign?.genre].filter(Boolean);
+  const routeRequestMode = ["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) ? "custom" : mode;
+  const genreRoute = resolveGameGenreEngine({ genres: requestedGenres, brief: creatorBrief, requestedMode: routeRequestMode });
+  if (genreRoute.adapterConnected && (["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) || !resolveGameEngineMode(mode).supported)) mode = genreRoute.mode;
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
   const creatorDesignContext = JSON.stringify({gameDesign,levelCampaign});
