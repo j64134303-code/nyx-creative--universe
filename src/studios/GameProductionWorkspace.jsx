@@ -113,7 +113,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const stopStreamRecording=()=>{if(recorderRef.current?.state==="recording")recorderRef.current.stop();};
  const html=useMemo(()=>applyGameMaturityGate(dimension==="3d"?createGame3DHtml(options):createGameHtml(options),{...maturityInput,title}),[options,dimension,maturityInput,title]),name=fileName(title);
  useEffect(()=>{
-  if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
+  if(!execution?.id||execution.studioId!=="games"||execution.executionAuthorized!==true||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_document","create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
   if(!op)return;
   handledExecution.current=execution.id;
