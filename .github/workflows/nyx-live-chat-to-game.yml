@@ -27,8 +27,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: nyx-live-chat-to-game-test
-  cancel-in-progress: false
+  # One live creator run per PR; newer commits supersede stale queued/running tests.
+  group: nyx-live-chat-to-game-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   live-chat-to-game:
