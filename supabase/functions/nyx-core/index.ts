@@ -6230,6 +6230,102 @@ async function generateNYXStructuredResponse(
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
       failure: safeFailure
     });
+
+    // Keep explicit creator game requests routable during upstream provider
+    // outages. This is deliberately an intake-only recovery: it preserves the
+    // entire brief and extracts only genre/mechanics that are actually stated.
+    // It does not invent a world, claim a playable build, or run for other studios.
+    const brief = String(context.message || "").trim();
+    const explicitBuild = /\b(?:create|build|make|develop|generate)\b/i.test(brief);
+    const explicitGame = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg|role[- ]playing|survival|thriller|mystery|stealth)\b/i.test(brief);
+    const questionOnly = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(brief);
+    const negated = /\b(?:do not|don't|never|without)\b[\s\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(brief);
+    if (context.studio.id === "games" && explicitBuild && explicitGame && !questionOnly && !negated &&
+        SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
+      const profiles = [
+        { id: "racing", match: /\b(racing|race|racer|drifting|pit[- ]stop|championship)\b/i, mechanics: [
+          ["laps", /\b(laps?|timed laps?)\b/i], ["drifting", /\bdrift(?:ing)?\b/i], ["rival drivers", /\b(rival drivers?|opponents?)\b/i], ["boost management", /\bboost\b/i], ["pit-stop repairs", /\bpit[- ]stop|repairs?\b/i], ["championship progression", /\bchampionship\b/i]
+        ]},
+        { id: "rpg", match: /\b(rpg|role[- ]playing|fantasy rpg)\b/i, mechanics: [
+          ["quests", /\bquests?\b/i], ["branching dialogue", /\bdialogue\b/i], ["inventory", /\binventory\b/i], ["character progression", /\bcharacter progression|level(?:ing|s)\b/i], ["party companions", /\bcompanions?\b/i], ["consequential choices", /\bchoices?|consequences?\b/i]
+        ]},
+        { id: "rhythm", match: /\brhythm game\b/i, mechanics: [
+          ["timed note hits", /\bnotes?\b/i], ["beat patterns", /\bbeats?\b/i], ["combo scoring", /\bcombos?\b/i], ["song difficulty", /\bsongs?|music tournament\b/i], ["accuracy feedback", /\baccuracy\b/i], ["unlockable tracks", /\btracks?\b/i]
+        ]},
+        { id: "city-building", match: /\b(city[- ]building|city simulation|town[- ]building)\b/i, mechanics: [
+          ["zoning", /\bzoning\b/i], ["housing", /\bhousing\b/i], ["roads", /\broads?\b/i], ["power and water utilities", /\butilities|power|water\b/i], ["budget", /\bbudget\b/i], ["citizen needs", /\bcitizens?\b/i], ["city growth", /\bgrowth\b/i]
+        ]},
+        { id: "platformer", match: /\bplatformer\b/i, mechanics: [
+          ["jumping", /\bjump(?:ing)?\b/i], ["moving platforms", /\bplatforms?\b/i], ["hazards", /\bhazards?\b/i], ["checkpoints", /\bcheckpoints?\b/i], ["relics", /\brelics?\b/i]
+        ]},
+        { id: "survival", match: /\b(survival|wilderness|survive)\b/i, mechanics: [
+          ["survival", /\bsurviv(?:al|e)\b/i], ["resource gathering", /\bgather(?:ing)? resources?\b/i], ["crafting", /\bcraft(?:ing)?\b/i], ["hunger", /\bhunger\b/i], ["thirst", /\bthirst\b/i], ["shelter building", /\bshelter\b/i], ["weather", /\bweather\b/i], ["dangerous wildlife", /\bwildlife\b/i]
+        ]},
+        { id: "disaster-rescue", match: /\b(disaster rescue|rescue game|flood)\b/i, mechanics: [
+          ["rescue", /\brescue\b/i], ["survivors", /\bsurvivors?\b/i], ["triage", /\btriage\b/i], ["evacuation routes", /\bevacuat(?:e|ion)\b/i], ["limited resources", /\bresources?|equipment\b/i], ["rising water", /\bwater|flood\b/i], ["extraction", /\bextraction\b/i]
+        ]},
+        { id: "thriller", match: /\bthriller\b/i, mechanics: [
+          ["surveillance", /\bsurveillance\b/i], ["suspicion", /\bsuspicion\b/i], ["evidence collection", /\bevidence\b/i], ["timed decisions", /\btimed decisions?\b/i], ["pursuit sequences", /\bpursuit\b/i], ["safe-house choices", /\bsafe[- ]house\b/i], ["branching consequences", /\bbranching consequences?\b/i]
+        ]},
+        { id: "detective-mystery", match: /\b(detective|mystery|locked[- ]room murder)\b/i, mechanics: [
+          ["crime-scene clues", /\bclues?\b/i], ["suspect interviews", /\bsuspects?|interviews?\b/i], ["alibis", /\balibis?\b/i], ["deduction", /\bdeduction\b/i], ["evidence board", /\bevidence board\b/i], ["final accusation", /\baccusation\b/i]
+        ]},
+        { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
+          ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["extraction", /\bextraction\b/i]
+        ]}
+      ] as const;
+      const profile = profiles.find(candidate => candidate.match.test(brief));
+      const coreSystems = profile
+        ? profile.mechanics.filter(([, pattern]) => pattern.test(brief)).map(([label]) => label)
+        : [];
+      const titleMatch = brief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
+      const gameTitle = (titleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
+      const fallback = createEmptyStructuredOutput(
+        "The AI planner is temporarily unavailable. NYX preserved your original brief and routed the stated game genre and mechanics to Games Studio. Detailed world design and playable completion are not yet verified."
+      );
+      fallback.response = "The AI planner is temporarily unavailable. NYX preserved your original brief and routed the stated game genre and mechanics to Games Studio. Detailed world design and playable completion are not yet verified.";
+      fallback.summary = "Provider-outage recovery: original creator brief preserved for Games Studio intake.";
+      fallback.productionStatus = "preparing";
+      fallback.executionPlan = {
+        ...fallback.executionPlan,
+        creatorRequest: { version: 1, source: "creator", text: brief },
+        mode: "create",
+        leadStudio: "games",
+        supportingStudios: [],
+        preserveExistingAssets: false,
+        operations: [{
+          studioId: "games",
+          operation: "create_game",
+          parameters: {
+            title: gameTitle,
+            gameTitle,
+            creatorDirected: true,
+            mode: "custom",
+            gameMode: "custom",
+            genre: profile?.id || "creator-directed",
+            genreProfile: profile?.id || "creator-directed",
+            coreSystems,
+            brief,
+            originalBrief: brief,
+            prompt: brief,
+            instructions: brief,
+            providerFallback: "genre-aware-intake-only",
+            requiresSemanticWorldDesign: true,
+            platforms: /\b(?:phone|mobile|android)\b/i.test(brief) && /\b(?:desktop|computer|pc)\b/i.test(brief)
+              ? ["mobile", "desktop"]
+              : undefined
+          },
+          dependsOn: []
+        }]
+      };
+      console.warn("NYX routed an explicit game brief through genre-aware provider-outage recovery.", {
+        genre: profile?.id || "creator-directed",
+        mechanicsDetected: coreSystems.length,
+        briefLength: brief.length
+      });
+      return { parsed: fallback, provider: "local", model: "nyx-genre-aware-intake-fallback-v1" };
+    }
+
     throw new Error(
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
