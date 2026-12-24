@@ -6277,6 +6277,37 @@ async function generateNYXStructuredResponse(
         /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\\b/i.test(gameBrief) &&
         !/\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,80}\\b(?:create|build|make|generate)\\b/i.test(gameBrief);
       if (explicitlyRequestsGameCreation) {
+        let recoveredGameDesign: Record<string, unknown> | null = null;
+        let recoveredLevelCampaign: Record<string, unknown> | null = null;
+        try {
+          const worldDesignResult = await runNYXIntelligence([
+            {
+              role: "system",
+              content: [
+                "You are NYX's Game World Architect. Convert the creator's exact brief into executable structured game data for the connected HTML5 instruction-driven runtime.",
+                "Return exactly one JSON object and no prose or Markdown.",
+                "Required keys: title, gameDesign, levelCampaign.",
+                "gameDesign must include world, description, theme, camera, player (name and role), mechanics array, objectives array, and entities array. Each entity must have stable id, name, kind, x, y, width, height, interaction, and any required item(s), linkedTo destination, dialogue, AI behaviour, damage, health or other relevant state.",
+                "When the creator requests multiple areas, rooms, locations, chapters or levels, levelCampaign must include title, activeLevelId and ordered levels. Each level needs id, title, environment, description, spawn {x,y}, objectives, mechanics and entities. Connect different areas with door entities whose linkedTo is the exact destination level id. Preserve locked-door requirements and key names exactly.",
+                "Make every objective executable through supported entities and interactions. Preserve the story, player motivation, stakes, meaningful decisions, routes, threats, resources and ending. Do not shrink a multi-area request into one room. Do not invent unrelated characters or generic collectibles.",
+                "Use supported entity kinds: enemy, ally, item, goal, hazard, trap, mine, npc, door, switch, vehicle, cover, decoration, station, landingZone. Return concise JSON with enough content to build the requested playable game."
+              ].join("\n")
+            },
+            { role: "user", content: "ORIGINAL CREATOR BRIEF — preserve exactly:\n" + gameBrief }
+          ], { maxInputChars: 12_000, maxTokens: 3_600, jsonMode: true });
+          const worldDesignJson = extractJSONContent(worldDesignResult.content);
+          const worldDesignPayload = worldDesignJson ? JSON.parse(worldDesignJson) : null;
+          if (isPlainObject(worldDesignPayload) && isPlainObject(worldDesignPayload.gameDesign)) {
+            recoveredGameDesign = worldDesignPayload.gameDesign;
+            if (isPlainObject(worldDesignPayload.levelCampaign) && Array.isArray(worldDesignPayload.levelCampaign.levels)) {
+              recoveredLevelCampaign = worldDesignPayload.levelCampaign;
+            }
+          }
+        } catch (worldDesignError) {
+          console.warn("NYX could not recover structured game-world data after planner failure; the original brief will remain intact.", {
+            message: worldDesignError instanceof Error ? worldDesignError.message.slice(0, 240) : "Game-world design recovery failed."
+          });
+        }
         const namedTitle = gameBrief.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,100})/i)?.[1]?.trim();
         const describedTitle = gameBrief.match(/\\b(?:create|build|make|develop|generate)\\s+(.{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
         const gameTitle = (namedTitle || describedTitle || "Creator-directed game").slice(0, 120);
@@ -6302,6 +6333,8 @@ async function generateNYXStructuredResponse(
                 mode: "custom",
                 gameMode: "custom",
                 creatorDirected: true,
+                ...(recoveredGameDesign ? { gameDesign: recoveredGameDesign } : {}),
+                ...(recoveredLevelCampaign ? { levelCampaign: recoveredLevelCampaign } : {}),
                 brief: gameBrief,
                 originalBrief: gameBrief,
                 prompt: gameBrief,
