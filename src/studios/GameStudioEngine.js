@@ -43,7 +43,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   // creator genre through the shared registry before selecting a renderer.
   if (mode === "custom") {
     const genreRoute = resolveGameGenreEngine({ genres, requestedMode: mode, brief: creatorBrief });
-    if (genreRoute.productionReady) mode = genreRoute.mode;
+    if (genreRoute.adapterConnected) mode = genreRoute.mode;
   }
   // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
   // they must not replace the creator's supplied scene with a generic genre preset.
