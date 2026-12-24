@@ -54,6 +54,19 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
   }
 });
 
+test("genre labels override custom mode for all newly connected specialist adapters", () => {
+  const cases = [
+    ["role-playing", /THE ASHEN WOOD/],
+    ["rescue-adventure", /EVAC POINT/],
+    ["city-builder", /HARBOR CITY/],
+    ["thriller", /SAFEHOUSE/]
+  ];
+  for (const [genre, expected] of cases) {
+    const html = createGameHtml({ title: "Genre Route", mode: "custom", genres: [genre], creatorDirected: true, brief: "Create a browser game." });
+    assert.match(html, expected, genre + " must override the custom fallback");
+  }
+});
+
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
   assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
