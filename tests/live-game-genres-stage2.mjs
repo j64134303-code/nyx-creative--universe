@@ -101,14 +101,14 @@ const waitForAssistant = async (page, previousCount, timeout = 12 * 60 * 1000) =
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
     const body = document.body?.innerText || "";
     return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) ||
-      /NYX CORE request failed:|no connected studio executor/i.test(body);
+      /NYX CORE request failed:|no connected studio executor|AI planner is temporarily unavailable|original game brief is preserved|no placeholder game was created/i.test(body);
   }, previousCount, { timeout });
   const count = await page.locator(".nyx-chat-message.assistant").count();
   if (count > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
   return (await page.locator("body").innerText()).slice(-2500);
 };
 
-const waitForWorkspace = async (page, timeout = 9 * 60 * 1000) => {
+const waitForWorkspace = async (page, timeout = 4 * 60 * 1000) => {
   await page.waitForFunction(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
     const frame = workspace?.querySelector("iframe.nyx-game-preview");
@@ -120,6 +120,9 @@ const waitForWorkspace = async (page, timeout = 9 * 60 * 1000) => {
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
+  if (/AI planner is temporarily unavailable|original game brief is preserved|no placeholder game was created/i.test(body)) {
+    throw new Error("NYX returned an intake-only fallback instead of creating an executable game. " + body.split("\\n").filter(line => /planner is temporarily unavailable|brief is preserved|placeholder game was not created/i.test(line)).slice(-3).join(" | "));
+  }
   assert.ok(await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count(), "NYX did not mount the Game Production preview.");
 };
 
