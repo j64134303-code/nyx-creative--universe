@@ -42,7 +42,7 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
   const cases = [
     ["role-playing", /THE ASHEN WOOD|raiders and recover the lost relic/i, /Use potion/],
     ["rescue", /stranded survivors|EVAC POINT/i, /Rescued/],
-    ["city-builder", /HARBOR CITY|Planning District/i, /Place home/],
+    ["city-builder", /HARBOR CITY|Planning District/i, /Place \\"\+\\"type|Place \\"\+type/],
     ["thriller", /SAFEHOUSE|EVIDENCE/i, /Find 3 pieces of evidence/i]
   ];
   for (const [mode, scene, mechanic] of cases) {
