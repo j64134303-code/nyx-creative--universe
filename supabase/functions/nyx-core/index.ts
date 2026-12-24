@@ -6183,6 +6183,9 @@ const GAME_GENRE_SIGNAL_PROFILES: GameGenreSignalProfile[] = [
   ]},
   { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
     ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["infiltration", /\binfiltration\b/i], ["extraction", /\bextraction\b/i]
+  ]},
+  { id: "puzzle", match: /\b(puzzle|logic puzzle|brain teaser|mechanism puzzle)\b/i, mechanics: [
+    ["logic puzzle", /\blogic puzzles?\b/i], ["linked mechanisms", /\b(?:linked|connected|interlocking) mechanisms?\b/i], ["rotating gears", /\bgears?\b/i], ["sequence clues", /\bsequence clues?\b/i], ["move validation", /\bmove validation|valid moves?\b/i], ["hints", /\bhints?\b/i], ["progressive puzzle rooms", /\b(?:progressively harder|harder) rooms?\b/i]
   ]}
 ];
 
