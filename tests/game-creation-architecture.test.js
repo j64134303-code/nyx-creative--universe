@@ -20,6 +20,24 @@ test("actual worker assignment creatorIntent is the authoritative game brief", (
   assert.equal(resolved, original);
 });
 
+test("nested creatorIntent cannot be displaced by a longer planner-generated summary", () => {
+  const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game for Android and desktop browsers. Level 1 is an abandoned underground subway station. Find the hidden brass key, use the service baton, survive the hostile guard and unlock the emergency exit.";
+  const staleSummary = "Create a creator-directed adventure game. Find the service baton. The objective is to explore a generic environment and complete a broad task. This generated planner summary is deliberately longer than the creator's original request and must never replace it.";
+  const resolved = resolveCreatorGameBrief({
+    message: staleSummary,
+    workerAssignment: {
+      assignment: {
+        creatorIntent: original,
+        parameters: { title: "Creator-directed game", objectives: ["Find the service baton"], summary: staleSummary }
+      }
+    }
+  }, { brief: staleSummary, title: "Creator-directed game" });
+  assert.equal(resolved, original);
+  assert.match(resolved, /Subway Escape: Night Shift/);
+  assert.match(resolved, /brass key/);
+  assert.match(resolved, /emergency exit/);
+});
+
 test("durable original creator brief wins over short planner-generated execution labels", () => {
   const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
   const resolved = resolveCreatorGameBrief({
