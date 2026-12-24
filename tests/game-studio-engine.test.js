@@ -497,7 +497,7 @@ test("subway horror identity is recovered from the creator brief and design, not
  assert.match(html,/<h1>Subway Escape: Night Shift<\/h1>/);
  assert.doesNotMatch(html,/World: City/);
  assert.match(html,/<summary>How to Play<\/summary>/);
- assert.match(html,/data-command="follow" hidden/,"Squad commands must remain hidden when the creator did not request a squad.");
+ assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
  const design=normalizeInstructionGameDesign({world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]},"Create Subway Escape: Night Shift as a 2D horror survival game. Find the brass key and service baton, survive the station guard and unlock the emergency exit.","Subway Escape: Night Shift");
  assert.match(design.world,/Abandoned underground subway station/);
  assert.ok(Array.isArray(design.objectives));
