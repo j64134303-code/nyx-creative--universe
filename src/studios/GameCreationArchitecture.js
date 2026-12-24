@@ -123,7 +123,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "crime-thriller": "investigation",
   "investigation": "investigation",
   "city-simulation": "management", "city-sim": "management", "city-builder": "management",
-  "wilderness-survival": "survival", "disaster-rescue": "survival", "rescue-adventure": "survival",
+  "wilderness-survival": "survival",
   "thriller": "investigation", "thriller-mystery": "investigation", "detective-thriller": "investigation",
   "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
   "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
@@ -457,9 +457,12 @@ export function assessGameBuildRequirements(spec = {}) {
   // Other unfamiliar genres remain adapter-required until their full systems
   // are actually implemented; a browser prototype is not a finished engine.
   const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
-  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
+  const unresolvedGameplayGenres = unsupportedGenres.filter(genre => !creatorDirectedBrowserGenres.has(genre));
+  const modeSupported = unresolvedGameplayGenres.length === 0 && (
+    SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
-      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
+      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)))
+  );
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
