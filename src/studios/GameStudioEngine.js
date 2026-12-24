@@ -55,7 +55,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   mode = resolvedMode.mode;
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
-  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers, gameInstanceId });
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode,
