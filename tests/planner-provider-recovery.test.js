@@ -17,6 +17,13 @@ test("planner failures recover only explicit game creation inside the creator-se
  assert.match(planner, /No studio work was started/);
  assert.doesNotMatch(planner, /nyx-deterministic-work-order-v1/);
  assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback\(context\)/);
+ assert.match(planner, /context\.studio\.id === "games"/);
+ assert.match(planner, /explicitlyRequestsGameCreation/);
+ assert.match(planner, /operation: "create_game"/);
+ assert.match(planner, /You are NYX's Game World Architect/);
+ assert.match(planner, /recoveredGameDesign/);
+ assert.match(planner, /recoveredLevelCampaign/);
+ assert.match(planner, /linkedTo is the exact destination level id/);
  const startCoverage = core.indexOf("function completeExplicitAllStudioExecutionPlan");
  const endCoverage = core.indexOf("async function generateNYXStructuredResponse", startCoverage);
  const coverage = core.slice(startCoverage, endCoverage);
