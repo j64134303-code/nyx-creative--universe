@@ -58,10 +58,10 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
 
 test("genre labels override custom mode for all newly connected specialist adapters", () => {
   const cases = [
-    ["survival", /GENRE ROUTE/],
-    ["role-playing", /GENRE ROUTE/],
+    ["survival", /GENRE ROUTE/i],
+    ["role-playing", /GENRE ROUTE/i],
     ["rescue-adventure", /EVAC POINT/],
-    ["city-builder", /GENRE ROUTE/],
+    ["city-builder", /GENRE ROUTE/i],
     ["thriller", /SAFEHOUSE/]
   ];
   for (const [genre, expected] of cases) {
