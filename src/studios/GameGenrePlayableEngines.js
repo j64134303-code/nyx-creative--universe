@@ -13,7 +13,11 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
   { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
   { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] },
   { id: "horror", label: "Horror survival", genreFamilies: ["horror", "survival-horror", "psychological-horror", "slasher-horror", "paranormal-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror"] },
-  { id: "investigation", label: "Mystery & case investigation", genreFamilies: ["mystery", "detective", "thriller", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] },
+  { id: "investigation", label: "Detective & case investigation", genreFamilies: ["mystery", "detective", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] },
+  { id: "thriller", label: "Thriller & pursuit", genreFamilies: ["thriller", "serial-killer-thriller"] },
+  { id: "role-playing", label: "Role-playing & quests", genreFamilies: ["role-playing", "rpg", "jrpg", "action-rpg"] },
+  { id: "rescue", label: "Disaster rescue", genreFamilies: ["rescue-adventure", "disaster-rescue", "rescue"] },
+  { id: "city-builder", label: "City-building simulation", genreFamilies: ["city-builder", "city-building", "city-building-simulation"] },
   { id: "escape-room", label: "Escape room & environmental puzzles", genreFamilies: ["escape-room", "point-and-click", "environmental-puzzle"] }
 ]);
 
