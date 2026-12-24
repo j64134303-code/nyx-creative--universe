@@ -264,7 +264,7 @@ test("saved-game playtest lookup accepts the exact 2D prototype created by Subwa
 test("recovered Game Studio execution uses the durable brief and restores its requested title", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /execution\.workerAssignment\?\.originalBrief/);
+ assert.match(workspace, /resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
  assert.match(workspace, /execution\.productionManifest\?\.brief/);
  assert.match(workspace, /execution\.baseExecution\?\.message/);
  assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
@@ -281,7 +281,7 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /execution=\{\{\.\.\.studioExecution, studioId: "games"\}\}/);
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
- assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
+ assert.match(game, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
  assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
  assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
