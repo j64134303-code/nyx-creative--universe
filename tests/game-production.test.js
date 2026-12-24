@@ -190,7 +190,7 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
  const assessment = assessGameBuildRequirements(spec);
  assert.deepEqual(spec.targetPlatforms, ["browser"]);
  assert.equal(assessment.browser3DStarterAvailable, false);
- assert.equal(assessment.requiresEngineAdapter, false, JSON.stringify({ genres:spec.genres, mode:spec.gameMode, assessment }));
+ assert.equal(assessment.requiresEngineAdapter, true, "the horror specialist engine remains uncertified");
  assert.equal(assessment.browser2DStarterAvailable, true);
 });
 
