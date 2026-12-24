@@ -33,8 +33,7 @@ test("every registered Level 1 browser 2D mode produces a standalone parseable g
     assert.match(html, /<html lang="en">/i, id + " must be a standalone HTML document");
     assert.match(html, /<button/i, id + " must expose playable controls");
     if (id !== "investigation") {
-      assert.match(html, /NYX_GAME_PROGRESS/, id + " must emit progress");
-      assert.match(html, /NYX_GAME_RESTORE_PROGRESS/, id + " must restore progress");
+      assert.ok(/NYX_GAME_PROGRESS/.test(html) && /NYX_GAME_RESTORE_PROGRESS/.test(html) || /NYX_GAME_STORAGE_SAVE/.test(html) && /NYX_GAME_STORAGE_LOAD/.test(html), id + " must save and restore progress");
     }
     const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, id + " must include a game script");
