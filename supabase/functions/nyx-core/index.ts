@@ -5401,9 +5401,9 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string, c
   const explicitGameCreation =
     canonicalStudio === "games" &&
     allowGameCreateFallback &&
-    /\\b(?:create|build|make|develop|generate)\\b/i.test(creatorBrief) &&
-    /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\\b/i.test(creatorBrief) &&
-    !/\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,80}\\b(?:create|build|make|generate)\\b/i.test(creatorBrief);
+    /\b(?:create|build|make|develop|generate)\b/i.test(creatorBrief) &&
+    /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(creatorBrief) &&
+    !/\b(?:do not|don't|never|without)\b[\s\S]{0,80}\b(?:create|build|make|generate)\b/i.test(creatorBrief);
   if (explicitGameCreation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) return "create_game";
 
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
