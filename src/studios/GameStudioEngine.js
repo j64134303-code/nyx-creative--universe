@@ -2,6 +2,7 @@ import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGam
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
 import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
 import { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
+import { resolveGameGenreEngine } from "./GameGenreSystems.js";
 export { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
@@ -27,7 +28,7 @@ export function resolveGameEngineMode(mode = "collect") {
   return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
 }
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#55a987",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId=""}={}){
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#55a987",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId="",genres=[]}={}){
   const creatorBrief = String(brief || instructions || "");
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
@@ -38,6 +39,12 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
   const subwayTitle = isSubwayEscape && genericGameTitle ? "Subway Escape: Night Shift" : title;
   if (isSubwayEscape) return createSubwayEscapeGameHtml({ title: subwayTitle, gameInstanceId });
+  // If the planner emitted its generic "custom" fallback, resolve a known
+  // creator genre through the shared registry before selecting a renderer.
+  if (mode === "custom") {
+    const genreRoute = resolveGameGenreEngine({ genres, requestedMode: mode, brief: creatorBrief });
+    if (genreRoute.productionReady) mode = genreRoute.mode;
+  }
   // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
   // they must not replace the creator's supplied scene with a generic genre preset.
   if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
