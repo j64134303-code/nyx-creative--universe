@@ -99,8 +99,10 @@ export function resolveDeterministicConversationContinuation({
   // Explicit recovery language is studio- and project-agnostic. The saved
   // ledger, not a hard-coded project name or the currently loaded chat window,
   // is authoritative for locating the original brief and production run.
+  const explicitRecoveryCommand =
+    /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets)\s+)*(?:resume|recover|continue|pick\s+up)\b/i.test(normalized);
   const explicitSavedProductionRequest =
-    /\b(?:resume|recover|continue|pick\s+up)\b/i.test(normalized) &&
+    explicitRecoveryCommand &&
     /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
     /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
