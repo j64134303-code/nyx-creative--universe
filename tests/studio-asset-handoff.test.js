@@ -68,6 +68,7 @@ test("Games preserves an explicit platformer request from the user brief or plan
   assert.match(games, /genres:explicitPlatformer\?\["platformer"\]:\(p\.genres\|\|p\.genre\)/);
   assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(GAME_MODES\.some\(item=>item\.id===String\(p\.gameMode\|\|p\.mode\|\|""\)&&String\(p\.gameMode\|\|p\.mode\|\|""\)!=="custom"\)\?\(p\.gameMode\|\|p\.mode\):undefined\)/);
   assert.match(games, /const simpleBrowserPlatformer=explicitPlatformer/);\n  assert.match(games, /creatorDirected:next\.mode==="custom"/);
+  assert.match(games, /!buildAssessment\.requiresEngineAdapter/);
   assert.match(games, /if\(simpleBrowserPlatformer\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false/);
 });
 
