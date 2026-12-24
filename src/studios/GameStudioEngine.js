@@ -47,7 +47,6 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
   // they must not replace the creator's supplied scene with a generic genre preset.
   if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
-  if (creatorDirected && mode === "horror") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (creatorDirected && SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers, gameInstanceId });
   if (creatorDirected && (mode === "custom" || !resolveGameEngineMode(mode).supported)) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   const resolvedMode = resolveGameEngineMode(mode);
