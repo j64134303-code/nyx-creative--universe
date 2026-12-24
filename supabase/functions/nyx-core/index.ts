@@ -6412,10 +6412,10 @@ async function generateNYXStructuredResponse(
   // details. This is deliberately scoped to the Games workspace and excludes
   // questions, negated requests and requests to explain game creation.
   const gameBriefForRecovery = String(context.message || "").trim();
-  const explicitGameBuildVerb = /\\b(?:create|build|make|develop|generate)\\b/i.test(gameBriefForRecovery);
-  const explicitGameSubject = /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg)\\b/i.test(gameBriefForRecovery);
-  const isQuestionAboutBuilding = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\\b/i.test(gameBriefForRecovery);
-  const isNegatedGameBuild = /\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,100}\\b(?:create|build|make|develop|generate)\\b/i.test(gameBriefForRecovery);
+  const explicitGameBuildVerb = /\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
+  const explicitGameSubject = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg)\b/i.test(gameBriefForRecovery);
+  const isQuestionAboutBuilding = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(gameBriefForRecovery);
+  const isNegatedGameBuild = /\b(?:do not|don't|never|without)\b[\s\\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
   const plannerAlreadyAssignedGameCreator = parsed.executionPlan.operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_game"
   );
@@ -6424,7 +6424,7 @@ async function generateNYXStructuredResponse(
   if (context.studio.id === "games" && explicitGameBuildVerb && explicitGameSubject &&
       !isQuestionAboutBuilding && !isNegatedGameBuild && !plannerAlreadyAssignedGameCreator &&
       plannerReturnedOnlyIntake && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
-    const gameTitleMatch = gameBriefForRecovery.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,100})/i);
+    const gameTitleMatch = gameBriefForRecovery.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
     const gameTitle = (gameTitleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
     parsed = {
       ...parsed,
@@ -6451,7 +6451,7 @@ async function generateNYXStructuredResponse(
             originalBrief: gameBriefForRecovery,
             prompt: gameBriefForRecovery,
             instructions: gameBriefForRecovery,
-            platforms: /\\b(?:phone|mobile|android)\\b/i.test(gameBriefForRecovery) && /\\b(?:desktop|computer|pc)\\b/i.test(gameBriefForRecovery)
+            platforms: /\b(?:phone|mobile|android)\b/i.test(gameBriefForRecovery) && /\b(?:desktop|computer|pc)\b/i.test(gameBriefForRecovery)
               ? ["mobile", "desktop"]
               : undefined
           },
