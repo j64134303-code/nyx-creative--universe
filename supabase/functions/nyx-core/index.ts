@@ -5082,8 +5082,15 @@ function buildNYXConversationMessages(
    9. STRUCTURED OUTPUT SHAPE
 ------------------------- */
 
+type CreatorRequestEnvelope = {
+  version: 1;
+  source: "creator";
+  text: string;
+};
+
 type NYXExecutionPlan = {
   contractVersion: number;
+  creatorRequest?: CreatorRequestEnvelope;
   mode: "conversation" | "research" | "edit" | "create" | "handoff" | "clarification";
   leadStudio: string;
   supportingStudios: string[];
@@ -5130,6 +5137,7 @@ function createEmptyStructuredOutput(
     projectCanon: null,
     executionPlan: {
       contractVersion: PRODUCTION_CONTRACT_VERSION,
+      creatorRequest: { version: 1, source: "creator", text: "" },
       mode: "conversation",
       leadStudio: "unknown",
       supportingStudios: [],
@@ -5566,6 +5574,7 @@ function validateNYXStructuredOutput(
     executionPlan: {
       mode: planMode,
       contractVersion: PRODUCTION_CONTRACT_VERSION,
+      creatorRequest: { version: 1, source: "creator", text: context.message },
       leadStudio,
       supportingStudios: getSafeArray(rawSupport, 6)
         .filter((item): item is string => typeof item === "string")
