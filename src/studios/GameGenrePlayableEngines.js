@@ -185,7 +185,94 @@ window.addEventListener("message",e=>{if(e.source===window.parent&&e.data?.type=
 </script></main></body></html>`;
 }
 
+
+function createAdditionalGenreGameHtml({ title = "NYX Game", mode, instructions = "" } = {}) {
+  const safeTitle = escapeHtml(title) || "NYX Game";
+  const safeInstructions = escapeHtml(instructions) || "Use the on-screen controls or WASD. Complete the mission objectives.";
+  const config = JSON.stringify({ title: safeTitle, mode, instructions: safeInstructions }).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${safeTitle}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a1e;color:#f2f5ee;font:15px system-ui;padding:12px}main{max-width:900px;margin:auto}h1{font-size:clamp(22px,5vw,34px);margin:0}p{color:#c2d4ce}canvas{width:100%;height:auto;display:block;border:1px solid #68817c;border-radius:12px;touch-action:none;background:#172b2b}.hud,.controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:10px 0}.hud span{background:#203a36;border:1px solid #63877a;border-radius:8px;padding:7px 10px}button{background:#315b52;color:white;border:1px solid #83a58f;border-radius:9px;padding:10px 13px;min-height:44px;font:inherit}button:focus-visible{outline:3px solid #f2c36b}
+</style></head><body><main><h1>${safeTitle}</h1><p>${safeInstructions}</p><div class="hud"><span id="objective"></span><span id="status" role="status"></span></div><canvas id="game" width="900" height="520" aria-label="${mode} game"></canvas><div class="controls" id="controls"></div><div class="controls"><button data-move="up">UP</button><button data-move="left">LEFT</button><button data-move="down">DOWN</button><button data-move="right">RIGHT</button><button id="action">INTERACT</button><button id="restart">RESTART</button></div></main>
+<script>
+(()=>{const C=${config},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),$=id=>document.getElementById(id),keys=new Set(),touch=new Set(),W=900,H=520;let S,frame=0,ended=false,lastSave=0;
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function reset(){
+ frame=0;ended=false;
+ if(C.mode==="role-playing")S={player:{x:80,y:430,hp:100,xp:0,gold:0,potions:2},enemies:[{x:330,y:160,hp:30},{x:590,y:320,hp:40},{x:770,y:110,hp:60,boss:true}],relic:false};
+ if(C.mode==="rescue")S={player:{x:70,y:450,hp:100,supplies:3},survivors:[{x:240,y:130,rescued:false},{x:510,y:380,rescued:false},{x:760,y:160,rescued:false}],rescued:0};
+ if(C.mode==="city-builder")S={budget:1200,population:0,happiness:55,power:0,water:0,homes:0,roads:0,buildings:[],selected:"road",month:0};
+ if(C.mode==="thriller")S={player:{x:65,y:455,hp:3},clues:[{x:210,y:130,found:false},{x:475,y:350,found:false},{x:735,y:120,found:false}],pursuer:{x:820,y:450},evidence:0,time:180};
+ status();draw();save(true);
+}
+function status(){
+ const o=$("objective"),s=$("status");
+ if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
+ if(C.mode==="rescue"){o.textContent="Mission: Reach and evacuate all stranded survivors";s.textContent="Rescued "+S.rescued+"/3 · Health "+S.player.hp+" · Supplies "+S.player.supplies;}
+ if(C.mode==="city-builder"){o.textContent="Goal: Grow a connected town with homes, roads, power and water";s.textContent="Budget "+S.budget+" · Population "+S.population+" · Happiness "+S.happiness+"% · Utilities "+S.power+"/"+S.water;}
+ if(C.mode==="thriller"){o.textContent="Objective: Find 3 pieces of evidence and reach the safehouse";s.textContent="Evidence "+S.evidence+"/3 · Health "+S.player.hp+" · Time "+Math.max(0,Math.ceil(S.time))+"s";}
+}
+function save(force=false){if(!force&&frame-lastSave<90)return;lastSave=frame;parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score:C.mode==="role-playing"?S.player.xp:C.mode==="rescue"?S.rescued:C.mode==="city-builder"?S.population:S.evidence,health:C.mode==="thriller"?S.player.hp:(S.player?.hp??100),ended,frame,specialistState:{mode:C.mode,state:S}}},"*");}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ if(C.mode==="role-playing"){
+  ctx.fillStyle="#173c2d";ctx.fillRect(0,0,W,H);for(let y=25;y<500;y+=65)for(let x=25;x<880;x+=75){ctx.fillStyle=(x+y)%3?"#244b38":"#31563b";ctx.fillRect(x,y,56,44);}
+  ctx.fillStyle="#8d6a42";ctx.fillRect(0,475,W,45);ctx.fillStyle="#e7c77c";ctx.font="bold 18px system-ui";ctx.fillText("THE ASHEN WOOD · RAIDERS' CAMP",25,30);
+  S.enemies.forEach(e=>{if(e.hp<=0)return;ctx.fillStyle=e.boss?"#a33d36":"#c56b43";ctx.beginPath();ctx.arc(e.x,e.y,e.boss?22:17,0,7);ctx.fill();ctx.fillStyle="#f4e8d4";ctx.fillRect(e.x-18,e.y-29,36,4);ctx.fillStyle="#d64a43";ctx.fillRect(e.x-18,e.y-29,36*e.hp/(e.boss?60:40),4);});
+  ctx.fillStyle="#e9d28b";ctx.beginPath();ctx.arc(825,465,13,0,7);ctx.fill();ctx.fillText("LOST RELIC",780,495);ctx.fillStyle="#5ec8ad";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
+ }
+ if(C.mode==="rescue"){
+  ctx.fillStyle="#345d68";ctx.fillRect(0,0,W,H);ctx.fillStyle="#426e77";for(let y=0;y<H;y+=26)for(let x=0;x<W;x+=55)ctx.fillRect(x+Math.sin((frame+x)/22)*7,y,35,2);
+  ctx.fillStyle="#756b53";[[0,0,900,55],[0,465,900,55],[160,110,130,80],[390,270,170,65],[680,70,130,95]].forEach(r=>ctx.fillRect(...r));
+  ctx.fillStyle="#f0c36b";S.survivors.forEach(p=>{if(!p.rescued){ctx.beginPath();ctx.arc(p.x,p.y,13,0,7);ctx.fill();ctx.fillText("HELP",p.x-17,p.y-20);}});
+  ctx.fillStyle="#d9f0d9";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();ctx.fillStyle="#f3d7a0";ctx.fillText("EVAC POINT",790,500);
+ }
+ if(C.mode==="city-builder"){
+  ctx.fillStyle="#a7b99a";ctx.fillRect(0,0,W,H);for(let y=35;y<495;y+=46)for(let x=30;x<870;x+=52){ctx.strokeStyle="#80947a";ctx.strokeRect(x,y,48,42);}
+  S.buildings.forEach(b=>{ctx.fillStyle=b.type==="home"?"#d7a36a":b.type==="power"?"#e5ce59":b.type==="water"?"#69b7d0":"#6e777d";ctx.fillRect(b.x,b.y,44,38);ctx.fillStyle="#24342e";ctx.font="10px system-ui";ctx.fillText(b.type.toUpperCase(),b.x,b.y+50);});
+  ctx.fillStyle="#3d5a47";ctx.font="bold 18px system-ui";ctx.fillText("HARBOR CITY · PLANNING DISTRICT",24,25);
+ }
+ if(C.mode==="thriller"){
+  ctx.fillStyle="#111a27";ctx.fillRect(0,0,W,H);ctx.fillStyle="#27313e";for(let x=0;x<W;x+=90){ctx.fillRect(x,80,62,340);ctx.fillStyle="#3c4551";ctx.fillRect(x+12,105,38,65);ctx.fillStyle="#27313e";}
+  ctx.fillStyle="#c5a56a";S.clues.forEach(c=>{if(!c.found){ctx.fillRect(c.x-8,c.y-8,16,16);ctx.fillText("EVIDENCE",c.x-32,c.y-18);}});
+  ctx.fillStyle="#a13f4c";ctx.beginPath();ctx.arc(S.pursuer.x,S.pursuer.y,17,0,7);ctx.fill();ctx.fillStyle="#68c7b0";ctx.beginPath();ctx.arc(S.player.x,S.player.y,13,0,7);ctx.fill();ctx.fillStyle="#e3d8c2";ctx.fillText("SAFEHOUSE",805,490);
+ }
+ if(ended){ctx.fillStyle="#000b";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.font="bold 38px system-ui";ctx.textAlign="center";ctx.fillText(S.won?"MISSION COMPLETE":"MISSION FAILED",W/2,H/2);ctx.textAlign="left";}
+}
+function move(dx,dy){if(ended)return;const p=S.player;p.x=clamp(p.x+dx,22,W-22);p.y=clamp(p.y+dy,22,H-22);}
+function interact(){
+ if(ended)return;
+ if(C.mode==="role-playing"){const e=S.enemies.filter(x=>x.hp>0).sort((a,b)=>distance(S.player,a)-distance(S.player,b))[0];if(e&&distance(S.player,e)<76){e.hp-=25;if(e.hp<=0){S.player.xp+=25;S.player.gold+=12;}}else if(distance(S.player,{x:825,y:465})<42){if(S.enemies.every(x=>x.hp<=0)){S.relic=true;S.won=true;ended=true;}else $("status").textContent="The relic is guarded. Defeat every raider first.";}else $("status").textContent="Move close to a raider or the relic.";}
+ if(C.mode==="rescue"){const p=S.survivors.find(x=>!x.rescued&&distance(S.player,x)<55);if(p){p.rescued=true;S.rescued++;S.player.supplies=Math.max(0,S.player.supplies-1);if(S.rescued===3){S.won=true;ended=true;}}else $("status").textContent="Move closer to a stranded survivor.";}
+ if(C.mode==="thriller"){const clue=S.clues.find(x=>!x.found&&distance(S.player,x)<45);if(clue){clue.found=true;S.evidence++;}else if(distance(S.player,{x:850,y:465})<55){if(S.evidence===3){S.won=true;ended=true;}else $("status").textContent="Safehouse locked. Find all 3 pieces of evidence.";}else $("status").textContent="No evidence within reach.";}
+ status();save(true);draw();
+}
+function tick(){
+ frame++;
+ if(!ended){
+  const dx=(keys.has("ArrowRight")||keys.has("d")||touch.has("right")?1:0)-(keys.has("ArrowLeft")||keys.has("a")||touch.has("left")?1:0),dy=(keys.has("ArrowDown")||keys.has("s")||touch.has("down")?1:0)-(keys.has("ArrowUp")||keys.has("w")||touch.has("up")?1:0);
+  if(C.mode!=="city-builder"&&(dx||dy))move(dx*2.7,dy*2.7);
+  if(C.mode==="role-playing"){S.enemies.forEach(e=>{if(e.hp>0&&distance(S.player,e)<180){const d=distance(S.player,e)||1;e.x+=(S.player.x-e.x)/d*.22;e.y+=(S.player.y-e.y)/d*.22;if(d<26&&frame%50===0)S.player.hp-=5;}});if(S.player.hp<=0)ended=true;}
+  if(C.mode==="rescue"){if(S.player.y>300&&S.player.x>320&&S.player.x<610&&frame%45===0)S.player.hp-=2;if(S.player.hp<=0)ended=true;}
+  if(C.mode==="thriller"){S.time-=1/60;const d=distance(S.player,S.pursuer)||1;S.pursuer.x+=(S.player.x-S.pursuer.x)/d*.85;S.pursuer.y+=(S.player.y-S.pursuer.y)/d*.85;if(d<24&&frame%45===0)S.player.hp--;if(S.time<=0||S.player.hp<=0)ended=true;}
+  if(C.mode==="city-builder"&&frame%180===0){S.month++;const homes=S.buildings.filter(b=>b.type==="home").length,roads=S.buildings.filter(b=>b.type==="road").length;S.power=S.buildings.some(b=>b.type==="power")?1:0;S.water=S.buildings.some(b=>b.type==="water")?1:0;if(homes&&roads&&S.power&&S.water){S.population+=homes*5;S.happiness=clamp(S.happiness+3,0,100);}else S.happiness=clamp(S.happiness-2,0,100);if(S.population>=30&&S.happiness>=70){S.won=true;ended=true;}}
+  status();if(frame-lastSave>90)save();
+ }
+ draw();requestAnimationFrame(tick);
+}
+canvas.addEventListener("pointerdown",e=>{if(C.mode!=="city-builder")return;const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W/52)*52+30,y=Math.floor((e.clientY-r.top)/r.height*H/46)*46+35;if(S.budget<80)return;S.buildings.push({x,y,type:S.selected});S.budget-=S.selected==="home"?180:S.selected==="road"?40:240;if(S.selected==="home")S.homes++;if(S.selected==="road")S.roads++;status();save(true);draw();});
+document.querySelectorAll("[data-move]").forEach(b=>{const dir=b.dataset.move;b.addEventListener("pointerdown",e=>{e.preventDefault();touch.add(dir);});["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,()=>touch.delete(dir)));});
+window.addEventListener("keydown",e=>{keys.add(e.key);if(e.key===" "||e.key==="Enter")interact();});window.addEventListener("keyup",e=>keys.delete(e.key));
+$("action").onclick=interact;$("restart").onclick=reset;
+if(C.mode==="role-playing"){const a=document.createElement("button");a.textContent="Use potion";a.onclick=()=>{if(S.player.potions>0){S.player.potions--;S.player.hp=Math.min(100,S.player.hp+35);status();save(true);}};$("controls").append(a);}
+if(C.mode==="city-builder"){for(const type of ["road","home","power","water"]){const b=document.createElement("button");b.textContent="Place "+type;b.onclick=()=>{S.selected=type;status();};$("controls").append(b);}}
+window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="NYX_GAME_RESTORE_PROGRESS")return;const s=e.data.payload?.specialistState;if(s?.mode!==C.mode||!s.state)return;S=s.state;frame=Math.max(0,Number(e.data.payload.frame)||0);ended=e.data.payload.ended===true;status();draw();});
+reset();requestAnimationFrame(tick);
+})();</script></body></html>`;
+}
+
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
+  if (["role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions });
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
