@@ -46,3 +46,17 @@ test("generic planner titles cannot override a concrete creator title extracted 
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
 });
+
+test("NYX game creation directive requires structured world and campaign data for the real executor", async () => {
+  const studioEngine = await readTextFile(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
+  for (const requirement of [
+    "CREATOR-DIRECTED BUILD DATA CONTRACT",
+    "parameters.gameDesign",
+    "CAMPAIGN HANDOFF",
+    "parameters.levelCampaign",
+    "WORLD GRAPH",
+    "destination IDs",
+    "GAMEPLAY CONTRACT",
+    "world-state changes"
+  ]) assert.ok(studioEngine.includes(requirement), "missing game executor requirement: " + requirement);
+});
