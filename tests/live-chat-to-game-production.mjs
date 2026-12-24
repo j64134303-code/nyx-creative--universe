@@ -862,7 +862,6 @@ test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, p
       assert.ok(gameOperation, brief.genre + ": no Games Studio create_game operation. Operations: " + JSON.stringify(operations.map(op => ({ studioId: op.studioId, operation: op.operation }))));
       const summary = summarizeOperation(gameOperation);
       const missing = brief.mechanics.filter(term => !summary.semanticText.includes(term));
-      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing, playable });
       assert.deepEqual(missing, [], brief.genre + ": planner did not encode genre-specific mechanics in structured operation parameters. Parameter keys: " + summary.parameterKeys.join(", ") + "; semantic payload: " + summary.semanticText.slice(0, 1400));
       const expectedMarkers = {
         racing: ['"mode":"racing"', "lap"],
@@ -880,6 +879,7 @@ test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, p
       const assetWritesBefore = projectAssetWrites.length;
       const playable = await verifyStageTwoPlayableBuild(page, brief, expectedMarkers);
       assert.ok(projectAssetWrites.length > assetWritesBefore, brief.genre + ": NYX did not persist a project asset for the generated game.");
+      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing, playable });
     }
     const fingerprints = results.map(result => JSON.stringify(result.operation));
     assert.equal(new Set(fingerprints).size, genreBriefs.length, "Different genres produced identical Games Studio operation parameters.");
