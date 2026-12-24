@@ -191,6 +191,21 @@ test("planner resolves unfamiliar studio action wording by registered capability
 });
 
 
+test("opaque Games planner setup labels recover to create_game only for explicit creator game requests", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function normalizeNYXPlannerOperationName");
+ const end = core.indexOf("function validateNYXStructuredOutput", start);
+ const resolver = core.slice(start, end);
+ assert.match(resolver, /allowGameCreateFallback/);
+ assert.match(resolver, /canonicalStudio === "games"/);
+ assert.match(resolver, /explicitGameCreation/);
+ assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\.games\?\.has\("create_game"\)/);
+ const validator = core.slice(core.indexOf("function validateNYXStructuredOutput"), core.indexOf("function normalizePlannerStudioAssignments"));
+ assert.match(validator, /normalizeNYXPlannerOperationName\([\s\S]{0,120}context\.message/);
+ assert.match(validator, /parameters\.originalBrief \?\?= context\.message/);
+ assert.match(validator, /parameters\.plannerOperation = rawOperationName/);
+});
+
 test("invalid planner action labels are repaired deterministically from structured intent and the shared registry", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("function resolvePlannerOperationOwner");
