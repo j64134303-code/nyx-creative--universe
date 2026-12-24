@@ -215,7 +215,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // genre/mode tags. Those tags may be unfamiliar (for example, horror), but
   // the instruction-driven runtime is the supported path for creator-defined
   // single-player 2D games. Do not let an inferred 3D/custom blocker downgrade it.
-  const creatorDirected2DBrowser=(explicitBrowser2DRequest||crossDeviceBrowserRequest)&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!p.requires3D;
+  const creatorDirected2DBrowser=(explicitBrowser2DRequest||crossDeviceBrowserRequest)&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&!buildAssessment.requiresEngineAdapter;
   if(creatorDirected2DBrowser){buildAssessment.browser3DStarterAvailable=false;buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
   const isAdaptation=buildAssessment.browserAdaptationStarterAvailable&&!creatorDirected2DBrowser;
   const isBrowserGameCandidate=(simpleBrowserPlatformer||creatorDirected2DBrowser)&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
