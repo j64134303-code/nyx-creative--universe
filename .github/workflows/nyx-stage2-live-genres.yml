@@ -1,0 +1,63 @@
+name: NYX Stage 2 Live Genre Verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-stage2-live-genre-verification
+  cancel-in-progress: false
+
+jobs:
+  live-genre-suite:
+    name: Real NYX chat-to-game tests for all remaining genres
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application and browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Wait for the matching Cloudflare Pages preview
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for attempt in $(seq 1 90); do
+            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
+            if [ "$deployment_state" = "success" ]; then
+              if curl --fail --silent --show-error https://verify-live-game-identity-pr.nyx-creative--universe.pages.dev/ >/dev/null; then
+                exit 0
+              fi
+            elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
+              echo "Cloudflare Pages deployment failed: $deployment_state"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
+          exit 1
+      - name: Run the real NYX chat, creation, gameplay, save and reopen tests
+        env:
+          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://verify-live-game-identity-pr.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+        run: node --test --test-concurrency=1 tests/live-game-genres-stage2.mjs
+      - name: Upload per-genre diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyx-stage2-genre-diagnostics
+          path: /tmp/nyx-stage2-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14
