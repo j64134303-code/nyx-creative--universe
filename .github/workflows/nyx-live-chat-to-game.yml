@@ -92,7 +92,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: echo "NYX_E2E_APP_URL=https://nyx-creative--universe.pages.dev" >> "$GITHUB_ENV"
       - name: Exercise the real NYX chat and Game Production workspace
-        run: node --test --test-concurrency=1 --test-name-pattern='real NYX chat builds Subway Escape|NYX Stage 2 genre differentiation' tests/live-chat-to-game-production.mjs
+        run: node --test --test-concurrency=1 --test-name-pattern='real NYX chat builds and plays through Signal in the Fog|real NYX chat builds Subway Escape|NYX Stage 2 genre differentiation' tests/live-chat-to-game-production.mjs
 
       - name: Exercise real NYX app gameplay across ten genres
         run: node --test --test-concurrency=1 tests/live-genre-gameplay.mjs
