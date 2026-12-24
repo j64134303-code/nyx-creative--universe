@@ -59,7 +59,7 @@ export function normalizeInstructionGameDesign(input={},brief="",title=""){
  if(/\bservice baton\b/i.test(briefText)){const baton=entities.find(entity=>entity.kind==="item"&&/\bbaton\b/i.test(entity.name));if(baton)baton.name="Service baton";}
  if(/\bemergency exit\b/i.test(briefText)){const exit=entities.find(entity=>/\bexit\b/i.test(entity.name)&&(entity.kind==="goal"||entity.kind==="door"));if(exit){exit.name="Emergency exit";exit.kind="door";if(/\bbrass key\b/i.test(briefText))exit.requiresItem="Brass key";}}
  const subwayContext=[title,brief,raw.world,raw.environment,raw.setting,raw.description,raw.theme,...entities.map(entity=>entity.name)].filter(Boolean).join(" ").toLowerCase();
-  const subwayEscape=/subway escape|abandoned underground subway|night shift/i.test(subwayContext)||(/brass key/i.test(subwayContext)&&/service baton/i.test(subwayContext)&&/guard/i.test(subwayContext)&&/emergency exit/i.test(subwayContext));
+  const subwayEscape=/subway escape|abandoned underground subway|underground station/i.test(subwayContext)||(/brass key/i.test(subwayContext)&&/service baton/i.test(subwayContext)&&/guard/i.test(subwayContext)&&/emergency exit/i.test(subwayContext));
 
  const suppliedObjectives=list(raw.objectives||raw.missions);
  const radioFragmentPuzzle=/\b(?:three|3)\s+(?:pieces|parts|fragments)\b[^.!?]{0,70}\b(?:radio|signal)\b|\b(?:radio|signal)\b[^.!?]{0,70}\b(?:three|3)\s+(?:pieces|parts|fragments)\b/i.test(brief)&&/\blighthouse gate\b/i.test(brief);
