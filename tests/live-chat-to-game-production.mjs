@@ -670,3 +670,97 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     await browser.close();
   }
 });
+
+
+test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach the planner", { timeout: 12 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const requestEvents = [];
+  const browserErrors = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("request", request => {
+    if (request.url().includes("/functions/v1/nyx-core")) requestEvents.push({ event: "started", at: new Date().toISOString() });
+  });
+  page.on("requestfailed", request => {
+    if (request.url().includes("/functions/v1/nyx-core")) requestEvents.push({ event: "failed", at: new Date().toISOString(), reason: request.failure()?.errorText || "unknown" });
+  });
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+      requestEvents.push({ event: "response", status: response.status(), at: new Date().toISOString() });
+    }
+  });
+
+  try {
+    const testSupabase = createClient(
+      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
+      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+    );
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true, "Anonymous test sign-in failed: " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+
+    const genreBriefs = [
+      { genre: "horror survival", text: "Create a horror survival game called Subway Escape: Night Shift. I am a maintenance worker trapped in an abandoned underground station. Build the request as a playable horror game with a hostile guard, connected station areas, clues, hiding and an escape objective. Start the actual game creation now." },
+      { genre: "adventure exploration", text: "Create an adventure exploration game called The Sunken Archive. I am an apprentice cartographer searching a flooded ancient city for my missing mentor. Build a playable world with connected districts, traversal, environmental puzzles, discoveries and a meaningful rescue objective. Start the actual game creation now." },
+      { genre: "puzzle strategy", text: "Create a puzzle strategy game called Clockwork Harbor. I am the new keeper of a failing mechanical port. Build a playable game where I route power, schedule ships, manage limited parts and solve interconnected machine puzzles to prevent the harbor from collapsing. Start the actual game creation now." }
+    ];
+
+    const results = [];
+    for (const brief of genreBriefs) {
+      await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+      await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
+      await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+      const composer = page.locator(".nyx-chat-composer textarea").first();
+      await composer.waitFor({ state: "visible", timeout: 30000 });
+      await composer.fill(brief.text);
+      const before = await page.locator(".nyx-chat-message.assistant").count();
+      const callsBefore = coreCalls.length;
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const reply = await waitForAssistant(page, before, 120000);
+      const newCalls = coreCalls.slice(callsBefore);
+      const payload = [...newCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+      assert.ok(newCalls.length > 0, brief.genre + ": no NYX CORE response was observed.");
+      assert.ok(newCalls.every(call => call.status >= 200 && call.status < 300), brief.genre + ": NYX CORE returned " + newCalls.map(call => call.status).join(", "));
+      assert.ok(payload?.executionPlan, brief.genre + ": planner response did not include an execution plan. Reply: " + reply.slice(0, 500));
+      const operations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+      assert.ok(operations.some(operation => operation?.studioId === "games" && ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)),
+        brief.genre + ": planner did not route the creation brief to Games Studio. Operations: " + JSON.stringify(operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation }))));
+      results.push({ genre: brief.genre, coreStatus: newCalls.map(call => call.status), plannerMode: payload.executionPlan.mode, operations: operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation })) });
+    }
+
+    assert.deepEqual(browserErrors, [], "Browser errors occurred during genre intake: " + browserErrors.join("\\n"));
+    console.log(JSON.stringify({ result: "THREE_GENRES_REACHED_NYX_CORE_AND_GAMES_PLANNER", results, requestEvents }, null, 2));
+  } catch (error) {
+    try {
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
+        test: "multi-genre planner intake",
+        error: String(error?.stack || error),
+        url: page.url(),
+        requestEvents,
+        coreCalls,
+        browserErrors,
+        bodyText: await page.locator("body").innerText().catch(() => "")
+      }, null, 2), "utf8");
+    } catch (diagnosticError) {
+      console.error("Could not capture multi-genre diagnostics:", diagnosticError);
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
