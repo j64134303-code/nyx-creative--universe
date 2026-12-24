@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# Keep each exact preview commit in its own queue. A shared group can leave a
+# later verification waiting behind an unrelated or superseded PR attempt.
 concurrency:
-  group: nyx-stage2-live-genre-verification
+  group: nyx-stage2-live-genre-verification-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
