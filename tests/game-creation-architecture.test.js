@@ -38,7 +38,7 @@ test("recognized genre adapters override the planner custom fallback", () => {
   const racing = createGameProjectSpec({ title: "Coastal Velocity", brief: "Build a racing game with laps, drifting and rival drivers.", genres: ["racing"], gameMode: "custom", targetPlatforms: ["browser"] });
   assert.equal(racing.gameMode, "racing");
   const city = createGameProjectSpec({ title: "Harbor City", brief: "Build a city-building simulation with zoning, roads, utilities and citizen needs.", genres: ["city-builder"], gameMode: "custom", targetPlatforms: ["browser"] });
-  assert.equal(city.gameMode, "management");
+  assert.equal(city.gameMode, "city-builder");
   const mystery = createGameProjectSpec({ title: "Blackwater Case", brief: "Build a detective mystery with evidence and suspect interviews.", genres: ["detective"], gameMode: "custom", targetPlatforms: ["browser"] });
   assert.equal(mystery.gameMode, "investigation");
 });
@@ -51,8 +51,9 @@ test("shared genre engine registry distinguishes connected adapters from missing
   assert.equal(resolveGameGenreEngine({ genres: ["thriller"], requestedMode: "custom" }).mode, "thriller");
   assert.equal(resolveGameGenreEngine({ genres: ["detective"], requestedMode: "custom" }).mode, "investigation");
   const rpg = resolveGameGenreEngine({ genres: ["RPG"], requestedMode: "custom" });
-  assert.equal(rpg.adapterStatus, "connected");
-  assert.equal(rpg.productionReady, true);
+  assert.equal(rpg.adapterStatus, "vertical-slice");
+  assert.equal(rpg.adapterConnected, true);
+  assert.equal(rpg.productionReady, false);
 });
 
 test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
@@ -129,7 +130,7 @@ test("creator-directed horror and escape-room browser games do not request a mis
     platforms: ["browser"]
   });
   const assessment = assessGameBuildRequirements(horror);
-  assert.equal(horror.gameMode, "custom");
+  assert.equal(horror.gameMode, "horror");
   assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, false);
   assert.deepEqual(assessment.adapterRequirements, []);
@@ -409,7 +410,7 @@ test("board-game local party configuration is normalized to its two-seat rules",
   assert.match(buildGamePlayerGuide(spec), /Local co-op/);
 });
 
-test("ordinary thriller case-solving language routes to a playable investigation engine", () => {
+test("ordinary thriller briefs route to a dedicated pursuit engine", () => {
   const spec = createGameProjectSpec({
     title: "A Case in the Rain",
     brief: "I want you to make a thriller game about solving a case",
@@ -417,7 +418,7 @@ test("ordinary thriller case-solving language routes to a playable investigation
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.ok(spec.genres.includes("thriller"));
-  assert.equal(spec.gameMode, "investigation");
+  assert.equal(spec.gameMode, "thriller");
   assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, false);
 });
