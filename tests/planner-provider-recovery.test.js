@@ -6,7 +6,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from ".
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
-test("planner failures never become an unrelated deterministic Film production", async () => {
+test("planner failures recover only explicit game creation inside the creator-selected Games Studio", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("async function generateNYXStructuredResponse");
  const end = core.indexOf("function buildNYXResponseData(", start);
