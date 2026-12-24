@@ -64,7 +64,9 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
   ];
   const horrorSpec = createGameProjectSpec({ title: "Horror adapter", brief: "Create a psychological horror game with a flashlight, hiding and a stalking creature.", targetPlatforms: ["browser"] });
   assert.equal(horrorSpec.gameMode, "horror");
-  const horrorAssessment = assessGameBuildRequirements(horrorSpec);\n  assert.equal(horrorAssessment.browser2DStarterAvailable, true);\n  assert.equal(horrorAssessment.requiresEngineAdapter, true, "horror remains a prototype until its full specialist engine is certified");
+  const horrorAssessment = assessGameBuildRequirements(horrorSpec);
+  assert.equal(horrorAssessment.browser2DStarterAvailable, true);
+  assert.equal(horrorAssessment.requiresEngineAdapter, true, "horror remains a prototype until its full specialist engine is certified");
   for (const [genre, brief] of cases) {
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
