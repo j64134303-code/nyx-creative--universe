@@ -58,7 +58,7 @@ jobs:
           for attempt in $(seq 1 60); do
             deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
             if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+              if curl --fail --silent --show-error https://verify-live-game-identity-pr.nyx-creative--universe.pages.dev/ >/dev/null; then
                 exit 0
               fi
             elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
@@ -71,7 +71,7 @@ jobs:
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://verify-live-game-identity-pr.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
@@ -80,9 +80,7 @@ jobs:
         with:
           name: nyx-live-chat-diagnostics
           path: |
-            /tmp/nyx-live-chat-failure.png
-            /tmp/nyx-live-chat-failure.html
-            /tmp/nyx-live-chat-failure.json
+            /tmp/nyx-live-chat-identity-failure.json
           if-no-files-found: ignore
           retention-days: 7
 # Re-run production chat-to-game checks whenever the shared studio loader changes.
