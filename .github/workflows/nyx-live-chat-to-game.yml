@@ -17,6 +17,7 @@ on:
       - 'src/studios/GameInstructionRuntime.js'
       - 'src/studios/GameProductionWorkspace.jsx'
       - 'src/studios/GameStudioEngine.js'
+      - 'src/studios/StudioEngine.js'
       - 'src/studios/GameGenrePlayableEngines.js'
       - 'src/studios/SubwayEscapeGame.js'
       - 'tests/game-creator-quality.test.js'
