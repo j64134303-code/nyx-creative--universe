@@ -6169,7 +6169,7 @@ const GAME_GENRE_SIGNAL_PROFILES: GameGenreSignalProfile[] = [
   { id: "platformer", match: /\bplatformer\b/i, mechanics: [
     ["jumping", /\bjump(?:ing)?\b/i], ["moving platforms", /\bplatforms?\b/i], ["hazards", /\bhazards?\b/i], ["checkpoints", /\bcheckpoints?\b/i], ["relics", /\brelics?\b/i]
   ]},
-  { id: "survival", match: /\b(survival|wilderness|survive)\b/i, mechanics: [
+  { id: "survival", match: /\b(survival|wilderness)\b/i, mechanics: [
     ["survival", /\bsurviv(?:al|e)\b/i], ["resource gathering", /\bgather(?:ing)? resources?\b/i], ["crafting", /\bcraft(?:ing)?\b/i], ["hunger", /\bhunger\b/i], ["thirst", /\bthirst\b/i], ["shelter building", /\bshelter\b/i], ["weather", /\bweather\b/i], ["dangerous wildlife", /\bwildlife\b/i]
   ]},
   { id: "disaster-rescue", match: /\b(disaster rescue|rescue game|flood)\b/i, mechanics: [
@@ -6182,7 +6182,7 @@ const GAME_GENRE_SIGNAL_PROFILES: GameGenreSignalProfile[] = [
     ["crime-scene clues", /\bclues?\b/i], ["suspect interviews", /\bsuspects?|interviews?\b/i], ["alibis", /\balibis?\b/i], ["deduction", /\bdeduction\b/i], ["evidence board", /\bevidence board\b/i], ["final accusation", /\baccusation\b/i]
   ]},
   { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
-    ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["extraction", /\bextraction\b/i]
+    ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["infiltration", /\binfiltration\b/i], ["extraction", /\bextraction\b/i]
   ]}
 ];
 
