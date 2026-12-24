@@ -348,15 +348,14 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
-  // Other unfamiliar genres remain adapter-required until their full systems
-  // are actually implemented; a browser prototype is not a finished engine.
+  // These creator-defined combinations are supported by the instruction-driven
+  // browser runtime and must not be rejected as missing specialist adapters.
   const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
+  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) && !creatorDirectedBrowserGenres.has(genre));
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
       genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
-  const incompleteGenreEngines = new Set(["adventure", "survival", "wilderness-survival", "survival-adventure", "role-playing", "rpg", "jrpg", "action-rpg", "rescue-adventure", "rescue", "disaster-rescue", "city-builder", "city-building", "city-building-simulation", "thriller"]);
+  const incompleteGenreEngines = new Set(["adventure", "survival", "wilderness-survival", "survival-adventure", "survival-horror", "horror", "psychological-horror", "role-playing", "rpg", "jrpg", "action-rpg", "rescue-adventure", "rescue", "disaster-rescue", "city-builder", "city-building", "city-building-simulation", "thriller", "police-procedural", "police-simulation", "serial-killer-thriller", "time-loop", "surreal-experimental", "tank-combat", "alien-survival", "extinct-animal-world", "villain-simulator"]);
   const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
