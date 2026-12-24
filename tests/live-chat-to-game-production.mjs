@@ -152,7 +152,11 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const auth = { ok: true, userId: authData.user.id };
     const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
     await page.addInitScript(({ key, session }) => {
-      localStorage.setItem(key, JSON.stringify(session));
+      // The NYX game preview is intentionally sandboxed without same-origin.
+      // Seed authentication only in the top-level application frame.
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
     }, { key: authStorageKey, session: authData.session });
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
     // Follow the same visible navigation path a creator uses from Home.
@@ -237,7 +241,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
-    const gameFrame = page.frameLocator(".nyx-game-preview");
+    const gameFrame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     await gameFrame.locator(".how-to-play summary").click();
     const gameBody = await gameFrame.locator("body").innerText();
@@ -508,7 +512,10 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     assert.equal(Boolean(authData?.session?.access_token), true,
       "Isolated anonymous test sign-in failed. " + (authError?.message || ""));
     await page.addInitScript(({ key, session }) => {
-      localStorage.setItem(key, JSON.stringify(session));
+      // Do not access localStorage inside the opaque-origin game iframe.
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
     }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
 
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
@@ -557,7 +564,7 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
       "NYX did not turn the Subway Escape brief into a Games Studio create_game operation.");
 
     const workspace = page.locator(".nyx-game-workspace");
-    const gameFrame = page.frameLocator(".nyx-game-preview");
+    const gameFrame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
     const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
