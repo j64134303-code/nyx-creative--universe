@@ -48,7 +48,9 @@ test("Subway Escape presents an abandoned station, dark tunnels and flickering l
   assert.match(html, /function draw\(\)/);
   assert.match(html, /createRadialGradient/);
   assert.match(html, /LOCKED · KEY REQUIRED/);
-  assert.match(html, /const chaseSpeed=d<120\?2\.05:1\.65/);
+  assert.match(html, /const vx=\(S\.p\.x-g\.x\)\/\(d\|\|1\),vy=\(S\.p\.y-g\.y\)\/\(d\|\|1\),speed=S\.powerOn\?2\.45/);
+  assert.match(html, /GUARD · SEARCHING LAST LOCATION/);
+  assert.match(html, /function hide\(\)/);
 });
 
 test("Subway Escape recovery keeps the existing progress namespace", () => {
