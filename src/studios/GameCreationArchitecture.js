@@ -250,7 +250,7 @@ export function createGameProjectSpec(input = {}) {
   const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
   const adaptation = inferGameAdaptation({ ...input, brief, sourceUniverse, rightsStatus });
   const rawGenres = stringList(input.genres || input.genre).flatMap(item => item.split(/[,;]|\s+and\s+/i));
-  const genres = rawGenres.map(slug).filter(Boolean);
+  const genrePlaceholders = new Set(["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"]);\n  const genres = rawGenres.map(slug).filter(value => Boolean(value) && !genrePlaceholders.has(value));
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
   if (adaptation.sourceType !== "original-world" && !inferredGenres.includes("creative-adaptation-and-imagination")) inferredGenres.push("creative-adaptation-and-imagination");
   const capabilities = inferGameCapabilities(brief, input);
