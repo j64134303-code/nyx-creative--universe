@@ -20,6 +20,7 @@ on:
       - 'tests/game-creator-quality.test.js'
       - 'tests/game-creation-architecture.test.js'
       - 'src/studios/GameCreationArchitecture.js'
+      - 'src/studios/GameGenreSystems.js'
       - 'src/studios/StudioExecutionPipeline.js'
       - 'src/studios/StudioExecutionRecovery.js'
       - 'src/App.jsx'
