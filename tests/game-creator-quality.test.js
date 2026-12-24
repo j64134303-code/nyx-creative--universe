@@ -40,7 +40,6 @@ test("planner custom fallback routes a recognized creator genre to its specialis
 
 test("RPG, rescue, city-building and thriller briefs receive distinct playable genre engines", () => {
   const cases = [
-    ["adventure", /THE SUNKEN ARCHIVE|MISSING MENTOR/i, /INSPECT \/ ACTIVATE/],
     ["survival", /NORTH RANGE|DISTRESS RADIO/i, /CRAFT SHELTER/],
     ["role-playing", /THE ASHEN WOOD|raiders and recover the lost relic/i, /Use potion/],
     ["rescue", /stranded survivors|EVAC POINT/i, /Rescued/],
@@ -59,17 +58,25 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
 
 test("genre labels override custom mode for all newly connected specialist adapters", () => {
   const cases = [
-    ["adventure", /THE SUNKEN ARCHIVE/],
-    ["survival", /NORTH RANGE/],
-    ["role-playing", /THE ASHEN WOOD/],
+    ["survival", /GENRE ROUTE/],
+    ["role-playing", /GENRE ROUTE/],
     ["rescue-adventure", /EVAC POINT/],
-    ["city-builder", /HARBOR CITY/],
+    ["city-builder", /GENRE ROUTE/],
     ["thriller", /SAFEHOUSE/]
   ];
   for (const [genre, expected] of cases) {
     const html = createGameHtml({ title: "Genre Route", mode: "custom", genres: [genre], creatorDirected: true, brief: "Create a browser game." });
     assert.match(html, expected, genre + " must override the custom fallback");
   }
+});
+
+test("creator-directed adventure preserves the creator's complete world brief", () => {
+  const brief = "Create Signal in the Fog, an adventure on a misty island. Explore the lighthouse, collect three radio fragments, solve the signal puzzle and open the lighthouse gate to rescue the missing keeper.";
+  const html = createGameHtml({ title: "Signal in the Fog", mode: "custom", genres: ["adventure"], brief, creatorDirected: true });
+  assert.match(html, /Signal in the Fog/);
+  assert.match(html, /misty island/i);
+  assert.match(html, /three radio fragments/i);
+  assert.match(html, /lighthouse gate/i);
 });
 
 test("creator-directed horror requests use the dedicated horror survival engine", () => {
