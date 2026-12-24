@@ -86,3 +86,17 @@ test("investigation mode creates a playable case with locations, evidence, inter
   assert.ok(html.includes("requestAnimationFrame(drawMap)"));
   assert.ok(html.includes('addEventListener("keydown"'));
 });
+
+
+test("creator-directed custom planner fallback retains rhythm genre and selects its specialist engine", () => {
+ const html=createGameHtml({
+  title:"Neon Pulse",
+  mode:"custom",
+  brief:"Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
+  genres:["rhythm"],
+  creatorDirected:true
+ });
+ assert.match(html,/"mode":"rhythm"/,"the creator's rhythm genre must reach the specialist engine config");
+ assert.match(html,/combo/i,"the generated rhythm engine must include combo gameplay");
+ assert.match(html,/beat/i,"the generated rhythm engine must include beat timing");
+});
