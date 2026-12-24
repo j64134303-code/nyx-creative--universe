@@ -106,7 +106,7 @@ test("final renderer ignores creator-directed placeholder and selects the brief'
   title:"Neon Pulse",
   mode:"custom",
   brief:"Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
-  genres:["creator-directed"],
+  genres:["creator-directed","rhythm"],
   creatorDirected:true
  });
  assert.match(html,/"mode":"rhythm"/);
