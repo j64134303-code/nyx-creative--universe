@@ -230,3 +230,20 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+test("provider-outage genre recovery recognizes puzzle adventure and preserves its stated mechanics", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const profileStart = core.indexOf('  { id: "puzzle", match:');
+ const profileEnd = core.indexOf("\n];", profileStart);
+ assert.ok(profileStart >= 0, "puzzle genre profile is missing");
+ const profile = core.slice(profileStart, profileEnd);
+ for (const mechanic of ["logic puzzle", "linked mechanisms", "rotating gears", "sequence clues", "move validation", "hints", "progressive puzzle rooms"]) {
+  assert.ok(profile.includes(mechanic), "puzzle profile is missing " + mechanic);
+ }
+ assert.match(profile, /puzzle\|logic puzzle\|brain teaser\|mechanism puzzle/);
+ const fallbackStart = core.indexOf("function getGameGenreSignals");
+ const fallbackEnd = core.indexOf("async function generateNYXStructuredResponse", fallbackStart);
+ const detector = core.slice(fallbackStart, fallbackEnd);
+ assert.match(detector, /GAME_GENRE_SIGNAL_PROFILES\.find/);
+ assert.match(detector, /coreSystems:/);
+});
