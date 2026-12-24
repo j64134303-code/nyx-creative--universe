@@ -87,7 +87,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
 
 const GAME_GENRE_ALIASES = Object.freeze({
   rpg: "role-playing", jrpg: "role-playing", "action-rpg": "role-playing",
-  "detective-mystery": "detective", "city-building": "city-builder",
+  "detective-mystery": "detective", "stealth-infiltration": "stealth", "city-building": "city-builder",
   "city-building-simulation": "city-builder", "disaster-rescue": "rescue-adventure", "wilderness-survival": "survival", "survival-adventure": "survival",
   rescue: "rescue-adventure", "survival-game": "survival"
 });
