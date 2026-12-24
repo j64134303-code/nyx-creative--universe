@@ -193,7 +193,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const explicitBriefTitle=creatorBrief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,80})/i)?.[1]?.trim();
   const briefTitle=explicitBriefTitle||creatorBrief.match(/\b(?:create|build|make|develop)\s+([^.!?]{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
   if(explicitBriefTitle)next.title=explicitBriefTitle;
-  else if(briefTitle&&(!p.title&&!p.gameTitle&&!p.game_title&&!p.projectTitle&&!p.project_name&&!p.projectName&&!p.game_name&&!p.name||/^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(next.title||"").trim())))next.title=briefTitle;
+  else if(briefTitle&&(!p.title&&!p.gameTitle&&!p.game_title&&!p.projectTitle&&!p.project_name&&!p.projectName&&!p.game_name&&!p.name||/^(?:my nyx game|nyx game|game campaign|untitled game|creator-directed game|creator directed game)$/i.test(String(next.title||"").trim())))next.title=briefTitle;
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
   const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
