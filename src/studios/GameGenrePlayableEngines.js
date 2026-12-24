@@ -217,8 +217,8 @@ function status(){
  if(C.mode==="rescue"){o.textContent="Mission: Reach and evacuate all stranded survivors";s.textContent="Rescued "+S.rescued+"/3 · Health "+S.player.hp+" · Supplies "+S.player.supplies;}
  if(C.mode==="city-builder"){o.textContent="Goal: Grow a connected town with homes, roads, power and water";s.textContent="Budget "+S.budget+" · Population "+S.population+" · Happiness "+S.happiness+"% · Utilities "+S.power+"/"+S.water;}
  if(C.mode==="thriller"){o.textContent="Objective: Find 3 pieces of evidence and reach the safehouse";s.textContent="Evidence "+S.evidence+"/3 · Health "+S.player.hp+" · Time "+Math.max(0,Math.ceil(S.time))+"s";}
-}
  if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
+}
 function save(force=false){if(!storageLoaded||(!force&&frame-lastSave<90))return;lastSave=frame;const value=JSON.stringify({state:S,frame,ended});if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_SAVE",key:K,value},"*");}else{try{localStorage.setItem(K,value);}catch{}}}
 function load(){if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_LOAD",key:K},"*");return false;}try{const value=JSON.parse(localStorage.getItem(K)||"null");storageLoaded=true;if(value?.state){S=value.state;frame=Number(value.frame)||0;ended=value.ended===true;return true;}}catch{}return false;}
 function draw(){
