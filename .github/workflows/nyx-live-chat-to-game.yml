@@ -2,11 +2,11 @@ name: NYX Live Chat-to-Game Test
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
   # Pull-request previews are the source under test; a branch push must not
   # silently test the still-old production deployment.
-  paths:
+  pull_request:
+    branches: [main]
+    paths:
       - 'tests/live-chat-to-game-production.mjs'
       - 'tests/game-production.test.js'
       - 'tests/studio-command-routing.test.js'
