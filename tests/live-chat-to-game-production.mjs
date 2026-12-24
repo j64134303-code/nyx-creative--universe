@@ -733,7 +733,7 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
       const before = await page.locator(".nyx-chat-message.assistant").count();
       const callsBefore = coreCalls.length;
       await page.locator(".nyx-chat-composer button[type='submit']").click();
-      const reply = await waitForAssistant(page, before, 120000);
+      const reply = await waitForAssistant(page, before, 90000);
       const newCalls = coreCalls.slice(callsBefore);
       const payload = [...newCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
       assert.ok(newCalls.length > 0, brief.genre + ": no NYX CORE response was observed.");
@@ -772,7 +772,7 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
 });
 
 
-test("NYX genre differentiation: racing, RPG, rhythm, city simulation and platformer", { timeout: 12 * 60 * 1000 }, async () => {
+test("NYX genre differentiation: racing, RPG, rhythm, city simulation, platformer, survival, rescue, thriller, mystery and stealth", { timeout: 20 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
@@ -789,9 +789,14 @@ test("NYX genre differentiation: racing, RPG, rhythm, city simulation and platfo
   const genreBriefs = [
     { genre: "racing", title: "Coastal Velocity", text: "Create a racing game called Coastal Velocity. I am a rookie driver competing in a coastal championship. Make it a real arcade racing game with timed laps, drifting, rival drivers, boost management, pit-stop repairs and championship progression. Build it now.", mechanics: ["lap", "drift", "rival", "boost", "pit"] },
     { genre: "role-playing", title: "Ashes of the Crown", text: "Create a fantasy role-playing game called Ashes of the Crown. I am an exiled healer trying to unite rival kingdoms. Make it a real RPG with branching dialogue, quests, inventory, character progression, party companions and consequential choices. Build it now.", mechanics: ["quest", "dialogue", "inventory", "character", "companion"] },
-    { genre: "rhythm", title: "Neon Pulse", text: "Create a rhythm game called Neon Pulse. I am a street performer entering a citywide music tournament. Make it playable with timed note hits, beat patterns, combo scoring, song difficulty, accuracy feedback and unlockable tracks. Build it now.", mechanics: ["rhythm", "beat", "note", "combo", "song"] },
+    { genre: "rhythm", title: "Neon Pulse", text: "Create a rhythm game called Neon Pulse. I am a street performer entering a citywide music tournament. Make it playable with timed note hits, beat patterns, combo scoring, song difficulty, accuracy feedback and unlockable tracks. Build it now.", mechanics: ["beat", "note", "combo", "song", "accuracy"] },
     { genre: "city-building simulation", title: "Harbor City", text: "Create a city-building simulation called Harbor City. I am the mayor rebuilding a storm-damaged coastal town. Make it playable with zoning, housing, roads, power and water utilities, a budget, citizen needs and long-term city growth. Build it now.", mechanics: ["zone", "housing", "road", "utility", "budget", "citizen"] },
-    { genre: "platformer", title: "Skybound Relics", text: "Create a platformer called Skybound Relics. I am an explorer crossing floating ruins to recover an ancient compass. Make it playable with jumping, moving platforms, hazards, checkpoints, collectible relics and a final traversal challenge. Build it now.", mechanics: ["jump", "platform", "hazard", "checkpoint", "relic"] }
+    { genre: "platformer", title: "Skybound Relics", text: "Create a platformer called Skybound Relics. I am an explorer crossing floating ruins to recover an ancient compass. Make it playable with jumping, moving platforms, hazards, checkpoints, collectible relics and a final traversal challenge. Build it now.", mechanics: ["jump", "platform", "hazard", "checkpoint", "relic"] },
+    { genre: "wilderness survival", title: "Last Light: North Range", text: "Create a wilderness survival game called Last Light: North Range. I am a stranded field researcher after an aircraft emergency in a frozen mountain wilderness. Build a playable survival experience with gathering resources, crafting tools, hunger and thirst management, shelter building, changing weather and dangerous wildlife. I must survive long enough to repair a radio and signal for rescue. Build it now.", mechanics: ["survival", "craft", "hunger", "thirst", "shelter", "weather"] },
+    { genre: "disaster rescue", title: "After the Flood", text: "Create a disaster rescue game called After the Flood. I am an emergency response team leader in a flooded town. Build a playable rescue operation with locating survivors, triage, evacuation routes, limited rescue equipment, rising water, time pressure and extraction to safe zones. Prioritize who to reach and manage team resources. Build it now.", mechanics: ["rescue", "survivor", "triage", "evacuation", "extraction", "flood"] },
+    { genre: "thriller", title: "The Last Witness", text: "Create a suspense thriller game called The Last Witness. I am an investigative journalist carrying evidence against a powerful criminal network. Build a playable tense thriller with surveillance, suspicion, evidence collection, timed decisions, pursuit sequences, safe-house choices and branching consequences. I must expose the truth and survive. Build it now.", mechanics: ["thriller", "surveillance", "suspicion", "evidence", "pursuit", "branching"] },
+    { genre: "detective mystery", title: "Murder at Blackwater Pier", text: "Create a detective mystery game called Murder at Blackwater Pier. I am a detective investigating a locked-room murder in a coastal town. Build a playable investigation with crime-scene clues, suspect interviews, alibis, deduction, evidence board connections and a final accusation based on what I discover. Build it now.", mechanics: ["detective", "clue", "suspect", "alibi", "deduction", "interview"] },
+    { genre: "stealth infiltration", title: "Silent Protocol", text: "Create a stealth infiltration game called Silent Protocol. I am an operative entering a secure research facility to retrieve stolen data without raising an alarm. Build a playable stealth game with patrol patterns, line of sight, sound detection, concealment, security systems, alternate routes and extraction. Avoid turning it into a direct-combat action game. Build it now.", mechanics: ["stealth", "patrol", "noise", "concealment", "security", "infiltration"] }
   ];
   const summarizeOperation = operation => {
     const params = operation?.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
@@ -807,7 +812,11 @@ test("NYX genre differentiation: racing, RPG, rhythm, city simulation and platfo
       if (window.top === window) { try { localStorage.setItem(key, JSON.stringify(session)); } catch {} }
     }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
     const results = [];
-    for (const brief of genreBriefs) {
+    for (let genreIndex = 0; genreIndex < genreBriefs.length; genreIndex++) {
+      const brief = genreBriefs[genreIndex];
+      // Space live requests below the provider RPM limit; a single planner
+      // submission can trigger a structured-output repair request.
+      if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
       await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
       const studios = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
       await studios.waitFor({ state: "visible", timeout: 30000 });
@@ -838,7 +847,7 @@ test("NYX genre differentiation: racing, RPG, rhythm, city simulation and platfo
     const fingerprints = results.map(result => JSON.stringify(result.operation));
     assert.equal(new Set(fingerprints).size, genreBriefs.length, "Different genres produced identical Games Studio operation parameters.");
     assert.deepEqual(browserErrors, [], "Browser errors during genre differentiation: " + browserErrors.join("\\n"));
-    console.log(JSON.stringify({ result: "FIVE_ADDITIONAL_GENRES_DIFFERENTIATED", results }, null, 2));
+    console.log(JSON.stringify({ result: "TEN_GAME_GENRES_DIFFERENTIATED", results }, null, 2));
   } catch (error) {
     try {
       const fs = await import("node:fs/promises");
