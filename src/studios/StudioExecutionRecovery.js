@@ -24,7 +24,9 @@ export function hasRecoverableStudioRun(rows) {
  */
 export function inferRequestedProductionRunId(message = "") {
   const text = String(message || "").trim();
-  const labeled = text.match(/\b(?:production\s+)?run\s*(?:id|identifier)\s*[:#]?\s*([a-z0-9][a-z0-9_-]{5,})\b/i);
+  const labeledProductionRun = text.match(/\bproduction\s+run\s+(?:id\s*[:#]?\s*)?([a-z0-9][a-z0-9_-]{5,})\b/i);
+  const labeledRunId = text.match(/\brun\s+(?:id|identifier)\s*[:#]?\s*([a-z0-9][a-z0-9_-]{5,})\b/i);
+  const labeled = labeledProductionRun || labeledRunId;
   if (labeled?.[1]) return labeled[1];
   const stableRunId = text.match(/\bnyx-[a-z0-9]{10,16}\b/i);
   if (stableRunId?.[0]) return stableRunId[0];
