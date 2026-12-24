@@ -136,6 +136,14 @@ test("Game Creation requires a meaningful premise, player purpose, stakes and ge
     "coherent mission/quest/objective arc",
     "meaningful decisions",
     "complete, explorable game world",
+    "concrete world map/level layout",
+    "connected routes, entrances/exits, alternate paths",
+    "FILL THE WORLD WITH PLAYABLE CONTENT",
+    "characters and AI behaviours",
+    "BUILD ROUTES AND ENCOUNTER FLOW",
+    "MAKE THE GENRE PLAYABLE, NOT JUST NAMED",
+    "CREATE A COMPLETE CONTENT LOOP",
+    "routes are traversable",
     "represented in actual gameplay"
   ]) assert.ok(engine.includes(requirement), "Missing universal game creation requirement: " + requirement);
   assert.doesNotMatch(runtime, /ensure\("Brass key"|ensure\("Service baton"|ensure\("Emergency exit"/, "The shared runtime must not inject a one-screen Subway Escape template.");
