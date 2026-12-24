@@ -13,7 +13,6 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
   { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
   { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] },
   { id: "horror", label: "Horror survival", genreFamilies: ["horror", "survival-horror", "psychological-horror", "slasher-horror", "paranormal-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror"] },
-  { id: "adventure", label: "Adventure exploration", genreFamilies: ["adventure", "exploration", "adventure-puzzle"] },
   { id: "survival", label: "Wilderness survival", genreFamilies: ["survival", "wilderness-survival", "survival-adventure"] },
   { id: "investigation", label: "Detective & case investigation", genreFamilies: ["mystery", "detective", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] },
   { id: "thriller", label: "Thriller & pursuit", genreFamilies: ["thriller", "serial-killer-thriller"] },
@@ -292,7 +291,7 @@ reset();load();window.addEventListener("message",e=>{if(e.source!==parent||e.dat
 }
 
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", brief = "", localPlayers = 1, gameInstanceId = "" } = {}) {
-  if (["adventure", "survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, brief, gameInstanceId });
+  if (["survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, brief, gameInstanceId });
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
