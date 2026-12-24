@@ -284,9 +284,6 @@ const APP_HIDE_LEGACY_KEY = "nyx-app-hide-legacy-history-v1";
 function readHiddenIds(key) { try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return new Set(Array.isArray(value) ? value : []); } catch { return new Set(); } }
 function hideIdsInApp(key, ids) { const next = new Set([...readHiddenIds(key), ...ids]); try { localStorage.setItem(key, JSON.stringify([...next])); } catch {} }
 
-function getStorageKey(studioId) {
-  return `nyx-studio-chat-${studioId}`;
-}
 
 function isInternalTestRequest(value) {
   const text = String(value || "").trim();
@@ -1900,13 +1897,8 @@ export default function StudioWorkspace({
     return () => { active = false; };
   }, [studioId, newProjectOnStart, initialConversationId]);
 
-  useEffect(() => {
-    if (loadedStudioId !== studioId || !activeConversationId) return;
-    // Keep a local recovery copy, while the cloud database remains the source of truth.
-    try {
-      localStorage.setItem(getStorageKey(studioId), JSON.stringify(messages));
-    } catch {}
-  }, [messages, loadedStudioId, studioId, activeConversationId]);
+  // Conversation history is persisted by conversation ID in the database.
+  // Do not write a studio-wide localStorage copy: it can cross project/thread boundaries.
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
