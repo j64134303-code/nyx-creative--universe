@@ -382,6 +382,7 @@ test("coarse planner objectives expand into atomic fragment, puzzle and gate ste
 });
 
 
+
 test("numbered creator item IDs advance only their matching numbered objective", () => {
  const html=createGameHtml({
   title:"Signal in the Fog",
@@ -389,11 +390,12 @@ test("numbered creator item IDs advance only their matching numbered objective",
   brief:"Find radio signal fragment 1, find radio signal fragment 2 and find radio signal fragment 3.",
   gameDesign:{world:"Misty island",entities:[],objectives:["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"]}
  });
- const script=html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ const script=html.split("<script>")[1]?.split("</script>")[0];
  assert.ok(script,"creator game must include its runtime");
- const match=script.match(/function markObjectiveProgress\\(entity,verb\\)\\{[\\s\\S]*?\\}\\s*function enterLinkedCampaignLevel/);
- assert.ok(match,"generated game must include the shared objective matcher");
- const declaration=match[0].replace(/\\s*function enterLinkedCampaignLevel$/,"");
+ const matcherStart=script.indexOf("function markObjectiveProgress(entity,verb){");
+ const matcherEnd=script.indexOf("function enterLinkedCampaignLevel",matcherStart);
+ const declaration=matcherStart>=0&&matcherEnd>matcherStart?script.slice(matcherStart,matcherEnd):"";
+ assert.ok(declaration,"generated game must include the shared objective matcher");
  const objectives=["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"];
  const objectiveDone=new Set();
  const mark=new Function("objectives","objectiveDone",declaration+"; return markObjectiveProgress;")(objectives,objectiveDone);
