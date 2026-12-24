@@ -2576,17 +2576,36 @@ export default function StudioWorkspace({
       const projectHistoryMessages = previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
-        const projectThreads = await listProjectConversations({ projectId: projectForRequest });
-        const recentThreads = selectProjectMemoryThreads(projectThreads, projectForRequest, threadId, 8);
-        const threadMemories = await Promise.all(recentThreads.map(async item => {
-          try {
-            return formatProjectMemoryThread(item, await listStudioMessages(item.id));
-          } catch (historyError) {
-            console.warn("NYX could not load a conversation from the active project.", historyError);
-            return "";
-          }
-        }));
-        projectWorkspaceMemory = threadMemories.filter(Boolean).join("\n\n").slice(0, 12000);
+        // Project memory is helpful context, never a prerequisite for the creator's
+        // current request. Bound this optional read so a slow project-history
+        // query cannot prevent the message from reaching NYX CORE.
+        let memoryTimeoutId;
+        try {
+          const memoryRead = (async () => {
+            const projectThreads = await listProjectConversations({ projectId: projectForRequest });
+            const recentThreads = selectProjectMemoryThreads(projectThreads, projectForRequest, threadId, 8);
+            const threadMemories = await Promise.all(recentThreads.map(async item => {
+              try {
+                return formatProjectMemoryThread(item, await listStudioMessages(item.id));
+              } catch (historyError) {
+                console.warn("NYX could not load a conversation from the active project.", historyError);
+                return "";
+              }
+            }));
+            return threadMemories.filter(Boolean).join("\n\n").slice(0, 12000);
+          })();
+          projectWorkspaceMemory = await Promise.race([
+            memoryRead,
+            new Promise((_, reject) => {
+              memoryTimeoutId = setTimeout(() => reject(new Error("Project memory read exceeded 8 seconds.")), 8000);
+            })
+          ]);
+        } catch (memoryError) {
+          console.warn("NYX is continuing without optional project memory:", memoryError);
+          projectWorkspaceMemory = "";
+        } finally {
+          if (memoryTimeoutId) clearTimeout(memoryTimeoutId);
+        }
       }
 
       const userMessage = await saveStudioMessage({
