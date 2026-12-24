@@ -192,7 +192,7 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
- assert.match(workspace, /creatorDirected:true/);
+ assert.match(workspace, /creatorDirected:next\.mode==="custom"/);
  assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
  assert.match(workspace, /const explicitBrowser2DRequest=/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
@@ -282,8 +282,8 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
  assert.match(game, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
- assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
- assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
+ assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)[\s\S]{0,220}&&!buildAssessment\.requiresEngineAdapter/);
+ assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:next\.mode==="custom"/);
  assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
  assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
  assert.match(game, /productionRunId:execution\.productionRunId/);
