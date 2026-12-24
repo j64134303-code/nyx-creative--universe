@@ -62,7 +62,16 @@ const verifyStageTwoPlayableBuild = async (page, brief, expectedMarkers) => {
   const resumable = (html.includes("NYX_GAME_STORAGE_SAVE") && html.includes("NYX_GAME_STORAGE_LOAD")) || (html.includes("NYX_GAME_PROGRESS") && html.includes("NYX_GAME_RESTORE_PROGRESS"));
   assert.equal(resumable, true, brief.genre + ": generated game has no save-and-restore protocol.");
   assert.equal(await page.locator('[aria-label="Manual playtest confirmation"]').count(), 1, brief.genre + ": manual playtest gate is missing.");
-  return { mounted: true, htmlLength: html.length, controls, resumable, markers: expectedMarkers };
+  await frame.locator("button").first().click();
+  await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")), null, { timeout: 12000 });
+  const savedKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")));
+  assert.ok(savedKeys.length > 0, brief.genre + ": gameplay progress was not saved in the project scope.");
+  await iframe.evaluate(element => element.contentWindow.location.reload());
+  await frame.locator("body").waitFor({ state: "visible", timeout: 20000 });
+  const reopenedHtml = await iframe.getAttribute("srcdoc");
+  assert.ok(reopenedHtml && reopenedHtml.includes(brief.title), brief.genre + ": saved game did not reopen with its creator title.");
+  for (const marker of expectedMarkers) assert.ok(reopenedHtml.toLowerCase().includes(marker.toLowerCase()), brief.genre + ": reopened game lost engine marker: " + marker);
+  return { mounted: true, htmlLength: html.length, controls, resumable, savedKeys: savedKeys.length, reopened: true, markers: expectedMarkers };
 };
 
 const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
