@@ -126,8 +126,20 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.keyboard.up("ArrowRight");
     await frame.locator("#interact").click();
     await frame.locator("#inventory").filter({ hasText: "Baton" }).waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => {
+      const key = Object.keys(localStorage).find(item =>
+        item.startsWith("nyx.game.save.") &&
+        item.includes("nyx.subway-escape-night-shift.level1.v1")
+      );
+      if (!key) return false;
+      try { return JSON.parse(localStorage.getItem(key) || "null")?.hasBaton === true; }
+      catch { return false; }
+    }, null, { timeout: 5000 });
     const gameSave = await page.evaluate(() => {
-      const key = Object.keys(localStorage).find(item => item.startsWith("nyx.subway-escape-night-shift.level1.v1"));
+      const key = Object.keys(localStorage).find(item =>
+        item.startsWith("nyx.game.save.") &&
+        item.includes("nyx.subway-escape-night-shift.level1.v1")
+      );
       return key ? JSON.parse(localStorage.getItem(key) || "null") : null;
     });
     assert.equal(gameSave?.hasBaton, true, "The player must collect the service baton through real gameplay.");
