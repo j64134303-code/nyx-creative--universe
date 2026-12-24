@@ -1,7 +1,8 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
-import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
+import { resolveGameGenreSystems, GAME_GENRE_CATALOG, GAME_GENRE_TO_BROWSER_MODE } from "./GameGenreSystems.js";
+export { GAME_GENRE_TO_BROWSER_MODE } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
@@ -27,46 +28,6 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "farming", "management", "flight", "space", "fighting", "tower-defense", "escape-room", "role-playing", "tank-combat", "alien-survival", "extinct-animal-world", "rescue-adventure", "villain-simulator", "police-procedural", "police-simulation", "serial-killer-thriller", "slasher-horror", "paranormal-horror", "psychological-horror", "survival-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror", "escape-room", "immersive-sim", "experimental", "surreal-experimental", "time-loop", "nonlinear-narrative", "custom", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
-export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
-  "casual": "collect",
-  "escape-room": "escape-room",
-  "point-and-click": "escape-room",
-  "strategy": "tactical",
-  "board-game": "board",
-  "fighting": "fighting",
-  "adventure": "topdown",
-  "runner": "runner",
-  "platformer": "platformer",
-  "shooter": "shooter",
-  "survival": "survival",
-  "horror": "horror",
-  "survival-horror": "horror",
-  "psychological-horror": "horror",
-  "slasher-horror": "horror",
-  "paranormal-horror": "horror",
-  "cosmic-horror": "horror",
-  "found-footage-horror": "horror",
-  "analog-horror": "horror",
-  "asymmetric-horror": "horror",
-  "adventure": "topdown",
-  "mystery": "investigation",
-  "detective": "investigation",
-  "thriller": "investigation",
-  "thriller-mystery": "investigation",
-  "mystery-thriller": "investigation",
-  "detective-thriller": "investigation",
-  "crime-thriller": "investigation",
-  "investigation": "investigation",
-  "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
-  "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
-  "tower-defense": "tower-defense", "tower-offense": "tower-defense",
-  "stealth": "stealth", "stealth-action": "stealth", "heist": "stealth", "immersive-sim": "stealth",
-  "tactical-strategy": "tactical", "turn-based-strategy": "tactical", "wargame": "tactical", "tactics": "tactical",
-  "rhythm": "rhythm", "rhythm-action": "rhythm", "dance": "rhythm", "karaoke": "rhythm",
-  "management": "management", "tycoon": "management", "city-builder": "management", "business-simulation": "management", "farming": "management",
-  "board-game": "board", "tabletop": "board", "dice-game": "board", "turn-based": "board",
-  "fighting": "fighting", "beat-em-up": "fighting", "arena-combat": "fighting"
-});
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze([...new Set(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...Object.values(GAME_GENRE_TO_BROWSER_MODE), ...SPECIALIZED_GAME_MODE_IDS])]);
 
 const GENRE_HINTS = Object.freeze([
