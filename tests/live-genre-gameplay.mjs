@@ -67,6 +67,7 @@ test("real NYX app builds and accepts gameplay input across ten genres", { timeo
       const source=await iframe.evaluate(el=>el.srcdoc);
       assert.ok(source.length>500,item.genre+": generated game source is empty.");
       assert.ok(source.includes(item.title),item.genre+": creator's game identity was lost.");
+      assert.ok(source.toLowerCase().includes(item.mode.toLowerCase()),item.genre+": generated preview is missing the expected genre-specific engine mode ("+item.mode+").");
       const frame=page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
       await frame.locator("body").waitFor({state:"visible",timeout:30000});
       const bodyBefore=await frame.locator("body").innerText();
@@ -84,7 +85,7 @@ test("real NYX app builds and accepts gameplay input across ten genres", { timeo
       if(actionIndex>=0) await frame.locator("button:visible").nth(actionIndex).click();
       else {
         const canvas=frame.locator("canvas").first();
-        if(await canvas.count()) await canvas.click({position:{x:Math.max(5,Math.floor((await canvas.boundingBox()).width/2)),y:Math.max(5,Math.floor((await canvas.boundingBox()).height/2))}});
+        if(await canvas.count()) { const box=await canvas.boundingBox(); if(box) await canvas.click({position:{x:Math.max(5,Math.floor(box.width/2)),y:Math.max(5,Math.floor(box.height/2))}}); }
         await frame.locator("body").press("ArrowRight").catch(()=>{});
       }
       await page.waitForTimeout(900);
