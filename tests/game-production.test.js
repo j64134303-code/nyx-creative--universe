@@ -345,3 +345,35 @@ test("2D games use readable touch buttons, distinct level palettes and scene-awa
  assert.match(genres, /button\("UP"/);
  assert.match(genres, /button\("DOWN"/);
 });
+
+
+test("one unchanged creator request travels from NYX chat through the Worker into Games Studio", async () => {
+ const { createStudioWorkerAssignment } = await import("../src/studios/StudioWorkerRuntime.js");
+ const { getStudioExecutionRoute } = await import("../src/studios/StudioExecutionPipeline.js");
+ const workspace = await (await import("node:fs/promises")).readFile(
+  new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8"
+ );
+ const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers. Mara must investigate the missing night crew, rescue Eli, restore station power, outsmart the guard and escape.";
+ const operation = {
+  studioId: "games",
+  operation: "create_game",
+  parameters: { title: "Subway Escape: Night Shift", brief: "planner summary only" }
+ };
+ const assignment = createStudioWorkerAssignment({
+  operation,
+  executionId: "run-1-operation-1",
+  productionRunId: "run-1",
+  route: getStudioExecutionRoute(operation),
+  originalBrief
+ });
+ assert.deepEqual(assignment.creatorRequest, {
+  version: 1,
+  source: "creator",
+  text: originalBrief
+ });
+ assert.equal(assignment.assignment.creatorIntent, originalBrief);
+ assert.match(workspace, /execution\.workerAssignment\?\.creatorRequest\?\.text/);
+ assert.match(workspace, /canonicalCreatorRequest\|\|execution\.userMessage/);
+ assert.ok(workspace.indexOf("canonicalCreatorRequest||") < workspace.indexOf("p.originalBrief||p.creatorBrief||p.brief"),
+  "the creator's original wording must outrank planner-generated summaries");
+});
