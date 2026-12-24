@@ -420,7 +420,7 @@ test("ordinary thriller briefs route to a dedicated pursuit engine", () => {
   assert.ok(spec.genres.includes("thriller"));
   assert.equal(spec.gameMode, "thriller");
   assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.requiresEngineAdapter, true, "a thriller vertical slice is not a certified complete game engine");
 });
 test("combined thriller and mystery genre labels route to investigation", () => {
   const spec = createGameProjectSpec({ genre: "Thriller / Mystery", platforms: ["browser"] });
