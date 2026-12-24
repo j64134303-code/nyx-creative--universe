@@ -66,7 +66,7 @@ const verifyStageTwoPlayableBuild = async (page, brief, expectedMarkers) => {
   await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")), null, { timeout: 12000 });
   const savedKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")));
   assert.ok(savedKeys.length > 0, brief.genre + ": gameplay progress was not saved in the project scope.");
-  await iframe.evaluate(element => element.contentWindow.location.reload());
+  await frame.locator("body").evaluate(() => location.reload());
   await frame.locator("body").waitFor({ state: "visible", timeout: 20000 });
   const reopenedHtml = await iframe.getAttribute("srcdoc");
   assert.ok(reopenedHtml && reopenedHtml.includes(brief.title), brief.genre + ": saved game did not reopen with its creator title.");
@@ -662,7 +662,7 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 12000 });
     const savedGameKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.")));
     assert.ok(savedGameKeys.length > 0, "Subway Escape gameplay progress was not saved under its project-specific key.");
-    await page.locator(".nyx-game-preview").evaluate(iframe => iframe.contentWindow.location.reload());
+    await gameFrame.locator("body").evaluate(() => location.reload());
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const reopenedBody = await gameFrame.locator("body").innerText();
     const reopenedSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
