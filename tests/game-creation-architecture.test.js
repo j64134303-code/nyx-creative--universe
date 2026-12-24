@@ -446,3 +446,10 @@ test("creator-directed planner fallback is inferred from the original game brief
   assert.equal(spec.genres.includes("creator-directed"), false);
   assert.equal(spec.gameMode, "rhythm");
 });
+
+test("shared genre router drops creator-directed labels when a real genre is present", () => {
+  const route = resolveGameGenreEngine({ genres: ["creator-directed", "rhythm"], requestedMode: "custom" });
+  assert.deepEqual(route.genres, ["rhythm"]);
+  assert.equal(route.mode, "rhythm");
+  assert.equal(route.adapterConnected, true);
+});
