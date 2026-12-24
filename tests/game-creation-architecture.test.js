@@ -45,11 +45,14 @@ test("recognized genre adapters override the planner custom fallback", () => {
 
 test("shared genre engine registry distinguishes connected adapters from missing adapters", () => {
   assert.equal(resolveGameGenreEngine({ genres: ["racing"], requestedMode: "custom" }).mode, "racing");
-  assert.equal(resolveGameGenreEngine({ genres: ["city-building"], requestedMode: "custom" }).mode, "management");
+  assert.equal(resolveGameGenreEngine({ genres: ["city-building"], requestedMode: "custom" }).mode, "city-builder");
+  assert.equal(resolveGameGenreEngine({ genres: ["RPG"], requestedMode: "custom" }).mode, "role-playing");
+  assert.equal(resolveGameGenreEngine({ genres: ["disaster rescue"], requestedMode: "custom" }).mode, "rescue");
+  assert.equal(resolveGameGenreEngine({ genres: ["thriller"], requestedMode: "custom" }).mode, "thriller");
   assert.equal(resolveGameGenreEngine({ genres: ["detective"], requestedMode: "custom" }).mode, "investigation");
   const rpg = resolveGameGenreEngine({ genres: ["RPG"], requestedMode: "custom" });
-  assert.equal(rpg.adapterStatus, "adapter-required");
-  assert.equal(rpg.productionReady, false);
+  assert.equal(rpg.adapterStatus, "connected");
+  assert.equal(rpg.productionReady, true);
 });
 
 test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
