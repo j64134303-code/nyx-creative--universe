@@ -31,6 +31,13 @@ test("Subway Escape creator briefs route to the dedicated subway engine", () => 
   assert.match(html, /nyx\.subway-escape-night-shift\.level1\.v1/);
 });
 
+test("planner custom fallback routes a recognized creator genre to its specialist engine", () => {
+  const html = createGameHtml({ title: "Coastal Velocity", mode: "custom", genres: ["racing"], brief: "A browser racing game with laps, drifting and rival drivers.", creatorDirected: true });
+  assert.match(html, /"mode":"racing"/);
+  assert.match(html, /Race over|RACE|Racing/i);
+  assert.doesNotMatch(html, /World: City|Squad Follow/);
+});
+
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
   assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
