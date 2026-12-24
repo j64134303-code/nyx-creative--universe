@@ -73,7 +73,7 @@ jobs:
       - name: Exercise the real NYX chat and Game Production workspace
         env:
           NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
-        run: node --test --test-concurrency=1 --test-name-pattern='Subway Escape intake boundary' tests/live-chat-to-game-production.mjs
+        run: node --test --test-concurrency=1 --test-name-pattern='Subway Escape intake boundary|NYX genre differentiation' tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
         if: always()
