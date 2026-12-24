@@ -476,7 +476,9 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const coreCalls = [];
+  const coreRequests = [];
   const browserErrors = [];
+  const progressSamples = [];
   const subwayBrief = [
     "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers.",
     "Level 1 is an abandoned subway station with dark tunnels, flickering fluorescent lights and abandoned platforms.",
@@ -493,8 +495,39 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     "Use visible labelled movement buttons reading UP, LEFT, DOWN and RIGHT on phones, not arrow-symbol buttons. Keep keyboard WASD support on computers. Build the actual playable game now, not a plan, mockup or design document."
   ].join(" ");
 
+  const sampleProgress = async label => {
+    try {
+      progressSamples.push({
+        at: new Date().toISOString(),
+        label,
+        url: page.url(),
+        assistantCount: await page.locator(".nyx-chat-message.assistant").count(),
+        userCount: await page.locator(".nyx-chat-message.user").count(),
+        composerDisabled: await page.locator(".nyx-chat-composer textarea").first().isDisabled().catch(() => null),
+        typingVisible: await page.locator(".nyx-chat-typing").isVisible().catch(() => false),
+        bodyTail: (await page.locator("body").innerText().catch(() => "")).slice(-1200)
+      });
+    } catch (error) {
+      progressSamples.push({ at: new Date().toISOString(), label, sampleError: String(error) });
+    }
+  };
   page.on("pageerror", error => browserErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
+  page.on("request", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "started", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0] });
+    }
+  });
+  page.on("requestfinished", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "finished", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0] });
+    }
+  });
+  page.on("requestfailed", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "failed", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0], failure: request.failure()?.errorText || "unknown" });
+    }
+  });
   page.on("response", async response => {
     if (response.url().includes("/functions/v1/nyx-core")) {
       let body = null;
@@ -530,7 +563,15 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     await composer.fill(subwayBrief);
     const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
-    const nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
+    await sampleProgress("after-send-click");
+    const progressTimer = setInterval(() => { void sampleProgress("waiting-for-nyx-reply"); }, 15000);
+    let nyxReply;
+    try {
+      nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
+    } finally {
+      clearInterval(progressTimer);
+      await sampleProgress("assistant-wait-finished");
+    }
     assert.doesNotMatch(nyxReply, /NYX CORE request failed:|no connected studio executor/i);
     assert.doesNotMatch(nyxReply, /which game engine|choose (?:a |the )?engine|Unity or Godot/i,
       "NYX should apply the cross-platform HTML5 default rather than ask the creator to choose an optional engine.");
@@ -603,6 +644,27 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
       manualPlaytestStillAwaitingCreatorConfirmation: true,
       browserErrors
     }, null, 2));
+  } catch (error) {
+    try {
+      await sampleProgress("test-failed");
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
+        test: "Subway Escape creator intake",
+        error: String(error?.stack || error),
+        url: page.url(),
+        title: await page.title().catch(() => ""),
+        coreRequests,
+        coreCalls,
+        browserErrors,
+        progressSamples,
+        bodyText: await page.locator("body").innerText().catch(() => "")
+      }, null, 2), "utf8");
+    } catch (diagnosticError) {
+      console.error("Could not capture Subway Escape diagnostics:", diagnosticError);
+    }
+    throw error;
   } finally {
     await context.close();
     await browser.close();
