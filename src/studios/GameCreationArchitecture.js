@@ -356,7 +356,7 @@ export function assessGameBuildRequirements(spec = {}) {
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
       genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
-  const incompleteGenreEngines = new Set(["adventure", "survival", "wilderness-survival", "survival-adventure", "role-playing", "rpg", "jrpg", "action-rpg", "rescue-adventure", "rescue", "disaster-rescue", "city-builder", "city-building", "city-building-simulation", "thriller", "detective", "detective-mystery", "horror", "stealth", "racing", "rhythm", "puzzle", "platformer"]);
+  const incompleteGenreEngines = new Set(["adventure", "survival", "wilderness-survival", "survival-adventure", "role-playing", "rpg", "jrpg", "action-rpg", "rescue-adventure", "rescue", "disaster-rescue", "city-builder", "city-building", "city-building-simulation", "thriller", "detective", "detective-mystery", "horror", "stealth", "stealth-infiltration", "racing", "rhythm", "puzzle", "platformer"]);
   const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
