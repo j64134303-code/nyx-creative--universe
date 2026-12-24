@@ -6147,6 +6147,55 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
+type GameGenreSignalProfile = {
+  id: string;
+  match: RegExp;
+  mechanics: Array<[string, RegExp]>;
+};
+
+const GAME_GENRE_SIGNAL_PROFILES: GameGenreSignalProfile[] = [
+  { id: "racing", match: /\b(racing|race|racer|drifting|pit[- ]stop|championship)\b/i, mechanics: [
+    ["laps", /\b(laps?|timed laps?)\b/i], ["drifting", /\bdrift(?:ing)?\b/i], ["rival drivers", /\b(rival drivers?|opponents?)\b/i], ["boost management", /\bboost\b/i], ["pit-stop repairs", /\bpit[- ]stop|repairs?\b/i], ["championship progression", /\bchampionship\b/i]
+  ]},
+  { id: "rpg", match: /\b(rpg|role[- ]playing|fantasy rpg)\b/i, mechanics: [
+    ["quests", /\bquests?\b/i], ["branching dialogue", /\bdialogue\b/i], ["inventory", /\binventory\b/i], ["character progression", /\bcharacter progression|level(?:ing|s)\b/i], ["party companions", /\bcompanions?\b/i], ["consequential choices", /\bchoices?|consequences?\b/i]
+  ]},
+  { id: "rhythm", match: /\brhythm game\b/i, mechanics: [
+    ["timed note hits", /\bnotes?\b/i], ["beat patterns", /\bbeats?\b/i], ["combo scoring", /\bcombos?\b/i], ["song difficulty", /\bsongs?|music tournament\b/i], ["accuracy feedback", /\baccuracy\b/i], ["unlockable tracks", /\btracks?\b/i]
+  ]},
+  { id: "city-building", match: /\b(city[- ]building|city simulation|town[- ]building)\b/i, mechanics: [
+    ["zoning", /\bzoning\b/i], ["housing", /\bhousing\b/i], ["roads", /\broads?\b/i], ["power and water utilities", /\butilities|power|water\b/i], ["budget", /\bbudget\b/i], ["citizen needs", /\bcitizens?\b/i], ["city growth", /\bgrowth\b/i]
+  ]},
+  { id: "platformer", match: /\bplatformer\b/i, mechanics: [
+    ["jumping", /\bjump(?:ing)?\b/i], ["moving platforms", /\bplatforms?\b/i], ["hazards", /\bhazards?\b/i], ["checkpoints", /\bcheckpoints?\b/i], ["relics", /\brelics?\b/i]
+  ]},
+  { id: "survival", match: /\b(survival|wilderness|survive)\b/i, mechanics: [
+    ["survival", /\bsurviv(?:al|e)\b/i], ["resource gathering", /\bgather(?:ing)? resources?\b/i], ["crafting", /\bcraft(?:ing)?\b/i], ["hunger", /\bhunger\b/i], ["thirst", /\bthirst\b/i], ["shelter building", /\bshelter\b/i], ["weather", /\bweather\b/i], ["dangerous wildlife", /\bwildlife\b/i]
+  ]},
+  { id: "disaster-rescue", match: /\b(disaster rescue|rescue game|flood)\b/i, mechanics: [
+    ["rescue", /\brescue\b/i], ["survivors", /\bsurvivors?\b/i], ["triage", /\btriage\b/i], ["evacuation routes", /\bevacuat(?:e|ion)\b/i], ["limited resources", /\bresources?|equipment\b/i], ["rising water", /\bwater|flood\b/i], ["extraction", /\bextraction\b/i]
+  ]},
+  { id: "thriller", match: /\bthriller\b/i, mechanics: [
+    ["surveillance", /\bsurveillance\b/i], ["suspicion", /\bsuspicion\b/i], ["evidence collection", /\bevidence\b/i], ["timed decisions", /\btimed decisions?\b/i], ["pursuit sequences", /\bpursuit\b/i], ["safe-house choices", /\bsafe[- ]house\b/i], ["branching consequences", /\bbranching consequences?\b/i]
+  ]},
+  { id: "detective-mystery", match: /\b(detective|mystery|locked[- ]room murder)\b/i, mechanics: [
+    ["crime-scene clues", /\bclues?\b/i], ["suspect interviews", /\bsuspects?|interviews?\b/i], ["alibis", /\balibis?\b/i], ["deduction", /\bdeduction\b/i], ["evidence board", /\bevidence board\b/i], ["final accusation", /\baccusation\b/i]
+  ]},
+  { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
+    ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["extraction", /\bextraction\b/i]
+  ]}
+];
+
+function getGameGenreSignals(brief: string): { genre: string; coreSystems: string[] } {
+  const profile = GAME_GENRE_SIGNAL_PROFILES.find(candidate => candidate.match.test(brief));
+  return {
+    genre: profile?.id || "creator-directed",
+    coreSystems: profile
+      ? profile.mechanics.filter(([, pattern]) => pattern.test(brief)).map(([label]) => label)
+      : []
+  };
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6242,42 +6291,7 @@ async function generateNYXStructuredResponse(
     const negated = /\b(?:do not|don't|never|without)\b[\s\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(brief);
     if (context.studio.id === "games" && explicitBuild && explicitGame && !questionOnly && !negated &&
         SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
-      const profiles = [
-        { id: "racing", match: /\b(racing|race|racer|drifting|pit[- ]stop|championship)\b/i, mechanics: [
-          ["laps", /\b(laps?|timed laps?)\b/i], ["drifting", /\bdrift(?:ing)?\b/i], ["rival drivers", /\b(rival drivers?|opponents?)\b/i], ["boost management", /\bboost\b/i], ["pit-stop repairs", /\bpit[- ]stop|repairs?\b/i], ["championship progression", /\bchampionship\b/i]
-        ]},
-        { id: "rpg", match: /\b(rpg|role[- ]playing|fantasy rpg)\b/i, mechanics: [
-          ["quests", /\bquests?\b/i], ["branching dialogue", /\bdialogue\b/i], ["inventory", /\binventory\b/i], ["character progression", /\bcharacter progression|level(?:ing|s)\b/i], ["party companions", /\bcompanions?\b/i], ["consequential choices", /\bchoices?|consequences?\b/i]
-        ]},
-        { id: "rhythm", match: /\brhythm game\b/i, mechanics: [
-          ["timed note hits", /\bnotes?\b/i], ["beat patterns", /\bbeats?\b/i], ["combo scoring", /\bcombos?\b/i], ["song difficulty", /\bsongs?|music tournament\b/i], ["accuracy feedback", /\baccuracy\b/i], ["unlockable tracks", /\btracks?\b/i]
-        ]},
-        { id: "city-building", match: /\b(city[- ]building|city simulation|town[- ]building)\b/i, mechanics: [
-          ["zoning", /\bzoning\b/i], ["housing", /\bhousing\b/i], ["roads", /\broads?\b/i], ["power and water utilities", /\butilities|power|water\b/i], ["budget", /\bbudget\b/i], ["citizen needs", /\bcitizens?\b/i], ["city growth", /\bgrowth\b/i]
-        ]},
-        { id: "platformer", match: /\bplatformer\b/i, mechanics: [
-          ["jumping", /\bjump(?:ing)?\b/i], ["moving platforms", /\bplatforms?\b/i], ["hazards", /\bhazards?\b/i], ["checkpoints", /\bcheckpoints?\b/i], ["relics", /\brelics?\b/i]
-        ]},
-        { id: "survival", match: /\b(survival|wilderness|survive)\b/i, mechanics: [
-          ["survival", /\bsurviv(?:al|e)\b/i], ["resource gathering", /\bgather(?:ing)? resources?\b/i], ["crafting", /\bcraft(?:ing)?\b/i], ["hunger", /\bhunger\b/i], ["thirst", /\bthirst\b/i], ["shelter building", /\bshelter\b/i], ["weather", /\bweather\b/i], ["dangerous wildlife", /\bwildlife\b/i]
-        ]},
-        { id: "disaster-rescue", match: /\b(disaster rescue|rescue game|flood)\b/i, mechanics: [
-          ["rescue", /\brescue\b/i], ["survivors", /\bsurvivors?\b/i], ["triage", /\btriage\b/i], ["evacuation routes", /\bevacuat(?:e|ion)\b/i], ["limited resources", /\bresources?|equipment\b/i], ["rising water", /\bwater|flood\b/i], ["extraction", /\bextraction\b/i]
-        ]},
-        { id: "thriller", match: /\bthriller\b/i, mechanics: [
-          ["surveillance", /\bsurveillance\b/i], ["suspicion", /\bsuspicion\b/i], ["evidence collection", /\bevidence\b/i], ["timed decisions", /\btimed decisions?\b/i], ["pursuit sequences", /\bpursuit\b/i], ["safe-house choices", /\bsafe[- ]house\b/i], ["branching consequences", /\bbranching consequences?\b/i]
-        ]},
-        { id: "detective-mystery", match: /\b(detective|mystery|locked[- ]room murder)\b/i, mechanics: [
-          ["crime-scene clues", /\bclues?\b/i], ["suspect interviews", /\bsuspects?|interviews?\b/i], ["alibis", /\balibis?\b/i], ["deduction", /\bdeduction\b/i], ["evidence board", /\bevidence board\b/i], ["final accusation", /\baccusation\b/i]
-        ]},
-        { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
-          ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["extraction", /\bextraction\b/i]
-        ]}
-      ] as const;
-      const profile = profiles.find(candidate => candidate.match.test(brief));
-      const coreSystems = profile
-        ? profile.mechanics.filter(([, pattern]) => pattern.test(brief)).map(([label]) => label)
-        : [];
+      const { genre, coreSystems } = getGameGenreSignals(brief);
       const titleMatch = brief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
       const gameTitle = (titleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
       const fallback = createEmptyStructuredOutput(
@@ -6302,8 +6316,8 @@ async function generateNYXStructuredResponse(
             creatorDirected: true,
             mode: "custom",
             gameMode: "custom",
-            genre: profile?.id || "creator-directed",
-            genreProfile: profile?.id || "creator-directed",
+            genre,
+            genreProfile: genre,
             coreSystems,
             brief,
             originalBrief: brief,
@@ -6319,7 +6333,7 @@ async function generateNYXStructuredResponse(
         }]
       };
       console.warn("NYX routed an explicit game brief through genre-aware provider-outage recovery.", {
-        genre: profile?.id || "creator-directed",
+        genre,
         mechanicsDetected: coreSystems.length,
         briefLength: brief.length
       });
@@ -6415,9 +6429,9 @@ async function generateNYXStructuredResponse(
       const gameBrief = String(context.message || "").trim();
       const explicitlyRequestsGameCreation =
         context.studio.id === "games" &&
-        /\\b(?:create|build|make|develop|generate)\\b/i.test(gameBrief) &&
-        /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\\b/i.test(gameBrief) &&
-        !/\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,80}\\b(?:create|build|make|generate)\\b/i.test(gameBrief);
+        /\b(?:create|build|make|develop|generate)\b/i.test(gameBrief) &&
+        /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(gameBrief) &&
+        !/\b(?:do not|don't|never|without)\b[\s\S]{0,80}\b(?:create|build|make|generate)\b/i.test(gameBrief);
       if (explicitlyRequestsGameCreation) {
         let recoveredGameDesign: Record<string, unknown> | null = null;
         let recoveredLevelCampaign: Record<string, unknown> | null = null;
@@ -6450,8 +6464,8 @@ async function generateNYXStructuredResponse(
             message: worldDesignError instanceof Error ? worldDesignError.message.slice(0, 240) : "Game-world design recovery failed."
           });
         }
-        const namedTitle = gameBrief.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,100})/i)?.[1]?.trim();
-        const describedTitle = gameBrief.match(/\\b(?:create|build|make|develop|generate)\\s+(.{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
+        const namedTitle = gameBrief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i)?.[1]?.trim();
+        const describedTitle = gameBrief.match(/\b(?:create|build|make|develop|generate)\s+(.{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
         const gameTitle = (namedTitle || describedTitle || "Creator-directed game").slice(0, 120);
         const empty = createEmptyStructuredOutput(
           "NYX is passing your original game brief to the Games Studio executor. The game is not complete until a playable build is generated, saved and tested."
@@ -6475,6 +6489,9 @@ async function generateNYXStructuredResponse(
                 mode: "custom",
                 gameMode: "custom",
                 creatorDirected: true,
+                genre: getGameGenreSignals(gameBrief).genre,
+                genreProfile: getGameGenreSignals(gameBrief).genre,
+                coreSystems: getGameGenreSignals(gameBrief).coreSystems,
                 ...(recoveredGameDesign ? { gameDesign: recoveredGameDesign } : {}),
                 ...(recoveredLevelCampaign ? { levelCampaign: recoveredLevelCampaign } : {}),
                 brief: gameBrief,
