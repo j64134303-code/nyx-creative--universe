@@ -40,6 +40,8 @@ test("planner custom fallback routes a recognized creator genre to its specialis
 
 test("RPG, rescue, city-building and thriller briefs receive distinct playable genre engines", () => {
   const cases = [
+    ["adventure", /THE SUNKEN ARCHIVE|MISSING MENTOR/i, /INSPECT \/ ACTIVATE/],
+    ["survival", /NORTH RANGE|DISTRESS RADIO/i, /CRAFT SHELTER/],
     ["role-playing", /THE ASHEN WOOD|raiders and recover the lost relic/i, /Use potion/],
     ["rescue", /stranded survivors|EVAC POINT/i, /Rescued/],
     ["city-builder", /HARBOR CITY|Planning District/i, /Place.*type/],
@@ -56,6 +58,8 @@ test("RPG, rescue, city-building and thriller briefs receive distinct playable g
 
 test("genre labels override custom mode for all newly connected specialist adapters", () => {
   const cases = [
+    ["adventure", /THE SUNKEN ARCHIVE/],
+    ["survival", /NORTH RANGE/],
     ["role-playing", /THE ASHEN WOOD/],
     ["rescue-adventure", /EVAC POINT/],
     ["city-builder", /HARBOR CITY/],
