@@ -8,11 +8,11 @@ on:
 permissions:
   contents: read
 
-# Keep each exact preview commit in its own queue. A shared group can leave a
-# later verification waiting behind an unrelated or superseded PR attempt.
+# One full live suite per PR at a time. New commits supersede older runs so
+# duplicate suites cannot compete for the same preview URL and AI-provider quota.
 concurrency:
-  group: nyx-stage2-live-genre-verification-${{ github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: false
+  group: nyx-stage2-live-genre-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   live-genre-suite:
