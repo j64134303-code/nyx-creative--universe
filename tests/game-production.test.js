@@ -295,7 +295,7 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /const canonicalCreatorRequest=String\(execution\.workerAssignment\?\.creatorRequest\?\.text/);
  assert.match(game, /const creatorBrief=String\(canonicalCreatorRequest\|\|execution\.userMessage/);
  assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
- assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign:next\.levelCampaign,creatorDirected:true/);
+ assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,genres:projectSpec\.genres,gameDesign:next\.gameDesign,levelCampaign:next\.levelCampaign,creatorDirected:true/);
   assert.match(engine, /if \(creatorDirected && mode === "platformer"\) return createPlatformerHtml/);
   assert.match(engine, /if \(creatorDirected && mode === "horror"\) return createInstructionDrivenGameHtml/);
   assert.match(engine, /if \(creatorDirected && SPECIALIZED_GAME_MODE_IDS\.includes\(mode\)\) return createSpecializedGameHtml/);
