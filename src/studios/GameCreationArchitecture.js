@@ -16,6 +16,9 @@ import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
  */
 export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallback = "") {
   const candidates = [
+    execution.workerAssignment?.assignment?.creatorIntent,
+    execution.workerAssignment?.assignment?.parameters?.originalBrief,
+    execution.workerAssignment?.assignment?.parameters?.creatorBrief,
     execution.workerAssignment?.originalBrief,
     execution.productionManifest?.brief,
     execution.originalBrief,
@@ -43,12 +46,12 @@ export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallbac
     execution.plan?.brief,
     fallback
   ].map(value => String(value ?? "").trim()).filter(Boolean);
-  const durableBrief = candidates.find(value =>
+  const durableBriefs = candidates.filter(value =>
     value.length >= 80 &&
     /\b(create|build|make|develop)\b/i.test(value) &&
     /\b(game|playable|level|world|character|objective)\b/i.test(value)
   );
-  return durableBrief || candidates.sort((a, b) => b.length - a.length)[0] || "";
+  return durableBriefs.sort((a, b) => b.length - a.length)[0] || candidates.sort((a, b) => b.length - a.length)[0] || "";
 }
 
 import { createGameCampaign, validateGameCampaign } from "./GameLevelSystem.js";
