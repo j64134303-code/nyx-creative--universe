@@ -8,6 +8,49 @@ import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js"
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+
+/**
+ * Resolve the creator's durable source brief before planner summaries.
+ * A short execution.message can be a generated label ("Creator-directed game");
+ * it must never shadow the original brief carried by the worker assignment.
+ */
+export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallback = "") {
+  const candidates = [
+    execution.workerAssignment?.originalBrief,
+    execution.productionManifest?.brief,
+    execution.originalBrief,
+    execution.baseExecution?.originalBrief,
+    execution.baseExecution?.productionManifest?.brief,
+    execution.baseExecution?.message,
+    execution.userMessage,
+    execution.message,
+    execution.request,
+    parameters.brief,
+    parameters.prompt,
+    parameters.userPrompt,
+    parameters.idea,
+    parameters.request,
+    parameters.userRequest,
+    parameters.gameIdea,
+    parameters.gameBrief,
+    parameters.gameplayIdea,
+    parameters.concept,
+    parameters.description,
+    parameters.story,
+    parameters.mechanics,
+    parameters.theme,
+    execution.plan?.request,
+    execution.plan?.brief,
+    fallback
+  ].map(value => String(value ?? "").trim()).filter(Boolean);
+  const durableBrief = candidates.find(value =>
+    value.length >= 80 &&
+    /\b(create|build|make|develop)\b/i.test(value) &&
+    /\b(game|playable|level|world|character|objective)\b/i.test(value)
+  );
+  return durableBrief || candidates.sort((a, b) => b.length - a.length)[0] || "";
+}
+
 import { createGameCampaign, validateGameCampaign } from "./GameLevelSystem.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
