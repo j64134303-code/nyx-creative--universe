@@ -1,4 +1,5 @@
 import test from "node:test";
+import { resolveGameGenreEngine } from "../src/studios/GameGenreSystems.js";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
@@ -40,6 +41,15 @@ test("recognized genre adapters override the planner custom fallback", () => {
   assert.equal(city.gameMode, "management");
   const mystery = createGameProjectSpec({ title: "Blackwater Case", brief: "Build a detective mystery with evidence and suspect interviews.", genres: ["detective"], gameMode: "custom", targetPlatforms: ["browser"] });
   assert.equal(mystery.gameMode, "investigation");
+});
+
+test("shared genre engine registry distinguishes connected adapters from missing adapters", () => {
+  assert.equal(resolveGameGenreEngine({ genres: ["racing"], requestedMode: "custom" }).mode, "racing");
+  assert.equal(resolveGameGenreEngine({ genres: ["city-building"], requestedMode: "custom" }).mode, "management");
+  assert.equal(resolveGameGenreEngine({ genres: ["detective"], requestedMode: "custom" }).mode, "investigation");
+  const rpg = resolveGameGenreEngine({ genres: ["RPG"], requestedMode: "custom" });
+  assert.equal(rpg.adapterStatus, "adapter-required");
+  assert.equal(rpg.productionReady, false);
 });
 
 test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
