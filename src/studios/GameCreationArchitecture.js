@@ -299,9 +299,12 @@ export function createGameProjectSpec(input = {}) {
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
   const requestedMode = slug(input.gameMode || input.mode || "");
+  // "custom" is the planner fallback, not a creator instruction to ignore a
+  // recognized genre. Resolve the genre adapter before accepting that fallback.
+  const explicitRequestedMode = requestedMode && requestedMode !== "custom" ? requestedMode : "";
   const mappedModes = [...new Set(inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).filter(Boolean))];
   const allGenresHaveBuiltInMode = inferredGenres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
+  const inferredMode = explicitRequestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
     ? "planetary"
     : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
