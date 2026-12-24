@@ -78,7 +78,7 @@ export function isExplicitContinuationCommand(message = "") {
 /** Short acknowledgements can resume an active conversation when its project cache is missing. */
 export function isShortContinuationAcknowledgement(message = "") {
   const normalized = String(message || "").trim().replace(/[.!?]+$/g, "");
-  return /^(?:ok|okay|yes|yes please|yeah|go ahead|please go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
+  return /^(?:(?:ok|okay|yes|yeah)[,\s]+)?(?:ok|okay|yes|yes please|yeah|go ahead|please go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
 }
 
 export function resolveDeterministicConversationContinuation({
