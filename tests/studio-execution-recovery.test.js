@@ -882,3 +882,10 @@ test("manual Subway Escape playtest evidence is required before the saved protot
   assert.match(workspace, /game_browser_qa_pending/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
 });
+
+
+test("studio chat does not write conversation messages to a studio-wide recovery key", async () => {
+  const source = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /nyx-studio-chat-/);
+  assert.doesNotMatch(source, /localStorage\\.setItem\\(getStorageKey/);
+});
