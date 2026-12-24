@@ -14,7 +14,6 @@ export const GAME_MODES = [
   { id:"topdown", label:"Top-down explorer" },
   { id:"platformer", label:"Platform jumper" },
   { id:"shooter", label:"2D arcade shooter" },
-  { id:"survival", label:"2D survival" },
   { id:"custom", label:"Creator-directed original game" },
   ...SPECIALIZED_GAME_MODES
 ];
