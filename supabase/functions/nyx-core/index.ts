@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { validateNYXSemanticDecision, type NYXSemanticDecision } from "../_shared/nyx-semantic-contract.ts";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -5101,6 +5102,7 @@ type NYXExecutionPlan = {
 };
 
 type NYXStructuredOutput = {
+  semanticDecision: NYXSemanticDecision | null;
   response: string;
   summary: string;
   deliverables: unknown[];
@@ -5120,6 +5122,7 @@ function createEmptyStructuredOutput(
   response: string
 ): NYXStructuredOutput {
   return {
+    semanticDecision: null,
     response,
     summary: response,
     deliverables: [],
@@ -5423,6 +5426,7 @@ function validateNYXStructuredOutput(
   // receives any operations.
   const rawResponse = getSafeText(value.response, fallbackResponse, 12000);
   const nestedPayload = parseNestedResponsePayload(rawResponse);
+  const semanticDecision = validateNYXSemanticDecision(value.semanticDecision ?? nestedPayload?.semanticDecision);
   const topPlan = isPlainObject(value.executionPlan) ? value.executionPlan : null;
   const nestedPlan = isPlainObject(nestedPayload?.executionPlan)
     ? nestedPayload.executionPlan
@@ -5430,7 +5434,8 @@ function validateNYXStructuredOutput(
   const topOperations = topPlan && Array.isArray(topPlan.operations) ? topPlan.operations : [];
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
-  const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  const semanticActionCanExecute = ["execute", "resume", "revise"].includes(semanticDecision?.action || "");
+  const rawOperations = semanticActionCanExecute && Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
   let gameCreateFallbackAssigned = false;
   const normalizedOperations = rawOperations
     .slice(0, 24)
@@ -5553,6 +5558,7 @@ function validateNYXStructuredOutput(
   const productionValue = value.productionStatus || nestedPayload?.productionStatus;
 
   return {
+    semanticDecision,
     response,
     summary,
     deliverables: getSafeArray(deliverableValues, MAX_DELIVERABLES),
@@ -5626,6 +5632,7 @@ function buildStructuredOutputInstructions(
     "",
     "Required JSON structure:",
     "{",
+    '  "semanticDecision": { "contractVersion": 1, "intent": "new_task", "action": "execute", "studioId": "canonical studio id or null", "resolvedRequest": "complete resolved request preserving the original brief and constraints", "referencedProjectId": null, "referencedRunId": null, "confidence": 0.99, "clarificationQuestion": null },',
     '  "response": "Your complete natural response to the creator",',
     '  "summary": "A short summary",',
     '  "deliverables": [{ "studioId": "exact owning studio id", "operation": "exact operation id", "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
@@ -5660,6 +5667,10 @@ function buildStructuredOutputInstructions(
     "",
     "NYX PLANNER REASONING WORKFLOW — APPLY BEFORE RETURNING EVERY WORK ORDER",
     "- First understand the desired finished outcome, not just the requested activity. Extract the creator's goal, subject, audience, style, scope, constraints, exclusions, requested format and any relevant approved project context.",
+    "- ALWAYS return semanticDecision before any execution plan. It is the single authoritative interpretation of this turn. intent must be one of conversation, question, new_task, continue, correction, approval, cancellation, clarification_response. action must be one of answer, execute, resume, revise, approve, cancel, clarify, none.",
+    "- semanticDecision.studioId must be one of the 12 canonical studio IDs or null. resolvedRequest must preserve the original request and resolve references only from relevant conversation/project context. referencedProjectId and referencedRunId must be exact IDs only when actually present in trusted context; otherwise null.",
+    "- Questions, discussion, capability questions and hypothetical examples use intent question/conversation and action answer/none, with zero operations. New work uses new_task/execute. Follow-ups use continue/resume only when the existing task is unambiguous. Corrections use correction/revise. Never infer an action from keywords alone.",
+    "- If intent is unclear or an essential referent cannot be safely resolved, use clarify with exactly one focused clarificationQuestion, confidence below 0.8, and no operations. Do not invent project or run IDs.");
     "- Classify the turn before planning: conversation/question, new creation, revision of existing work, research, continuation/recovery, approval, cancellation or essential clarification. A question must not accidentally launch production; a continuation must resume the existing work rather than create a duplicate.",
     "- Select the smallest set of studios that can genuinely deliver the requested outcome. Choose one accountable lead studio. Add a supporting studio only when it owns a distinct required output or a real upstream dependency; never add collaborators merely because their capabilities were mentioned.",
     "- Check every proposed step against the connected executor contract and the current project asset manifest. Do not plan an operation because it would be useful in theory: it must have a registered executor and the required inputs must exist or be created earlier in the same work order.",

@@ -230,3 +230,35 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+
+test("NYX semantic contract defines one canonical intent and action vocabulary", async () => {
+ const contract = await read("../supabase/functions/_shared/nyx-semantic-contract.ts");
+ for (const intent of ["conversation", "question", "new_task", "continue", "correction", "approval", "cancellation", "clarification_response"]) {
+  assert.ok(contract.includes('"'+intent+'"'), "missing semantic intent " + intent);
+ }
+ for (const action of ["answer", "execute", "resume", "revise", "approve", "cancel", "clarify", "none"]) {
+  assert.ok(contract.includes('"'+action+'"'), "missing semantic action " + action);
+ }
+ for (const studio of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
+  assert.ok(contract.includes('"'+studio+'"'), "missing canonical studio " + studio);
+ }
+ assert.match(contract, /confidence < 0 \|\| confidence > 1/);
+ assert.match(contract, /An actionable NYX semantic decision must preserve its resolved request/);
+ assert.match(contract, /A clarification decision must include one focused question/);
+});
+
+test("non-actionable semantic decisions are gated before planner operations are normalized", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function validateNYXStructuredOutput");
+ const end = core.indexOf("/* -------------------------\\n   13. PARSE AI RESPONSE", start);
+ const validator = core.slice(start, end);
+ const gate = validator.indexOf('const semanticActionCanExecute = ["execute", "resume", "revise"].includes(semanticDecision?.action || "")');
+ const operations = validator.indexOf("const rawOperations =");
+ const normalization = validator.indexOf("const normalizedOperations =");
+ assert.ok(gate >= 0, "semantic action gate must fail closed when decision is absent");
+ assert.ok(operations > gate, "raw operations must be gated after semantic validation");
+ assert.ok(normalization > operations, "operation normalization must happen after the action gate");
+ assert.match(validator, /semanticActionCanExecute && Array\.isArray\(rawPlan\.operations\)/);
+ assert.match(validator, /const operations = normalizedOperations/);
+});
