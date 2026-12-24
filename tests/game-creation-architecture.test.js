@@ -2,9 +2,32 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
-  createGameProjectSpec, assessGameBuildRequirements,
+  createGameProjectSpec, resolveCreatorGameBrief, assessGameBuildRequirements,
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
 } from "../src/studios/GameCreationArchitecture.js";
+
+test("durable original creator brief wins over short planner-generated execution labels", () => {
+  const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
+  const resolved = resolveCreatorGameBrief({
+    userMessage: "Creator-directed game",
+    message: "Build a creator-directed game",
+    workerAssignment: { originalBrief: original }
+  }, {
+    title: "Creator-directed game",
+    objectives: ["Find the service baton"]
+  });
+  assert.equal(resolved, original);
+});
+
+test("creator brief resolution falls back to the richest available request when durable metadata is absent", () => {
+  const resolved = resolveCreatorGameBrief({
+    userMessage: "Make a game",
+    message: "Short label"
+  }, {
+    brief: "Create a rescue thriller about evacuating people from a flooded city before the dam collapses."
+  });
+  assert.match(resolved, /flooded city/i);
+});
 
 test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
   assert.ok(GAME_GENRES.length >= 30);
