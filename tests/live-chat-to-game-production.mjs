@@ -761,7 +761,6 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
       // creator submissions to avoid turning a provider RPM limit into a
       // false genre-differentiation failure.
       if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
-      const assetWritesBefore = projectAssetWrites.length;
       await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
@@ -860,6 +859,7 @@ test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, p
       // Space live requests below the provider RPM limit; a single planner
       // submission can trigger a structured-output repair request.
       if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
+      const assetWritesBefore = projectAssetWrites.length;
       await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
       const studios = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
       await studios.waitFor({ state: "visible", timeout: 30000 });
