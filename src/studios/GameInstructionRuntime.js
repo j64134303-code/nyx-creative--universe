@@ -36,7 +36,7 @@ function inferBriefEntities(brief=""){
  // Extract creator-named places generically so distinct worlds retain their own landmarks.
  const placePattern=/\\b((?:(?:[a-z][a-z0-9'-]*\\s+){0,3})(?:room|hall|workshop|tunnel|platform|station|area|wing|deck|floor|corridor|chamber|vault|lab|laboratory|office|garden|tower|bridge|gate|entrance|exit|hideout|shelter|checkpoint|camp|dock|hangar|temple|cave|cellar|basement|roof|rooftop|market|square|street|district|zone|sector|terminal)s?\\s*\\d*)\\b/gi;
  for(const match of String(brief).matchAll(placePattern)){
-  const name=match[1].trim().replace(/^(?:the|a|an)\\s+/i,"").replace(/\\s+/g," ");
+  const name=match[1].trim().replace(/^(?:the|a|an|with|and|in|at|near)\\s+/i,"").replace(/\\s+/g," ");
   if(name.length<4||/^(?:dark tunnels|flickering lights|fluorescent lights)$/i.test(name))continue;
   const key="station:"+name.toLowerCase();if(seen.has(key))continue;seen.add(key);
   const i=entities.length;entities.push({id:"brief-place-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name,kind:/^platform\\b/i.test(name)?"station":/hiding|hideout|shelter|cover/i.test(name)?"cover":"decoration",x:110+(i%6)*145,y:100+Math.floor(i/6)*170,interaction:"Explore "+name});
