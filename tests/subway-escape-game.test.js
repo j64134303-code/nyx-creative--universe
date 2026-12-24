@@ -21,7 +21,7 @@ test("Subway Escape creator briefs use the creator-authored game runtime and com
   assert.match(html, /<h1>Subway Escape: Night Shift<\/h1>/);
   assert.match(html, /<summary>How to Play<\/summary>/);
   assert.doesNotMatch(html, /World: City/);
-  assert.match(html, /data-command="follow" hidden/);
+  assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
   for (const feature of ["Investigate the missing night crew","Restore emergency power","Control-room access card","Missing colleague","Station guard"]) assert.ok(html.includes(feature), "missing creator-authored story/game feature: "+feature);
 });
 
