@@ -60,7 +60,7 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
  */
 export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   casual: "collect", "escape-room": "escape-room", "point-and-click": "escape-room",
-  strategy: "tactical", "board-game": "board", fighting: "fighting", adventure: "adventure",
+  strategy: "tactical", "board-game": "board", fighting: "fighting", adventure: "custom",
   runner: "runner", platformer: "platformer", shooter: "shooter", survival: "survival",
   horror: "horror", "survival-horror": "horror", "psychological-horror": "horror",
   "slasher-horror": "horror", "paranormal-horror": "horror", "cosmic-horror": "horror",
