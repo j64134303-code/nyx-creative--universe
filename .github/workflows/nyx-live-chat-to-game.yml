@@ -105,6 +105,8 @@ jobs:
             /tmp/nyx-live-chat-failure.png
             /tmp/nyx-live-chat-failure.html
             /tmp/nyx-live-chat-failure.json
+            /tmp/nyx-live-genres-failure.png
+            /tmp/nyx-live-genres-failure.json
           if-no-files-found: ignore
           retention-days: 7
 # Re-run production chat-to-game checks whenever the shared studio loader changes.
