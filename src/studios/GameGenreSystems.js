@@ -65,7 +65,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   horror: "horror", "survival-horror": "horror", "psychological-horror": "horror",
   "slasher-horror": "horror", "paranormal-horror": "horror", "cosmic-horror": "horror",
   "found-footage-horror": "horror", "analog-horror": "horror", "asymmetric-horror": "horror",
-  mystery: "investigation", detective: "investigation", thriller: "thriller",
+  mystery: "investigation", detective: "investigation", "detective-mystery": "investigation", thriller: "thriller",
   "thriller-mystery": "investigation", "mystery-thriller": "investigation",
   "detective-thriller": "investigation", "crime-thriller": "investigation",
   investigation: "investigation",
@@ -80,13 +80,15 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   management: "management", tycoon: "management", "city-builder": "city-builder",
   "business-simulation": "management", farming: "management", tabletop: "board",
   "dice-game": "board", "turn-based": "board", "beat-em-up": "fighting", "arena-combat": "fighting",
-  "role-playing": "role-playing", "rescue-adventure": "rescue"
+  "role-playing": "role-playing", "rpg": "role-playing", "jrpg": "role-playing", "action-rpg": "role-playing",
+  "rescue-adventure": "rescue", "disaster-rescue": "rescue", "rescue": "rescue",
+  "city-building": "city-builder", "city-building-simulation": "city-builder"
 });
 
 const GAME_GENRE_ALIASES = Object.freeze({
   rpg: "role-playing", jrpg: "role-playing", "action-rpg": "role-playing",
   "detective-mystery": "detective", "city-building": "city-builder",
-  "city-building-simulation": "city-builder", "disaster-rescue": "rescue-adventure",
+  "city-building-simulation": "city-builder", "disaster-rescue": "rescue-adventure", "wilderness-survival": "survival", "survival-adventure": "survival",
   rescue: "rescue-adventure", "survival-game": "survival"
 });
 
