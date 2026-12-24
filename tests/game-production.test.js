@@ -201,7 +201,8 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
- assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
+ assert.match(workspace, /const canonicalCreatorRequest=String\(execution\.workerAssignment\?\.creatorRequest\?\.text/);
+ assert.match(workspace, /const creatorBrief=String\(canonicalCreatorRequest\|\|execution\.userMessage/);
  assert.match(workspace, /const explicitBrowser2DRequest=/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
@@ -291,7 +292,8 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /execution=\{\{\.\.\.studioExecution, studioId: "games"\}\}/);
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
- assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
+ assert.match(game, /const canonicalCreatorRequest=String\(execution\.workerAssignment\?\.creatorRequest\?\.text/);
+ assert.match(game, /const creatorBrief=String\(canonicalCreatorRequest\|\|execution\.userMessage/);
  assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign:next\.levelCampaign,creatorDirected:true/);
   assert.match(engine, /if \(creatorDirected && mode === "platformer"\) return createPlatformerHtml/);
