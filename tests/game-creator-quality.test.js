@@ -111,6 +111,28 @@ test("generic planner titles cannot override a concrete creator title extracted 
   assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
 });
 
+
+test("NYX game creation directive requires lively characters, rich playable worlds, genre-matched audio and polished controls", async () => {
+  const studioEngine = await readTextFile(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
+  for (const requirement of [
+    "CHARACTER LIFE AND PERFORMANCE",
+    "idle variation",
+    "articulated rigs",
+    "WORLD AND ENVIRONMENT QUALITY",
+    "foreground/midground/background",
+    "lighting, shadows, fog",
+    "MUSIC, SOUND AND AUDIO FEEDBACK",
+    "game-specific audio direction",
+    "adaptive intensity",
+    "properly licensed audio assets",
+    "POLISH, FEEL AND ACCESSIBILITY",
+    "responsive and predictable",
+    "touch targets sized for phones",
+    "audio playback and mix",
+    "mobile-sized and desktop browsers"
+  ]) assert.ok(studioEngine.includes(requirement), "missing universal game quality requirement: " + requirement);
+});
+
 test("NYX game creation directive requires structured world and campaign data for the real executor", async () => {
   const studioEngine = await readTextFile(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
   for (const requirement of [
