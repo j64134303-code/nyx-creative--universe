@@ -5499,7 +5499,8 @@ function validateNYXStructuredOutput(
   const hasFilmRender = normalizedOperations.some(operation =>
     operation.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
   );
-  const operations = normalizedOperations
+  const semanticActionCanExecute = ["execute", "resume", "revise"].includes(semanticDecision.action);
+  const operations = (semanticActionCanExecute ? normalizedOperations : [])
     // Project persistence is performed by ProjectAssets after each studio
     // deliverable is saved; it is not a separate Film engine operation.
     .filter(operation => !(operation.studioId === "film" && operation.operation.replace(/[^a-z0-9]/gi, "").toLowerCase() === "saveproject"))
