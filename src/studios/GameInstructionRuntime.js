@@ -99,7 +99,7 @@ export function createInstructionDrivenGameHtml({title="NYX Original Game",instr
  const showVerticalControls=/\b(climb|jump|fly|ascend|descend|vertical movement)\b/i.test(mechanicText);
  const showStealthControls=/\b(stealth|hide|sneak|crouch|cover)\b/i.test(mechanicText);
  const creatorRequestedSquad=/\b(squad|companion|teammate|team commands|party member|allies)\b/i.test([brief,instructions].join(" "));
- const showSquadControls=creatorRequestedSquad&&allEntities.some(entity=>String(entity.kind||"").toLowerCase()==="ally"&&["follow","hold","defend","attack","escort","patrol"].includes(String(entity.command||"").toLowerCase()));
+ const showSquadControls=creatorRequestedSquad&&allEntities.some(entity=>String(entity.kind||"").toLowerCase()==="ally");
  const showCombatControls=explicitWeapon||allEntities.some(entity=>["enemy","hostile","boss"].includes(String(entity.kind||"").toLowerCase()))||/\b(combat|attack|fight|weapon|shoot|guard|monster|zombie)\b/i.test(mechanicText);
  const showVisionControls=/\b(glasses|binoculars|night vision|wall scan|xray|detective vision|vision tool)\b/i.test(mechanicText);
  const sceneText=[brief,instructions,design.world,design.description,design.theme].filter(Boolean).join(" ").toLowerCase();
