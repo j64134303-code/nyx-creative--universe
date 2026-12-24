@@ -5319,7 +5319,7 @@ function normalizeNYXPlannerStudioId(studioId: string): string {
   return normalizeRegisteredStudioId(studioId);
 }
 
-function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
+function normalizeNYXPlannerOperationName(studioId: string, operation: string, creatorBrief = "", allowGameCreateFallback = true): string {
   const raw = String(operation || "").trim();
   const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
@@ -5392,6 +5392,20 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   const inferred = intentRules[canonicalStudio]?.find(([pattern]) => pattern.test(intentText))?.[1];
   if (inferred && SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(inferred)) return inferred;
 
+  // Some planner models return an opaque setup/action label (for example,
+  // "initiate_engine__etup") instead of a registered Games operation. When the
+  // creator explicitly asked to build a game in Games Studio, recover that
+  // first unsupported action as the real create_game executor. The exact
+  // original brief is attached to the operation below; this is not a generic
+  // fallback for other studios, conversation, or non-creation requests.
+  const explicitGameCreation =
+    canonicalStudio === "games" &&
+    allowGameCreateFallback &&
+    /\\b(?:create|build|make|develop|generate)\\b/i.test(creatorBrief) &&
+    /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\\b/i.test(creatorBrief) &&
+    !/\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,80}\\b(?:create|build|make|generate)\\b/i.test(creatorBrief);
+  if (explicitGameCreation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) return "create_game";
+
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
@@ -5417,6 +5431,7 @@ function validateNYXStructuredOutput(
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
   const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  let gameCreateFallbackAssigned = false;
   const normalizedOperations = rawOperations
     .slice(0, 24)
     .filter(isPlainObject)
@@ -5428,7 +5443,22 @@ function validateNYXStructuredOutput(
         throw new Error("No shared production contract is registered for studio: " + studioId);
       }
       const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
-      const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
+      const rawOperationName = getSafeText(operation.operation, "complete_requested_work", 120);
+      const operationName = normalizeNYXPlannerOperationName(
+        studioId,
+        rawOperationName,
+        context.message,
+        !gameCreateFallbackAssigned
+      );
+      if (studioId === "games" && operationName === "create_game" &&
+          !SUPPORTED_PLANNER_OPERATIONS.games?.has(normalizeRegisteredStudioOperation("games", rawOperationName))) {
+        gameCreateFallbackAssigned = true;
+        parameters.plannerOperation = rawOperationName;
+        parameters.brief ??= context.message;
+        parameters.originalBrief ??= context.message;
+        parameters.prompt ??= context.message;
+        parameters.instructions ??= context.message;
+      }
       if (studioId === "audio" && operationName === "create_sound_effect") {
         const effects = Array.isArray(parameters.effects) ? parameters.effects
           : Array.isArray(parameters.effectsList) ? parameters.effectsList : [];
