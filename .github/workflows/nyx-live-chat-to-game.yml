@@ -36,7 +36,7 @@ permissions:
 
 concurrency:
   # Isolate this PR's preview test from other refs and manual runs.
-  group: nyx-live-chat-to-game-test-${{ github.event.pull_request.number || github.ref }}
+  group: nyx-live-chat-to-game-test-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
