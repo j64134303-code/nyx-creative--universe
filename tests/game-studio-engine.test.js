@@ -117,11 +117,14 @@ test("2D shooter is a playable browser mode with firing and enemy waves", () => 
   assert.match(html, /Fire \/ Action/);
 });
 
-test("2D survival is a playable browser mode with pursuing enemies and health", () => {
+test("2D survival has needs, gathering, shelter and rescue objectives", () => {
   const html = createGameHtml({ mode: "survival" });
-  assert.match(html, /distance=Math\.max/);
-  assert.match(html, /Health: /);
-  assert.match(html, /Survival ended/);
+  assert.match(html, /hunger/);
+  assert.match(html, /thirst/);
+  assert.match(html, /CRAFT SHELTER/);
+  assert.match(html, /DISTRESS RADIO/);
+  assert.match(html, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(html, /NYX_GAME_STORAGE_LOAD/);
 });
 
 test("3D browser engine exports a standalone WebGL prototype with mobile controls", () => {
