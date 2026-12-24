@@ -95,7 +95,8 @@ const GAME_GENRE_ALIASES = Object.freeze({
 export function resolveGameGenreEngine({ genres = [], genre, requestedMode = "", brief = "" } = {}) {
   const supplied = [...(Array.isArray(genres) ? genres : [genres]), ...(genre ? [genre] : [])]
     .map(value => String(value ?? "").trim().toLowerCase().replaceAll("_", "-").replaceAll(" ", "-"))
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter(value => !["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"].includes(value));
   const normalizedGenres = [...new Set(supplied.map(value => GAME_GENRE_ALIASES[value] || value))];
   const requested = String(requestedMode || "").trim().toLowerCase();
   const explicitMode = requested && requested !== "custom" ? requested : "";
