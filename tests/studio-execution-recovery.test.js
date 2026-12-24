@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "../src/studios/StudioExecutionRecovery.js";
 import { decideSafeStudioRetry } from "../src/studios/StudioExecutionSupervisor.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
@@ -887,4 +887,17 @@ test("manual Subway Escape playtest evidence is required before the saved protot
 test("studio chat does not write conversation messages to a studio-wide recovery key", async () => {
   const source = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(source, /nyx-studio-chat-/);
+});
+
+
+test("production run ID recovery ignores ordinary hyphenated creator language", () => {
+  assert.equal(inferRequestedProductionRunId("Create a game with a creator-authored environment and save/resume support."), "");
+  assert.equal(inferRequestedProductionRunId("Create Subway Escape: Night Shift with co-op gameplay and an existing game library."), "");
+});
+
+test("production run ID recovery accepts explicit NYX run IDs and UUIDs", () => {
+  const stableRunId = "nyx-1a2b3c4d5e6f";
+  const uuid = "123e4567-e89b-12d3-a456-426614174000";
+  assert.equal(inferRequestedProductionRunId("Resume the saved production run " + stableRunId), stableRunId);
+  assert.equal(inferRequestedProductionRunId("Resume run ID: " + uuid), uuid);
 });
