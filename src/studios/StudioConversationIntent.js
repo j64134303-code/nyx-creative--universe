@@ -63,6 +63,24 @@ export function buildDeterministicGameCreationOperation(message = "", {
   };
 }
 
+/**
+ * Intake-only provider recovery is not an executable production plan.
+ * Detect its explicit marker before any deterministic Games fallback can
+ * turn it into a generic custom prototype.
+ */
+export function isNonExecutablePlannerFallback(response = {}) {
+  const data = response?.data && typeof response.data === "object" ? response.data : response;
+  const plan = data?.executionPlan || {};
+  const operations = Array.isArray(plan.operations) ? plan.operations : [];
+  const markedOperation = operations.some(operation =>
+    operation?.parameters?.providerFallback === "genre-aware-intake-only"
+  );
+  const localIntakeModel =
+    data?.provider === "local" &&
+    data?.model === "nyx-genre-aware-intake-fallback-v1";
+  return markedOperation || localIntakeModel;
+}
+
 export function resolveDeterministicConversationContinuation({
   message = "",
   history = [],
