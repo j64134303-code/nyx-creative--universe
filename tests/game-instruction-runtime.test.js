@@ -334,7 +334,7 @@ test("generic campaign placeholders inherit every creator objective and numbered
  assert.ok(script);
  assert.match(script, /genericObjective/);
  assert.match(script, /objectives:levelObjectives/);
- assert.match(script, /entityNumbers=name\.match/);
+ assert.match(script, /entityNumbers=\(name\+" "\+id\)\.match/);
  assert.match(script, /objectiveNumbers=objective\.match/);
  assert.match(html, /id="attack" hidden/);
  assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
