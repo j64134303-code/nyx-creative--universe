@@ -292,9 +292,9 @@ reset();load();window.addEventListener("message",e=>{if(e.source!==parent||e.dat
 
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", brief = "", localPlayers = 1, gameInstanceId = "" } = {}) {
   if (["survival", "role-playing", "rescue", "city-builder", "thriller"].includes(mode)) return createAdditionalGenreGameHtml({ title, mode, instructions, brief, gameInstanceId });
-  if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
+  if (mode === "investigation") return createInvestigationGameHtml({ title, instructions: instructions || brief });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
-  if (mode === "horror") return createHorrorGameHtml({ title, instructions });
+  if (mode === "horror") return createHorrorGameHtml({ title, instructions: instructions || brief });
   if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
   const config = {
     title: escapeHtml(title) || "NYX Game",
