@@ -6419,11 +6419,13 @@ async function generateNYXStructuredResponse(
   const plannerAlreadyAssignedGameCreator = parsed.executionPlan.operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_game"
   );
-  const plannerReturnedOnlyIntake = parsed.executionPlan.operations.length === 0 &&
-    ["conversation", "clarification"].includes(parsed.executionPlan.mode);
+  // In Games Studio, any direct creation brief with an empty work order is recoverable,
+  // including mode="create" responses that omitted operations. Do not depend on the
+  // model choosing a particular conversational mode before routing executable work.
+  const plannerReturnedNoGameOperation = parsed.executionPlan.operations.length === 0;
   if (context.studio.id === "games" && explicitGameBuildVerb && explicitGameSubject &&
       !isQuestionAboutBuilding && !isNegatedGameBuild && !plannerAlreadyAssignedGameCreator &&
-      plannerReturnedOnlyIntake && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
+      plannerReturnedNoGameOperation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
     const gameTitleMatch = gameBriefForRecovery.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
     const gameTitle = (gameTitleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
     parsed = {
