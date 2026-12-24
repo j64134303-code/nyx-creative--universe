@@ -38,6 +38,22 @@ test("planner custom fallback routes a recognized creator genre to its specialis
   assert.doesNotMatch(html, /World: City|Squad Follow/);
 });
 
+test("RPG, rescue, city-building and thriller briefs receive distinct playable genre engines", () => {
+  const cases = [
+    ["role-playing", /THE ASHEN WOOD|raiders and recover the lost relic/i, /Use potion/],
+    ["rescue", /stranded survivors|EVAC POINT/i, /Rescued/],
+    ["city-builder", /HARBOR CITY|Planning District/i, /Place home/],
+    ["thriller", /SAFEHOUSE|EVIDENCE/i, /Find 3 pieces of evidence/i]
+  ];
+  for (const [mode, scene, mechanic] of cases) {
+    const html = createGameHtml({ title: "Creator Test", mode, creatorDirected: true, brief: "A distinct genre-specific game." });
+    assert.match(html, scene, mode + " should render its own scene");
+    assert.match(html, mechanic, mode + " should expose its core action");
+    assert.match(html, /NYX_GAME_PROGRESS/);
+    assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+  }
+});
+
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
   assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
