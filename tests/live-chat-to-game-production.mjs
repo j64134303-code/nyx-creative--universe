@@ -623,6 +623,8 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
       "NYX did not mount a playable Game Production workspace from the Subway Escape creator brief.");
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
+    assert.ok(coreRequests.some(event => event.event === "started" && ["POST", "PATCH", "PUT"].includes(event.method) && event.url.includes("/nyx_project_assets")),
+      "NYX did not persist a game asset for the Subway Escape project.");
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual chat response did not include an execution plan.");
     assert.ok(coreCalls.length > 0 && coreCalls.every(call => call.status >= 200 && call.status < 300),
@@ -656,6 +658,16 @@ test("real NYX chat builds Subway Escape: Night Shift from the creator brief", {
     assert.ok(await gameFrame.locator("#interact").isVisible(), "Subway Escape is missing its interact control.");
     assert.ok(await gameFrame.locator("#attack").isVisible(), "Subway Escape is missing its baton combat control.");
     assert.ok(await gameFrame.locator("#restart").isVisible(), "Subway Escape is missing its restart control.");
+    await gameFrame.locator("#interact").click();
+    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 12000 });
+    const savedGameKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.")));
+    assert.ok(savedGameKeys.length > 0, "Subway Escape gameplay progress was not saved under its project-specific key.");
+    await page.locator(".nyx-game-preview").evaluate(iframe => iframe.contentWindow.location.reload());
+    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    const reopenedBody = await gameFrame.locator("body").innerText();
+    const reopenedSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    assert.match(reopenedBody, /Subway Escape: Night Shift/i, "Subway Escape did not reopen after saving.");
+    assert.ok(reopenedSource.includes("PLATFORM 4") && reopenedSource.includes("NYX_GAME_STORAGE_LOAD"), "Reopened Subway Escape lost its world or save/restore support.");
     assert.ok(await workspace.locator('[aria-label="Manual playtest confirmation"]').isVisible(),
       "The creator playtest confirmation must remain visible; automated preview checks must not falsely mark the game manually verified.");
     assert.deepEqual(browserErrors, [], "The NYX-created Subway Escape preview threw browser errors.");
