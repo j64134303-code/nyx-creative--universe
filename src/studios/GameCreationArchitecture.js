@@ -356,16 +356,19 @@ export function assessGameBuildRequirements(spec = {}) {
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
       genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
+  const incompleteGenreEngines = new Set(["role-playing", "rescue-adventure", "rescue", "city-builder", "thriller"]);
+  const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre)) || incompleteGenreEngines.has(spec.gameMode);
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
+  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || needsFullGenreEngine || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
+  if (needsFullGenreEngine) blockers.push("full specialized gameplay engine implementation and genre-specific content verification");
   if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
     blockers.push("streaming world architecture, performance budgets and persistent data services");
   }
