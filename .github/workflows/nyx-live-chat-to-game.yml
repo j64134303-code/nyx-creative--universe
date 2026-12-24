@@ -68,7 +68,7 @@ jobs:
             preview_summary=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | .output.summary] | last // ""')
             deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
             if [ "$deployment_state" = "success" ]; then
-              preview_url=$(printf '%s' "$preview_summary" | sed -nE "s/.*href='(https:\/\/[^']+\.pages\.dev)'.*/\\1/p" | head -n 1)
+            preview_url=$(printf '%s' "$preview_summary" | grep -oE "https://[^[:space:]\\\"'<>]+\\.pages\\.dev" | head -n 1)
             if [ -z "$preview_url" ]; then
               preview_url=$(printf '%s' "$preview_summary" | sed -nE 's/.*\[Preview URL:\][[:space:]]*(https:\/\/[^[:space:]]+\.pages\.dev).*/\1/p' | head -n 1)
             fi
