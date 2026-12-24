@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'tests/live-chat-to-game-production.mjs'
+      - 'tests/live-genre-gameplay.mjs'
       - 'tests/game-production.test.js'
       - 'tests/studio-command-routing.test.js'
       - 'tests/studio-execution-recovery.test.js'
@@ -43,7 +44,7 @@ jobs:
   live-chat-to-game:
     name: Real creator chat intake and Game Production handoff
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - name: Check out exact commit
         uses: actions/checkout@v4
@@ -90,6 +91,9 @@ jobs:
         run: echo "NYX_E2E_APP_URL=https://nyx-creative--universe.pages.dev" >> "$GITHUB_ENV"
       - name: Exercise the real NYX chat and Game Production workspace
         run: node --test --test-concurrency=1 --test-name-pattern='real NYX chat builds Subway Escape' tests/live-chat-to-game-production.mjs
+
+      - name: Exercise real NYX app gameplay across ten genres
+        run: node --test --test-concurrency=1 tests/live-genre-gameplay.mjs
 
       - name: Upload live chat diagnostics
         if: always()
