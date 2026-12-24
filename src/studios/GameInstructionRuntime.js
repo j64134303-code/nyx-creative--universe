@@ -137,7 +137,7 @@ function markObjectiveProgress(entity,verb){
  const name=String(entity.name||entity.id||"").toLowerCase().trim();
  const id=String(entity.id||"").toLowerCase().trim();
  const terms=name.split(/[^a-z0-9]+/).filter(word=>word.length>2&&!["the","and","with","from","near","your","hostile","object"].includes(word));
- const entityNumbers=(name+" "+id).match(/\d+/g)||[];
+ const entityNumbers=(name+" "+id).match(/\\d+/g)||[];
  for(let i=0;i<objectives.length;i++){
   if(objectiveDone.has(i))continue;
   const objective=String(objectives[i]).toLowerCase();
