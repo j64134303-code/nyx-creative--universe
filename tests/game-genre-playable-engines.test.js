@@ -100,3 +100,16 @@ test("creator-directed custom planner fallback retains rhythm genre and selects 
  assert.match(html,/combo/i,"the generated rhythm engine must include combo gameplay");
  assert.match(html,/beat/i,"the generated rhythm engine must include beat timing");
 });
+
+test("final renderer ignores creator-directed placeholder and selects the brief's rhythm engine", () => {
+ const html=createGameHtml({
+  title:"Neon Pulse",
+  mode:"custom",
+  brief:"Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
+  genres:["creator-directed"],
+  creatorDirected:true
+ });
+ assert.match(html,/"mode":"rhythm"/);
+ assert.match(html,/combo/i);
+ assert.match(html,/beat/i);
+});
