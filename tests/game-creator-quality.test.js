@@ -60,3 +60,27 @@ test("NYX game creation directive requires structured world and campaign data fo
     "world-state changes"
   ]) assert.ok(studioEngine.includes(requirement), "missing game executor requirement: " + requirement);
 });
+
+test("creator-authored campaign doors traverse to linked areas and carry key/evidence progress", () => {
+  const html = createInstructionDrivenGameHtml({
+    title: "Connected Station",
+    brief: "Explore a connected station and unlock the exit.",
+    gameDesign: { world: "Underground station", entities: [
+      { id: "door-platform", name: "Platform access door", kind: "door", x: 300, y: 220, linkedTo: "platform-four", requiresItem: "Brass key" }
+    ] },
+    levelCampaign: { title: "Station", activeLevelId: "ticket-hall", levels: [
+      { id: "ticket-hall", title: "Ticket Hall", environment: "Underground station", objectives: ["Find the brass key"], entities: [
+        { id: "key", name: "Brass key", kind: "item", x: 220, y: 180 },
+        { id: "to-platform", name: "Platform access door", kind: "door", x: 500, y: 220, linkedTo: "platform-four", requiresItem: "Brass key" }
+      ] },
+      { id: "platform-four", title: "Platform 4", environment: "Abandoned platform", objectives: ["Reach the control room"], entities: [
+        { id: "control-room", name: "Control room door", kind: "door", x: 800, y: 220, linkedTo: "control-room" }
+      ] },
+      { id: "control-room", title: "Control Room", environment: "Subway control room", objectives: ["Restore the emergency system"], entities: [] }
+    ] }
+  });
+  assert.match(html, /function enterLinkedCampaignLevel\(target\)/);
+  assert.match(html, /campaign\.levels\.findIndex/);
+  assert.match(html, /carriedInventory=new Set\(inventory\)/);
+  assert.match(html, /target\.kind==="door"&&target\.linkedTo&&enterLinkedCampaignLevel\(target\)/);
+});
