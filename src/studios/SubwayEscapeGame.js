@@ -99,7 +99,7 @@ function draw(){
  x.fillStyle="#a6b8c4";x.font="bold 12px system-ui";x.fillText("MARA · NIGHT MAINTENANCE",S.p.x-65,S.p.y-24);
  x.fillStyle="#68e0d2";x.beginPath();x.arc(S.p.x,S.p.y,S.p.r,0,Math.PI*2);x.fill();if(S.hiding){x.strokeStyle="#e4c98e";x.lineWidth=3;x.beginPath();x.arc(S.p.x,S.p.y,22,0,Math.PI*2);x.stroke();}
  if(S.g.hp>0){x.fillStyle=S.g.stun>0?"#f2c46d":"#c43e61";x.beginPath();x.arc(S.g.x,S.g.y,S.g.r,0,Math.PI*2);x.fill();x.fillStyle="#f0a0a0";x.fillRect(S.g.x-18,S.g.y-28,36,4);x.fillStyle="#db5050";x.fillRect(S.g.x-18,S.g.y-28,36*S.g.hp/4,4);x.fillStyle="#eee";x.fillText(S.g.alert?(S.hiding?"GUARD · SEARCHING LAST LOCATION":"GUARD · HUNTING"):"GUARD · PATROL",S.g.x-55,S.g.y-36);}
- x.fillStyle=S.open?"#39b879":"#d44758";x.fillRect(S.exit.x-22,S.exit.y-35,44,70);x.fillStyle="#f3e8d6";x.fillText("EMERGENCY EXIT",S.exit.x-65,S.exit.y-48);if(!S.open){x.fillStyle="#f3d17d";x.fillText("LOCKED · KEY + POWER",S.exit.x-72,S.exit.y+55);}
+ x.fillStyle=S.open?"#39b879":"#d44758";x.fillRect(S.exit.x-22,S.exit.y-35,44,70);x.fillStyle="#f3e8d6";x.fillText("EMERGENCY EXIT",S.exit.x-65,S.exit.y-48);if(!S.open){x.fillStyle="#f3d17d";x.fillText("LOCKED · KEY REQUIRED · POWER",S.exit.x-92,S.exit.y+55);}
  x.restore();
  if(paused&&!won){x.fillStyle="#000a";x.fillRect(0,0,VW,VH);x.fillStyle="#fff";x.font="bold 34px system-ui";x.textAlign="center";x.fillText(S.hp?"PAUSED":"CAUGHT",VW/2,VH/2);x.textAlign="left";}
  if(won){x.fillStyle="#000b";x.fillRect(0,0,VW,VH);x.fillStyle="#f5dfa6";x.textAlign="center";x.font="bold 42px system-ui";x.fillText("YOU ESCAPED",VW/2,VH/2-10);x.font="18px system-ui";x.fillText("Mara and Eli survived · Level 1 complete",VW/2,VH/2+30);x.textAlign="left";}
