@@ -376,7 +376,7 @@ test("coarse planner objectives expand into atomic fragment, puzzle and gate ste
  ]);
  const html=createGameHtml({title:"Signal in the Fog",mode:"custom",brief,gameDesign:plannerDesign});
  const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]||"";
- assert.ok(script.includes('entityNumbers=(name+" "+id).match(/\\d+/g)'),"generated runtime must preserve numeric entity matching and entity ID fallback");
+ assert.ok(script.includes('entityNumbers=(name+" "+id).match(/[0-9]+/g)'),"generated runtime must preserve numeric entity matching and entity ID fallback");
  assert.ok(script.includes("switch:/activate|disable|turn|restore|power|deactivate|solve|assemble/"),"puzzle switches must accept solve objectives");
  assert.doesNotThrow(()=>new Function(script));
 });
