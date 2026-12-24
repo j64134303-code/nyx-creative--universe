@@ -379,3 +379,11 @@ test("one unchanged creator request travels from NYX chat through the Worker int
  assert.ok(workspace.indexOf("canonicalCreatorRequest||") < workspace.indexOf("p.originalBrief||p.creatorBrief||p.brief"),
   "the creator's original wording must outrank planner-generated summaries");
 });
+
+
+test("creator-authored game title overrides generic planner fallback labels", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /creatorBrief\.match\(\/\\\\b\(\?:create\|build\|make\|develop\)/);
+ assert.match(workspace, /creator-directed game\)\$\/i\.test\(String\(next\.title\|\|\"\"\)\.trim\(\)\)/i);
+});
