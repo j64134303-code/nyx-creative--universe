@@ -47,6 +47,33 @@ const waitForWorkspaceMount = async (page, timeout) => {
   });
 };
 
+const verifyStageTwoPlayableBuild = async (page, brief, expectedMarkers) => {
+  const mounted = await waitForWorkspaceMount(page, 4 * 60 * 1000);
+  assert.equal(mounted.mounted, true, brief.genre + ": the real Game Production workspace did not mount. " + (mounted.error || ""));
+  const iframe = page.locator(".nyx-game-workspace iframe.nyx-game-preview");
+  const html = await iframe.getAttribute("srcdoc");
+  assert.ok(html && html.length > 1000, brief.genre + ": no substantive playable HTML was loaded.");
+  assert.ok(html.includes(brief.title), brief.genre + ": creator title was lost in the generated game.");
+  for (const marker of expectedMarkers) assert.ok(html.toLowerCase().includes(marker.toLowerCase()), brief.genre + ": generated game is missing its engine marker: " + marker);
+  const frame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
+  await frame.locator("body").waitFor({ state: "visible", timeout: 20000 });
+  const controls = await frame.locator("button,canvas,[role=button]").count();
+  assert.ok(controls > 0, brief.genre + ": generated output has no playable surface or controls.");
+  const resumable = (html.includes("NYX_GAME_STORAGE_SAVE") && html.includes("NYX_GAME_STORAGE_LOAD")) || (html.includes("NYX_GAME_PROGRESS") && html.includes("NYX_GAME_RESTORE_PROGRESS"));
+  assert.equal(resumable, true, brief.genre + ": generated game has no save-and-restore protocol.");
+  assert.equal(await page.locator('[aria-label="Manual playtest confirmation"]').count(), 1, brief.genre + ": manual playtest gate is missing.");
+  await frame.locator("button").first().click();
+  await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")), null, { timeout: 12000 });
+  const savedKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.") || key.startsWith("nyx.game.progress.")));
+  assert.ok(savedKeys.length > 0, brief.genre + ": gameplay progress was not saved in the project scope.");
+  await frame.locator("body").evaluate(() => location.reload());
+  await frame.locator("body").waitFor({ state: "visible", timeout: 20000 });
+  const reopenedHtml = await iframe.getAttribute("srcdoc");
+  assert.ok(reopenedHtml && reopenedHtml.includes(brief.title), brief.genre + ": saved game did not reopen with its creator title.");
+  for (const marker of expectedMarkers) assert.ok(reopenedHtml.toLowerCase().includes(marker.toLowerCase()), brief.genre + ": reopened game lost engine marker: " + marker);
+  return { mounted: true, htmlLength: html.length, controls, resumable, savedKeys: savedKeys.length, reopened: true, markers: expectedMarkers };
+};
+
 const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
   await page.waitForFunction(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
@@ -152,7 +179,11 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const auth = { ok: true, userId: authData.user.id };
     const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
     await page.addInitScript(({ key, session }) => {
-      localStorage.setItem(key, JSON.stringify(session));
+      // The NYX game preview is intentionally sandboxed without same-origin.
+      // Seed authentication only in the top-level application frame.
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
     }, { key: authStorageKey, session: authData.session });
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
     // Follow the same visible navigation path a creator uses from Home.
@@ -237,11 +268,13 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
-    const gameFrame = page.frameLocator(".nyx-game-preview");
+    const gameFrame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    await gameFrame.locator(".how-to-play summary").click();
     const gameBody = await gameFrame.locator("body").innerText();
     assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
-    assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
+    assert.match(gameBody, /How to Play/i, "The saved game should present player guidance in a compact How to Play panel.");
+    assert.doesNotMatch(gameBody, /World: Misty island/i, "Internal world labels must not appear as production metadata above the game.");
     assert.match(gameBody, /(?:rounded on-screen movement controls|on-screen arrow buttons) or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
     assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
     assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
@@ -457,6 +490,429 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     } catch (diagnosticError) {
       console.error("Could not capture browser diagnostics:", diagnosticError);
     }
+    throw error;
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
+
+
+test("real NYX chat builds Subway Escape: Night Shift from the creator brief", { timeout: 18 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const coreRequests = [];
+  const browserErrors = [];
+  const progressSamples = [];
+  const subwayBrief = [
+    "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers.",
+    "Level 1 is an abandoned subway station with dark tunnels, flickering fluorescent lights and abandoned platforms.",
+    "The protagonist is Mara, an overnight subway maintenance technician. She returned to the sealed station after receiving a broken distress call from her younger brother Eli, a trainee electrician on the missing night crew. She knows the station's service systems and feels responsible because she ignored his earlier warning about strange activity below Platform 4.",
+    "Mara's purpose is to find Eli, discover what happened to the missing crew, stop the station's failing emergency systems from trapping more people underground, and escape with evidence of the incident. This is not a story about a random victim who only runs and screams.",
+    "Give the player meaningful survival work: investigate crew logs and environmental clues, restore power in the correct sequence, reroute electricity to unlock sealed areas, locate a fuse and access card, manage scarce batteries and first-aid supplies, create distractions, use cover and vents, decide when to risk rescuing Eli, and use the service baton only as a dangerous last resort.",
+    "The station guard is a former night-shift security officer changed by the incident. It hears noise, searches hiding places, remembers last-known player locations, patrols connected areas, cuts off escape routes and becomes more aggressive as the player restores power. The player must learn its patterns and outsmart it, not simply defeat it in one fight.",
+    "The player must find a brass key, collect and use a service baton, survive the intelligent station guard and unlock the emergency exit. The key and baton are parts of a larger survival investigation, not the entire game objective.",
+    "Build a multi-stage story with consequences: rescuing Eli costs time and resources but reveals critical evidence; restoring power improves visibility but also activates the guard's tracking systems; taking a shortcut may leave supplies or evidence behind. Provide a meaningful ending based on the player's actions.",
+    "Include health, damage, collisions, combat, clear objectives and progress tracking, atmospheric horror lighting and sound, win and lose states, restart, and save/resume.",
+    "Build a complete connected underground station, not one screen or a simple route. Include the entrance concourse, multiple platforms, at least two connected tunnel sections, ticket hall, staff-only rooms, maintenance workshop, control room, power room, service corridors and emergency exit corridors. The player must physically navigate between these areas with doors, locked access, shortcuts, hiding places and backtracking; the world must feel like a real abandoned subway station.",
+    "Create a multi-stage survival campaign with distinct objectives and escalating threats: restore emergency lighting or power, find tools and access cards, investigate what happened to the night crew, manage limited batteries and health, avoid noise-sensitive patrols, use hiding places, evade and outsmart an intelligent guard that searches, hears and tracks the player, and make a difficult escape. The baton is a last-resort defensive tool, not a way to easily defeat the threat.",
+    "Each station area must have its own creator-authored environment, layout, lighting and colour theme, and transition as the player explores. Do not reuse a single room or simple route as the whole subway. Do not use purple as the game theme.",
+    "Use visible labelled movement buttons reading UP, LEFT, DOWN and RIGHT on phones, not arrow-symbol buttons. Keep keyboard WASD support on computers. Build the actual playable game now, not a plan, mockup or design document."
+  ].join(" ");
+
+  const sampleProgress = async label => {
+    try {
+      progressSamples.push({
+        at: new Date().toISOString(),
+        label,
+        url: page.url(),
+        assistantCount: await page.locator(".nyx-chat-message.assistant").count(),
+        userCount: await page.locator(".nyx-chat-message.user").count(),
+        composerDisabled: await page.locator(".nyx-chat-composer textarea").first().isDisabled().catch(() => null),
+        typingVisible: await page.locator(".nyx-chat-typing").isVisible().catch(() => false),
+        bodyTail: (await page.locator("body").innerText().catch(() => "")).slice(-1200)
+      });
+    } catch (error) {
+      progressSamples.push({ at: new Date().toISOString(), label, sampleError: String(error) });
+    }
+  };
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
+  page.on("request", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "started", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0] });
+    }
+  });
+  page.on("requestfinished", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "finished", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0] });
+    }
+  });
+  page.on("requestfailed", request => {
+    if (request.url().includes("/functions/v1/nyx-core") || request.url().includes("/rest/v1/nyx_")) {
+      coreRequests.push({ event: "failed", at: new Date().toISOString(), method: request.method(), url: request.url().split("?")[0], failure: request.failure()?.errorText || "unknown" });
+    }
+  });
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+    }
+  });
+
+  try {
+    const testSupabase = createClient(
+      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
+      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+    );
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true,
+      "Isolated anonymous test sign-in failed. " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      // Do not access localStorage inside the opaque-origin game iframe.
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+
+    await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+    const studiosNavigation = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+    await studiosNavigation.waitFor({ state: "visible", timeout: 30000 });
+    await studiosNavigation.click();
+    await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+    await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+
+    const composer = page.locator(".nyx-chat-composer textarea").first();
+    await composer.waitFor({ state: "visible", timeout: 30000 });
+    await composer.fill(subwayBrief);
+    const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
+    await page.locator(".nyx-chat-composer button[type='submit']").click();
+    await sampleProgress("after-send-click");
+    const progressTimer = setInterval(() => { void sampleProgress("waiting-for-nyx-reply"); }, 15000);
+    let nyxReply;
+    try {
+      nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
+    } finally {
+      clearInterval(progressTimer);
+      await sampleProgress("assistant-wait-finished");
+    }
+    assert.doesNotMatch(nyxReply, /NYX CORE request failed:|no connected studio executor/i);
+    assert.doesNotMatch(nyxReply, /which game engine|choose (?:a |the )?engine|Unity or Godot/i,
+      "NYX should apply the cross-platform HTML5 default rather than ask the creator to choose an optional engine.");
+
+    let workspaceWait = await waitForWorkspaceMount(page, 90000);
+    if (!workspaceWait.mounted) {
+      const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
+      await page.waitForFunction(() => {
+        const input = document.querySelector(".nyx-chat-composer textarea");
+        return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
+      }, null, { timeout: 30000 });
+      const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
+      await followUpComposer.fill(
+        "Continue the existing Subway Escape: Night Shift build from the original brief. Do not restart or replace work. Finish the playable game and open the actual game preview."
+      );
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
+      assert.doesNotMatch(followUpReply, /NYX CORE request failed:|no connected studio executor/i);
+      workspaceWait = await waitForWorkspaceMount(page, 90000);
+    }
+    assert.equal(workspaceWait.mounted, true,
+      "NYX did not mount a playable Game Production workspace from the Subway Escape creator brief.");
+
+    await waitForManualPlaytest(page, 6 * 60 * 1000);
+    assert.ok(coreRequests.some(event => event.event === "started" && ["POST", "PATCH", "PUT"].includes(event.method) && event.url.includes("/nyx_project_assets")),
+      "NYX did not persist a game asset for the Subway Escape project.");
+    const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+    assert.ok(payload?.executionPlan, "NYX's actual chat response did not include an execution plan.");
+    assert.ok(coreCalls.length > 0 && coreCalls.every(call => call.status >= 200 && call.status < 300),
+      "NYX Core returned an unsuccessful response: " + JSON.stringify(coreCalls.map(call => call.status)));
+    const operations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+    assert.ok(operations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game"),
+      "NYX did not turn the Subway Escape brief into a Games Studio create_game operation.");
+
+    const workspace = page.locator(".nyx-game-workspace");
+    const gameFrame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
+    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    const gameBody = await gameFrame.locator("body").innerText();
+    const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    assert.match(gameBody, /Subway Escape: Night Shift/i, "The playable result lost the creator's game title.");
+    for (const feature of [
+      "PLATFORM 1", "PLATFORM 4", "MARA", "ELI", "CREW LOG", "POWER ROOM", "CONTROL ROOM", "MAINTENANCE WORKSHOP", "TICKET HALL", "SERVICE TUNNEL", "HIDING",
+      "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "GUARD · HUNTING", "BATON / ATTACK",
+      "INTERACT", "RESTART", "YOU ESCAPED", "nyx.subway-escape-night-shift.level1.v1",
+      "localStorage", "data-move"
+    ]) {
+      assert.ok(gameSource.includes(feature), "NYX's generated Subway Escape game is missing: " + feature);
+    }
+    assert.doesNotMatch(gameSource, /<title>My NYX Game<\/title>|World: City/i,
+      "NYX must not replace the creator's named subway game with a generic placeholder.");
+    for (const direction of ["UP", "LEFT", "DOWN", "RIGHT"]) {
+      assert.ok(await gameFrame.locator("[data-move]").filter({ hasText: new RegExp("^" + direction + "$", "i") }).isVisible(),
+        "Subway Escape is missing its labelled " + direction + " movement button.");
+    }
+    assert.doesNotMatch(gameSource, /[▲▼◀▶↑↓←→]/, "Movement controls must use labelled buttons, not arrow symbols.");
+    assert.doesNotMatch(gameSource, /#(?:2b203b|28192c|514056|302d40)/i, "Subway Escape must not use the previous purple palette.");
+    assert.ok(await gameFrame.locator("#interact").isVisible(), "Subway Escape is missing its interact control.");
+    assert.ok(await gameFrame.locator("#attack").isVisible(), "Subway Escape is missing its baton combat control.");
+    assert.ok(await gameFrame.locator("#restart").isVisible(), "Subway Escape is missing its restart control.");
+    await gameFrame.locator("#interact").click();
+    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 12000 });
+    const savedGameKeys = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("nyx.game.save.")));
+    assert.ok(savedGameKeys.length > 0, "Subway Escape gameplay progress was not saved under its project-specific key.");
+    await gameFrame.locator("body").evaluate(() => location.reload());
+    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    const reopenedBody = await gameFrame.locator("body").innerText();
+    const reopenedSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    assert.match(reopenedBody, /Subway Escape: Night Shift/i, "Subway Escape did not reopen after saving.");
+    assert.ok(reopenedSource.includes("PLATFORM 4") && reopenedSource.includes("NYX_GAME_STORAGE_LOAD"), "Reopened Subway Escape lost its world or save/restore support.");
+    assert.ok(await workspace.locator('[aria-label="Manual playtest confirmation"]').isVisible(),
+      "The creator playtest confirmation must remain visible; automated preview checks must not falsely mark the game manually verified.");
+    assert.deepEqual(browserErrors, [], "The NYX-created Subway Escape preview threw browser errors.");
+    console.log(JSON.stringify({
+      result: "NYX_SUBWAY_ESCAPE_CREATOR_HANDOFF_AND_PREVIEW_VERIFIED",
+      testUserId: authData.user.id,
+      appUrl,
+      nyxReply,
+      operationCount: operations.length,
+      operations: operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation })),
+      title: "Subway Escape: Night Shift",
+      verifiedFeatures: ["subway identity", "brass key", "service baton", "hostile guard", "locked emergency exit", "touch controls", "interaction", "combat", "restart", "save/resume namespace"],
+      manualPlaytestStillAwaitingCreatorConfirmation: true,
+      browserErrors
+    }, null, 2));
+  } catch (error) {
+    try {
+      await sampleProgress("test-failed");
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
+        test: "Subway Escape creator intake",
+        error: String(error?.stack || error),
+        url: page.url(),
+        title: await page.title().catch(() => ""),
+        coreRequests,
+        coreCalls,
+        browserErrors,
+        progressSamples,
+        bodyText: await page.locator("body").innerText().catch(() => "")
+      }, null, 2), "utf8");
+    } catch (diagnosticError) {
+      console.error("Could not capture Subway Escape diagnostics:", diagnosticError);
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
+
+
+test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach the planner", { timeout: 12 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const requestEvents = [];
+  const browserErrors = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("request", request => {
+    if (request.url().includes("/functions/v1/nyx-core")) requestEvents.push({ event: "started", at: new Date().toISOString() });
+  });
+  page.on("requestfailed", request => {
+    if (request.url().includes("/functions/v1/nyx-core")) requestEvents.push({ event: "failed", at: new Date().toISOString(), reason: request.failure()?.errorText || "unknown" });
+  });
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+      requestEvents.push({ event: "response", status: response.status(), at: new Date().toISOString() });
+    }
+  });
+
+  try {
+    const testSupabase = createClient(
+      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
+      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+    );
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true, "Anonymous test sign-in failed: " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      if (window.top === window) {
+        try { localStorage.setItem(key, JSON.stringify(session)); } catch {}
+      }
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+
+    const genreBriefs = [
+      { genre: "horror survival", text: "Create a horror survival game called Subway Escape: Night Shift. I am a maintenance worker trapped in an abandoned underground station. Build the request as a playable horror game with a hostile guard, connected station areas, clues, hiding and an escape objective. Start the actual game creation now." },
+      { genre: "adventure exploration", text: "Create an adventure exploration game called The Sunken Archive. I am an apprentice cartographer searching a flooded ancient city for my missing mentor. Build a playable world with connected districts, traversal, environmental puzzles, discoveries and a meaningful rescue objective. Start the actual game creation now." },
+      { genre: "puzzle strategy", text: "Create a puzzle strategy game called Clockwork Harbor. I am the new keeper of a failing mechanical port. Build a playable game where I route power, schedule ships, manage limited parts and solve interconnected machine puzzles to prevent the harbor from collapsing. Start the actual game creation now." }
+    ];
+
+    const results = [];
+    for (let genreIndex = 0; genreIndex < genreBriefs.length; genreIndex++) {
+      const brief = genreBriefs[genreIndex];
+      // Groq's current on-demand tier is limited to 10 requests per minute.
+      // The live planner may make a repair call for one brief, so space real
+      // creator submissions to avoid turning a provider RPM limit into a
+      // false genre-differentiation failure.
+      if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
+      await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+      await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
+      await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+      const composer = page.locator(".nyx-chat-composer textarea").first();
+      await composer.waitFor({ state: "visible", timeout: 30000 });
+      await composer.fill(brief.text);
+      const before = await page.locator(".nyx-chat-message.assistant").count();
+      const callsBefore = coreCalls.length;
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const reply = await waitForAssistant(page, before, 90000);
+      const newCalls = coreCalls.slice(callsBefore);
+      const payload = [...newCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+      assert.ok(newCalls.length > 0, brief.genre + ": no NYX CORE response was observed.");
+      assert.ok(newCalls.every(call => call.status >= 200 && call.status < 300), brief.genre + ": NYX CORE returned " + newCalls.map(call => call.status).join(", "));
+      assert.ok(payload?.executionPlan, brief.genre + ": planner response did not include an execution plan. Reply: " + reply.slice(0, 500));
+      const operations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+      assert.ok(operations.some(operation => operation?.studioId === "games" && ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)),
+        brief.genre + ": planner did not route the creation brief to Games Studio. Operations: " + JSON.stringify(operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation }))));
+      results.push({ genre: brief.genre, coreStatus: newCalls.map(call => call.status), plannerMode: payload.executionPlan.mode, operations: operations.map(operation => ({ studioId: operation.studioId, operation: operation.operation })) });
+    }
+
+    assert.deepEqual(browserErrors, [], "Browser errors occurred during genre intake: " + browserErrors.join("\\n"));
+    console.log(JSON.stringify({ result: "THREE_GENRES_REACHED_NYX_CORE_AND_GAMES_PLANNER", results, requestEvents }, null, 2));
+  } catch (error) {
+    try {
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
+        test: "multi-genre planner intake",
+        error: String(error?.stack || error),
+        url: page.url(),
+        requestEvents,
+        coreCalls,
+        browserErrors,
+        bodyText: await page.locator("body").innerText().catch(() => "")
+      }, null, 2), "utf8");
+    } catch (diagnosticError) {
+      console.error("Could not capture multi-genre diagnostics:", diagnosticError);
+    }
+    throw error;
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
+
+
+test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, platformer, survival, rescue, thriller, mystery, stealth and puzzle", { timeout: 50 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const browserErrors = [];
+  const projectAssetWrites = [];
+  page.on("request", request => { if (request.url().includes("/rest/v1/nyx_project_assets") && ["POST", "PATCH", "PUT"].includes(request.method())) projectAssetWrites.push({ method: request.method(), url: request.url() }); });
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+    }
+  });
+  const genreBriefs = [
+    { genre: "racing", title: "Coastal Velocity", text: "Create a racing game called Coastal Velocity. I am a rookie driver competing in a coastal championship. Make it a real arcade racing game with timed laps, drifting, rival drivers, boost management, pit-stop repairs and championship progression. Build it now.", mechanics: ["lap", "drift", "rival", "boost", "pit"] },
+    { genre: "role-playing", title: "Ashes of the Crown", text: "Create a fantasy role-playing game called Ashes of the Crown. I am an exiled healer trying to unite rival kingdoms. Make it a real RPG with branching dialogue, quests, inventory, character progression, party companions and consequential choices. Build it now.", mechanics: ["quest", "dialogue", "inventory", "character", "companion"] },
+    { genre: "rhythm", title: "Neon Pulse", text: "Create a rhythm game called Neon Pulse. I am a street performer entering a citywide music tournament. Make it playable with timed note hits, beat patterns, combo scoring, song difficulty, accuracy feedback and unlockable tracks. Build it now.", mechanics: ["beat", "note", "combo", "song", "accuracy"] },
+    { genre: "city-building simulation", title: "Harbor City", text: "Create a city-building simulation called Harbor City. I am the mayor rebuilding a storm-damaged coastal town. Make it playable with zoning, housing, roads, power and water utilities, a budget, citizen needs and long-term city growth. Build it now.", mechanics: ["zoning", "housing", "road", "utilities", "budget", "citizen"] },
+    { genre: "platformer", title: "Skybound Relics", text: "Create a platformer called Skybound Relics. I am an explorer crossing floating ruins to recover an ancient compass. Make it playable with jumping, moving platforms, hazards, checkpoints, collectible relics and a final traversal challenge. Build it now.", mechanics: ["jump", "platform", "hazard", "checkpoint", "relic"] },
+    { genre: "wilderness survival", title: "Last Light: North Range", text: "Create a wilderness survival game called Last Light: North Range. I am a stranded field researcher after an aircraft emergency in a frozen mountain wilderness. Build a playable survival experience with gathering resources, crafting tools, hunger and thirst management, shelter building, changing weather and dangerous wildlife. I must survive long enough to repair a radio and signal for rescue. Build it now.", mechanics: ["survival", "craft", "hunger", "thirst", "shelter", "weather"] },
+    { genre: "disaster rescue", title: "After the Flood", text: "Create a disaster rescue game called After the Flood. I am an emergency response team leader in a flooded town. Build a playable rescue operation with locating survivors, triage, evacuation routes, limited rescue equipment, rising water, time pressure and extraction to safe zones. Prioritize who to reach and manage team resources. Build it now.", mechanics: ["rescue", "survivor", "triage", "evacuation", "extraction", "flood"] },
+    { genre: "thriller", title: "The Last Witness", text: "Create a suspense thriller game called The Last Witness. I am an investigative journalist carrying evidence against a powerful criminal network. Build a playable tense thriller with surveillance, suspicion, evidence collection, timed decisions, pursuit sequences, safe-house choices and branching consequences. I must expose the truth and survive. Build it now.", mechanics: ["thriller", "surveillance", "suspicion", "evidence", "pursuit", "branching"] },
+    { genre: "detective mystery", title: "Murder at Blackwater Pier", text: "Create a detective mystery game called Murder at Blackwater Pier. I am a detective investigating a locked-room murder in a coastal town. Build a playable investigation with crime-scene clues, suspect interviews, alibis, deduction, evidence board connections and a final accusation based on what I discover. Build it now.", mechanics: ["detective", "clue", "suspect", "alibi", "deduction", "interview"] },
+    { genre: "stealth infiltration", title: "Silent Protocol", text: "Create a stealth infiltration game called Silent Protocol. I am an operative entering a secure research facility to retrieve stolen data without raising an alarm. Build a playable stealth game with patrol patterns, line of sight, sound detection, concealment, security systems, alternate routes and extraction. Avoid turning it into a direct-combat action game. Build it now.", mechanics: ["stealth", "patrol", "noise", "concealment", "security", "infiltration"] },
+    { genre: "puzzle", title: "Clockwork Harbor", text: "Create a puzzle adventure called Clockwork Harbor. I am an apprentice engineer restoring an ancient harbor clock. Make a playable logic puzzle with linked mechanisms, rotating gears, sequence clues, move validation, hints and progressively harder rooms. Build it now.", mechanics: ["puzzle", "logic", "gear", "sequence", "hint"] }
+  ];
+  const summarizeOperation = operation => {
+    const params = operation?.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
+    const semanticEntries = Object.entries(params).filter(([key]) => !/^(?:brief|originalBrief|creatorRequest|prompt|instructions|description|userText|requestText)$/i.test(key));
+    const semanticText = semanticEntries.map(([key, value]) => key + " " + (typeof value === "string" ? value : JSON.stringify(value))).join(" ").toLowerCase();
+    return { studioId: operation?.studioId, operation: operation?.operation, parameterKeys: Object.keys(params), semanticText: semanticText.slice(0, 6000) };
+  };
+  try {
+    const testSupabase = createClient("https://wjlhqrzaihtsuhuyqcau.supabase.co", "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ");
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true, "Anonymous test sign-in failed: " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      if (window.top === window) { try { localStorage.setItem(key, JSON.stringify(session)); } catch {} }
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+    const results = [];
+    for (let genreIndex = 0; genreIndex < genreBriefs.length; genreIndex++) {
+      const brief = genreBriefs[genreIndex];
+      // Space live requests below the provider RPM limit; a single planner
+      // submission can trigger a structured-output repair request.
+      if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
+      const assetWritesBefore = projectAssetWrites.length;
+      await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+      const studios = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+      await studios.waitFor({ state: "visible", timeout: 30000 });
+      await studios.click();
+      await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+      const composer = page.locator(".nyx-chat-composer textarea").first();
+      await composer.waitFor({ state: "visible", timeout: 30000 });
+      await composer.fill(brief.text);
+      const before = await page.locator(".nyx-chat-message.assistant").count();
+      const callsBefore = coreCalls.length;
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const reply = await waitForAssistant(page, before, 120000);
+      const calls = coreCalls.slice(callsBefore);
+      assert.ok(calls.length > 0, brief.genre + ": no NYX CORE response was observed.");
+      assert.ok(calls.every(call => call.status >= 200 && call.status < 300), brief.genre + ": NYX CORE returned HTTP " + calls.map(call => call.status).join(", "));
+      const payload = [...calls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+      assert.ok(payload?.executionPlan, brief.genre + ": no execution plan. Reply: " + reply.slice(0, 500));
+      const plan = payload.executionPlan;
+      const operations = Array.isArray(plan.operations) ? plan.operations : [];
+      const gameOperation = operations.find(operation => operation?.studioId === "games" && operation?.operation === "create_game");
+      assert.ok(gameOperation, brief.genre + ": no Games Studio create_game operation. Operations: " + JSON.stringify(operations.map(op => ({ studioId: op.studioId, operation: op.operation }))));
+      const summary = summarizeOperation(gameOperation);
+      const missing = brief.mechanics.filter(term => !summary.semanticText.includes(term));
+      assert.deepEqual(missing, [], brief.genre + ": planner did not encode genre-specific mechanics in structured operation parameters. Parameter keys: " + summary.parameterKeys.join(", ") + "; semantic payload: " + summary.semanticText.slice(0, 1400));
+      const expectedMarkers = {
+        racing: ['"mode":"racing"', "lap"],
+        "role-playing": ["ASHES OF THE CROWN", "Use potion"],
+        rhythm: ['"mode":"rhythm"', "combo"],
+        "city-building simulation": ["HARBOR CITY", "Place "],
+        platformer: ["platform", "jump"],
+        "wilderness survival": ["NORTH RANGE", "Hunger"],
+        "disaster rescue": ["EVAC POINT", "Rescued"],
+        thriller: ["SAFEHOUSE", "pursuer"],
+        "detective mystery": ["Question suspect", "Evidence"],
+        "stealth infiltration": ['"mode":"stealth"', "Detection"],
+        puzzle: ['"mode":"puzzle"', "Puzzle"]
+      }[brief.genre];
+      const playable = await verifyStageTwoPlayableBuild(page, brief, expectedMarkers);
+      assert.ok(projectAssetWrites.length > assetWritesBefore, brief.genre + ": NYX did not persist a project asset for the generated game.");
+      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing, playable });
+    }
+    const fingerprints = results.map(result => JSON.stringify(result.operation));
+    assert.equal(new Set(fingerprints).size, genreBriefs.length, "Different genres produced identical Games Studio operation parameters.");
+    assert.deepEqual(browserErrors, [], "Browser errors during genre differentiation: " + browserErrors.join("\\n"));
+    console.log(JSON.stringify({ result: "ELEVEN_STAGE_TWO_GENRES_PLAYABLE_AND_DIFFERENTIATED", results }, null, 2));
+  } catch (error) {
+    try {
+      const fs = await import("node:fs/promises");
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({ test: "genre differentiation", error: String(error?.stack || error), url: page.url(), coreCalls, browserErrors, bodyText: await page.locator("body").innerText().catch(() => "") }, null, 2), "utf8");
+    } catch (diagnosticError) { console.error("Could not capture genre diagnostics:", diagnosticError); }
     throw error;
   } finally {
     await context.close();

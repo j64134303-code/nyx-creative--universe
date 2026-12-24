@@ -440,8 +440,9 @@ test("NYX CORE planner instruction entries remain comma-separated for Edge Funct
 test("Audiobook and Game plans use only operations with connected executors",()=>{
  assert.match(core,/Do not issue edit_narration as an Audiobook operation/);
  assert.match(core,/assign mix_audio to Audio Production/);
- assert.match(core,/Do not issue create_game_asset as a completed operation/);
- assert.match(core,/test_game opens the latest saved playable game for creator-led manual testing/);
+ assert.match(core,/For every create_game, parameters MUST preserve the full creator brief/);
+ assert.match(core,/Connect areas using door entities with linkedTo set to the exact destination level id/);
+ assert.match(core,/test_game opens the exact saved game for creator-led manual testing/);
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
@@ -627,13 +628,14 @@ test("fresh song requests do not get trapped by an unrelated active production r
 });
 
 test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
- assert.match(workspace,/const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace,/const explicitResumeRequest =\s*\(isExplicitContinuationCommand\(finalCreatorMessage\)[\s\S]*?conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/No duplicate project or run was created/);
  assert.match(workspace,/if \(explicitResumeRequest\)/);
- assert.doesNotMatch(workspace,/shortContinuationAcknowledgement|affirmativeContinuation/);
+  assert.match(workspace,/isExplicitContinuationCommand\(finalCreatorMessage\)/);
+  assert.match(workspace,/isShortContinuationAcknowledgement\(finalCreatorMessage\)/);
 });
 
 test("unverified MP4 completion text cannot become a narration script",()=>{

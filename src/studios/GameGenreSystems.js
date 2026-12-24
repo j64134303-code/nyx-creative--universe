@@ -51,3 +51,64 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
  const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
  return {version:1,genres:selected,profiles,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:selected.some(genre=>!GAME_GENRE_SYSTEMS[genre])||selected.includes("custom")||selected.includes("experimental")};
 }
+
+
+/**
+ * Shared genre-to-browser-engine registry. The mode map is used by project
+ * specification and runtime routing so planner fallbacks cannot silently
+ * override a recognized genre.
+ */
+export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
+  casual: "collect", "escape-room": "escape-room", "point-and-click": "escape-room",
+  strategy: "tactical", "board-game": "board", fighting: "fighting", adventure: "custom",
+  runner: "runner", platformer: "platformer", shooter: "shooter", survival: "survival",
+  horror: "horror", survival: "survival", "wilderness-survival": "survival", "survival-adventure": "survival", "survival-horror": "horror", "psychological-horror": "horror",
+  "slasher-horror": "horror", "paranormal-horror": "horror", "cosmic-horror": "horror",
+  "found-footage-horror": "horror", "analog-horror": "horror", "asymmetric-horror": "horror",
+  mystery: "investigation", detective: "investigation", "detective-mystery": "investigation", thriller: "thriller",
+  "thriller-mystery": "investigation", "mystery-thriller": "investigation",
+  "detective-thriller": "investigation", "crime-thriller": "investigation",
+  investigation: "investigation",
+  racing: "racing", "kart-racing": "racing", "arcade-racing": "racing",
+  "street-racing": "racing", "motorcycle-racing": "racing",
+  puzzle: "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle",
+  "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
+  "tower-defense": "tower-defense", "tower-offense": "tower-defense",
+  stealth: "stealth", "stealth-action": "stealth", "stealth-infiltration": "stealth", heist: "stealth", "immersive-sim": "stealth",
+  "tactical-strategy": "tactical", "turn-based-strategy": "tactical", wargame: "tactical", tactics: "tactical",
+  rhythm: "rhythm", "rhythm-action": "rhythm", dance: "rhythm", karaoke: "rhythm",
+  management: "management", tycoon: "management", "city-builder": "city-builder",
+  "business-simulation": "management", farming: "management", tabletop: "board",
+  "dice-game": "board", "turn-based": "board", "beat-em-up": "fighting", "arena-combat": "fighting",
+  "role-playing": "role-playing", "rpg": "role-playing", "jrpg": "role-playing", "action-rpg": "role-playing",
+  "rescue-adventure": "rescue", "disaster-rescue": "rescue", "rescue": "rescue",
+  "city-building": "city-builder", "city-building-simulation": "city-builder"
+});
+
+const GAME_GENRE_ALIASES = Object.freeze({
+  rpg: "role-playing", jrpg: "role-playing", "action-rpg": "role-playing",
+  "detective-mystery": "detective", "stealth-infiltration": "stealth", "city-building": "city-builder",
+  "city-building-simulation": "city-builder", "disaster-rescue": "rescue-adventure", "wilderness-survival": "survival", "survival-adventure": "survival",
+  rescue: "rescue-adventure", "survival-game": "survival"
+});
+
+export function resolveGameGenreEngine({ genres = [], genre, requestedMode = "", brief = "" } = {}) {
+  const supplied = [...(Array.isArray(genres) ? genres : [genres]), ...(genre ? [genre] : [])]
+    .map(value => String(value ?? "").trim().toLowerCase().replaceAll("_", "-").replaceAll(" ", "-"))
+    .filter(Boolean)
+    .filter(value => !["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"].includes(value));
+  const normalizedGenres = [...new Set(supplied.map(value => GAME_GENRE_ALIASES[value] || value))];
+  const requested = String(requestedMode || "").trim().toLowerCase();
+  const explicitMode = requested && requested !== "custom" ? requested : "";
+  const modes = [...new Set(normalizedGenres.map(value => GAME_GENRE_TO_BROWSER_MODE[value]).filter(Boolean))];
+  const mode = explicitMode || (modes.length === 1 ? modes[0] : "");
+  return Object.freeze({
+    genres: normalizedGenres,
+    mode: mode || "custom",
+    engineId: mode ? "nyx-" + mode + "-2d" : "nyx-creator-directed-instruction-runtime",
+    adapterStatus: mode === "custom" && normalizedGenres.includes("adventure") ? "instruction-driven" : mode ? "vertical-slice" : "adapter-required",
+    adapterConnected: Boolean(mode),
+    productionReady: false,
+    reason: mode ? null : "No dedicated browser engine is registered for this genre combination."
+  });
+}

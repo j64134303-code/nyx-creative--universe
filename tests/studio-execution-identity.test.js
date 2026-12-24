@@ -199,7 +199,7 @@ test("natural-language follow-up understanding is shared by every studio and the
   assert.match(workspace, /history:\s*projectHistoryMessages/);
   assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
   assert.match(workspace, /hasUnfinishedRun:/);
-  assert.match(workspace, /const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace, /const explicitResumeRequest =\s*\(isExplicitContinuationCommand\(finalCreatorMessage\)[\s\S]*?conversationalIntent\?\.intent === "continue"/);
   assert.match(workspace, /const originalCreatorBrief = messages\.find/);
   assert.match(core, /STUDIOS\.find\(studio => studio\.id === requestedStudioId\)/);
   assert.match(core, /ongoing \$\{studioName\} conversation/);

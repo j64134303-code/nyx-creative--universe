@@ -1,7 +1,8 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
-import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
+import { resolveGameGenreSystems, GAME_GENRE_CATALOG, GAME_GENRE_TO_BROWSER_MODE } from "./GameGenreSystems.js";
+export { GAME_GENRE_TO_BROWSER_MODE } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
@@ -27,46 +28,6 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "farming", "management", "flight", "space", "fighting", "tower-defense", "escape-room", "role-playing", "tank-combat", "alien-survival", "extinct-animal-world", "rescue-adventure", "villain-simulator", "police-procedural", "police-simulation", "serial-killer-thriller", "slasher-horror", "paranormal-horror", "psychological-horror", "survival-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror", "escape-room", "immersive-sim", "experimental", "surreal-experimental", "time-loop", "nonlinear-narrative", "custom", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
-export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
-  "casual": "collect",
-  "escape-room": "escape-room",
-  "point-and-click": "escape-room",
-  "strategy": "tactical",
-  "board-game": "board",
-  "fighting": "fighting",
-  "adventure": "topdown",
-  "runner": "runner",
-  "platformer": "platformer",
-  "shooter": "shooter",
-  "survival": "survival",
-  "horror": "horror",
-  "survival-horror": "horror",
-  "psychological-horror": "horror",
-  "slasher-horror": "horror",
-  "paranormal-horror": "horror",
-  "cosmic-horror": "horror",
-  "found-footage-horror": "horror",
-  "analog-horror": "horror",
-  "asymmetric-horror": "horror",
-  "adventure": "topdown",
-  "mystery": "investigation",
-  "detective": "investigation",
-  "thriller": "investigation",
-  "thriller-mystery": "investigation",
-  "mystery-thriller": "investigation",
-  "detective-thriller": "investigation",
-  "crime-thriller": "investigation",
-  "investigation": "investigation",
-  "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
-  "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
-  "tower-defense": "tower-defense", "tower-offense": "tower-defense",
-  "stealth": "stealth", "stealth-action": "stealth", "heist": "stealth", "immersive-sim": "stealth",
-  "tactical-strategy": "tactical", "turn-based-strategy": "tactical", "wargame": "tactical", "tactics": "tactical",
-  "rhythm": "rhythm", "rhythm-action": "rhythm", "dance": "rhythm", "karaoke": "rhythm",
-  "management": "management", "tycoon": "management", "city-builder": "management", "business-simulation": "management", "farming": "management",
-  "board-game": "board", "tabletop": "board", "dice-game": "board", "turn-based": "board",
-  "fighting": "fighting", "beat-em-up": "fighting", "arena-combat": "fighting"
-});
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze([...new Set(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...Object.values(GAME_GENRE_TO_BROWSER_MODE), ...SPECIALIZED_GAME_MODE_IDS])]);
 
 const GENRE_HINTS = Object.freeze([
@@ -289,7 +250,8 @@ export function createGameProjectSpec(input = {}) {
   const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
   const adaptation = inferGameAdaptation({ ...input, brief, sourceUniverse, rightsStatus });
   const rawGenres = stringList(input.genres || input.genre).flatMap(item => item.split(/[,;]|\s+and\s+/i));
-  const genres = rawGenres.map(slug).filter(Boolean);
+  const genrePlaceholders = new Set(["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"]);
+  const genres = rawGenres.map(slug).filter(value => Boolean(value) && !genrePlaceholders.has(value));
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
   if (adaptation.sourceType !== "original-world" && !inferredGenres.includes("creative-adaptation-and-imagination")) inferredGenres.push("creative-adaptation-and-imagination");
   const capabilities = inferGameCapabilities(brief, input);
@@ -299,9 +261,12 @@ export function createGameProjectSpec(input = {}) {
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
   const requestedMode = slug(input.gameMode || input.mode || "");
+  // "custom" is the planner fallback, not a creator instruction to ignore a
+  // recognized genre. Resolve the genre adapter before accepting that fallback.
+  const explicitRequestedMode = requestedMode && requestedMode !== "custom" ? requestedMode : "";
   const mappedModes = [...new Set(inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).filter(Boolean))];
   const allGenresHaveBuiltInMode = inferredGenres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
+  const inferredMode = explicitRequestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
     ? "planetary"
     : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
@@ -384,24 +349,26 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
-  // Other unfamiliar genres remain adapter-required until their full systems
-  // are actually implemented; a browser prototype is not a finished engine.
+  // These creator-defined combinations are supported by the instruction-driven
+  // browser runtime and must not be rejected as missing specialist adapters.
   const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
+  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) && !creatorDirectedBrowserGenres.has(genre));
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     (spec.gameMode === "custom" && genres.length > 0 &&
       genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
+  const incompleteGenreEngines = new Set(["adventure", "survival", "wilderness-survival", "survival-adventure", "survival-horror", "horror", "psychological-horror", "role-playing", "rpg", "jrpg", "action-rpg", "rescue-adventure", "rescue", "disaster-rescue", "city-builder", "city-building", "city-building-simulation", "thriller", "police-procedural", "police-simulation", "serial-killer-thriller", "time-loop", "surreal-experimental", "tank-combat", "alien-survival", "extinct-animal-world", "villain-simulator"]);
+  const needsFullGenreEngine = genres.some(genre => incompleteGenreEngines.has(genre));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
+  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || unsupportedGenres.length > 0 || needsFullGenreEngine || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
+  if (needsFullGenreEngine) blockers.push("full specialized gameplay engine implementation and genre-specific content verification");
   if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
     blockers.push("streaming world architecture, performance budgets and persistent data services");
   }

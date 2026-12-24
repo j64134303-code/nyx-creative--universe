@@ -6,7 +6,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from ".
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
-test("planner failures never become an unrelated deterministic Film production", async () => {
+test("planner failures recover only explicit game creation inside the creator-selected Games Studio", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("async function generateNYXStructuredResponse");
  const end = core.indexOf("function buildNYXResponseData(", start);
@@ -17,6 +17,13 @@ test("planner failures never become an unrelated deterministic Film production",
  assert.match(planner, /No studio work was started/);
  assert.doesNotMatch(planner, /nyx-deterministic-work-order-v1/);
  assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback\(context\)/);
+ assert.match(planner, /context\.studio\.id === "games"/);
+ assert.match(planner, /explicitlyRequestsGameCreation/);
+ assert.match(planner, /operation: "create_game"/);
+ assert.match(planner, /You are NYX's Game World Architect/);
+ assert.match(planner, /recoveredGameDesign/);
+ assert.match(planner, /recoveredLevelCampaign/);
+ assert.match(planner, /linkedTo is the exact destination level id/);
  const startCoverage = core.indexOf("function completeExplicitAllStudioExecutionPlan");
  const endCoverage = core.indexOf("async function generateNYXStructuredResponse", startCoverage);
  const coverage = core.slice(startCoverage, endCoverage);
@@ -184,6 +191,21 @@ test("planner resolves unfamiliar studio action wording by registered capability
 });
 
 
+test("opaque Games planner setup labels recover to create_game only for explicit creator game requests", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function normalizeNYXPlannerOperationName");
+ const end = core.indexOf("function validateNYXStructuredOutput", start);
+ const resolver = core.slice(start, end);
+ assert.match(resolver, /allowGameCreateFallback/);
+ assert.match(resolver, /canonicalStudio === "games"/);
+ assert.match(resolver, /explicitGameCreation/);
+ assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\.games\?\.has\("create_game"\)/);
+ const validator = core.slice(core.indexOf("function validateNYXStructuredOutput"), core.indexOf("function normalizePlannerStudioAssignments"));
+ assert.match(validator, /normalizeNYXPlannerOperationName\([\s\S]{0,120}context\.message/);
+ assert.match(validator, /parameters\.originalBrief \?\?= context\.message/);
+ assert.match(validator, /parameters\.plannerOperation = rawOperationName/);
+});
+
 test("invalid planner action labels are repaired deterministically from structured intent and the shared registry", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("function resolvePlannerOperationOwner");
@@ -207,4 +229,21 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /arrangement: true/);
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
+});
+
+test("provider-outage genre recovery recognizes puzzle adventure and preserves its stated mechanics", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const profileStart = core.indexOf('  { id: "puzzle", match:');
+ const profileEnd = core.indexOf("\n];", profileStart);
+ assert.ok(profileStart >= 0, "puzzle genre profile is missing");
+ const profile = core.slice(profileStart, profileEnd);
+ for (const mechanic of ["logic puzzle", "linked mechanisms", "rotating gears", "sequence clues", "move validation", "hints", "progressive puzzle rooms"]) {
+  assert.ok(profile.includes(mechanic), "puzzle profile is missing " + mechanic);
+ }
+ assert.match(profile, /puzzle\|logic puzzle\|brain teaser\|mechanism puzzle/);
+ const fallbackStart = core.indexOf("function getGameGenreSignals");
+ const fallbackEnd = core.indexOf("async function generateNYXStructuredResponse", fallbackStart);
+ const detector = core.slice(fallbackStart, fallbackEnd);
+ assert.match(detector, /GAME_GENRE_SIGNAL_PROFILES\.find/);
+ assert.match(detector, /coreSystems:/);
 });

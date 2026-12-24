@@ -4825,6 +4825,13 @@ GAME CREATION:
 Support game concepts, mechanics, characters, world building,
 level design, narrative and development planning.
 
+GAME CREATION EXECUTION — REQUIRED:
+- When the creator gives a direct request to build or create a game, return a Games Studio create_game operation in the same response. Do not answer with a generic intake questionnaire or clarification mode.
+- Treat a detailed brief as the source of truth. Extract its genre, premise, player role and motivation, stakes, world/areas, objectives, mechanics, enemies, items, controls, target platforms, visual direction and save/resume requirements into the operation parameters. Preserve the exact original brief as well.
+- Do not ask again for details already stated. Infer safe, reversible defaults for missing nonessential details. Ask one question only when an essential choice cannot be inferred and blocks creation; otherwise start the build.
+- A question about how game development works is conversation, not permission to create. A request to create a game is execution, not a request for a plan or project document.
+- Do not claim a game is finished or playable until Games Studio returns a saved playable build and its required checks pass. A planner response or blueprint is not the game.
+
 MARKETING:
 Support brand strategy, campaigns, content planning,
 audience research, positioning and promotional material.
@@ -5082,8 +5089,15 @@ function buildNYXConversationMessages(
    9. STRUCTURED OUTPUT SHAPE
 ------------------------- */
 
+type CreatorRequestEnvelope = {
+  version: 1;
+  source: "creator";
+  text: string;
+};
+
 type NYXExecutionPlan = {
   contractVersion: number;
+  creatorRequest?: CreatorRequestEnvelope;
   mode: "conversation" | "research" | "edit" | "create" | "handoff" | "clarification";
   leadStudio: string;
   supportingStudios: string[];
@@ -5130,6 +5144,7 @@ function createEmptyStructuredOutput(
     projectCanon: null,
     executionPlan: {
       contractVersion: PRODUCTION_CONTRACT_VERSION,
+      creatorRequest: { version: 1, source: "creator", text: "" },
       mode: "conversation",
       leadStudio: "unknown",
       supportingStudios: [],
@@ -5319,7 +5334,7 @@ function normalizeNYXPlannerStudioId(studioId: string): string {
   return normalizeRegisteredStudioId(studioId);
 }
 
-function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
+function normalizeNYXPlannerOperationName(studioId: string, operation: string, creatorBrief = "", allowGameCreateFallback = true): string {
   const raw = String(operation || "").trim();
   const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
@@ -5392,6 +5407,20 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   const inferred = intentRules[canonicalStudio]?.find(([pattern]) => pattern.test(intentText))?.[1];
   if (inferred && SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(inferred)) return inferred;
 
+  // Some planner models return an opaque setup/action label (for example,
+  // "initiate_engine__etup") instead of a registered Games operation. When the
+  // creator explicitly asked to build a game in Games Studio, recover that
+  // first unsupported action as the real create_game executor. The exact
+  // original brief is attached to the operation below; this is not a generic
+  // fallback for other studios, conversation, or non-creation requests.
+  const explicitGameCreation =
+    canonicalStudio === "games" &&
+    allowGameCreateFallback &&
+    /\b(?:create|build|make|develop|generate)\b/i.test(creatorBrief) &&
+    /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(creatorBrief) &&
+    !(/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(creatorBrief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(creatorBrief));
+  if (explicitGameCreation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) return "create_game";
+
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
@@ -5417,6 +5446,7 @@ function validateNYXStructuredOutput(
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
   const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  let gameCreateFallbackAssigned = false;
   const normalizedOperations = rawOperations
     .slice(0, 24)
     .filter(isPlainObject)
@@ -5428,7 +5458,22 @@ function validateNYXStructuredOutput(
         throw new Error("No shared production contract is registered for studio: " + studioId);
       }
       const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
-      const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
+      const rawOperationName = getSafeText(operation.operation, "complete_requested_work", 120);
+      const operationName = normalizeNYXPlannerOperationName(
+        studioId,
+        rawOperationName,
+        context.message,
+        !gameCreateFallbackAssigned
+      );
+      if (studioId === "games" && operationName === "create_game" &&
+          !SUPPORTED_PLANNER_OPERATIONS.games?.has(normalizeRegisteredStudioOperation("games", rawOperationName))) {
+        gameCreateFallbackAssigned = true;
+        parameters.plannerOperation = rawOperationName;
+        parameters.brief ??= context.message;
+        parameters.originalBrief ??= context.message;
+        parameters.prompt ??= context.message;
+        parameters.instructions ??= context.message;
+      }
       if (studioId === "audio" && operationName === "create_sound_effect") {
         const effects = Array.isArray(parameters.effects) ? parameters.effects
           : Array.isArray(parameters.effectsList) ? parameters.effectsList : [];
@@ -5536,6 +5581,7 @@ function validateNYXStructuredOutput(
     executionPlan: {
       mode: planMode,
       contractVersion: PRODUCTION_CONTRACT_VERSION,
+      creatorRequest: { version: 1, source: "creator", text: context.message },
       leadStudio,
       supportingStudios: getSafeArray(rawSupport, 6)
         .filter((item): item is string => typeof item === "string")
@@ -5653,7 +5699,7 @@ function buildStructuredOutputInstructions(
     "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
     "- For Audiobook operations, use narrate_chapter or assemble_audiobook for connected chapter narration and saved-WAV assembly; use create_document for a complete audiobook-ready script, narration text or pronunciation guide that the Audiobook workspace saves as a Project File. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
     "- For Voice operations, use generate_voice, direct_performance or create_document. Provide the actual performance script, voice choice and delivery direction; client rendering is available through the connected narration engine. Do not claim voice cloning or identity replication unless an authorized service explicitly supports it.",
-    "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable HTML5 2D game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing; do not claim automated gameplay assertions. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
+    "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected HTML5 instruction-driven runtime; use create_document for separate written game assets. For every create_game, parameters MUST preserve the full creator brief in brief/originalBrief and include a structured gameDesign object (world, description, theme, player identity/role, camera, mechanics, objectives and named entities with stable IDs, kinds, positions, interactions, access requirements and gameplay consequences). When the brief describes multiple areas, missions, chapters or levels, also include levelCampaign with a title, activeLevelId and ordered levels; each level needs a stable id, title, environment, description, spawn, objectives, mechanics and its own entities. Connect areas using door entities with linkedTo set to the exact destination level id; include keys/switches and requirements for locked routes. The runtime supports campaign-level transitions, item/evidence carryover, doors, switches, enemies, hazards, objectives and save/resume. Never return only a theme/title or a generic one-screen scene when the brief requests a connected world. test_game opens the exact saved game for creator-led manual testing; do not claim automated gameplay assertions or completion before the actual playthrough. Do not claim 3D capabilities unless a compatible engine produces them.",
     "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
     "- For Character Studio operations, use generate_character and create_character_bible. Keep approved character identity and canon consistent across all studios.",
     "- Audio Production owns standalone sound effects, environmental soundscapes, foley, ambience, layered audio, recording cleanup and mixing end to end. A sound-effect or soundscape request is Audio-only: do not add Research, Music, Voice or any other studio unless the creator explicitly asks for a separate deliverable requiring that studio. Use create_sound_effect for new sound-design requests and mix_audio only for combining exact saved source asset IDs. The Audio workspace itself searches, imports, decodes, mixes and saves licensed original recordings; do not assign search_audio to Audio Production (search_audio belongs to Research & Discovery). Put every requested sound layer, mood, exclusions, segment timings and duration in create_sound_effect parameters. Never use procedural oscillator/noise synthesis as a substitute for real-world recordings or acoustic instrument performances. If a suitable licensed recording cannot be sourced, report the exact layer and error; never reuse an old project recording. For complete songs and arrangements, route composition to Music Studio only when the creator requests a separate song or arrangement. Preserve attribution and use exact saved asset IDs; never claim a mix until the WAV is saved.",
@@ -6101,6 +6147,58 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
+type GameGenreSignalProfile = {
+  id: string;
+  match: RegExp;
+  mechanics: Array<[string, RegExp]>;
+};
+
+const GAME_GENRE_SIGNAL_PROFILES: GameGenreSignalProfile[] = [
+  { id: "racing", match: /\b(racing|race|racer|drifting|pit[- ]stop|championship)\b/i, mechanics: [
+    ["laps", /\b(laps?|timed laps?)\b/i], ["drifting", /\bdrift(?:ing)?\b/i], ["rival drivers", /\b(rival drivers?|opponents?)\b/i], ["boost management", /\bboost\b/i], ["pit-stop repairs", /\bpit[- ]stop|repairs?\b/i], ["championship progression", /\bchampionship\b/i]
+  ]},
+  { id: "rpg", match: /\b(rpg|role[- ]playing|fantasy rpg)\b/i, mechanics: [
+    ["quests", /\bquests?\b/i], ["branching dialogue", /\bdialogue\b/i], ["inventory", /\binventory\b/i], ["character progression", /\bcharacter progression|level(?:ing|s)\b/i], ["party companions", /\bcompanions?\b/i], ["consequential choices", /\bchoices?|consequences?\b/i]
+  ]},
+  { id: "rhythm", match: /\brhythm game\b/i, mechanics: [
+    ["timed note hits", /\bnotes?\b/i], ["beat patterns", /\bbeats?\b/i], ["combo scoring", /\bcombos?\b/i], ["song difficulty", /\bsongs?|music tournament\b/i], ["accuracy feedback", /\baccuracy\b/i], ["unlockable tracks", /\btracks?\b/i]
+  ]},
+  { id: "city-building", match: /\b(city[- ]building|city simulation|town[- ]building)\b/i, mechanics: [
+    ["zoning", /\bzoning\b/i], ["housing", /\bhousing\b/i], ["roads", /\broads?\b/i], ["power and water utilities", /\butilities|power|water\b/i], ["budget", /\bbudget\b/i], ["citizen needs", /\bcitizens?\b/i], ["city growth", /\bgrowth\b/i]
+  ]},
+  { id: "platformer", match: /\bplatformer\b/i, mechanics: [
+    ["jumping", /\bjump(?:ing)?\b/i], ["moving platforms", /\bplatforms?\b/i], ["hazards", /\bhazards?\b/i], ["checkpoints", /\bcheckpoints?\b/i], ["relics", /\brelics?\b/i]
+  ]},
+  { id: "survival", match: /\b(survival|wilderness)\b/i, mechanics: [
+    ["survival", /\bsurviv(?:al|e)\b/i], ["resource gathering", /\bgather(?:ing)? resources?\b/i], ["crafting", /\bcraft(?:ing)?\b/i], ["hunger", /\bhunger\b/i], ["thirst", /\bthirst\b/i], ["shelter building", /\bshelter\b/i], ["weather", /\bweather\b/i], ["dangerous wildlife", /\bwildlife\b/i]
+  ]},
+  { id: "disaster-rescue", match: /\b(disaster rescue|rescue game|flood)\b/i, mechanics: [
+    ["rescue", /\brescue\b/i], ["survivors", /\bsurvivors?\b/i], ["triage", /\btriage\b/i], ["evacuation routes", /\bevacuat(?:e|ion)\b/i], ["limited resources", /\bresources?|equipment\b/i], ["rising water", /\bwater|flood\b/i], ["extraction", /\bextraction\b/i]
+  ]},
+  { id: "thriller", match: /\bthriller\b/i, mechanics: [
+    ["surveillance", /\bsurveillance\b/i], ["suspicion", /\bsuspicion\b/i], ["evidence collection", /\bevidence\b/i], ["timed decisions", /\btimed decisions?\b/i], ["pursuit sequences", /\bpursuit\b/i], ["safe-house choices", /\bsafe[- ]house\b/i], ["branching consequences", /\bbranching consequences?\b/i]
+  ]},
+  { id: "detective-mystery", match: /\b(detective|mystery|locked[- ]room murder)\b/i, mechanics: [
+    ["crime-scene clues", /\bclues?\b/i], ["suspect interviews", /\bsuspects?|interviews?\b/i], ["alibis", /\balibis?\b/i], ["deduction", /\bdeduction\b/i], ["evidence board", /\bevidence board\b/i], ["final accusation", /\baccusation\b/i]
+  ]},
+  { id: "stealth", match: /\b(stealth|infiltration|operative)\b/i, mechanics: [
+    ["patrol patterns", /\bpatrols?\b/i], ["line of sight", /\bline of sight\b/i], ["sound/noise detection", /\b(?:sound|noise) detection\b/i], ["concealment", /\bconcealment\b/i], ["security systems", /\bsecurity\b/i], ["alternate routes", /\balternate routes?\b/i], ["infiltration", /\binfiltration\b/i], ["extraction", /\bextraction\b/i]
+  ]},
+  { id: "puzzle", match: /\b(puzzle|logic puzzle|brain teaser|mechanism puzzle)\b/i, mechanics: [
+    ["logic puzzle", /\blogic puzzles?\b/i], ["linked mechanisms", /\b(?:linked|connected|interlocking) mechanisms?\b/i], ["rotating gears", /\bgears?\b/i], ["sequence clues", /\bsequence clues?\b/i], ["move validation", /\bmove validation|valid moves?\b/i], ["hints", /\bhints?\b/i], ["progressive puzzle rooms", /\b(?:progressively harder|harder) rooms?\b/i]
+  ]}
+];
+
+function getGameGenreSignals(brief: string): { genre: string; coreSystems: string[] } {
+  const profile = GAME_GENRE_SIGNAL_PROFILES.find(candidate => candidate.match.test(brief));
+  return {
+    genre: profile?.id || "creator-directed",
+    coreSystems: profile
+      ? profile.mechanics.filter(([, pattern]) => pattern.test(brief)).map(([label]) => label)
+      : []
+  };
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6184,6 +6282,67 @@ async function generateNYXStructuredResponse(
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
       failure: safeFailure
     });
+
+    // Keep explicit creator game requests routable during upstream provider
+    // outages. This is deliberately an intake-only recovery: it preserves the
+    // entire brief and extracts only genre/mechanics that are actually stated.
+    // It does not invent a world, claim a playable build, or run for other studios.
+    const brief = String(context.message || "").trim();
+    const explicitBuild = /\b(?:create|build|make|develop|generate)\b/i.test(brief);
+    const explicitGame = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg|role[- ]playing|survival|thriller|mystery|stealth)\b/i.test(brief);
+    const questionOnly = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(brief);
+    const negated = (/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(brief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(brief));
+    if (context.studio.id === "games" && explicitBuild && explicitGame && !questionOnly && !negated &&
+        SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
+      const { genre, coreSystems } = getGameGenreSignals(brief);
+      const titleMatch = brief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
+      const gameTitle = (titleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
+      const fallback = createEmptyStructuredOutput(
+        "The AI planner is temporarily unavailable. NYX preserved your original brief and routed the stated game genre and mechanics to Games Studio. Detailed world design and playable completion are not yet verified."
+      );
+      fallback.response = "The AI planner is temporarily unavailable. NYX preserved your original brief and routed the stated game genre and mechanics to Games Studio. Detailed world design and playable completion are not yet verified.";
+      fallback.summary = "Provider-outage recovery: original creator brief preserved for Games Studio intake.";
+      fallback.productionStatus = "preparing";
+      fallback.executionPlan = {
+        ...fallback.executionPlan,
+        creatorRequest: { version: 1, source: "creator", text: brief },
+        mode: "create",
+        leadStudio: "games",
+        supportingStudios: [],
+        preserveExistingAssets: false,
+        operations: [{
+          studioId: "games",
+          operation: "create_game",
+          parameters: {
+            title: gameTitle,
+            gameTitle,
+            creatorDirected: true,
+            mode: "custom",
+            gameMode: "custom",
+            genre,
+            genreProfile: genre,
+            coreSystems,
+            brief,
+            originalBrief: brief,
+            prompt: brief,
+            instructions: brief,
+            providerFallback: "genre-aware-intake-only",
+            requiresSemanticWorldDesign: true,
+            platforms: /\b(?:phone|mobile|android)\b/i.test(brief) && /\b(?:desktop|computer|pc)\b/i.test(brief)
+              ? ["mobile", "desktop"]
+              : undefined
+          },
+          dependsOn: []
+        }]
+      };
+      console.warn("NYX routed an explicit game brief through genre-aware provider-outage recovery.", {
+        genre,
+        mechanicsDetected: coreSystems.length,
+        briefLength: brief.length
+      });
+      return { parsed: fallback, provider: "local", model: "nyx-genre-aware-intake-fallback-v1" };
+    }
+
     throw new Error(
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
@@ -6265,12 +6424,164 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
-      throw new Error(
-        "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
-        (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
-      );
+      // The creator has already explicitly selected Games Studio. If its
+      // planner and one repair both fail to return the envelope, preserve the
+      // exact brief as a registered create_game work order rather than strand
+      // an unambiguous game-creation request. This scoped recovery never runs
+      // for conversation, other studios, or requests that prohibit creation.
+      const gameBrief = String(context.message || "").trim();
+      const explicitlyRequestsGameCreation =
+        context.studio.id === "games" &&
+        /\b(?:create|build|make|develop|generate)\b/i.test(gameBrief) &&
+        /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(gameBrief) &&
+        !(/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(gameBrief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(gameBrief));
+      if (explicitlyRequestsGameCreation) {
+        let recoveredGameDesign: Record<string, unknown> | null = null;
+        let recoveredLevelCampaign: Record<string, unknown> | null = null;
+        try {
+          const worldDesignResult = await runNYXIntelligence([
+            {
+              role: "system",
+              content: [
+                "You are NYX's Game World Architect. Convert the creator's exact brief into executable structured game data for the connected HTML5 instruction-driven runtime.",
+                "Return exactly one JSON object and no prose or Markdown.",
+                "Required keys: title, gameDesign, levelCampaign.",
+                "gameDesign must include world, description, theme, camera, player (name and role), mechanics array, objectives array, and entities array. Each entity must have stable id, name, kind, x, y, width, height, interaction, and any required item(s), linkedTo destination, dialogue, AI behaviour, damage, health or other relevant state.",
+                "When the creator requests multiple areas, rooms, locations, chapters or levels, levelCampaign must include title, activeLevelId and ordered levels. Each level needs id, title, environment, description, spawn {x,y}, objectives, mechanics and entities. Connect different areas with door entities whose linkedTo is the exact destination level id. Preserve locked-door requirements and key names exactly.",
+                "Make every objective executable through supported entities and interactions. Preserve the story, player motivation, stakes, meaningful decisions, routes, threats, resources and ending. Do not shrink a multi-area request into one room. Do not invent unrelated characters or generic collectibles.",
+                "Use supported entity kinds: enemy, ally, item, goal, hazard, trap, mine, npc, door, switch, vehicle, cover, decoration, station, landingZone. Return concise JSON with enough content to build the requested playable game."
+              ].join("\n")
+            },
+            { role: "user", content: "ORIGINAL CREATOR BRIEF — preserve exactly:\n" + gameBrief }
+          ], { maxInputChars: 12_000, maxTokens: 3_600, jsonMode: true });
+          const worldDesignJson = extractJSONContent(worldDesignResult.content);
+          const worldDesignPayload = worldDesignJson ? JSON.parse(worldDesignJson) : null;
+          if (isPlainObject(worldDesignPayload) && isPlainObject(worldDesignPayload.gameDesign)) {
+            recoveredGameDesign = worldDesignPayload.gameDesign;
+            if (isPlainObject(worldDesignPayload.levelCampaign) && Array.isArray(worldDesignPayload.levelCampaign.levels)) {
+              recoveredLevelCampaign = worldDesignPayload.levelCampaign;
+            }
+          }
+        } catch (worldDesignError) {
+          console.warn("NYX could not recover structured game-world data after planner failure; the original brief will remain intact.", {
+            message: worldDesignError instanceof Error ? worldDesignError.message.slice(0, 240) : "Game-world design recovery failed."
+          });
+        }
+        const namedTitle = gameBrief.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i)?.[1]?.trim();
+        const describedTitle = gameBrief.match(/\b(?:create|build|make|develop|generate)\s+(.{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
+        const gameTitle = (namedTitle || describedTitle || "Creator-directed game").slice(0, 120);
+        const empty = createEmptyStructuredOutput(
+          "NYX is passing your original game brief to the Games Studio executor. The game is not complete until a playable build is generated, saved and tested."
+        );
+        parsed = {
+          ...empty,
+          response: "NYX is passing your original game brief to the Games Studio executor. The game is not complete until a playable build is generated, saved and tested.",
+          summary: "Games Studio creation request recovered from the original brief.",
+          productionStatus: "preparing",
+          executionPlan: {
+            ...empty.executionPlan,
+            mode: "create",
+            leadStudio: "games",
+            supportingStudios: [],
+            operations: [{
+              studioId: "games",
+              operation: "create_game",
+              parameters: {
+                title: gameTitle,
+                gameTitle,
+                mode: "custom",
+                gameMode: "custom",
+                creatorDirected: true,
+                genre: getGameGenreSignals(gameBrief).genre,
+                genreProfile: getGameGenreSignals(gameBrief).genre,
+                coreSystems: getGameGenreSignals(gameBrief).coreSystems,
+                ...(recoveredGameDesign ? { gameDesign: recoveredGameDesign } : {}),
+                ...(recoveredLevelCampaign ? { levelCampaign: recoveredLevelCampaign } : {}),
+                brief: gameBrief,
+                originalBrief: gameBrief,
+                prompt: gameBrief,
+                instructions: gameBrief
+              },
+              dependsOn: []
+            }]
+          }
+        };
+        result = { ...result, content: JSON.stringify(parsed) };
+        console.warn("NYX scoped Games work-order recovery applied after planner envelope failure.", {
+          leadStudio: "games",
+          failure: safeFailure
+        });
+      } else {
+        throw new Error(
+          "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
+          (safeFailure || "No valid structured plan was returned.") +
+          " No studio work was started."
+        );
+      }
     }
+  }
+
+  // A direct game-building request is an execution instruction, not a request
+  // for another intake round. If the model returns a valid but empty
+  // conversation/clarification plan, preserve the creator's full brief and
+  // recover the registered Games executor instead of asking for already-given
+  // details. This is deliberately scoped to the Games workspace and excludes
+  // questions, negated requests and requests to explain game creation.
+  const gameBriefForRecovery = String(context.message || "").trim();
+  const explicitGameBuildVerb = /\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery);
+  const explicitGameSubject = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg)\b/i.test(gameBriefForRecovery);
+  const isQuestionAboutBuilding = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(gameBriefForRecovery);
+  const isNegatedGameBuild = (/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(gameBriefForRecovery) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(gameBriefForRecovery));
+  const plannerAlreadyAssignedGameCreator = parsed.executionPlan.operations.some(operation =>
+    operation.studioId === "games" && operation.operation === "create_game"
+  );
+  // In Games Studio, any direct creation brief with an empty work order is recoverable,
+  // including mode="create" responses that omitted operations. Do not depend on the
+  // model choosing a particular conversational mode before routing executable work.
+  const plannerReturnedNoGameOperation = parsed.executionPlan.operations.length === 0;
+  if (context.studio.id === "games" && explicitGameBuildVerb && explicitGameSubject &&
+      !isQuestionAboutBuilding && !isNegatedGameBuild && !plannerAlreadyAssignedGameCreator &&
+      plannerReturnedNoGameOperation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
+    const gameTitleMatch = gameBriefForRecovery.match(/\b(?:called|titled)\s+["'“]?([^"'”.,!?]{2,100})/i);
+    const gameTitle = (gameTitleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
+    parsed = {
+      ...parsed,
+      response: "I have the creation brief. Games Studio is starting the build using the details you supplied.",
+      summary: "Direct game-creation request routed to the registered Games Studio executor.",
+      followUpQuestion: null,
+      productionStatus: "preparing",
+      executionPlan: {
+        ...parsed.executionPlan,
+        creatorRequest: { version: 1, source: "creator", text: gameBriefForRecovery },
+        mode: "create",
+        leadStudio: "games",
+        supportingStudios: [],
+        operations: [{
+          studioId: "games",
+          operation: "create_game",
+          parameters: {
+            title: gameTitle,
+            gameTitle,
+            creatorDirected: true,
+            mode: "custom",
+            gameMode: "custom",
+            brief: gameBriefForRecovery,
+            originalBrief: gameBriefForRecovery,
+            prompt: gameBriefForRecovery,
+            instructions: gameBriefForRecovery,
+            platforms: /\b(?:phone|mobile|android)\b/i.test(gameBriefForRecovery) && /\b(?:desktop|computer|pc)\b/i.test(gameBriefForRecovery)
+              ? ["mobile", "desktop"]
+              : undefined
+          },
+          dependsOn: []
+        }]
+      }
+    };
+    console.warn("NYX recovered a direct Games creation request from an empty intake plan.", {
+      leadStudio: "games",
+      operation: "create_game",
+      briefLength: gameBriefForRecovery.length
+    });
   }
 
   // Recover planner-format failures before returning an empty work order.

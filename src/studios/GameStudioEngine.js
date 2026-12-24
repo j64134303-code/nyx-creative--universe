@@ -2,6 +2,7 @@ import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGam
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
 import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
 import { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
+import { resolveGameGenreEngine } from "./GameGenreSystems.js";
 export { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
@@ -13,7 +14,6 @@ export const GAME_MODES = [
   { id:"topdown", label:"Top-down explorer" },
   { id:"platformer", label:"Platform jumper" },
   { id:"shooter", label:"2D arcade shooter" },
-  { id:"survival", label:"2D survival" },
   { id:"custom", label:"Creator-directed original game" },
   ...SPECIALIZED_GAME_MODES
 ];
@@ -27,29 +27,45 @@ export function resolveGameEngineMode(mode = "collect") {
   return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
 }
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId=""}={}){
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#55a987",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId="",genres=[]}={}){
   const creatorBrief = String(brief || instructions || "");
+  const genrePlaceholders = new Set(["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"]);
+  const requestedGenres = [...(Array.isArray(genres) ? genres : genres ? [genres] : []), ...(Array.isArray(gameDesign?.genres) ? gameDesign.genres : []), ...(gameDesign?.genre ? [gameDesign.genre] : [])].filter(Boolean).filter(value => !genrePlaceholders.has(String(value).trim().toLowerCase().replaceAll("_", "-").replaceAll(" ", "-")));
+  const routeRequestMode = ["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) ? "custom" : mode;
+  const genreRoute = resolveGameGenreEngine({ genres: requestedGenres, brief: creatorBrief, requestedMode: routeRequestMode });
+  if (genreRoute.adapterConnected && (["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) || !resolveGameEngineMode(mode).supported)) mode = genreRoute.mode;
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
-  const hasSubwayEscapeTitle = gameTitle.includes("subway escape");
-  const hasFullSubwayBrief = briefText.includes("subway") && briefText.includes("night shift") && briefText.includes("emergency exit");
-  const briefGameTitle = creatorBrief.match(/\b(?:create|build|make|develop)\s+(.{2,90}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
+  const creatorDesignContext = JSON.stringify({gameDesign,levelCampaign});
+  const subwayContext = [title,creatorBrief,creatorDesignContext].join(" ").toLowerCase();
+  const isSubwayEscape = /subway escape|abandoned underground subway|underground station/.test(subwayContext) ||
+    (/brass key/.test(subwayContext) && /service baton/.test(subwayContext) && /guard/.test(subwayContext) && /emergency exit/.test(subwayContext));
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
-  if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title: genericGameTitle && briefGameTitle ? briefGameTitle : title, gameInstanceId });
-  // Creator-directed builds use the instruction runtime for every 2D genre.
-  // Genre labels describe the design intent; they must not select a preset scene.
-  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
+  const subwayTitle = isSubwayEscape && genericGameTitle ? "Subway Escape: Night Shift" : title;
+  if (isSubwayEscape) return createSubwayEscapeGameHtml({ title: subwayTitle, gameInstanceId });
+  // If the planner emitted its generic "custom" fallback, resolve a known
+  // creator genre through the shared registry before selecting a renderer.
+  if (mode === "custom") {
+    const genreRoute = resolveGameGenreEngine({ genres, requestedMode: mode, brief: creatorBrief });
+    if (genreRoute.adapterConnected) mode = genreRoute.mode;
+  }
+  // Keep creator-directed worlds intact. Genre labels guide mechanics and presentation;
+  // they must not replace the creator's supplied scene with a generic genre preset.
+  if (creatorDirected && mode === "platformer") return createPlatformerHtml({ title, instructions: instructions || creatorBrief, playerColor, levelCampaign });
+  if (creatorDirected && mode === "horror") return createInstructionDrivenGameHtml({ title, instructions, brief:creatorBrief, gameDesign, levelCampaign, gameInstanceId });
+  if (creatorDirected && SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, brief:creatorBrief, localPlayers, gameInstanceId });
+  if (creatorDirected && (mode === "custom" || !resolveGameEngineMode(mode).supported)) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   const resolvedMode = resolveGameEngineMode(mode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
-  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers, gameInstanceId });
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode,
     instructions:escapeHtml(instructions)||"Move with arrow keys or WASD. On touch screens, use the controls below.",
-    playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
+    playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#55a987",
     goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
     difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal",
     localPlayers:normalizeGameLocalPlayerCount(localPlayers),
@@ -61,15 +77,15 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:18px}
 main{width:min(100%,760px);text-align:center}h1{font-size:clamp(22px,5vw,38px);margin:0 0 6px}p{color:#bcaacb;margin:0 0 12px}
-canvas{width:100%;max-width:720px;aspect-ratio:16/9;background:#171021;border:1px solid #63477a;border-radius:16px;display:block;touch-action:none}
+canvas{width:100%;max-width:720px;aspect-ratio:16/9;background:#203a36;border:1px solid #63877a;border-radius:16px;display:block;touch-action:none}
 #status{margin:12px 0;font-weight:700}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}
-button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}button:active{background:#65408b}
+button{border:1px solid #52766b;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}button:active{background:#315b52}
 </style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable game"></canvas><div id="party" role="status">Offline local party: ${config.localPlayers} player(s) · gamepads supported</div><div id="status" role="status">Score: 0</div>
-<div class="controls"><span></span><button data-key="TouchUp">↑</button><span></span><button data-key="TouchLeft">←</button><button data-key="TouchDown">↓</button><button data-key="TouchRight">→</button></div><button id="fire" type="button">Fire / Action</button><button id="restart">Restart</button></main>
+<div class="controls" role="group" aria-label="Movement controls"><span></span><button type="button" data-key="TouchUp">UP</button><span></span><button type="button" data-key="TouchLeft">LEFT</button><button type="button" data-key="TouchDown">DOWN</button><button type="button" data-key="TouchRight">RIGHT</button></div><button id="fire" type="button">Fire / Action</button><button id="restart">Restart</button></main>
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,platforms,coins,finish,frame,jumpQueued=false,shootQueued=false,bullets=[],health=3,lastHitFrame=0,paused=false,lastProgressFrame=0;const remotePlayers=new Map(),localParty=Array.from({length:Math.max(0,C.localPlayers-1)},(_,i)=>({id:i+2,x:W*.25+(i%3)*70,y:C.mode==="runner"||C.mode==="platformer"?H-35:H*.25+Math.floor(i/3)*65,r:17,vy:0,grounded:true,color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#c084fc","#2dd4bf","#f472b6"][i%7],keys:new Set()}));let localNetworkId="";
+let player,goal,score,ended,obstacles,platforms,coins,finish,frame,jumpQueued=false,shootQueued=false,bullets=[],health=3,lastHitFrame=0,paused=false,lastProgressFrame=0;const remotePlayers=new Map(),localParty=Array.from({length:Math.max(0,C.localPlayers-1)},(_,i)=>({id:i+2,x:W*.25+(i%3)*70,y:C.mode==="runner"||C.mode==="platformer"?H-35:H*.25+Math.floor(i/3)*65,r:17,vy:0,grounded:true,color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#77c7b0","#2dd4bf","#f472b6"][i%7],keys:new Set()}));let localNetworkId="";
 function reset(){player={x:C.mode==="platformer"?195:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};localParty.forEach((p,i)=>{p.x=W*.25+(i%3)*70;p.y=C.mode==="runner"||C.mode==="platformer"?H-35:H*.25+Math.floor(i/3)*65;p.vy=0;p.grounded=true;p.keys.clear();});jumpQueued=false;shootQueued=false;bullets=[];health=3;lastHitFrame=0;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];coins=C.mode==="platformer"?[{x:145,y:420,r:11,collected:false},{x:245,y:420,r:11,collected:false},{x:380,y:340,r:11,collected:false},{x:470,y:340,r:11,collected:false},{x:610,y:260,r:11,collected:false},{x:690,y:260,r:11,collected:false},{x:820,y:190,r:11,collected:false}]:[];finish=C.mode==="platformer"?{x:875,y:140,width:35,height:75}:null;goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;paused=false;frame=0;obstacles=Array.from({length:C.mode==="collect"||C.mode==="platformer"?3:6},(_,i)=>({x:100+i*130,y:C.mode==="shooter"?40+(i*48)%220:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent=C.mode==="platformer"?"Coins: 0/"+coins.length+" · Reach the flag after collecting every coin":C.mode==="shooter"||C.mode==="survival"?"Health: 3 · Score: 0":"Score: 0";}
 function move(){
 const input=readLocalInput(0);let x=input.x,y=input.y;
@@ -96,7 +112,7 @@ const gamepadNetworkKeys=new Set();function readLocalInput(index){const map=C.lo
 function moveLocalPlayers(){const speed=C.mode==="runner"?5.8:4.6;for(let i=0;i<localParty.length;i++){const p=localParty[i],input=readLocalInput(i+1);if(C.mode==="runner"||C.mode==="platformer"){if(C.mode==="runner"){p.x+=speed*.65;if(p.x>W+20)p.x=-20;}else p.x+=input.x*speed;if(input.action&&p.grounded){p.vy=-10;p.grounded=false;}const previousY=p.y;p.grounded=false;p.vy=Math.min(14,p.vy+.42);p.y+=p.vy;if(C.mode==="platformer"&&p.vy>=0){for(const platform of platforms){const overlaps=p.x+p.r>platform.x&&p.x-p.r<platform.x+platform.width;if(overlaps&&previousY+p.r<=platform.y&&p.y+p.r>=platform.y){p.y=platform.y-p.r;p.vy=0;p.grounded=true;break;}}}if(p.y>H-35){p.y=H-35;p.vy=0;p.grounded=true;}}else{p.x=Math.max(p.r,Math.min(W-p.r,p.x+input.x*speed));p.y=Math.max(p.r,Math.min(H-p.r,p.y+input.y*speed));}if(input.action&&C.mode==="shooter"&&frame%8===0)bullets.push({x:p.x,y:p.y-p.r,r:5});}}
 function moveRemotePlayers(){for(const remote of remotePlayers.values()){const k=remote.keys;const dx=(k.has("ArrowRight")||k.has("d")||k.has("D")?1:0)-(k.has("ArrowLeft")||k.has("a")||k.has("A")?1:0);const dy=(k.has("ArrowDown")||k.has("s")||k.has("S")?1:0)-(k.has("ArrowUp")||k.has("w")||k.has("W")?1:0);remote.x=Math.max(remote.r,Math.min(W-remote.r,remote.x+dx*3.2));remote.y=Math.max(remote.r,Math.min(H-remote.r,remote.y+dy*3.2));}}
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#21172c";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#352641";for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-if(C.mode==="platformer"){ctx.fillStyle="#5b426d";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#b68ae8";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#5b426d";}for(const coin of coins){if(coin.collected)continue;ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(coin.x,coin.y,coin.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff0a8";ctx.lineWidth=3;ctx.stroke();}if(finish){ctx.fillStyle="#e9e1f4";ctx.fillRect(finish.x+7,finish.y,5,finish.height);ctx.fillStyle="#a78bfa";ctx.fillRect(finish.x+12,finish.y,24,18);}}
+if(C.mode==="platformer"){ctx.fillStyle="#3c5b51";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#9ac9b5";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#3c5b51";}for(const coin of coins){if(coin.collected)continue;ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(coin.x,coin.y,coin.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff0a8";ctx.lineWidth=3;ctx.stroke();}if(finish){ctx.fillStyle="#e9e1f4";ctx.fillRect(finish.x+7,finish.y,5,finish.height);ctx.fillStyle="#55a987";ctx.fillRect(finish.x+12,finish.y,24,18);}}
 if(C.mode!=="shooter"&&C.mode!=="platformer"){ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();}
 ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();for(const local of localParty){ctx.fillStyle=local.color;ctx.beginPath();ctx.arc(local.x,local.y,local.r,0,Math.PI*2);ctx.fill();}for(const remote of remotePlayers.values()){ctx.fillStyle=remote.color;ctx.beginPath();ctx.arc(remote.x,remote.y,remote.r,0,Math.PI*2);ctx.fill();}
 ctx.fillStyle=C.mode==="survival"?"#ef4444":"#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
@@ -133,7 +149,7 @@ if(C.mode==="shooter"){
  if(obstacles.some(o=>party.some(member=>hit(member,o)))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}
 }}
 emitProgress();draw();requestAnimationFrame(loop);}
-window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;const m=e.data;if(m.type==="NYX_GAME_RESTORE_PROGRESS"){const p=m.payload;if(p?.version===1&&p.dimension==="2d"){if(p.player){player.x=Math.max(player.r,Math.min(W-player.r,Number.isFinite(Number(p.player.x))?Number(p.player.x):player.x));player.y=Math.max(player.r,Math.min(H-player.r,Number.isFinite(Number(p.player.y))?Number(p.player.y):player.y));}if(p.goal){goal.x=Math.max(goal.r,Math.min(W-goal.r,Number.isFinite(Number(p.goal.x))?Number(p.goal.x):goal.x));goal.y=Math.max(goal.r,Math.min(H-goal.r,Number.isFinite(Number(p.goal.y))?Number(p.goal.y):goal.y));}if(Array.isArray(p.coins))coins=p.coins.slice(0,20).map(coin=>({...coin,collected:coin.collected===true}));if(Array.isArray(p.obstacles)&&p.obstacles.length)obstacles=p.obstacles.slice(0,100).map(o=>({...o}));if(Array.isArray(p.localPlayers))p.localPlayers.slice(0,localParty.length).forEach((saved,i)=>{localParty[i].x=Math.max(localParty[i].r,Math.min(W-localParty[i].r,Number.isFinite(Number(saved.x))?Number(saved.x):localParty[i].x));localParty[i].y=Math.max(localParty[i].r,Math.min(H-localParty[i].r,Number.isFinite(Number(saved.y))?Number(saved.y):localParty[i].y));});score=Math.max(0,Number(p.score)||0);health=Math.max(0,Number(p.health)||0);ended=p.ended===true;frame=Math.max(0,Number(p.frame)||0);lastProgressFrame=frame;status.textContent="Restored · Score: "+score+" · Health: "+health;draw();}return;}if(m.type==="NYX_GAME_PAUSE"){paused=true;return;}if(m.type==="NYX_GAME_RESUME"){paused=false;return;}if(m.type==="NYX_GAME_RESTART"){reset();return;}if(m.type==="NYX_GAME_SET_LOCAL_ID"){localNetworkId=String(m.userId||"");return;}if(m.type==="NYX_GAME_REMOTE_LEAVE"){remotePlayers.delete(String(m.userId||""));return;}if(m.type==="NYX_GAME_REMOTE_INPUT"){const p=m.payload||{},id=String(p.userId||"");if(!id||id===localNetworkId)return;let remote=remotePlayers.get(id);if(!remote){remote={x:W*.25+remotePlayers.size*35,y:H*.5,r:16,keys:new Set(),color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#c084fc"][remotePlayers.size%5]};remotePlayers.set(id,remote);}const input=p.input||{};if(Array.isArray(input.keys))remote.keys=new Set(input.keys.map(String));else if(input.key){if(input.pressed)remote.keys.add(input.key);else remote.keys.delete(input.key);}}});
+window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;const m=e.data;if(m.type==="NYX_GAME_RESTORE_PROGRESS"){const p=m.payload;if(p?.version===1&&p.dimension==="2d"){if(p.player){player.x=Math.max(player.r,Math.min(W-player.r,Number.isFinite(Number(p.player.x))?Number(p.player.x):player.x));player.y=Math.max(player.r,Math.min(H-player.r,Number.isFinite(Number(p.player.y))?Number(p.player.y):player.y));}if(p.goal){goal.x=Math.max(goal.r,Math.min(W-goal.r,Number.isFinite(Number(p.goal.x))?Number(p.goal.x):goal.x));goal.y=Math.max(goal.r,Math.min(H-goal.r,Number.isFinite(Number(p.goal.y))?Number(p.goal.y):goal.y));}if(Array.isArray(p.coins))coins=p.coins.slice(0,20).map(coin=>({...coin,collected:coin.collected===true}));if(Array.isArray(p.obstacles)&&p.obstacles.length)obstacles=p.obstacles.slice(0,100).map(o=>({...o}));if(Array.isArray(p.localPlayers))p.localPlayers.slice(0,localParty.length).forEach((saved,i)=>{localParty[i].x=Math.max(localParty[i].r,Math.min(W-localParty[i].r,Number.isFinite(Number(saved.x))?Number(saved.x):localParty[i].x));localParty[i].y=Math.max(localParty[i].r,Math.min(H-localParty[i].r,Number.isFinite(Number(saved.y))?Number(saved.y):localParty[i].y));});score=Math.max(0,Number(p.score)||0);health=Math.max(0,Number(p.health)||0);ended=p.ended===true;frame=Math.max(0,Number(p.frame)||0);lastProgressFrame=frame;status.textContent="Restored · Score: "+score+" · Health: "+health;draw();}return;}if(m.type==="NYX_GAME_PAUSE"){paused=true;return;}if(m.type==="NYX_GAME_RESUME"){paused=false;return;}if(m.type==="NYX_GAME_RESTART"){reset();return;}if(m.type==="NYX_GAME_SET_LOCAL_ID"){localNetworkId=String(m.userId||"");return;}if(m.type==="NYX_GAME_REMOTE_LEAVE"){remotePlayers.delete(String(m.userId||""));return;}if(m.type==="NYX_GAME_REMOTE_INPUT"){const p=m.payload||{},id=String(p.userId||"");if(!id||id===localNetworkId)return;let remote=remotePlayers.get(id);if(!remote){remote={x:W*.25+remotePlayers.size*35,y:H*.5,r:16,keys:new Set(),color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#77c7b0"][remotePlayers.size%5]};remotePlayers.set(id,remote);}const input=p.input||{};if(Array.isArray(input.keys))remote.keys=new Set(input.keys.map(String));else if(input.key){if(input.pressed)remote.keys.add(input.key);else remote.keys.delete(input.key);}}});
 function emitNetworkKey(key,pressed,source="keyboard"){if(source==="keyboard"&&C.localPlayers>1&&(key.startsWith("Arrow")||C.localKeyMaps.slice(1).some(map=>Object.values(map).some(values=>values.includes(key)))))return;const networkKey=({TouchUp:"ArrowUp",TouchDown:"ArrowDown",TouchLeft:"ArrowLeft",TouchRight:"ArrowRight",TouchAction:" "})[key]||key;window.parent.postMessage({type:"NYX_GAME_LOCAL_INPUT",key:networkKey,pressed},"*");}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key===" "&&!keys.has(e.key)){if(C.mode==="shooter")shootQueued=true;else jumpQueued=true;}if(C.localPlayers===1&&["ArrowUp","w","W"].includes(e.key)&&!keys.has(e.key)&&C.mode!=="shooter")jumpQueued=true;keys.add(e.key);localParty.forEach((p,i)=>{const map=C.localKeyMaps[i+1];if(map&&Object.values(map).some(values=>values.includes(e.key)))p.keys.add(e.key);});emitNetworkKey(e.key,true);});
 window.addEventListener("keyup",e=>{keys.delete(e.key);localParty.forEach(p=>p.keys.delete(e.key));emitNetworkKey(e.key,false);});

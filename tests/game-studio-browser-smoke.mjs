@@ -82,12 +82,12 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "load" });
-    await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(560);
-    await page.keyboard.up("ArrowUp");
     await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(240);
+    await page.waitForTimeout(740);
     await page.keyboard.up("ArrowRight");
+    await page.keyboard.down("ArrowDown");
+    await page.waitForTimeout(3000);
+    await page.keyboard.up("ArrowDown");
     await page.getByRole("button", { name: "INTERACT" }).click();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("nyx.subway-escape-night-shift.level1.v1") || "null"));
     assert.equal(saved?.hasBaton, true, "player should be able to collect the service baton");
@@ -150,7 +150,7 @@ test("Subway Escape enforces the brass-key exit lock and completes Level 1", asy
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
     const state = {
-      p: { x: 890, y: 520, r: 13, s: 2.7 },
+      p: { x: 1680, y: 1080, r: 13, s: 2.7 },
       g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
       key: { x: 365, y: 255, taken: false },
       baton: { x: 130, y: 390, taken: true },
@@ -164,6 +164,10 @@ test("Subway Escape enforces the brass-key exit lock and completes Level 1", asy
     assert.match(await page.locator("#toast").textContent(), /Exit locked/i);
 
     state.hasKey = true;
+    state.powerOn = true;
+    state.hasLog = true;
+    state.hasCard = true;
+    state.eliRescued = true;
     state.key.taken = true;
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
@@ -240,7 +244,7 @@ test("Subway Escape mobile movement controls move the player and save progress",
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
     const state = {
-      p: { x: 400, y: 400, r: 13, s: 2.7 },
+      p: { x: 400, y: 450, r: 13, s: 2.7 },
       g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
       key: { x: 365, y: 255, taken: false },
       baton: { x: 130, y: 390, taken: false },

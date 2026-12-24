@@ -24,8 +24,14 @@ export function hasRecoverableStudioRun(rows) {
  */
 export function inferRequestedProductionRunId(message = "") {
   const text = String(message || "").trim();
-  const match = text.match(/\b([a-z0-9]{6,}-[a-z0-9]{4,})\b/i);
-  return match?.[1] || "";
+  const labeledProductionRun = text.match(/\bproduction\s+run\s+(?:id\s*[:#]?\s*)?([a-z0-9][a-z0-9_-]{5,})\b/i);
+  const labeledRunId = text.match(/\brun\s+(?:id|identifier)\s*[:#]?\s*([a-z0-9][a-z0-9_-]{5,})\b/i);
+  const labeled = labeledProductionRun || labeledRunId;
+  if (labeled?.[1]) return labeled[1];
+  const stableRunId = text.match(/\bnyx-[a-z0-9]{10,16}\b/i);
+  if (stableRunId?.[0]) return stableRunId[0];
+  const uuid = text.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i);
+  return uuid?.[0] || "";
 }
 
 export function inferRequestedProjectRunTitle(message = "") {

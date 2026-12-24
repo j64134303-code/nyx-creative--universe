@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation } from "../src/studios/StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation, isExplicitContinuationCommand, isShortContinuationAcknowledgement } from "../src/studios/StudioConversationIntent.js";
 
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
@@ -525,4 +525,55 @@ test("a complete cross-device Signal in the Fog brief bypasses unnecessary platf
   assert.equal(operation?.parameters?.controlScheme, "touch-and-keyboard");
   assert.equal(operation?.parameters?.creatorDirected, true);
   assert.equal(operation?.parameters?.originalBrief, brief);
+});
+
+
+test("a new game brief mentioning save/resume and existing games is not a recovery request", () => {
+  const newCreation = "Create Subway Escape: Night Shift as a fully playable game. Do not overwrite existing games. Include save/resume, saved progress and the ability to continue the player's campaign.";
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: newCreation,
+    history: [{ role: "assistant", content: "What would you like to create?" }]
+  }), null);
+});
+
+test("an explicit request to resume a saved game remains a recovery request", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "The Subway Escape build was saved." }
+  ];
+  const result = resolveDeterministicConversationContinuation({
+    message: "Resume the saved Subway Escape game",
+    history
+  });
+  assert.equal(result?.intent, "continue");
+});
+
+
+test("a complete new-game brief mentioning save/resume and creator-authored content is never treated as a continuation", () => {
+  const fullBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers. Build Level 1 in an abandoned underground subway station with dark tunnels, flickering fluorescent lights, platforms, tracks and shadows. Include a locked emergency exit, hidden brass key, service baton combat, an aggressive intelligent guard that hunts, chases and attacks the player, health, damage, collision, movement, objectives, sound, lighting, win/lose and restart. Each station area must have its own creator-authored environment and gameplay. Save progress and support save/resume.";
+  const result = resolveDeterministicConversationContinuation({
+    message: fullBrief,
+    history: [{ role: "assistant", content: "What would you like to create?" }]
+  });
+  assert.equal(result, null);
+});
+
+test("frontend recovery gate requires a leading explicit continuation command", () => {
+  for (const message of ["Resume the saved game", "Please continue with the existing project", "Can you recover the previous production run", "Ok, continue"]) {
+    assert.equal(isExplicitContinuationCommand(message), true, message);
+  }
+  for (const message of [
+    brief,
+    "Create a new game with save/resume and support continuing the campaign.",
+    "Build a new world and do not overwrite existing games; save progress and resume later."
+  ]) {
+    assert.equal(isExplicitContinuationCommand(message), false, message);
+  }
+});
+
+test("short acknowledgements remain recoverable without matching creation-feature words", () => {
+  for (const message of ["Ok", "Okay.", "Yes, go ahead", "Continue"]) {
+    assert.equal(isShortContinuationAcknowledgement(message), true, message);
+  }
+  assert.equal(isShortContinuationAcknowledgement("Create a new game with save/resume and existing-game support."), false);
 });

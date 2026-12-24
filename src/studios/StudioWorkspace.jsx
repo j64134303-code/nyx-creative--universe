@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isExplicitContinuationCommand, isShortContinuationAcknowledgement } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -284,9 +284,6 @@ const APP_HIDE_LEGACY_KEY = "nyx-app-hide-legacy-history-v1";
 function readHiddenIds(key) { try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return new Set(Array.isArray(value) ? value : []); } catch { return new Set(); } }
 function hideIdsInApp(key, ids) { const next = new Set([...readHiddenIds(key), ...ids]); try { localStorage.setItem(key, JSON.stringify([...next])); } catch {} }
 
-function getStorageKey(studioId) {
-  return `nyx-studio-chat-${studioId}`;
-}
 
 function isInternalTestRequest(value) {
   const text = String(value || "").trim();
@@ -887,40 +884,7 @@ export default function StudioWorkspace({
       sourceOperation.ledgerExecutionId ||
       (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))
     );
-    // Claim the durable stage before mounting any specialist workspace.
-    // The conditional status update is an atomic cross-tab/process lock: only
-    // one NYX session can move a planned/retryable row into dispatched.
-    if (sourceOperation.needsLedgerInsert) {
-      const inserted = await persistStudioLedger(queue, sourceOperation, { status: "planned" });
-      if (!inserted) {
-        setError("NYX could not register the recovered gameplay test. The saved prototype remains untouched.");
-        return;
-      }
-      sourceOperation.needsLedgerInsert = false;
-    }
-    const claimStartedAt = new Date().toISOString();
-    const { data: claimedStage, error: claimError } = await supabase
-      .from("nyx_studio_execution_ledger")
-      .update({
-        status: "dispatched",
-        started_at: claimStartedAt,
-        updated_at: claimStartedAt,
-        error_code: null,
-        error_message: null
-      })
-      .eq("project_id", queue.projectId)
-      .eq("execution_id", sourceOperation.ledgerExecutionId)
-      .in("status", ["planned", "failed", "skipped"])
-      .select("execution_id")
-      .maybeSingle();
-    if (claimError || !claimedStage?.execution_id) {
-      const message = claimError
-        ? "NYX could not claim this stage safely: " + claimError.message
-        : "Another NYX session already owns this stage, or its ledger state is not safe to retry. No second execution was started.";
-      queue.errors = [...(queue.errors || []), message];
-      setError(message);
-      return;
-    }
+    // Mount the specialist in a gated state before the network-backed ledger claim.
     const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
     sourceOperation.currentExecutionId = executionId;
     const operation = { ...sourceOperation, parameters, currentExecutionId: executionId };
@@ -949,7 +913,8 @@ export default function StudioWorkspace({
       handoffAssets: upstreamAssetManifest,
       handoffAssetRecords: handoffAssets,
       workerAssignment,
-      workerState
+      workerState,
+      executionAuthorized: false
     };
     setStudioExecution(mountedExecution);
     // Keep Song Producer mounted after the short-lived specialist execution
@@ -993,9 +958,54 @@ export default function StudioWorkspace({
       }
     }, operationTimeoutMs);
 
-    // Do not make studio execution wait for Supabase. persistStudioLedger
-    // handles and records its own errors; the studio has already been mounted
-    // and its timeout is now active even if this write is slow.
+    // The workspace and timeout are mounted before any network-backed ledger call.
+    // Production remains gated until the atomic claim confirms exclusive ownership.
+    try {
+      if (sourceOperation.needsLedgerInsert) {
+        const inserted = await persistStudioLedger(queue, sourceOperation, { status: "planned" });
+        if (!inserted) throw new Error("NYX could not register this studio operation in the execution ledger.");
+        sourceOperation.needsLedgerInsert = false;
+      }
+      const claimStartedAt = new Date().toISOString();
+      const { data: claimedStage, error: claimError } = await supabase
+        .from("nyx_studio_execution_ledger")
+        .update({
+          status: "dispatched",
+          started_at: claimStartedAt,
+          updated_at: claimStartedAt,
+          error_code: null,
+          error_message: null
+        })
+        .eq("project_id", queue.projectId)
+        .eq("execution_id", sourceOperation.ledgerExecutionId)
+        .in("status", ["planned", "failed", "skipped"])
+        .select("execution_id")
+        .maybeSingle();
+      if (claimError || !claimedStage?.execution_id) {
+        throw new Error(claimError
+          ? "NYX could not claim this stage safely: " + claimError.message
+          : "Another NYX session already owns this stage, or its ledger state is not safe to retry. No second execution was started.");
+      }
+      if (activeStudioOperationRef.current?.executionId !== executionId) return;
+      setStudioExecution(current => current?.id === executionId
+        ? { ...current, executionAuthorized: true }
+        : current);
+    } catch (ledgerError) {
+      const message = String(ledgerError?.message || "NYX could not safely claim this studio operation.");
+      if (studioExecutionTimeoutRef.current) window.clearTimeout(studioExecutionTimeoutRef.current);
+      studioExecutionTimeoutRef.current = null;
+      if (activeStudioOperationRef.current?.executionId === executionId) activeStudioOperationRef.current = null;
+      setStudioExecution(current => current?.id === executionId ? null : current);
+      queue.errors = [...(queue.errors || []), message];
+      queue.failedOperations = [...(queue.failedOperations || []), {
+        studioId: sourceOperation.studioId,
+        operation: sourceOperation.operation,
+        ledgerExecutionId: sourceOperation.ledgerExecutionId
+      }];
+      setError(message + " The studio was not allowed to start without an exclusive claim.");
+      queue.dispatchRequested = true;
+      return;
+    }
     void persistStudioLedger(queue, sourceOperation, {
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
@@ -1887,13 +1897,8 @@ export default function StudioWorkspace({
     return () => { active = false; };
   }, [studioId, newProjectOnStart, initialConversationId]);
 
-  useEffect(() => {
-    if (loadedStudioId !== studioId || !activeConversationId) return;
-    // Keep a local recovery copy, while the cloud database remains the source of truth.
-    try {
-      localStorage.setItem(getStorageKey(studioId), JSON.stringify(messages));
-    } catch {}
-  }, [messages, loadedStudioId, studioId, activeConversationId]);
+  // Conversation history is persisted by conversation ID in the database.
+  // Do not write a studio-wide localStorage copy: it can cross project/thread boundaries.
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
@@ -2231,6 +2236,7 @@ export default function StudioWorkspace({
         conversationalIntent?.intent !== "question" &&
         /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
+        (isExplicitContinuationCommand(finalCreatorMessage) || (Boolean(activeConversationId) && isShortContinuationAcknowledgement(finalCreatorMessage))) &&
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
         !isNewSongCreationRequest;
@@ -2571,17 +2577,36 @@ export default function StudioWorkspace({
       const projectHistoryMessages = previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
-        const projectThreads = await listProjectConversations({ projectId: projectForRequest });
-        const recentThreads = selectProjectMemoryThreads(projectThreads, projectForRequest, threadId, 8);
-        const threadMemories = await Promise.all(recentThreads.map(async item => {
-          try {
-            return formatProjectMemoryThread(item, await listStudioMessages(item.id));
-          } catch (historyError) {
-            console.warn("NYX could not load a conversation from the active project.", historyError);
-            return "";
-          }
-        }));
-        projectWorkspaceMemory = threadMemories.filter(Boolean).join("\n\n").slice(0, 12000);
+        // Project memory is helpful context, never a prerequisite for the creator's
+        // current request. Bound this optional read so a slow project-history
+        // query cannot prevent the message from reaching NYX CORE.
+        let memoryTimeoutId;
+        try {
+          const memoryRead = (async () => {
+            const projectThreads = await listProjectConversations({ projectId: projectForRequest });
+            const recentThreads = selectProjectMemoryThreads(projectThreads, projectForRequest, threadId, 8);
+            const threadMemories = await Promise.all(recentThreads.map(async item => {
+              try {
+                return formatProjectMemoryThread(item, await listStudioMessages(item.id));
+              } catch (historyError) {
+                console.warn("NYX could not load a conversation from the active project.", historyError);
+                return "";
+              }
+            }));
+            return threadMemories.filter(Boolean).join("\n\n").slice(0, 12000);
+          })();
+          projectWorkspaceMemory = await Promise.race([
+            memoryRead,
+            new Promise((_, reject) => {
+              memoryTimeoutId = setTimeout(() => reject(new Error("Project memory read exceeded 8 seconds.")), 8000);
+            })
+          ]);
+        } catch (memoryError) {
+          console.warn("NYX is continuing without optional project memory:", memoryError);
+          projectWorkspaceMemory = "";
+        } finally {
+          if (memoryTimeoutId) clearTimeout(memoryTimeoutId);
+        }
       }
 
       const userMessage = await saveStudioMessage({

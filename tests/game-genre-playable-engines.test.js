@@ -7,7 +7,7 @@ test("specialist genres are exposed as selectable playable game modes", () => {
   for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "investigation", "horror"]) {
     assert.ok(GAME_MODES.some(mode => mode.id === id), "missing playable mode " + id);
   }
-  assert.equal(SPECIALIZED_GAME_MODES.length, 12);
+  assert.equal(SPECIALIZED_GAME_MODES.length, 17);
 });
 
 test("racing mode exports a standalone driving game with steering, acceleration and lap scoring", () => {
@@ -85,4 +85,31 @@ test("investigation mode creates a playable case with locations, evidence, inter
   assert.match(html, /<canvas id="caseMap"/);
   assert.ok(html.includes("requestAnimationFrame(drawMap)"));
   assert.ok(html.includes('addEventListener("keydown"'));
+});
+
+
+test("creator-directed custom planner fallback retains rhythm genre and selects its specialist engine", () => {
+ const html=createGameHtml({
+  title:"Neon Pulse",
+  mode:"custom",
+  brief:"Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
+  genres:["rhythm"],
+  creatorDirected:true
+ });
+ assert.match(html,/"mode":"rhythm"/,"the creator's rhythm genre must reach the specialist engine config");
+ assert.match(html,/combo/i,"the generated rhythm engine must include combo gameplay");
+ assert.match(html,/beat/i,"the generated rhythm engine must include beat timing");
+});
+
+test("final renderer ignores creator-directed placeholder and selects the brief's rhythm engine", () => {
+ const html=createGameHtml({
+  title:"Neon Pulse",
+  mode:"custom",
+  brief:"Create a rhythm game with timed note hits, beat patterns, combo scoring and unlockable tracks.",
+  genres:["creator-directed","rhythm"],
+  creatorDirected:true
+ });
+ assert.match(html,/"mode":"rhythm"/);
+ assert.match(html,/combo/i);
+ assert.match(html,/beat/i);
 });

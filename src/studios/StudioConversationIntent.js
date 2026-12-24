@@ -63,6 +63,24 @@ export function buildDeterministicGameCreationOperation(message = "", {
   };
 }
 
+
+/**
+ * A semantic classifier may mistake a long new-creation brief mentioning
+ * save/resume or existing projects for a continuation. Only let the frontend
+ * enter saved-run recovery when the user's own message begins with a command.
+ */
+export function isExplicitContinuationCommand(message = "") {
+  const current = String(message || "").trim();
+  return /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets|ok|okay|yes|yeah|now)[,\s]+)*(?:resume|recover|continue|pick\s+up|proceed)\b/i.test(current);
+}
+
+
+/** Short acknowledgements can resume an active conversation when its project cache is missing. */
+export function isShortContinuationAcknowledgement(message = "") {
+  const normalized = String(message || "").trim().replace(/[.!?]+$/g, "");
+  return /^(?:(?:ok|okay|yes|yeah)[,\s]+)?(?:ok|okay|yes|yes please|yeah|go ahead|please go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
+}
+
 export function resolveDeterministicConversationContinuation({
   message = "",
   history = [],
@@ -99,8 +117,10 @@ export function resolveDeterministicConversationContinuation({
   // Explicit recovery language is studio- and project-agnostic. The saved
   // ledger, not a hard-coded project name or the currently loaded chat window,
   // is authoritative for locating the original brief and production run.
+  const explicitRecoveryCommand =
+    /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets)\s+)*(?:resume|recover|continue|pick\s+up|proceed)\b/i.test(normalized);
   const explicitSavedProductionRequest =
-    /\b(?:resume|recover|continue|pick\s+up)\b/i.test(normalized) &&
+    explicitRecoveryCommand &&
     /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
     /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;

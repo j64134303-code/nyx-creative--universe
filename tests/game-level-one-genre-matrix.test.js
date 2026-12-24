@@ -23,7 +23,7 @@ test("Level 1 natural-language genre requests resolve to their playable 2D engin
     assert.equal(spec.gameMode, expectedMode, brief);
     const assessment = assessGameBuildRequirements(spec);
     assert.equal(assessment.browser2DStarterAvailable, true, brief);
-    assert.equal(assessment.requiresEngineAdapter, false, brief);
+    assert.equal(assessment.requiresEngineAdapter, expectedMode === "horror", brief);
   }
 });
 
@@ -33,8 +33,7 @@ test("every registered Level 1 browser 2D mode produces a standalone parseable g
     assert.match(html, /<html lang="en">/i, id + " must be a standalone HTML document");
     assert.match(html, /<button/i, id + " must expose playable controls");
     if (id !== "investigation") {
-      assert.match(html, /NYX_GAME_PROGRESS/, id + " must emit progress");
-      assert.match(html, /NYX_GAME_RESTORE_PROGRESS/, id + " must restore progress");
+      assert.ok(/NYX_GAME_PROGRESS/.test(html) && /NYX_GAME_RESTORE_PROGRESS/.test(html) || /NYX_GAME_STORAGE_SAVE/.test(html) && /NYX_GAME_STORAGE_LOAD/.test(html), id + " must save and restore progress");
     }
     const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, id + " must include a game script");
@@ -65,7 +64,9 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
   ];
   const horrorSpec = createGameProjectSpec({ title: "Horror adapter", brief: "Create a psychological horror game with a flashlight, hiding and a stalking creature.", targetPlatforms: ["browser"] });
   assert.equal(horrorSpec.gameMode, "horror");
-  assert.equal(assessGameBuildRequirements(horrorSpec).requiresEngineAdapter, false);
+  const horrorAssessment = assessGameBuildRequirements(horrorSpec);
+  assert.equal(horrorAssessment.browser2DStarterAvailable, true);
+  assert.equal(horrorAssessment.requiresEngineAdapter, true, "horror remains a prototype until its full specialist engine is certified");
   for (const [genre, brief] of cases) {
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");

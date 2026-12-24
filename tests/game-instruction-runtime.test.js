@@ -277,7 +277,7 @@ test("creator-directed games embed separate progress identities even when titles
  const second=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-two"});
  assert.ok(first.includes('"gameInstanceId":"save-slot-one"'));
  assert.ok(second.includes('"gameInstanceId":"save-slot-two"'));
- assert.match(first,/nyx\.game\.progress\."\+\(C\.gameInstanceId\|\|C\.title\)/);
+ assert.match(first,/nyx\.game\.progress\."\+String\(C\.title\|\|"game"\)\.replace[\s\S]{0,180}C\.gameInstanceId\|\|"default"/);
  assert.match(first,/NYX_GAME_STORAGE_SAVE/);
  assert.match(first,/NYX_GAME_STORAGE_LOAD/);
  assert.notEqual(first,second,"separate game runs must embed distinct save identities");
@@ -334,10 +334,10 @@ test("generic campaign placeholders inherit every creator objective and numbered
  assert.ok(script);
  assert.match(script, /genericObjective/);
  assert.match(script, /objectives:levelObjectives/);
- assert.match(script, /entityNumbers=name\.match/);
+ assert.match(script, /entityNumbers=\(name\+" "\+id\)\.match/);
  assert.match(script, /objectiveNumbers=objective\.match/);
  assert.match(html, /id="attack" hidden/);
- assert.match(html, /data-command="follow" hidden/);
+ assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
  assert.match(html, /data-key="q" hidden/);
  assert.doesNotMatch(html, /id="action" hidden/);
  assert.doesNotThrow(() => new Function(script));
@@ -376,7 +376,33 @@ test("coarse planner objectives expand into atomic fragment, puzzle and gate ste
  ]);
  const html=createGameHtml({title:"Signal in the Fog",mode:"custom",brief,gameDesign:plannerDesign});
  const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]||"";
- assert.ok(script.includes("entityNumbers=name.match(/\\d+/g)"),"generated runtime must preserve numeric entity matching");
+ assert.ok(script.includes('entityNumbers=(name+" "+id).match(/[0-9]+/g)'),"generated runtime must preserve numeric entity matching and entity ID fallback");
  assert.ok(script.includes("switch:/activate|disable|turn|restore|power|deactivate|solve|assemble/"),"puzzle switches must accept solve objectives");
  assert.doesNotThrow(()=>new Function(script));
+});
+
+
+
+test("numbered creator item IDs advance only their matching numbered objective", () => {
+ const html=createGameHtml({
+  title:"Signal in the Fog",
+  mode:"custom",
+  brief:"Find radio signal fragment 1, find radio signal fragment 2 and find radio signal fragment 3.",
+  gameDesign:{world:"Misty island",entities:[],objectives:["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"]}
+ });
+ const script=html.split("<script>")[1]?.split("</script>")[0];
+ assert.ok(script,"creator game must include its runtime");
+ const matcherStart=script.indexOf("function markObjectiveProgress(entity,verb){");
+ const matcherEnd=script.indexOf("function enterLinkedCampaignLevel",matcherStart);
+ const declaration=matcherStart>=0&&matcherEnd>matcherStart?script.slice(matcherStart,matcherEnd):"";
+ assert.ok(declaration,"generated game must include the shared objective matcher");
+ const objectives=["Find radio signal fragment 1","Find radio signal fragment 2","Find radio signal fragment 3"];
+ const objectiveDone=new Set();
+ const mark=new Function("objectives","objectiveDone",declaration+"; return markObjectiveProgress;")(objectives,objectiveDone);
+ mark({id:"brief-radio-signal-fragment-1",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0],"fragment 1 must complete objective 1 only");
+ mark({id:"brief-radio-signal-fragment-2",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0,1],"fragment 2 must complete objective 2 without changing objective 1");
+ mark({id:"brief-radio-signal-fragment-3",kind:"item"});
+ assert.deepEqual([...objectiveDone],[0,1,2],"fragment 3 must complete objective 3");
 });

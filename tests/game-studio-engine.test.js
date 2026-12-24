@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";
 import { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
+import { normalizeInstructionGameDesign } from "../src/studios/GameInstructionRuntime.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 import { generateWorldChunk } from "../src/studios/GameWorldGeneration.js";
@@ -57,7 +58,7 @@ test("game export escapes title and instructions and validates colours", () => {
   const html=createGameHtml({title:'<script>alert("x")</script>',instructions:'<img src=x onerror=alert(1)>',playerColor:"red"});
   assert.ok(!html.includes('<script>alert("x")</script>'));
   assert.ok(!html.includes('<img src=x'));
-  assert.ok(html.includes("#a78bfa"));
+  assert.ok(html.includes("#55a987"));
 });
 
 test("unsupported game modes are blocked instead of silently becoming a different game", () => {
@@ -116,11 +117,14 @@ test("2D shooter is a playable browser mode with firing and enemy waves", () => 
   assert.match(html, /Fire \/ Action/);
 });
 
-test("2D survival is a playable browser mode with pursuing enemies and health", () => {
+test("2D survival has needs, gathering, shelter and rescue objectives", () => {
   const html = createGameHtml({ mode: "survival" });
-  assert.match(html, /distance=Math\.max/);
-  assert.match(html, /Health: /);
-  assert.match(html, /Survival ended/);
+  assert.match(html, /hunger/);
+  assert.match(html, /thirst/);
+  assert.match(html, /CRAFT SHELTER/);
+  assert.match(html, /DISTRESS RADIO/);
+  assert.match(html, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(html, /NYX_GAME_STORAGE_LOAD/);
 });
 
 test("3D browser engine exports a standalone WebGL prototype with mobile controls", () => {
@@ -489,4 +493,17 @@ test("3D terrain renderer keeps GPU cache separate from immutable generated worl
   assert.match(html, /chunk=\{\.\.\.runtime\.generateWorldChunk\(\{chunkX,chunkZ,size:chunkSize\}\),renderMeshes:\{\}\}/,
     "renderer must wrap generated data before attaching mutable GPU mesh buffers");
   assert.match(html, /chunk\.renderMeshes\[key\]/);
+});
+
+test("subway horror identity is recovered from the creator brief and design, not generic planner labels", () => {
+ const html=createGameHtml({title:"My NYX Game",mode:"horror",creatorDirected:true,brief:"Create Subway Escape: Night Shift as a 2D horror survival game. Find the brass key and service baton, survive the station guard and unlock the emergency exit.",gameDesign:{world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]}});
+ assert.match(html,/<h1>Subway Escape: Night Shift<\/h1>/);
+ assert.doesNotMatch(html,/World: City/);
+ assert.match(html,/<summary>How to Play<\/summary>/);
+ assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
+ const design=normalizeInstructionGameDesign({world:"City",entities:[{name:"Brass key",kind:"item"},{name:"Service baton",kind:"item"},{name:"Station guard",kind:"enemy"},{name:"Emergency exit",kind:"door"}]},"Create Subway Escape: Night Shift as a 2D horror survival game. Find the brass key and service baton, survive the station guard and unlock the emergency exit.","Subway Escape: Night Shift");
+ assert.match(design.world,/Abandoned underground subway station/);
+ assert.ok(Array.isArray(design.objectives));
+ assert.match(design.mechanics.join(" "),/stealth|investigation|resource management/);
+ assert.ok(design.objectives.some(objective=>/guard|emergency exit/i.test(objective)));
 });
