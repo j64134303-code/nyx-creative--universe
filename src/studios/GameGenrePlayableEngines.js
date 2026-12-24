@@ -218,6 +218,7 @@ function status(){
  if(C.mode==="city-builder"){o.textContent="Goal: Grow a connected town with homes, roads, power and water";s.textContent="Budget "+S.budget+" · Population "+S.population+" · Happiness "+S.happiness+"% · Utilities "+S.power+"/"+S.water;}
  if(C.mode==="thriller"){o.textContent="Objective: Find 3 pieces of evidence and reach the safehouse";s.textContent="Evidence "+S.evidence+"/3 · Health "+S.player.hp+" · Time "+Math.max(0,Math.ceil(S.time))+"s";}
 }
+ if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
 function save(force=false){if(!storageLoaded||(!force&&frame-lastSave<90))return;lastSave=frame;const value=JSON.stringify({state:S,frame,ended});if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_SAVE",key:K,value},"*");}else{try{localStorage.setItem(K,value);}catch{}}}
 function load(){if(window.parent!==window){parent.postMessage({type:"NYX_GAME_STORAGE_LOAD",key:K},"*");return false;}try{const value=JSON.parse(localStorage.getItem(K)||"null");storageLoaded=true;if(value?.state){S=value.state;frame=Number(value.frame)||0;ended=value.ended===true;return true;}}catch{}return false;}
 function draw(){
@@ -228,7 +229,6 @@ function draw(){
  if(C.mode==="survival"){
   ctx.fillStyle="#b9d0d8";ctx.fillRect(0,0,W,H);ctx.fillStyle="#eaf3f4";for(let i=0;i<20;i++){ctx.beginPath();ctx.arc((i*83+frame*.2)%W,(i*47)%H,18,0,7);ctx.fill();}ctx.fillStyle="#526b5e";ctx.fillRect(20,330,860,170);ctx.fillStyle="#6f8170";ctx.fillRect(80,350,190,120);ctx.fillStyle="#6c5a46";ctx.fillRect(720,60,130,95);ctx.fillStyle="#263f4a";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · SURVIVAL ZONE",24,28);S.nodes.forEach(n=>{if(!n.taken){ctx.fillStyle=n.type==="wood"?"#805a3c":n.type==="stone"?"#67747c":"#bd4651";ctx.beginPath();ctx.arc(n.x,n.y,13,0,7);ctx.fill();ctx.fillStyle="#20323a";ctx.fillText(n.type.toUpperCase(),n.x-22,n.y-20);}});if(S.shelter){ctx.fillStyle="#7d5a3d";ctx.fillRect(320,345,170,115);ctx.fillStyle="#e8c98a";ctx.fillText("SHELTER",365,335);}ctx.fillStyle=S.radio?"#4db88a":"#d3a44f";ctx.fillRect(770,80,38,30);ctx.fillStyle="#263f4a";ctx.fillText(S.radio?"RADIO REPAIRED":"DISTRESS RADIO",720,58);ctx.fillStyle="#bd5960";ctx.beginPath();ctx.arc(800,250,17,0,7);ctx.fill();ctx.fillText("WOLF",780,225);ctx.fillStyle="#3b9b89";ctx.beginPath();ctx.arc(S.player.x,S.player.y,14,0,7);ctx.fill();
  }
- if(C.mode==="role-playing"){o.textContent="Quest: Defeat the raiders and recover the lost relic";s.textContent="HP "+S.player.hp+" · XP "+S.player.xp+" · Gold "+S.player.gold+" · Potions "+S.player.potions;}
  if(C.mode==="role-playing"){
   ctx.fillStyle="#173c2d";ctx.fillRect(0,0,W,H);for(let y=25;y<500;y+=65)for(let x=25;x<880;x+=75){ctx.fillStyle=(x+y)%3?"#244b38":"#31563b";ctx.fillRect(x,y,56,44);}
   ctx.fillStyle="#8d6a42";ctx.fillRect(0,475,W,45);ctx.fillStyle="#e7c77c";ctx.font="bold 18px system-ui";ctx.fillText(C.title.toUpperCase()+" · QUEST REGION",25,30);
