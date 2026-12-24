@@ -715,7 +715,13 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
     ];
 
     const results = [];
-    for (const brief of genreBriefs) {
+    for (let genreIndex = 0; genreIndex < genreBriefs.length; genreIndex++) {
+      const brief = genreBriefs[genreIndex];
+      // Groq's current on-demand tier is limited to 10 requests per minute.
+      // The live planner may make a repair call for one brief, so space real
+      // creator submissions to avoid turning a provider RPM limit into a
+      // false genre-differentiation failure.
+      if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
       await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
