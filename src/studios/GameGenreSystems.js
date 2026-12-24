@@ -65,7 +65,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   horror: "horror", "survival-horror": "horror", "psychological-horror": "horror",
   "slasher-horror": "horror", "paranormal-horror": "horror", "cosmic-horror": "horror",
   "found-footage-horror": "horror", "analog-horror": "horror", "asymmetric-horror": "horror",
-  mystery: "investigation", detective: "investigation", thriller: "investigation",
+  mystery: "investigation", detective: "investigation", thriller: "thriller",
   "thriller-mystery": "investigation", "mystery-thriller": "investigation",
   "detective-thriller": "investigation", "crime-thriller": "investigation",
   investigation: "investigation",
@@ -77,9 +77,10 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   stealth: "stealth", "stealth-action": "stealth", heist: "stealth", "immersive-sim": "stealth",
   "tactical-strategy": "tactical", "turn-based-strategy": "tactical", wargame: "tactical", tactics: "tactical",
   rhythm: "rhythm", "rhythm-action": "rhythm", dance: "rhythm", karaoke: "rhythm",
-  management: "management", tycoon: "management", "city-builder": "management",
+  management: "management", tycoon: "management", "city-builder": "city-builder",
   "business-simulation": "management", farming: "management", tabletop: "board",
-  "dice-game": "board", "turn-based": "board", "beat-em-up": "fighting", "arena-combat": "fighting"
+  "dice-game": "board", "turn-based": "board", "beat-em-up": "fighting", "arena-combat": "fighting",
+  "role-playing": "role-playing", "rescue-adventure": "rescue"
 });
 
 const GAME_GENRE_ALIASES = Object.freeze({
