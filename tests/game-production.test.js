@@ -381,6 +381,15 @@ test("one unchanged creator request travels from NYX chat through the Worker int
 });
 
 
+test("specialist game progress is saved and restored per project execution", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /type:"NYX_GAME_PROGRESS"/);
+ assert.match(workspace, /type:"NYX_GAME_RESTORE_PROGRESS"/);
+ assert.match(workspace, /nyx\.game\.progress\./);
+ assert.match(workspace, /specialistState/);
+});
+
 test("creator-authored game title overrides generic planner fallback labels", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
