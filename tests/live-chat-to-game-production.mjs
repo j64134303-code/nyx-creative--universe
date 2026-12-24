@@ -764,3 +764,85 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
     await browser.close();
   }
 });
+
+
+test("NYX genre differentiation: racing, RPG, rhythm, city simulation and platformer", { timeout: 12 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const coreCalls = [];
+  const browserErrors = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("response", async response => {
+    if (response.url().includes("/functions/v1/nyx-core")) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      coreCalls.push({ status: response.status(), body });
+    }
+  });
+  const genreBriefs = [
+    { genre: "racing", title: "Coastal Velocity", text: "Create a racing game called Coastal Velocity. I am a rookie driver competing in a coastal championship. Make it a real arcade racing game with timed laps, drifting, rival drivers, boost management, pit-stop repairs and championship progression. Build it now.", mechanics: ["lap", "drift", "rival", "boost", "pit"] },
+    { genre: "role-playing", title: "Ashes of the Crown", text: "Create a fantasy role-playing game called Ashes of the Crown. I am an exiled healer trying to unite rival kingdoms. Make it a real RPG with branching dialogue, quests, inventory, character progression, party companions and consequential choices. Build it now.", mechanics: ["quest", "dialogue", "inventory", "character", "companion"] },
+    { genre: "rhythm", title: "Neon Pulse", text: "Create a rhythm game called Neon Pulse. I am a street performer entering a citywide music tournament. Make it playable with timed note hits, beat patterns, combo scoring, song difficulty, accuracy feedback and unlockable tracks. Build it now.", mechanics: ["rhythm", "beat", "note", "combo", "song"] },
+    { genre: "city-building simulation", title: "Harbor City", text: "Create a city-building simulation called Harbor City. I am the mayor rebuilding a storm-damaged coastal town. Make it playable with zoning, housing, roads, power and water utilities, a budget, citizen needs and long-term city growth. Build it now.", mechanics: ["zone", "housing", "road", "utility", "budget", "citizen"] },
+    { genre: "platformer", title: "Skybound Relics", text: "Create a platformer called Skybound Relics. I am an explorer crossing floating ruins to recover an ancient compass. Make it playable with jumping, moving platforms, hazards, checkpoints, collectible relics and a final traversal challenge. Build it now.", mechanics: ["jump", "platform", "hazard", "checkpoint", "relic"] }
+  ];
+  const summarizeOperation = operation => {
+    const params = operation?.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
+    const semanticEntries = Object.entries(params).filter(([key]) => !/^(?:brief|originalBrief|creatorRequest|prompt|instructions|description|userText|requestText)$/i.test(key));
+    const semanticText = semanticEntries.map(([key, value]) => key + " " + (typeof value === "string" ? value : JSON.stringify(value))).join(" ").toLowerCase();
+    return { studioId: operation?.studioId, operation: operation?.operation, parameterKeys: Object.keys(params), semanticText: semanticText.slice(0, 6000) };
+  };
+  try {
+    const testSupabase = createClient("https://wjlhqrzaihtsuhuyqcau.supabase.co", "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ");
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true, "Anonymous test sign-in failed: " + (authError?.message || ""));
+    await page.addInitScript(({ key, session }) => {
+      if (window.top === window) { try { localStorage.setItem(key, JSON.stringify(session)); } catch {} }
+    }, { key: "sb-wjlhqrzaihtsuhuyqcau-auth-token", session: authData.session });
+    const results = [];
+    for (const brief of genreBriefs) {
+      await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
+      const studios = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+      await studios.waitFor({ state: "visible", timeout: 30000 });
+      await studios.click();
+      await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
+      await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
+      const composer = page.locator(".nyx-chat-composer textarea").first();
+      await composer.waitFor({ state: "visible", timeout: 30000 });
+      await composer.fill(brief.text);
+      const before = await page.locator(".nyx-chat-message.assistant").count();
+      const callsBefore = coreCalls.length;
+      await page.locator(".nyx-chat-composer button[type='submit']").click();
+      const reply = await waitForAssistant(page, before, 120000);
+      const calls = coreCalls.slice(callsBefore);
+      assert.ok(calls.length > 0, brief.genre + ": no NYX CORE response was observed.");
+      assert.ok(calls.every(call => call.status >= 200 && call.status < 300), brief.genre + ": NYX CORE returned HTTP " + calls.map(call => call.status).join(", "));
+      const payload = [...calls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
+      assert.ok(payload?.executionPlan, brief.genre + ": no execution plan. Reply: " + reply.slice(0, 500));
+      const plan = payload.executionPlan;
+      const operations = Array.isArray(plan.operations) ? plan.operations : [];
+      const gameOperation = operations.find(operation => operation?.studioId === "games" && operation?.operation === "create_game");
+      assert.ok(gameOperation, brief.genre + ": no Games Studio create_game operation. Operations: " + JSON.stringify(operations.map(op => ({ studioId: op.studioId, operation: op.operation }))));
+      const summary = summarizeOperation(gameOperation);
+      const missing = brief.mechanics.filter(term => !summary.semanticText.includes(term));
+      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing });
+      assert.deepEqual(missing, [], brief.genre + ": planner did not encode genre-specific mechanics in structured operation parameters. Parameter keys: " + summary.parameterKeys.join(", ") + "; semantic payload: " + summary.semanticText.slice(0, 1400));
+    }
+    const fingerprints = results.map(result => JSON.stringify(result.operation));
+    assert.equal(new Set(fingerprints).size, genreBriefs.length, "Different genres produced identical Games Studio operation parameters.");
+    assert.deepEqual(browserErrors, [], "Browser errors during genre differentiation: " + browserErrors.join("\\n"));
+    console.log(JSON.stringify({ result: "FIVE_ADDITIONAL_GENRES_DIFFERENTIATED", results }, null, 2));
+  } catch (error) {
+    try {
+      const fs = await import("node:fs/promises");
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({ test: "genre differentiation", error: String(error?.stack || error), url: page.url(), coreCalls, browserErrors, bodyText: await page.locator("body").innerText().catch(() => "") }, null, 2), "utf8");
+    } catch (diagnosticError) { console.error("Could not capture genre diagnostics:", diagnosticError); }
+    throw error;
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});
