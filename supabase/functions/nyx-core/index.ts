@@ -5418,7 +5418,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string, c
     allowGameCreateFallback &&
     /\b(?:create|build|make|develop|generate)\b/i.test(creatorBrief) &&
     /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(creatorBrief) &&
-    !/\b(?:do not|don't|never|without)\b[\s\S]{0,80}\b(?:create|build|make|generate)\b/i.test(creatorBrief);
+    !(/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(creatorBrief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(creatorBrief));
   if (explicitGameCreation && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) return "create_game";
 
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
@@ -6288,7 +6288,7 @@ async function generateNYXStructuredResponse(
     const explicitBuild = /\b(?:create|build|make|develop|generate)\b/i.test(brief);
     const explicitGame = /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg|role[- ]playing|survival|thriller|mystery|stealth)\b/i.test(brief);
     const questionOnly = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\b/i.test(brief);
-    const negated = /\b(?:do not|don't|never|without)\b[\s\S]{0,100}\b(?:create|build|make|develop|generate)\b/i.test(brief);
+    const negated = (/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(brief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(brief));
     if (context.studio.id === "games" && explicitBuild && explicitGame && !questionOnly && !negated &&
         SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
       const { genre, coreSystems } = getGameGenreSignals(brief);
@@ -6431,7 +6431,7 @@ async function generateNYXStructuredResponse(
         context.studio.id === "games" &&
         /\b(?:create|build|make|develop|generate)\b/i.test(gameBrief) &&
         /\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade)\b/i.test(gameBrief) &&
-        !/\b(?:do not|don't|never|without)\b[\s\S]{0,80}\b(?:create|build|make|generate)\b/i.test(gameBrief);
+        !(/\b(?:do not|don't|never)\b[\s\S]{0,40}\b(?:create|build|make|develop|generate)\b/i.test(gameBrief) || /\bwithout\s+(?:creating|building|making|developing|generating)\b/i.test(gameBrief));
       if (explicitlyRequestsGameCreation) {
         let recoveredGameDesign: Record<string, unknown> | null = null;
         let recoveredLevelCampaign: Record<string, unknown> | null = null;
