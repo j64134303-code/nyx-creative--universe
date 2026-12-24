@@ -29,7 +29,8 @@ export function resolveGameEngineMode(mode = "collect") {
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#55a987",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId="",genres=[]}={}){
   const creatorBrief = String(brief || instructions || "");
-  const requestedGenres = [...(Array.isArray(genres) ? genres : genres ? [genres] : []), ...(Array.isArray(gameDesign?.genres) ? gameDesign.genres : []), ...(gameDesign?.genre ? [gameDesign.genre] : [])].filter(Boolean);
+  const genrePlaceholders = new Set(["creator-directed", "custom", "custom-game", "custom-gameplay", "user-defined", "unspecified", "unknown", "general"]);
+  const requestedGenres = [...(Array.isArray(genres) ? genres : genres ? [genres] : []), ...(Array.isArray(gameDesign?.genres) ? gameDesign.genres : []), ...(gameDesign?.genre ? [gameDesign.genre] : [])].filter(Boolean).filter(value => !genrePlaceholders.has(String(value).trim().toLowerCase().replaceAll("_", "-").replaceAll(" ", "-")));
   const routeRequestMode = ["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) ? "custom" : mode;
   const genreRoute = resolveGameGenreEngine({ genres: requestedGenres, brief: creatorBrief, requestedMode: routeRequestMode });
   if (genreRoute.adapterConnected && (["custom", "collect", "topdown", ""].includes(String(mode || "").trim().toLowerCase()) || !resolveGameEngineMode(mode).supported)) mode = genreRoute.mode;
