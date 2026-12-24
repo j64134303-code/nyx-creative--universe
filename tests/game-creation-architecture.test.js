@@ -45,6 +45,8 @@ test("recognized genre adapters override the planner custom fallback", () => {
 
 test("shared genre engine registry distinguishes connected adapters from missing adapters", () => {
   assert.equal(resolveGameGenreEngine({ genres: ["racing"], requestedMode: "custom" }).mode, "racing");
+  assert.equal(resolveGameGenreEngine({ genres: ["adventure"], requestedMode: "custom" }).mode, "adventure");
+  assert.equal(resolveGameGenreEngine({ genres: ["wilderness survival"], requestedMode: "custom" }).mode, "survival");
   assert.equal(resolveGameGenreEngine({ genres: ["city-building"], requestedMode: "custom" }).mode, "city-builder");
   assert.equal(resolveGameGenreEngine({ genres: ["RPG"], requestedMode: "custom" }).mode, "role-playing");
   assert.equal(resolveGameGenreEngine({ genres: ["disaster rescue"], requestedMode: "custom" }).mode, "rescue");
