@@ -248,16 +248,20 @@ test("recovery keeps separate failed same-operation stages and holds each by its
   );
 });
 
-test("one workspace serializes queue advancement and atomically claims a stage before mounting it", async () => {
+test("one workspace mounts the gated specialist before atomically claiming a stage", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /dispatchingStudioOperationRef\.current\) return/);
   assert.match(workspace, /\.in\("status", \["planned", "failed", "skipped"\]\)/);
+  const mount = workspace.indexOf("setStudioExecution(mountedExecution)");
   const claim = workspace.indexOf('.eq("execution_id", sourceOperation.ledgerExecutionId)');
-  const mount = workspace.indexOf("setStudioExecution(mountedExecution)", claim);
-  assert.ok(claim >= 0 && mount > claim, "the database claim must happen before the specialist workspace mounts");
+  const authorization = workspace.indexOf("executionAuthorized: true", claim);
+  assert.ok(mount >= 0 && claim > mount, "the specialist workspace must mount before the database claim");
+  assert.ok(authorization > claim, "the worker must be authorized only after the database claim succeeds");
+  assert.match(workspace, /executionAuthorized: false/);
+  assert.match(gameWorkspace, /execution\.executionAuthorized!==true/);
   assert.match(workspace, /Another NYX session already owns this stage/);
 });
-
 test("compact ledger summaries resolve runs without downloading duplicated production snapshots", () => {
   const full = ledgerRow("film", "render_video", "planned", {
     created_at: "2026-12-16T12:00:00.000Z"
