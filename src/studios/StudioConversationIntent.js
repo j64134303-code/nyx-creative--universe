@@ -100,7 +100,7 @@ export function resolveDeterministicConversationContinuation({
   // ledger, not a hard-coded project name or the currently loaded chat window,
   // is authoritative for locating the original brief and production run.
   const explicitRecoveryCommand =
-    /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets)\s+)*(?:resume|recover|continue|pick\s+up)\b/i.test(normalized);
+    /^(?:(?:please|can you|could you|i want you to|i need you to|let's|lets)\s+)*(?:resume|recover|continue|pick\s+up|proceed)\b/i.test(normalized);
   const explicitSavedProductionRequest =
     explicitRecoveryCommand &&
     /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
