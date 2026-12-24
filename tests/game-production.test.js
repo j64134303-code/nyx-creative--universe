@@ -397,3 +397,9 @@ test("creator-authored game title overrides generic planner fallback labels", as
  assert.match(workspace, /creatorBrief\.match\(/);
  assert.match(workspace, /creator-directed game\)\$\/i\.test\(String\(next\.title\|\|\"\"\)\.trim\(\)\)/i);
 });
+
+
+test("default creator-directed browser build forwards the resolved genre list to the game renderer", async () => {
+ const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(workspace,/createGameHtml\\(\\{\\.\\.\\.next,brief:creatorBrief,genres:projectSpec\\.genres,gameDesign:next\\.gameDesign,levelCampaign:next\\.levelCampaign,creatorDirected:true/);
+});
