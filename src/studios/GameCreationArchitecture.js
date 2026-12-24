@@ -29,8 +29,8 @@ export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallbac
   ].map(value => String(value ?? "").trim()).filter(Boolean);
   const authoritativeDurable = authoritativeBriefs.find(value =>
     value.length >= 80 &&
-    /\b(create|build|make|develop)\\b/i.test(value) &&
-    /\b(game|playable|level|world|character|objective)\\b/i.test(value)
+    /\b(create|build|make|develop)\b/i.test(value) &&
+    /\b(game|playable|level|world|character|objective)\b/i.test(value)
   );
   if (authoritativeDurable) return authoritativeDurable;
 
