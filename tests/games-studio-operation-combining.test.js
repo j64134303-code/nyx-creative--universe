@@ -147,7 +147,7 @@ test("every new create_game operation requires a manual playtest even when the p
 
 test("Game Creation preserves explicit titles and the original chat brief through project initialization", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /execution(?:\?\.|\.)workerAssignment\?\.originalBrief/);
+  assert.match(workspace, /resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
   assert.match(workspace, /p\.projectTitle/);
   assert.match(workspace, /called\|titled/);
   assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
