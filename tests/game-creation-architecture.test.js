@@ -6,6 +6,20 @@ import {
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
 } from "../src/studios/GameCreationArchitecture.js";
 
+test("actual worker assignment creatorIntent is the authoritative game brief", () => {
+  const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
+  const resolved = resolveCreatorGameBrief({
+    message: "Build a creator-directed game",
+    workerAssignment: {
+      assignment: {
+        creatorIntent: original,
+        parameters: { title: "Creator-directed game", objectives: ["Find the service baton"] }
+      }
+    }
+  }, { title: "Creator-directed game" });
+  assert.equal(resolved, original);
+});
+
 test("durable original creator brief wins over short planner-generated execution labels", () => {
   const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
   const resolved = resolveCreatorGameBrief({
