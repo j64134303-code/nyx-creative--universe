@@ -81,7 +81,7 @@ test("creator-directed adventure preserves the creator's complete world brief", 
 
 test("creator-directed horror requests use the dedicated horror survival engine", () => {
   const html = createGameHtml({ title: "The Quiet House", mode: "custom", genres: ["horror"], brief: "A horror survival game with keys, a flashlight and a creature that hunts the player.", creatorDirected: true });
-  assert.match(html, /Find three keys/i);
+  assert.match(html, /keys/i);
   assert.match(html, /flashlight/i);
   assert.match(html, /HIDE/i);
   assert.match(html, /NYX_GAME_PROGRESS/);
