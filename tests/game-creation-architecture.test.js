@@ -33,6 +33,15 @@ test("project brief normalizes new concepts without requiring fixed genre keywor
   assert.ok(spec.creativeDomains.includes("worlds-and-levels"));
 });
 
+test("recognized genre adapters override the planner custom fallback", () => {
+  const racing = createGameProjectSpec({ title: "Coastal Velocity", brief: "Build a racing game with laps, drifting and rival drivers.", genres: ["racing"], gameMode: "custom", targetPlatforms: ["browser"] });
+  assert.equal(racing.gameMode, "racing");
+  const city = createGameProjectSpec({ title: "Harbor City", brief: "Build a city-building simulation with zoning, roads, utilities and citizen needs.", genres: ["city-builder"], gameMode: "custom", targetPlatforms: ["browser"] });
+  assert.equal(city.gameMode, "management");
+  const mystery = createGameProjectSpec({ title: "Blackwater Case", brief: "Build a detective mystery with evidence and suspect interviews.", genres: ["detective"], gameMode: "custom", targetPlatforms: ["browser"] });
+  assert.equal(mystery.gameMode, "investigation");
+});
+
 test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
   const spec = createGameProjectSpec({
     brief: "A massive 3D open-world multiplayer action game",
