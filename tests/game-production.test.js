@@ -387,7 +387,8 @@ test("specialist game progress is saved and restored per project execution", asy
  assert.match(workspace, /NYX_GAME_PROGRESS/);
  assert.match(workspace, /type:"NYX_GAME_RESTORE_PROGRESS"/);
  assert.match(workspace, /nyx\.game\.progress\./);
- assert.match(workspace, /specialistState/);
+ assert.match(workspace, /payload\.version!==1/);
+ assert.match(workspace, /payload\.dimension!=="2d"/);
 });
 
 test("creator-authored game title overrides generic planner fallback labels", async () => {
