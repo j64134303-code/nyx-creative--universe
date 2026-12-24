@@ -7,7 +7,7 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
-import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
+import { createGameProjectSpec, resolveCreatorGameBrief, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 import { createGameLiveStream, planGameStreamTopology } from "./GameLiveStreaming.js";
@@ -186,7 +186,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     requirePlayerGuidance:true
   });
   const next={title:String(p.title||p.gameTitle||p.game_title||p.projectTitle||p.project_name||p.projectName||p.game_name||p.name||title),mode:String(p.mode||p.gameMode||p.game_mode||p.gameType||mode),instructions:String(controlInstructions||p.instructions||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??p.local_player_count??localPlayerCount)||1,gameDesign:p.gameDesign||p.game_design||p.design||p.worldDesign||p.world_design||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
-  const creatorBrief=String(execution.userMessage||execution.message||execution.request||execution.workerAssignment?.originalBrief||execution.productionManifest?.brief||execution.baseExecution?.originalBrief||execution.baseExecution?.message||execution.baseExecution?.productionManifest?.brief||p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.plan?.request||execution.plan?.brief||next.instructions);
+  const creatorBrief=resolveCreatorGameBrief(execution,p,next.instructions);
   // When a recovery/replan operation has no title parameters, recover the
   // project title from the creator's saved brief rather than naming it
   // "My NYX Game". This keeps the same game identity across retries.
