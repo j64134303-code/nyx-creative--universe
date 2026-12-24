@@ -887,7 +887,7 @@ test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, p
       assert.deepEqual(missing, [], brief.genre + ": planner did not encode genre-specific mechanics in structured operation parameters. Parameter keys: " + summary.parameterKeys.join(", ") + "; semantic payload: " + summary.semanticText.slice(0, 1400));
       const expectedMarkers = {
         racing: ['"mode":"racing"', "lap"],
-        "role-playing": ["THE ASHEN WOOD", "Use potion"],
+        "role-playing": ["ASHES OF THE CROWN", "Use potion"],
         rhythm: ['"mode":"rhythm"', "combo"],
         "city-building simulation": ["HARBOR CITY", "Place "],
         platformer: ["platform", "jump"],
