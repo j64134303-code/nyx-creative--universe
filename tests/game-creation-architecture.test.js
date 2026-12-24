@@ -127,7 +127,7 @@ test("only actual built-in 2D modes are treated as playable browser starters", (
   assert.equal(shooterAssessment.requiresEngineAdapter, false);
 });
 
-test("creator-directed horror and escape-room browser games do not request a missing custom adapter", () => {
+test("creator-directed horror remains prototype-only until its full engine passes live certification", () => {
   const horror = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
     brief: "Create a 2D horror game in an abandoned subway with dark tunnels, a brass key, a hostile guard defending a locked emergency exit, combat and save/resume.",
@@ -138,16 +138,16 @@ test("creator-directed horror and escape-room browser games do not request a mis
   const assessment = assessGameBuildRequirements(horror);
   assert.equal(horror.gameMode, "horror");
   assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
-  assert.deepEqual(assessment.adapterRequirements, []);
-  assert.ok(!resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems"));
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => /full specialized gameplay engine/i.test(item)));
+  assert.ok(resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems"));
 });
 
 test("2D shooter and survival requests map to real built-in browser modes", () => {
   const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
-  const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
+  const survival = createGameProjectSpec({ genre: "survival", platforms: ["browser"] });
   assert.equal(shooter.gameMode, "shooter");
-  assert.equal(survival.gameMode, "horror");
+  assert.equal(survival.gameMode, "survival");
   assert.equal(assessGameBuildRequirements(shooter).browser2DStarterAvailable, true);
   assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
   assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
