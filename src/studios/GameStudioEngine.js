@@ -33,7 +33,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   const briefText = creatorBrief.toLowerCase();
   const creatorDesignContext = JSON.stringify({gameDesign,levelCampaign});
   const subwayContext = [title,creatorBrief,creatorDesignContext].join(" ").toLowerCase();
-  const isSubwayEscape = /subway escape|abandoned underground subway|night shift/.test(subwayContext) ||
+  const isSubwayEscape = /subway escape|abandoned underground subway|underground station/.test(subwayContext) ||
     (/brass key/.test(subwayContext) && /service baton/.test(subwayContext) && /guard/.test(subwayContext) && /emergency exit/.test(subwayContext));
   const genericGameTitle = /^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(title || "").trim());
   const subwayTitle = isSubwayEscape && genericGameTitle ? "Subway Escape: Night Shift" : title;
