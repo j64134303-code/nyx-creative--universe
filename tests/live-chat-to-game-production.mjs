@@ -47,6 +47,24 @@ const waitForWorkspaceMount = async (page, timeout) => {
   });
 };
 
+const verifyStageTwoPlayableBuild = async (page, brief, expectedMarkers) => {
+  const mounted = await waitForWorkspaceMount(page, 4 * 60 * 1000);
+  assert.equal(mounted.mounted, true, brief.genre + ": the real Game Production workspace did not mount. " + (mounted.error || ""));
+  const iframe = page.locator(".nyx-game-workspace iframe.nyx-game-preview");
+  const html = await iframe.getAttribute("srcdoc");
+  assert.ok(html && html.length > 1000, brief.genre + ": no substantive playable HTML was loaded.");
+  assert.ok(html.includes(brief.title), brief.genre + ": creator title was lost in the generated game.");
+  for (const marker of expectedMarkers) assert.ok(html.toLowerCase().includes(marker.toLowerCase()), brief.genre + ": generated game is missing its engine marker: " + marker);
+  const frame = page.frameLocator(".nyx-game-workspace iframe.nyx-game-preview");
+  await frame.locator("body").waitFor({ state: "visible", timeout: 20000 });
+  const controls = await frame.locator("button,canvas,[role=button]").count();
+  assert.ok(controls > 0, brief.genre + ": generated output has no playable surface or controls.");
+  const resumable = (html.includes("NYX_GAME_STORAGE_SAVE") && html.includes("NYX_GAME_STORAGE_LOAD")) || (html.includes("NYX_GAME_PROGRESS") && html.includes("NYX_GAME_RESTORE_PROGRESS"));
+  assert.equal(resumable, true, brief.genre + ": generated game has no save-and-restore protocol.");
+  assert.equal(await page.locator('[aria-label="Manual playtest confirmation"]').count(), 1, brief.genre + ": manual playtest gate is missing.");
+  return { mounted: true, htmlLength: html.length, controls, resumable, markers: expectedMarkers };
+};
+
 const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
   await page.waitForFunction(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
@@ -772,12 +790,14 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
 });
 
 
-test("NYX genre differentiation: racing, RPG, rhythm, city simulation, platformer, survival, rescue, thriller, mystery and stealth", { timeout: 20 * 60 * 1000 }, async () => {
+test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, platformer, survival, rescue, thriller, mystery, stealth and puzzle", { timeout: 50 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const coreCalls = [];
   const browserErrors = [];
+  const projectAssetWrites = [];
+  page.on("request", request => { if (request.url().includes("/rest/v1/nyx_project_assets") && ["POST", "PATCH", "PUT"].includes(request.method())) projectAssetWrites.push({ method: request.method(), url: request.url() }); });
   page.on("pageerror", error => browserErrors.push(error.message));
   page.on("response", async response => {
     if (response.url().includes("/functions/v1/nyx-core")) {
@@ -796,7 +816,8 @@ test("NYX genre differentiation: racing, RPG, rhythm, city simulation, platforme
     { genre: "disaster rescue", title: "After the Flood", text: "Create a disaster rescue game called After the Flood. I am an emergency response team leader in a flooded town. Build a playable rescue operation with locating survivors, triage, evacuation routes, limited rescue equipment, rising water, time pressure and extraction to safe zones. Prioritize who to reach and manage team resources. Build it now.", mechanics: ["rescue", "survivor", "triage", "evacuation", "extraction", "flood"] },
     { genre: "thriller", title: "The Last Witness", text: "Create a suspense thriller game called The Last Witness. I am an investigative journalist carrying evidence against a powerful criminal network. Build a playable tense thriller with surveillance, suspicion, evidence collection, timed decisions, pursuit sequences, safe-house choices and branching consequences. I must expose the truth and survive. Build it now.", mechanics: ["thriller", "surveillance", "suspicion", "evidence", "pursuit", "branching"] },
     { genre: "detective mystery", title: "Murder at Blackwater Pier", text: "Create a detective mystery game called Murder at Blackwater Pier. I am a detective investigating a locked-room murder in a coastal town. Build a playable investigation with crime-scene clues, suspect interviews, alibis, deduction, evidence board connections and a final accusation based on what I discover. Build it now.", mechanics: ["detective", "clue", "suspect", "alibi", "deduction", "interview"] },
-    { genre: "stealth infiltration", title: "Silent Protocol", text: "Create a stealth infiltration game called Silent Protocol. I am an operative entering a secure research facility to retrieve stolen data without raising an alarm. Build a playable stealth game with patrol patterns, line of sight, sound detection, concealment, security systems, alternate routes and extraction. Avoid turning it into a direct-combat action game. Build it now.", mechanics: ["stealth", "patrol", "noise", "concealment", "security", "infiltration"] }
+    { genre: "stealth infiltration", title: "Silent Protocol", text: "Create a stealth infiltration game called Silent Protocol. I am an operative entering a secure research facility to retrieve stolen data without raising an alarm. Build a playable stealth game with patrol patterns, line of sight, sound detection, concealment, security systems, alternate routes and extraction. Avoid turning it into a direct-combat action game. Build it now.", mechanics: ["stealth", "patrol", "noise", "concealment", "security", "infiltration"] },
+    { genre: "puzzle", title: "Clockwork Harbor", text: "Create a puzzle adventure called Clockwork Harbor. I am an apprentice engineer restoring an ancient harbor clock. Make a playable logic puzzle with linked mechanisms, rotating gears, sequence clues, move validation, hints and progressively harder rooms. Build it now.", mechanics: ["puzzle", "logic", "gear", "sequence", "hint"] }
   ];
   const summarizeOperation = operation => {
     const params = operation?.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
@@ -841,13 +862,29 @@ test("NYX genre differentiation: racing, RPG, rhythm, city simulation, platforme
       assert.ok(gameOperation, brief.genre + ": no Games Studio create_game operation. Operations: " + JSON.stringify(operations.map(op => ({ studioId: op.studioId, operation: op.operation }))));
       const summary = summarizeOperation(gameOperation);
       const missing = brief.mechanics.filter(term => !summary.semanticText.includes(term));
-      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing });
+      results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing, playable });
       assert.deepEqual(missing, [], brief.genre + ": planner did not encode genre-specific mechanics in structured operation parameters. Parameter keys: " + summary.parameterKeys.join(", ") + "; semantic payload: " + summary.semanticText.slice(0, 1400));
+      const expectedMarkers = {
+        racing: ['"mode":"racing"', "lap"],
+        "role-playing": ["THE ASHEN WOOD", "Use potion"],
+        rhythm: ['"mode":"rhythm"', "combo"],
+        "city-building simulation": ["HARBOR CITY", "Place "],
+        platformer: ["platform", "jump"],
+        "wilderness survival": ["NORTH RANGE", "Hunger"],
+        "disaster rescue": ["EVAC POINT", "Rescued"],
+        thriller: ["SAFEHOUSE", "pursuer"],
+        "detective mystery": ["Question suspect", "Evidence"],
+        "stealth infiltration": ['"mode":"stealth"', "Detection"],
+        puzzle: ['"mode":"puzzle"', "Puzzle"]
+      }[brief.genre];
+      const assetWritesBefore = projectAssetWrites.length;
+      const playable = await verifyStageTwoPlayableBuild(page, brief, expectedMarkers);
+      assert.ok(projectAssetWrites.length > assetWritesBefore, brief.genre + ": NYX did not persist a project asset for the generated game.");
     }
     const fingerprints = results.map(result => JSON.stringify(result.operation));
     assert.equal(new Set(fingerprints).size, genreBriefs.length, "Different genres produced identical Games Studio operation parameters.");
     assert.deepEqual(browserErrors, [], "Browser errors during genre differentiation: " + browserErrors.join("\\n"));
-    console.log(JSON.stringify({ result: "TEN_GAME_GENRES_DIFFERENTIATED", results }, null, 2));
+    console.log(JSON.stringify({ result: "ELEVEN_STAGE_TWO_GENRES_PLAYABLE_AND_DIFFERENTIATED", results }, null, 2));
   } catch (error) {
     try {
       const fs = await import("node:fs/promises");
