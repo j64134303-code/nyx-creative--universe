@@ -6398,6 +6398,67 @@ async function generateNYXStructuredResponse(
     }
   }
 
+  // A direct game-building request is an execution instruction, not a request
+  // for another intake round. If the model returns a valid but empty
+  // conversation/clarification plan, preserve the creator's full brief and
+  // recover the registered Games executor instead of asking for already-given
+  // details. This is deliberately scoped to the Games workspace and excludes
+  // questions, negated requests and requests to explain game creation.
+  const gameBriefForRecovery = String(context.message || "").trim();
+  const explicitGameBuildVerb = /\\b(?:create|build|make|develop|generate)\\b/i.test(gameBriefForRecovery);
+  const explicitGameSubject = /\\b(?:game|playable|platformer|puzzle|adventure|horror|racing|simulation|strategy|shooter|runner|arcade|rpg)\\b/i.test(gameBriefForRecovery);
+  const isQuestionAboutBuilding = /^(?:how|what|why|when|where|can you explain|could you explain|should i)\\b/i.test(gameBriefForRecovery);
+  const isNegatedGameBuild = /\\b(?:do not|don't|never|without)\\b[\\s\\S]{0,100}\\b(?:create|build|make|develop|generate)\\b/i.test(gameBriefForRecovery);
+  const plannerAlreadyAssignedGameCreator = parsed.executionPlan.operations.some(operation =>
+    operation.studioId === "games" && operation.operation === "create_game"
+  );
+  const plannerReturnedOnlyIntake = parsed.executionPlan.operations.length === 0 &&
+    ["conversation", "clarification"].includes(parsed.executionPlan.mode);
+  if (context.studio.id === "games" && explicitGameBuildVerb && explicitGameSubject &&
+      !isQuestionAboutBuilding && !isNegatedGameBuild && !plannerAlreadyAssignedGameCreator &&
+      plannerReturnedOnlyIntake && SUPPORTED_PLANNER_OPERATIONS.games?.has("create_game")) {
+    const gameTitleMatch = gameBriefForRecovery.match(/\\b(?:called|titled)\\s+["'“]?([^"'”.,!?]{2,100})/i);
+    const gameTitle = (gameTitleMatch?.[1]?.trim() || "Creator-directed game").slice(0, 120);
+    parsed = {
+      ...parsed,
+      response: "I have the creation brief. Games Studio is starting the build using the details you supplied.",
+      summary: "Direct game-creation request routed to the registered Games Studio executor.",
+      followUpQuestion: null,
+      productionStatus: "preparing",
+      executionPlan: {
+        ...parsed.executionPlan,
+        creatorRequest: { version: 1, source: "creator", text: gameBriefForRecovery },
+        mode: "create",
+        leadStudio: "games",
+        supportingStudios: [],
+        operations: [{
+          studioId: "games",
+          operation: "create_game",
+          parameters: {
+            title: gameTitle,
+            gameTitle,
+            creatorDirected: true,
+            mode: "custom",
+            gameMode: "custom",
+            brief: gameBriefForRecovery,
+            originalBrief: gameBriefForRecovery,
+            prompt: gameBriefForRecovery,
+            instructions: gameBriefForRecovery,
+            platforms: /\\b(?:phone|mobile|android)\\b/i.test(gameBriefForRecovery) && /\\b(?:desktop|computer|pc)\\b/i.test(gameBriefForRecovery)
+              ? ["mobile", "desktop"]
+              : undefined
+          },
+          dependsOn: []
+        }]
+      }
+    };
+    console.warn("NYX recovered a direct Games creation request from an empty intake plan.", {
+      leadStudio: "games",
+      operation: "create_game",
+      briefLength: gameBriefForRecovery.length
+    });
+  }
+
   // Recover planner-format failures before returning an empty work order.
   // A roster or prose-only answer is not executable: ask the same provider
   // pipeline to convert its own answer into the exact executor contract.
