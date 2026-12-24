@@ -18,6 +18,8 @@ on:
       - 'src/studios/GameStudioEngine.js'
       - 'src/studios/SubwayEscapeGame.js'
       - 'tests/game-creator-quality.test.js'
+      - 'tests/game-creation-architecture.test.js'
+      - 'src/studios/GameCreationArchitecture.js'
       - 'src/studios/StudioExecutionPipeline.js'
       - 'src/studios/StudioExecutionRecovery.js'
       - 'src/App.jsx'
