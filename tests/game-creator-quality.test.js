@@ -17,6 +17,20 @@ test("creator-directed subway brief selects its named game engine, not the gener
   assert.doesNotMatch(html, /Squad Follow|World: City|My NYX Game/);
 });
 
+test("Subway Escape creator briefs route to the dedicated subway engine", () => {
+  const html = createGameHtml({
+    title: "Subway Escape: Night Shift",
+    mode: "custom",
+    brief: subwayBrief,
+    creatorDirected: true,
+    gameInstanceId: "subway-routing-regression"
+  });
+  assert.match(html, /ABANDONED STATION · STAFF ACCESS ONLY/);
+  assert.match(html, /PLATFORM 1 · NIGHT SERVICE/);
+  assert.match(html, /GUARD · PATROL/);
+  assert.match(html, /nyx\.subway-escape-night-shift\.level1\.v1/);
+});
+
 test("a hostile guard alone never exposes squad commands in the shared instruction runtime", () => {
   const html = createInstructionDrivenGameHtml({ title: "Night Watch", brief: subwayBrief });
   assert.doesNotMatch(html, /data-command="(?:follow|hold|defend|attack)"/);
