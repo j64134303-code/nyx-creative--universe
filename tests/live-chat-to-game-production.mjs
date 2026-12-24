@@ -761,6 +761,7 @@ test("Subway Escape intake boundary: horror, adventure and puzzle briefs reach t
       // creator submissions to avoid turning a provider RPM limit into a
       // false genre-differentiation failure.
       if (genreIndex > 0) await new Promise(resolve => setTimeout(resolve, 20_000));
+      const assetWritesBefore = projectAssetWrites.length;
       await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
       await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
@@ -897,7 +898,6 @@ test("NYX Stage 2 genre differentiation: racing, RPG, rhythm, city simulation, p
         "stealth infiltration": ['"mode":"stealth"', "Detection"],
         puzzle: ['"mode":"puzzle"', "Puzzle"]
       }[brief.genre];
-      const assetWritesBefore = projectAssetWrites.length;
       const playable = await verifyStageTwoPlayableBuild(page, brief, expectedMarkers);
       assert.ok(projectAssetWrites.length > assetWritesBefore, brief.genre + ": NYX did not persist a project asset for the generated game.");
       results.push({ genre: brief.genre, title: brief.title, coreStatus: calls.map(call => call.status), plannerMode: plan.mode, leadStudio: plan.leadStudio, operation: summary, missingGenreSignals: missing, playable });
