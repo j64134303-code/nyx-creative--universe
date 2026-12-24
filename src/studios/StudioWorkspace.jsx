@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isNonExecutablePlannerFallback } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2860,6 +2860,21 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      // An intake-only provider recovery preserves the brief but cannot build a
+      // game. Stop here instead of letting the generic deterministic Games
+      // fallback create a misleading custom prototype from that recovery plan.
+      const nonExecutablePlannerFallback = isNonExecutablePlannerFallback(coreFilmResponse);
+      if (nonExecutablePlannerFallback) {
+        plannedOperations = [];
+        executionPlan = executionPlan
+          ? { ...executionPlan, mode: "conversation", operations: [], clarification: null }
+          : null;
+        output = {
+          ...(output || {}),
+          response: "NYX's AI planner is temporarily unavailable. Your original game brief is preserved, but no placeholder game was created or saved. Retry when the planner connection is restored.",
+          productionStatus: "requires_service"
+        };
+      }
       const intakePlan = executionPlan && executionPlan.mode === "clarification" && !executionPlan.clarification
         ? { ...executionPlan, clarification: output?.followUpQuestion || "" }
         : executionPlan;
@@ -2875,7 +2890,7 @@ export default function StudioWorkspace({
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !hasGameBuildOperation
+      const deterministicGameOperation = !nonExecutablePlannerFallback && !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {
