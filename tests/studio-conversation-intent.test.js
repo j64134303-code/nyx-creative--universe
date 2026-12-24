@@ -526,3 +526,24 @@ test("a complete cross-device Signal in the Fog brief bypasses unnecessary platf
   assert.equal(operation?.parameters?.creatorDirected, true);
   assert.equal(operation?.parameters?.originalBrief, brief);
 });
+
+
+test("a new game brief mentioning save/resume and existing games is not a recovery request", () => {
+  const newCreation = "Create Subway Escape: Night Shift as a fully playable game. Do not overwrite existing games. Include save/resume, saved progress and the ability to continue the player's campaign.";
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: newCreation,
+    history: [{ role: "assistant", content: "What would you like to create?" }]
+  }), null);
+});
+
+test("an explicit request to resume a saved game remains a recovery request", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "The Subway Escape build was saved." }
+  ];
+  const result = resolveDeterministicConversationContinuation({
+    message: "Resume the saved Subway Escape game",
+    history
+  });
+  assert.equal(result?.intent, "continue");
+});
