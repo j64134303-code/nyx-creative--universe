@@ -144,3 +144,19 @@ test("GLB animation clips are baked into offline vertex frames",async()=>{
   const first=decodeFloat32(frames[0]),last=decodeFloat32(frames.at(-1));
   assert.notDeepEqual(Array.from(first),Array.from(last));
 });
+
+
+test("human player assets are selected by either stable asset ID or human-readable filename and rendered as the player model", () => {
+  const runtimeAssets = {
+    version: 1,
+    assets: [{
+      id: "asset-001",
+      filename: "human-survivor.glb",
+      meshes: [{ name: "SurvivorBody", vertexCount: 3, color: "#8b6b55", vertices: "AAAAAA==", animations: [] }]
+    }]
+  };
+  const html = createGame3DHtml({ title: "Human Survivor", runtimeAssets });
+  assert.match(html, /"playerModelAssetId":"asset-001"/);
+  assert.match(html, /if\(assetId&&runtimeAssets\.has\(assetId\)\)\{drawRuntimeModel\(pv,\{assetId,x,y,z,scaleX:\.78,scaleY:1\.7,scaleZ:\.78,animationClip:moving\?'walk':'idle'\}\);return;\}/);
+  assert.match(html, /Human character model required/);
+});
