@@ -219,7 +219,8 @@ test("free-provider planner recovery keeps the original brief and registered exe
  assert.match(recovery, /CANONICAL EXECUTOR CONTRACT/);
  assert.match(recovery, /creatorInput\.content\.slice\(0, 8_000\)/);
  assert.match(recovery, /operations, clarification/);
- assert.match(core, /maxTokens: 1_200/);
+ assert.match(core, /maxTokens: 4_096/);
+ assert.match(core, /finish_reason="length"/);
  assert.match(core, /jsonMode: true/);
  assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
  assert.match(core, /No studio operations were started/);
