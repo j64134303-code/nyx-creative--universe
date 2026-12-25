@@ -16,6 +16,7 @@ import { supabase } from "../lib/supabase.js";
 import { createGame3DProfile, GAME_3D_SYSTEM_CATALOG } from "./Game3DSystems.js";
 import { inspectGame3DAsset, createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { compileGame3DRuntimeAssets } from "./Game3DRuntimeAssetCompiler.js";
+import { exportProceduralGame3DAsset } from "./Game3DProceduralAssetGenerator.js";
 const Game3DAssetPreview = React.lazy(() => import("./Game3DAssetPreview.jsx"));
 import Game3DRigEditor, { createDefaultGame3DRig } from "./Game3DRigEditor.jsx";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
@@ -53,7 +54,6 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  return [...assets,...modelAssets];
 }
 async function createSubwayEscapeProceduralAssetPack() {
- const {exportProceduralGame3DAsset}=await import("./Game3DProceduralAssetGenerator.js");
  const definitions=[
   {kind:"subway-environment",role:"survivor"},
   {kind:"human-character",role:"survivor"},
