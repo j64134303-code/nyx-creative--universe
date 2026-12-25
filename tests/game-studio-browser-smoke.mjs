@@ -124,7 +124,8 @@ test("Subway Escape animates its characters and plays a pickup sound in Chromium
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await page.addInitScript(() => {
+    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
+    await page.evaluate(() => {
       const NativeAudio = window.AudioContext || window.webkitAudioContext;
       window.__nyxAudioStarts = 0;
       if (NativeAudio?.prototype) {
@@ -137,7 +138,6 @@ test("Subway Escape animates its characters and plays a pickup sound in Chromium
         };
       }
     });
-    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
     const sample = () => page.evaluate(() => {
       const context = document.querySelector("#game").getContext("2d");
       return [...context.getImageData(65, 435, 60, 60).data];
