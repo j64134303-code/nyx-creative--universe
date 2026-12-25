@@ -26,8 +26,9 @@ on:
 permissions:
   contents: read
 
+# Versioned group lets a fresh run proceed even if an older test is stuck.
 concurrency:
-  group: nyx-live-chat-to-game-test
+  group: nyx-live-chat-to-game-test-v2
   cancel-in-progress: false
 
 jobs:
