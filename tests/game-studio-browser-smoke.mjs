@@ -109,8 +109,8 @@ test("Subway Escape uses a thumbstick and labeled play buttons instead of arrow 
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await page.setContent(html, { waitUntil: "load" });
     assert.equal(await page.locator("#stick").count(), 1, "mobile movement thumbstick must exist");
-    assert.equal(await page.locator("[data-move]").count(), 0, "directional arrow buttons must not be used");
-    for (const id of ["sprint", "attack", "interact", "pause", "restart"]) {
+    assert.equal(await page.locator("[data-move]").count(), 0, "directional arrow buttons must not be used");\n    assert.match(await page.locator("#help").textContent(), /joystick/i, "help must explain the joystick controls");
+    for (const id of ["sprint", "sound", "attack", "interact", "pause", "restart"]) {
       assert.ok(await page.locator("#" + id).isVisible(), "missing labeled game control: " + id);
     }
     await page.close();
