@@ -36,7 +36,9 @@ class NodeFileReader {
   readAsArrayBuffer(blob) {
     blob.arrayBuffer().then(buffer => {
       this.result = buffer;
-      this.onload?.({ target: this });
+      const event = { target: this };
+      this.onload?.(event);
+      this.onloadend?.(event);
     }).catch(error => this.onerror?.(error));
   }
 }
