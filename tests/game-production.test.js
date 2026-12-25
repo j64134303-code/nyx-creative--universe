@@ -364,3 +364,11 @@ test("Subway survival gameplay requires the service baton, preserves key and bat
  assert.match(engine, /playSubwaySfx\('whisper'\)/);
  assert.match(engine, /playSubwaySfx\('guardStep'\)/);
 });
+
+test("the 3D runtime asset compiler is bundled statically so Cloudflare previews do not depend on a missing lazy chunk", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /import \{ compileGame3DRuntimeAssets \} from "\.\/Game3DRuntimeAssetCompiler\.js"/);
+ assert.doesNotMatch(workspace, /import\("\.\/Game3DRuntimeAssetCompiler\.js"\)/);
+ assert.match(workspace, /compileGame3DRuntimeAssets\(assets,\{rigs:\[\]\}\)/);
+});
