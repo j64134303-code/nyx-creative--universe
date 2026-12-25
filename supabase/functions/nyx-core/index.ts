@@ -6135,15 +6135,15 @@ function buildDeterministicGameCreationFallback(
   if (!gameStudioSelected) return null;
 
   const message = String(context.message || "").trim();
-  const explicitCreationVerb = /\\b(create|build|make|develop|prototype|generate)\\b/i.test(message);
-  const explicitGameOutcome = /\\b(playable|video game|game)\\b/i.test(message);
-  const conceptOnly = /\\b(concept|blueprint|outline|design document|game plan)\\b/i.test(message) &&
-    !/\\b(playable|fully playable|finished game)\\b/i.test(message);
+  const explicitCreationVerb = /\b(create|build|make|develop|prototype|generate)\b/i.test(message);
+  const explicitGameOutcome = /\b(playable|video game|game)\b/i.test(message);
+  const conceptOnly = /\b(concept|blueprint|outline|design document|game plan)\b/i.test(message) &&
+    !/\b(playable|fully playable|finished game)\b/i.test(message);
   if (!explicitCreationVerb || !explicitGameOutcome || conceptOnly) return null;
 
-  const requires3D = /\\b(3d|third[- ]person|first[- ]person|open[- ]world)\\b/i.test(message);
-  const requestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(message);
-  const explicitlyNativeTarget = /\\b(apk|native android|native ios|windows executable|desktop app|steam build)\\b/i.test(message);
+  const requires3D = /\b(3d|third[- ]person|first[- ]person|open[- ]world)\b/i.test(message);
+  const requestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(message);
+  const explicitlyNativeTarget = /\b(apk|native android|native ios|windows executable|desktop app|steam build)\b/i.test(message);
   if (explicitlyNativeTarget && !requestsBrowser) return null;
   const targetPlatforms = ["browser"];
   const fallback: NYXStructuredOutput = {
