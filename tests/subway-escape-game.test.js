@@ -15,7 +15,7 @@ test("Subway Escape builds its own playable Level 1 instead of a generic horror 
     "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "Deep, unlit tunnel mouths", "flicker",
     "GUARD · HUNTING", "BATON / ATTACK", "INTERACT", "RESTART",
     "nyx.subway-escape-night-shift.level1.v1", "localStorage",
-    "data-move", "Objective:", "YOU ESCAPED"
+    "#stick", "SPRINT", "SOUND: OFF", "Objective:", "YOU ESCAPED"
   ]) assert.ok(html.includes(feature), "missing requested game feature: " + feature);
   assert.match(html, /function tick\(dt\)/);
   assert.match(html, /g\.alert=true/);
