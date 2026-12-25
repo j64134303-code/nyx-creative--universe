@@ -305,3 +305,27 @@ test("ordinary phone-and-computer game requests use the shared responsive browse
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
 });
+
+
+test("3D player uses a supplied human character model and blocks instead of showing a fake box person", async () => {
+ const { createGame3DHtml } = await import("../src/studios/Game3DEngine.js");
+ const html = createGame3DHtml({
+  title: "Human character verification",
+  runtimeAssets: { version: 1, assets: [{ id: "subway-survivor-human.glb", filename: "subway-survivor-human.glb", meshes: [] }] }
+ });
+ assert.match(html, /playerModelAssetId/);
+ assert.match(html, /subway-survivor-human\.glb/);
+ assert.match(html, /drawRuntimeModel\(pv,\{assetId,x,y,z,scaleX:\.78,scaleY:1\.7,scaleZ:\.78,animationClip:moving\?'walk':'idle'\}\)/);
+ assert.match(html, /Human character model required/);
+ assert.doesNotMatch(html, /drawBox\(pv,x,y\+1\.57\+bob/);
+});
+
+test("3D creator brief can explicitly identify the human protagonist model asset", async () => {
+ const { createGame3DHtml } = await import("../src/studios/Game3DEngine.js");
+ const html = createGame3DHtml({
+  playerModelAssetId: "protagonist-human",
+  runtimeAssets: { version: 1, assets: [{ id: "protagonist-human", filename: "hero.glb", meshes: [] }] }
+ });
+ assert.match(html, /playerModelAssetId/);
+ assert.match(html, /protagonist-human/);
+});
