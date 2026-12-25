@@ -147,12 +147,18 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       await page.keyboard.up("e");
       await page.waitForTimeout(120);
     };
-    await move(["a", "w"], 350);
-    await interact();
-    await waitForGameStatus(frame, page, /Baton: ready/);
-    await move(["a", "w"], 450);
-    await interact();
-    await waitForGameStatus(frame, page, /Brass key: found/);
+    const approachAndInteract = async pattern => {
+      let lastError;
+      for (let step = 0; step < 20; step++) {
+        await move(["a", "w"], 100);
+        await interact();
+        try { return await waitForGameStatus(frame, page, pattern, 350); }
+        catch (error) { lastError = error; }
+      }
+      throw lastError || new Error("The player could not reach the requested Subway pickup: " + pattern);
+    };
+    await approachAndInteract(/Baton: ready/);
+    await approachAndInteract(/Brass key: found/);
     await page.waitForFunction(() => Boolean(
       window.__nyxSubwayProgress?.subway?.batonCollected &&
       window.__nyxSubwayProgress?.subway?.keyCollected
