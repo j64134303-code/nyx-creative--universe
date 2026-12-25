@@ -20,7 +20,8 @@ test("procedural subway generator creates a named multi-part station environment
 test("procedural human assets have human proportions and honest unrigged status", () => {
   for (const role of ["survivor", "guard"]) {
     const character = createProceduralHumanCharacter({ role });
-    const meshes = character.children.filter(child => child.isMesh);
+    const meshes = [];
+    character.traverse(child => { if (child.isMesh) meshes.push(child); });
     assert.equal(character.userData.nyxAssetKind, "human-character");
     assert.equal(character.userData.nyxRole, role);
     assert.equal(character.userData.nyxRigStatus, "rigged");
