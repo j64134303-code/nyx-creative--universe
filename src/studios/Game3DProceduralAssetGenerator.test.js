@@ -17,7 +17,7 @@ test("procedural subway generator creates a named multi-part station environment
   assert.ok(bounds.getSize(new THREE.Vector3()).x > 20);
 });
 
-test("procedural human assets have human proportions and honest unrigged status", () => {
+test("procedural human assets have human proportions, a rig and animation clips", () => {
   for (const role of ["survivor", "guard"]) {
     const character = createProceduralHumanCharacter({ role });
     const meshes = [];
@@ -28,8 +28,8 @@ test("procedural human assets have human proportions and honest unrigged status"
     assert.equal(character.userData.animations.length, 3);
     assert.ok(meshes.length >= 25);
     assert.ok(meshes.some(mesh => mesh.name === "Human head"));
-    assert.ok(meshes.some(mesh => mesh.name === "Upper arm"));
-    assert.ok(meshes.some(mesh => mesh.name === "Boot"));
+    assert.ok(meshes.some(mesh => /Upper Arm Mesh/.test(mesh.name)));
+    assert.ok(meshes.some(mesh => /Boot Mesh/.test(mesh.name)));
   }
 });
 
