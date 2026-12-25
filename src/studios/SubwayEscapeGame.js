@@ -20,6 +20,21 @@ function hud(){$("health").textContent="Health: "+("♥ ".repeat(S.hp))+("♡ ".
 function interact(){if(dist(S.p,S.baton)<38&&!S.baton.taken){S.baton.taken=true;S.hasBaton=true;playSound("pickup");say("Service baton collected. You can fight back.");}else if(dist(S.p,S.key)<38&&!S.key.taken){S.key.taken=true;S.hasKey=true;playSound("key");say("Brass key collected. The emergency exit is unlocked.");}else if(dist(S.p,{x:890,y:520})<70){if(!S.hasKey){say("Exit locked. Find the brass key.");return}S.open=true;won=true;playSound("win");say("You escaped the night shift!")}else say("Nothing to interact with here.");save();hud()}
 function attack(){if(!S.hasBaton){say("Collect the service baton before confronting the guard.");return}if(attackWait>0)return;attackWait=30;if(dist(S.p,S.g)<65&&S.g.hp>0){playSound("hit");S.g.hp--;S.g.stun=40;say(S.g.hp?"Baton strike! Guard stunned.":"Guard defeated. Reach the exit.");if(!S.g.hp){S.g.x=-100;S.g.y=-100}}else{playSound("miss");say("Move closer to the guard to strike.");}save()}
 function tick(dt){if(paused||won)return;let dx=Math.max(-1,Math.min(1,(held("ArrowRight","d","D")?1:0)-(held("ArrowLeft","a","A")?1:0)+stickX)),dy=Math.max(-1,Math.min(1,(held("ArrowDown","s","S")?1:0)-(held("ArrowUp","w","W")?1:0)+stickY));if(dx&&dy){dx*=.707;dy*=.707}move(S.p,dx*S.p.s*(sprinting||held("Shift")?1.65:1)*dt,dy*S.p.s*(sprinting||held("Shift")?1.65:1)*dt);let g=S.g,d=dist(S.p,g);if(g.hp>0){if(g.stun>0)g.stun-=dt;else{if(d<320)g.alert=true;if(g.alert){let vx=(S.p.x-g.x)/(d||1),vy=(S.p.y-g.y)/(d||1);const chaseSpeed=d<120?2.05:1.65;move(g,vx*chaseSpeed*dt,vy*chaseSpeed*dt);if(d<30&&hitWait<=0){S.hp=Math.max(0,S.hp-1);playSound("damage");hitWait=80;say(S.hp?"The guard hit you! Keep moving.":"You were caught. Restart the level.");if(!S.hp)paused=true}}else{g.patrol+=.015*dt;let tx=790+Math.cos(g.patrol)*48,ty=100+Math.sin(g.patrol)*36,q=Math.hypot(tx-g.x,ty-g.y)||1;move(g,(tx-g.x)/q*.65*dt,(ty-g.y)/q*.65*dt)}}}if(hitWait>0)hitWait-=dt;if(attackWait>0)attackWait-=dt;S.seconds+=dt/60;if(++frame>45){frame=0;save()}hud()}
+function drawStationDetails(){
+x.save();
+// Timetable and route map make the platform read as a working station.
+x.fillStyle="#111820";x.fillRect(258,76,118,58);x.strokeStyle="#8d9aa0";x.lineWidth=3;x.strokeRect(258,76,118,58);x.fillStyle="#d7c99e";x.font="bold 10px system-ui";x.fillText("NIGHT SERVICE",268,91);x.fillStyle="#9cb7b2";x.fillRect(268,100,95,2);for(let i=0;i<4;i++){x.fillStyle=i===2?"#d4a64e":"#87949b";x.beginPath();x.arc(273+i*27,115,4,0,Math.PI*2);x.fill()}x.strokeStyle="#a8b1b7";x.beginPath();x.moveTo(273,115);x.lineTo(354,115);x.stroke();
+// Platform columns, warning stripes and a battered bench.
+for(const px of [400,610]){x.fillStyle="#343b43";x.fillRect(px,150,17,116);x.fillStyle="#59616a";x.fillRect(px+3,150,4,116);x.fillStyle="#c18c45";for(let n=0;n<5;n++)x.fillRect(px,251+n*3,17,2)}
+x.fillStyle="#343941";x.fillRect(270,470,102,8);x.fillRect(278,478,5,23);x.fillRect(358,478,5,23);x.fillStyle="#8a7155";x.fillRect(273,465,96,5);x.fillStyle="#5c6268";for(let n=0;n<5;n++)x.fillRect(280+n*18,466,2,4);
+// Maintenance cabinet, warning beacon and scattered platform clutter.
+x.fillStyle="#26313a";x.fillRect(720,175,22,54);x.strokeStyle="#7d8a8c";x.strokeRect(720,175,22,54);x.fillStyle="#c64b3e";x.beginPath();x.arc(731,183,4,0,Math.PI*2);x.fill();x.fillStyle="#a08c6b";x.fillRect(725,195,12,2);x.fillRect(725,202,12,2);
+x.fillStyle="#6d6659";x.fillRect(510,525,28,5);x.fillRect(515,518,9,7);x.fillStyle="#303b43";x.fillRect(550,520,15,8);
+// Wet floor catches broken fluorescent reflections.
+for(const puddle of [{x:300,y:390,w:76},{x:575,y:430,w:54},{x:650,y:350,w:38}]){x.fillStyle="#34454d55";x.beginPath();x.ellipse(puddle.x,puddle.y,puddle.w/2,5,0,0,Math.PI*2);x.fill();x.strokeStyle="#82949a66";x.beginPath();x.moveTo(puddle.x-puddle.w/3,puddle.y);x.lineTo(puddle.x+puddle.w/3,puddle.y-1);x.stroke()}
+x.restore();
+}
+function drawSteam(){const t=Date.now()/900;for(let i=0;i<4;i++){const px=180+i*3+Math.sin(t+i)*5,py=205-((Date.now()/24+i*37)%65);x.fillStyle="rgba(160,177,184,.07)";x.beginPath();x.arc(px,py,8+i*2,0,Math.PI*2);x.fill()}}
 function draw(){
 x.fillStyle="#05070c";x.fillRect(0,0,W,H);
 // Deep, unlit tunnel mouths frame the abandoned platform.
@@ -30,7 +45,7 @@ for(let xx=235;xx<735;xx+=42){for(let yy=62;yy<540;yy+=38){x.strokeStyle=((xx+yy
 x.fillStyle="#55504a";x.fillRect(220,284,520,7);x.fillStyle="#272b34";x.fillRect(220,291,520,24);x.fillStyle="#8a8273";x.fillRect(220,282,520,3);
 x.fillStyle="#b58a42";for(let i=0;i<22;i++)x.fillRect(225+i*23,315,12,4);
 x.fillStyle="#c4b99e";x.font="bold 17px system-ui";x.fillText("PLATFORM 1 · NIGHT SERVICE",250,48);x.fillStyle="#8f969f";x.font="12px system-ui";x.fillText("ABANDONED STATION · STAFF ACCESS ONLY",340,552);
-walls.forEach(w=>{x.fillStyle="#484e58";x.fillRect(w.x,w.y,w.w,w.h);x.fillStyle="#77736d";x.fillRect(w.x,w.y,w.w,4);});
+walls.forEach(w=>{x.fillStyle="#484e58";x.fillRect(w.x,w.y,w.w,w.h);x.fillStyle="#77736d";x.fillRect(w.x,w.y,w.w,4);});drawStationDetails();drawSteam();
 // Broken fluorescent fixtures flicker and briefly reveal the tunnel edges.
 const flicker=Math.sin(Date.now()/83)>.82?.28:(.62+Math.sin(Date.now()/210)*.13);
 for(const light of [{x:130,y:80,r:82},{x:430,y:85,r:76},{x:720,y:95,r:72},{x:450,y:500,r:68}]){
