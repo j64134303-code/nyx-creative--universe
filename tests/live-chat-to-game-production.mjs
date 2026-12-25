@@ -148,6 +148,23 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.equal(gameSave?.open, false, "The emergency exit must remain locked before the brass key is collected.");
     assert.ok(Number.isFinite(gameSave?.p?.x) && Number.isFinite(gameSave?.p?.y), "The playable game did not persist the player's position.");
     assert.equal(gameSave?.hp, 3, "The fresh game must start with full health.");
+
+    // Reload the actual sandboxed Game Production iframe. Its opaque origin
+    // cannot use localStorage directly, so the parent workspace bridge must
+    // restore the saved state and acknowledge it before this is a pass.
+    await page.locator(".nyx-game-preview").evaluate(iframe => {
+      const currentDocument = iframe.srcdoc;
+      iframe.srcdoc = currentDocument;
+    });
+    await frame.locator("#toast").filter({ hasText: "Saved game restored" }).waitFor({ timeout: 10000 });
+    await frame.locator("#inventory").filter({ hasText: "Baton" }).waitFor({ timeout: 5000 });
+    const restoredGame = await frame.locator("body").evaluate(element => ({
+      inventory: element.querySelector("#inventory")?.innerText || "",
+      objective: element.querySelector("#objective")?.innerText || "",
+      toast: element.querySelector("#toast")?.innerText || ""
+    }));
+    assert.match(restoredGame.inventory, /Baton/i, "The collected baton must survive a real Game Production iframe reload.");
+    assert.match(restoredGame.toast, /Saved game restored/i, "The parent storage bridge must confirm restoration after iframe reload.");
     assert.deepEqual(browserErrors.filter(error => /uncaught|typeerror|referenceerror/i.test(error)), [], "The live game emitted runtime errors.");
 
     console.log(JSON.stringify({
@@ -160,7 +177,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       inventory: await frame.locator("#inventory").innerText(),
       savedPlayer: gameSave.p,
       controls: ["mobile movement", "interact", "attack", "restart"],
-      initialSaveVerified: true,
+      initialSaveVerified: true,\n      iframeReloadRestoreVerified: true,
       manualPlaytestVisible: true,
       coreStatuses: coreResponses.map(item => item.status),
       browserErrors
