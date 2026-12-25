@@ -46,11 +46,17 @@ class NodeFileReader {
 }
 globalThis.FileReader ??= NodeFileReader;
 
+test("procedural subway environment exports its world-space scale for runtime placement", async () => {
+  const generated = await exportProceduralGame3DAsset({ kind: "subway-environment" });
+  assert.equal(generated.worldScale, 14, "the 28-unit station must not collapse to a 2-unit prop after normalization.");
+});
+
 test("procedural character is exported as an inspectable GLB asset", async () => {
   const generated = await exportProceduralGame3DAsset({ kind: "human-character", role: "guard" });
   assert.ok(generated.bytes instanceof ArrayBuffer);
   assert.ok(generated.bytes.byteLength > 1000);
   assert.ok(generated.meshCount <= 32, "standalone runtime mesh limit must be respected");
+  assert.equal(generated.worldScale, 1, "human characters retain normalized human scale in the runtime world.");
   const inspection = inspectGame3DAsset({
     filename: generated.filename,
     mimeType: "model/gltf-binary",
