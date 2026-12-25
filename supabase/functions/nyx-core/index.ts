@@ -4598,9 +4598,10 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   return compacted.filter(message => message.content.length > 0);
 }
 function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NYXProviderMessage[] {
-  // Keep only the canonical executor registry and the exact latest creator
-  // input. The full identity prompt, conversation history and prior model
-  // prose are intentionally excluded from the free-provider recovery call.
+  // Keep the canonical executor registry, the exact creator request, and the
+  // newest explicit repair/recovery instruction. Previously this compactor
+  // retained only the original creator message, silently discarding the
+  // structured-repair prompt before OpenRouter received it.
   const executorContract = [...messages].reverse().find(message =>
     message.role === "system" && /REGISTERED|EXECUTOR|studio/i.test(message.content)
   );
@@ -4608,6 +4609,13 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
     message.role === "user" && /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
   ) ?? [...messages].reverse().find(message => message.role === "user");
   if (!creatorInput) return messages.slice(-2);
+
+  const repairInstruction = [...messages].reverse().find(message =>
+    message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
+  );
+  const previousMalformedOutput = repairInstruction
+    ? [...messages].reverse().find(message => message.role === "assistant")
+    : undefined;
 
   const schema = [
     "You are recovering a NYX production work order. Return exactly one valid JSON object and no markdown.",
@@ -4629,10 +4637,17 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
     {
       role: "user",
       content: creatorInput.content.slice(0, 8_000)
-    }
+    },
+    ...(previousMalformedOutput ? [{
+      role: "assistant" as const,
+      content: previousMalformedOutput.content.slice(0, 4_000)
+    }] : []),
+    ...(repairInstruction ? [{
+      role: "user" as const,
+      content: repairInstruction.content.slice(0, 4_000)
+    }] : [])
   ];
 }
-
 async function runNYXIntelligence(
   messages: NYXProviderMessage[],
   options: NYXProviderCallOptions = {}
