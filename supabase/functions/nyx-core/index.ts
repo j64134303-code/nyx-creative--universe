@@ -4661,14 +4661,15 @@ async function runNYXIntelligence(
     throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
   }
 
-  // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
-  // 4,096-token budget and a compact, provider-neutral recovery request.
+  // A free fallback may need a larger completion budget for the full
+  // registered executor envelope. The previous 1,200-token cap caused valid
+  // plans to end with finish_reason="length" and be rejected as HTTP 422.
+  // Keep the input compact, but allow the provider's supported 4,096-token
+  // ceiling so the JSON work order can close and pass schema validation.
   const recoveryMessages = buildCompactPlannerRecoveryMessages(messages);
   const recoveryOptions: NYXProviderCallOptions = {
-    // A free fallback model must return a compact executable work order,
-    // not repeat the full planner prompt or produce another oversized roster.
     maxInputChars: 9_000,
-    maxTokens: 1_200,
+    maxTokens: 4_096,
     jsonMode: true
   };
 
