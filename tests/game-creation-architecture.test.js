@@ -459,3 +459,23 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(spec.gameMode, "investigation");
   assert.equal(assessGameBuildRequirements(spec).browser2DStarterAvailable, true);
 });
+
+test("3D browser starter is never mistaken for a production-ready 3D pipeline", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a realistic third-person 3D horror game with a detailed explorable subway, connected underground levels, real human characters and cinematic lighting for Android and desktop browsers.",
+    platforms: ["browser", "android", "windows"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.status, "playable-3d-prototype-plus-adapters-required");
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("real imported environment assets")));
+  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
+  assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && !adapter.ready));
+  assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
+  const blueprint = buildGameProductionPlan(spec, assessment);
+  assert.match(blueprint, /not a finished open-world or full 3D game/);
+  assert.match(blueprint, /production 3D asset and environment pipeline/);
+});
