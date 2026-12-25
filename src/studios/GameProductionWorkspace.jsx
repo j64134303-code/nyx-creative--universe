@@ -7,7 +7,7 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
-import { createGameProjectSpec, resolveCreatorGameBrief, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
+import { createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 import { createGameLiveStream, planGameStreamTopology } from "./GameLiveStreaming.js";
@@ -239,7 +239,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // A responsive HTML5 platformer is the shared desktop + Android browser
   // target. Planner labels such as ["desktop", "android"] describe devices,
   // not separate native engine adapters.
-  const requestedTargetPlatforms=(browserPlatformerRequest||explicitBrowser2DRequest||crossDeviceBrowserRequest)?["browser"]:(p.targetPlatforms||p.platforms||["browser"]);
+  const requestedTargetPlatforms=(browserPlatformerRequest||explicitBrowser2DRequest||crossDeviceBrowserRequest)?["browser"]:resolveGameTargetPlatforms({brief:creatorBrief,plannerTargets:p.targetPlatforms||p.platforms||["browser"]});
   const projectSpec=createGameProjectSpec({title:next.title,brief:creatorBrief,genres:explicitPlatformer?["platformer"]:(p.genres||p.genre),gameMode:explicitPlatformer?"platformer":(GAME_MODES.some(item=>item.id===String(p.gameMode||p.mode||"")&&String(p.gameMode||p.mode||"")!=="custom")?(p.gameMode||p.mode):undefined),experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,localPlayerCount:next.localPlayers,requires3D:(explicitBrowser2DRequest||crossDeviceBrowserRequest)?false:(p.requires3D||dimension==="3d"),sceneBlueprint:(!explicitBrowser2DRequest&&(p.requires3D||dimension==="3d"))?scene:null,levelCampaign,threeDProfile,assetManifest:threeDAssetManifest,skeletons:characterRigs,targetPlatforms:requestedTargetPlatforms,coreMechanics:p.coreMechanics||p.mechanics,features:p.features||p.systems,sourceUniverse:p.sourceUniverse||p.sourceTitle,sourceTitle:p.sourceTitle,sourceType:p.sourceType||p.adaptationType,sourceMaterial:p.sourceMaterial,adaptationDirection:p.adaptationDirection,gameplayIdea:p.gameplayIdea,rightsStatus:p.rightsStatus,adultGame:p.adultGame||maturityInput.adultGame,matureContent:p.matureContent,ageRating:p.ageRating||ageRating,contentDescriptors:p.contentDescriptors||maturityInput.contentDescriptors,scenes:p.maturityScenes||maturityInput.scenes,monetization:p.monetization});
   setTargetPlatforms(projectSpec.targetPlatforms);setMonetization(projectSpec.monetization||[]);const buildAssessment=assessGameBuildRequirements(projectSpec);
   // Simple original 2D platformers are supported by NYX Canvas 2D. Keep them out
