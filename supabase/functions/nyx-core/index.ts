@@ -6121,6 +6121,67 @@ function buildCompactStudioExecutorContract(): string {
   ].join("\n");
 }
 
+function buildDeterministicGameCreationFallback(
+  context: RequestContext,
+  orchestration: Orchestration
+): NYXStructuredOutput | null {
+  // This fallback only routes an unmistakable new playable-game request
+  // through the already registered Game Studio executor. It never creates
+  // assets itself or marks production as complete.
+  const gameStudioSelected = context.studio.id === "games" ||
+    (context.universalMode &&
+      orchestration.selectedStudios.includes("games") &&
+      orchestration.leadStudio === "games");
+  if (!gameStudioSelected) return null;
+
+  const message = String(context.message || "").trim();
+  const explicitCreationVerb = /\\b(create|build|make|develop|prototype|generate)\\b/i.test(message);
+  const explicitGameOutcome = /\\b(playable|video game|game)\\b/i.test(message);
+  const conceptOnly = /\\b(concept|blueprint|outline|design document|game plan)\\b/i.test(message) &&
+    !/\\b(playable|fully playable|finished game)\\b/i.test(message);
+  if (!explicitCreationVerb || !explicitGameOutcome || conceptOnly) return null;
+
+  const requires3D = /\\b(3d|third[- ]person|first[- ]person|open[- ]world)\\b/i.test(message);
+  const requestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(message);
+  const requestsCrossDevice = /\\b(android|phone|mobile|iphone|ipad|computer|desktop)\\b/i.test(message);
+  const targetPlatforms = requestsBrowser || requestsCrossDevice ? ["browser"] : ["browser"];
+  const fallback: NYXStructuredOutput = {
+    response: "NYX has accepted the game request and is routing it to the registered Game Studio builder. The game is not complete until its build and required playtests pass.",
+    summary: "Start Game Studio creation from the creator's original brief.",
+    deliverables: [],
+    sources: [],
+    followUpQuestion: null,
+    productionStatus: "preparing",
+    memoryUpdate: null,
+    projectCanon: null,
+    executionPlan: {
+      contractVersion: PRODUCTION_CONTRACT_VERSION,
+      mode: "create",
+      leadStudio: "games",
+      supportingStudios: [],
+      preserveExistingAssets: false,
+      researchRequired: false,
+      operations: [{
+        studioId: "games",
+        operation: "create_game",
+        parameters: {
+          title: "NYX Game",
+          brief: message,
+          prompt: message,
+          instructions: message,
+          requires3D,
+          targetPlatforms,
+          platforms: targetPlatforms,
+          enginePreference: "html5"
+        },
+        dependsOn: []
+      }],
+      clarification: null
+    }
+  };
+  return fallback;
+}
+
 function buildDeterministicAudioFallback(
   context: RequestContext,
   semanticIntent: NYXExecutionPlan["mode"]
@@ -6227,6 +6288,19 @@ async function generateNYXStructuredResponse(
       { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
     );
   } catch (providerError) {
+    const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+    if (gameFallback) {
+      parsed = gameFallback;
+      result = {
+        content: JSON.stringify(gameFallback),
+        provider: "local",
+        model: "registered-game-creation-fallback"
+      };
+      console.warn("NYX AI providers unavailable; routing the explicit game request through the registered Game Studio executor.", {
+        studio: context.studio.id,
+        requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+      });
+    } else {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
     const safeFailure = rawFailure
       .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
@@ -6242,6 +6316,16 @@ async function generateNYXStructuredResponse(
       (safeFailure || "The configured providers did not return a response.") +
       " No studio work was started."
     );
+    }
+  }
+
+  if (!parsed!) {
+    try {
+      assertStructuredPlannerEnvelope(result.content);
+      parsed = parseNYXOutput(result.content);
+    } catch (fallbackParseError) {
+      throw fallbackParseError;
+    }
   }
 
   try {
