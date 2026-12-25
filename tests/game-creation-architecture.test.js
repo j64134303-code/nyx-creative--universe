@@ -464,6 +464,7 @@ test("3D browser starter is never mistaken for a production-ready 3D pipeline", 
   const spec = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
     brief: "Create a realistic third-person 3D horror game with a detailed explorable subway, connected underground levels, real human characters and cinematic lighting for Android and desktop browsers.",
+    capabilities: { threeDimensional: true, combat: true, narrative: true },
     platforms: ["browser", "android", "windows"]
   });
   const assessment = assessGameBuildRequirements(spec);
