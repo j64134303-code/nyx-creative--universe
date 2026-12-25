@@ -218,6 +218,11 @@ test("free-provider planner recovery keeps the original brief and registered exe
  assert.match(recovery, /CURRENT EXECUTION INPUT/);
  assert.match(recovery, /CANONICAL EXECUTOR CONTRACT/);
  assert.match(recovery, /creatorInput\.content\.slice\(0, 8_000\)/);
+ assert.match(recovery, /STRUCTURED OUTPUT REPAIR\\|WORK-ORDER RECOVERY/);
+ assert.match(recovery, /repairInstruction/);
+ assert.match(recovery, /previousMalformedOutput/);
+ assert.match(recovery, /repairInstruction\.content\.slice/);
+ assert.match(recovery, /previousMalformedOutput\.content\.slice/);
  assert.match(recovery, /operations, clarification/);
  assert.match(core, /maxTokens: 4_096/);
  assert.match(core, /provider === "openrouter" \? 55_000 : REQUEST_TIMEOUT_MS/);
