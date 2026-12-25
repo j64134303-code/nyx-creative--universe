@@ -378,6 +378,6 @@ test("the 3D runtime asset compiler is bundled statically so Cloudflare previews
 test("generated subway scene objects are preserved in the saved project specification and scene graph", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /buildSpec=\{\.\.\.projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest\(buildAssets\)/);
+ assert.match(workspace, /buildSpec=createGameProjectSpec\(\{\.\.\.projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest\(buildAssets\)/);
  assert.match(workspace, /buildOptions=\{\.\.\.next,playerModelAssetId:survivor\.id,scene:buildScene/);
 });
