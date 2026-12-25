@@ -90,7 +90,7 @@ test("Game Studio playtests reopen only the playable artifact from the same prod
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  const start = workspace.indexOf('if(op.operation==="test_game")');
- const end = workspace.indexOf('const next={title:', start);
+ const end = workspace.indexOf('const rawControls=', start);
  const branch = workspace.slice(start, end);
  assert.match(branch, /const productionRunId=String\(execution\.productionRunId\|\|"\"\)\s*;/);
  assert.match(branch, /String\(asset\.metadata\?\.productionRunId\|\|""\)===productionRunId/);
