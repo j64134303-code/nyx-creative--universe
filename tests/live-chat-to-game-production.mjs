@@ -48,7 +48,18 @@ const waitForGameStatus = async (frame, page, pattern, timeout = 7000) => {
     if (pattern.test(latest)) return latest;
     await page.waitForTimeout(100);
   }
-  throw new Error("Timed out waiting for game status " + pattern + ". Last status: " + latest);
+  const diagnostics = await frame.locator("body").evaluate(body => ({
+    status: body.querySelector("#status")?.textContent || "",
+    readyState: document.readyState,
+    scriptCount: document.scripts.length,
+    runtimeStarted: window.__NYX_GAME_RUNTIME_STARTED === true,
+    runtimeReady: window.__NYX_GAME_RUNTIME_READY === true,
+    runtimeError: window.__NYX_GAME_RUNTIME_ERROR || null,
+    subwayMode: window.__NYX_GAME_SUBWAY_MODE ?? null,
+    guardModelFound: window.__NYX_GAME_GUARD_MODEL_FOUND ?? null,
+    sceneCanvas: Boolean(document.querySelector("#world"))
+  }));
+  throw new Error("Timed out waiting for game status " + pattern + ". Last status: " + latest + ". Runtime diagnostics: " + JSON.stringify(diagnostics));
 };
 
 test("real NYX chat preserves the exact requested Subway Escape horror game identity and playable handoff", { timeout: 24 * 60 * 1000 }, async () => {
