@@ -4617,13 +4617,13 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
     "Use only studios and operations in the registered executor contract below. Do not invent capabilities or claim work is complete.",
     "Preserve the creator request and all constraints exactly. Include every requested outcome in executable operations or state the precise unsupported capability.",
     "If no safe registered operation applies, return an empty operations array and explain the blocker."
-  ].join("\\n");
+  ].join("\n");
 
   return [
     {
       role: "system",
       content: schema + (executorContract
-        ? "\\n\\nCANONICAL EXECUTOR CONTRACT:\\n" + executorContract.content.slice(-7_000)
+        ? "\n\nCANONICAL EXECUTOR CONTRACT:\n" + executorContract.content.slice(-7_000)
         : "")
     },
     {
