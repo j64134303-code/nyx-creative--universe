@@ -254,6 +254,6 @@ test("explicit playable Game Studio requests route to the registered game execut
  assert.match(planner, /buildDeterministicGameCreationFallback\(context, orchestration\)/);
  assert.match(planner, /provider: "local"/);
  assert.match(planner, /model: "registered-game-creation-fallback"/);
- assert.match(planner, /catch \\(repairError\\)[\\s\\S]*?buildDeterministicGameCreationFallback\\(context, orchestration\\)/);
+ assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
  assert.match(planner, /structured repair unavailable; routing the explicit game request/);
 });
