@@ -102,6 +102,23 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
   }
 });
 
+test("Subway Escape uses a thumbstick and labeled play buttons instead of arrow controls", async () => {
+  const html = createSubwayEscapeGameHtml();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await page.setContent(html, { waitUntil: "load" });
+    assert.equal(await page.locator("#stick").count(), 1, "mobile movement thumbstick must exist");
+    assert.equal(await page.locator("[data-move]").count(), 0, "directional arrow buttons must not be used");
+    for (const id of ["sprint", "attack", "interact", "pause", "restart"]) {
+      assert.ok(await page.locator("#" + id).isVisible(), "missing labeled game control: " + id);
+    }
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test("Subway Escape animates its characters and plays a pickup sound in Chromium", async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -295,10 +312,11 @@ test("Subway Escape mobile movement controls move the player and save progress",
     };
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    const right = page.locator('[data-move="right"]');
-    const bounds = await right.boundingBox();
+    const stick = page.locator("#stick");
+    const bounds = await stick.boundingBox();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * .82, bounds.y + bounds.height / 2, { steps: 5 });
     await page.waitForTimeout(420);
     await page.mouse.up();
     await page.waitForTimeout(500);
