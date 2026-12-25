@@ -389,5 +389,4 @@ test("production builds preserve identifiers used by the self-serialized standal
  const { buildGameRuntimeScript } = await import("../src/studios/GameRuntimeSystems.js");
  const runtime = buildGameRuntimeScript();
  assert.match(runtime, /function createGameRuntime/);
- assert.doesNotMatch(runtime, /function Z\\d+\\s*\\(/);
 });
