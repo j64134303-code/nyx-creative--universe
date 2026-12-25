@@ -246,6 +246,8 @@ test("explicit playable Game Studio requests route to the registered game execut
  assert.match(fallback, /productionStatus: "preparing"/);
  assert.match(fallback, /The game is not complete until its build and required playtests pass/);
  assert.match(fallback, /conceptOnly/);
+ assert.match(fallback, /explicitlyNativeTarget/);
+ assert.match(fallback, /if \(explicitlyNativeTarget && !requestsBrowser\) return null/);
  const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
  const plannerEnd = core.indexOf("function buildNYXResponseData", plannerStart);
  const planner = core.slice(plannerStart, plannerEnd);
