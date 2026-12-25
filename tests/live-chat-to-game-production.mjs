@@ -177,7 +177,8 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       inventory: await frame.locator("#inventory").innerText(),
       savedPlayer: gameSave.p,
       controls: ["mobile movement", "interact", "attack", "restart"],
-      initialSaveVerified: true,\n      iframeReloadRestoreVerified: true,
+      initialSaveVerified: true,
+      iframeReloadRestoreVerified: true,
       manualPlaytestVisible: true,
       coreStatuses: coreResponses.map(item => item.status),
       browserErrors
