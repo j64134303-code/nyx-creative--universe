@@ -208,3 +208,19 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+test("free-provider planner recovery keeps the original brief and registered executor contract in a compact JSON request", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
+ const end = core.indexOf("async function runNYXIntelligence", start);
+ const recovery = core.slice(start, end);
+ assert.ok(start >= 0 && end > start, "compact planner recovery helper must exist");
+ assert.match(recovery, /CURRENT EXECUTION INPUT/);
+ assert.match(recovery, /CANONICAL EXECUTOR CONTRACT/);
+ assert.match(recovery, /creatorInput\.content\.slice\(0, 8_000\)/);
+ assert.match(recovery, /operations, clarification/);
+ assert.match(core, /maxTokens: 1_200/);
+ assert.match(core, /jsonMode: true/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core, /No studio operations were started/);
+});
