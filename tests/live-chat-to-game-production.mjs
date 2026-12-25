@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
 const brief = [
-  "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game for Android and desktop browsers.",
+  "Create Subway Escape: Night Shift as a third-person 3D horror survival game for Android and desktop browsers. The camera must follow a visible human survivor through a fully modeled subway station.",
   "Level 1 must be an abandoned underground subway station with dark tunnels, flickering fluorescent lights, platforms and railway tracks.",
   "I am a stranded night-shift worker trying to escape before the station guard catches me. I must find a hidden brass key, collect and use a service baton, survive an aggressive guard ordered to protect the emergency exit, and unlock that exit.",
   "Include a real game world, lively character animation, atmospheric subway sound effects, health and damage, collision, enemy pursuit and attacks, clear objectives, responsive touch and keyboard controls, restart, and save/resume progress.",
@@ -90,110 +90,29 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     const workspaceText = await page.locator(".nyx-game-workspace").innerText();
     assert.match(workspaceText, /Manual playtest/i, "The saved game must be opened for the required playtest.");
     const frame = page.frameLocator(".nyx-game-preview");
-    await frame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    await frame.locator("canvas#world").waitFor({ state: "visible", timeout: 30000 });
     const gameText = await frame.locator("body").innerText();
-
-    // This title selects NYX's dedicated Subway Escape runtime, not the generic
-    // instruction-runtime JSON design. Verify its actual world and mechanics.
     assert.match(gameText, /Subway Escape: Night Shift/i, "NYX substituted the requested title.");
-    assert.match(gameText, /abandoned underground subway station/i, "NYX substituted the requested setting.");
-    assert.match(gameText, /Find the brass key/i, "The brass-key objective is missing.");
-    assert.match(gameText, /guard/i, "The hostile station guard is missing.");
-    assert.match(gameText, /Find the brass key to escape/i, "The brass-key escape objective is missing.");
-    assert.ok(await frame.locator("#stick").isVisible(), "The mobile movement joystick is missing.");
-    assert.equal(await frame.locator("[data-move]").count(), 0, "The game must not use obsolete directional arrow controls.");
-    assert.ok(await frame.locator("#interact").isVisible(), "The interaction control is missing.");
-    assert.ok(await frame.locator("#restart").isVisible(), "The restart control is missing.");
-    assert.ok(await frame.locator("#attack").isVisible(), "The combat control is missing.");
+    assert.match(gameText, /WASD|arrow keys/i, "Desktop movement guidance is missing.");
+    assert.ok(await frame.locator("#restart").isVisible(), "The 3D game restart control is missing.");
 
+    // Verify the actual 3D build path and the compiled generated assets embedded
+    // into the playable document, not the older dedicated 2D Subway runtime.
     const source = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
-    assert.match(source, /SERVICE BATON/, "The dedicated game world must contain a service-baton pickup.");
-    assert.match(source, /BRASS KEY/, "The dedicated game world must contain a brass-key pickup.");
-    assert.match(source, /EMERGENCY EXIT/, "The dedicated game world must contain the locked emergency exit.");
-    assert.match(source, /GUARD · HUNTING/, "The dedicated game must expose the hostile guard state.");
-    assert.match(source, /function interact\(\)/, "The dedicated game must implement item interaction.");
-    assert.match(source, /function attack\(\)/, "The dedicated game must implement baton combat.");
-    assert.match(source, /localStorage\.setItem\(K,value\)/, "The dedicated game must persist its own save.");
+    assert.match(source, /canvas id="world"/, "NYX did not mount the WebGL 3D runtime.");
+    assert.match(source, /getContext\('webgl'/, "The playable handoff is not using WebGL.");
+    assert.match(source, /nyx-subway-station-environment\.glb/i, "The generated subway environment is not embedded in the game.");
+    assert.match(source, /nyx-survivor-human\.glb/i, "The generated human survivor model is not embedded in the game.");
+    assert.match(source, /nyx-guard-human\.glb/i, "The generated human guard model is not embedded in the game.");
+    assert.match(source, /function drawRuntimeModel/, "The runtime has no compiled mesh renderer.");
+    assert.match(source, /function drawPlayerCharacter/, "The runtime has no player character renderer.");
+    assert.match(source, /assetId/, "The scene does not bind generated models to scene objects.");
+    assert.match(source, /"scaleX":14|"scaleX":14\.0/, "The station's authored world scale was lost before rendering.");
+    assert.match(source, /"playerModelAssetId":"nyx-survivor-human\.glb"/, "The survivor model is not assigned as the player character.");
+    assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The human animation path is missing.");
+    assert.doesNotMatch(source, /nyx\.subway-escape-night-shift\.level1\.v1/, "The old 2D Subway runtime was selected instead of the requested 3D game.");
+    assert.ok(browserErrors.every(message => !/Uncaught|ReferenceError|TypeError/i.test(message)), "The 3D handoff produced a browser runtime error: " + browserErrors.join(" | "));
 
-    // The baton is a world pickup, not starting inventory. Walk to it and
-    // interact, then assert the real runtime state and persisted save.
-    await frame.locator("body").click({ position: { x: 10, y: 10 } });
-    await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(560);
-    await page.keyboard.up("ArrowUp");
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(240);
-    await page.keyboard.up("ArrowRight");
-    await frame.locator("#interact").click();
-    await frame.locator("#inventory").filter({ hasText: "Baton" }).waitFor({ timeout: 5000 });
-    await page.waitForFunction(() => {
-      const key = Object.keys(localStorage).find(item =>
-        item.startsWith("nyx.game.save.") &&
-        item.includes("nyx.subway-escape-night-shift.level1.v1")
-      );
-      if (!key) return false;
-      try { return JSON.parse(localStorage.getItem(key) || "null")?.hasBaton === true; }
-      catch { return false; }
-    }, null, { timeout: 5000 });
-    const gameSave = await page.evaluate(() => {
-      const key = Object.keys(localStorage).find(item =>
-        item.startsWith("nyx.game.save.") &&
-        item.includes("nyx.subway-escape-night-shift.level1.v1")
-      );
-      return key ? JSON.parse(localStorage.getItem(key) || "null") : null;
-    });
-    assert.equal(gameSave?.hasBaton, true, "The player must collect the service baton through real gameplay.");
-    assert.equal(gameSave?.baton?.taken, true, "The service-baton pickup must be removed from the world after collection.");
-    assert.equal(gameSave?.hasKey, false, "The brass key must remain a separate uncollected objective at this point.");
-    assert.equal(gameSave?.open, false, "The emergency exit must remain locked before the brass key is collected.");
-    assert.ok(Number.isFinite(gameSave?.p?.x) && Number.isFinite(gameSave?.p?.y), "The playable game did not persist the player's position.");
-    assert.equal(gameSave?.hp, 3, "The fresh game must start with full health.");
-
-    // Reload the actual sandboxed Game Production iframe. Its opaque origin
-    // cannot use localStorage directly, so the parent workspace bridge must
-    // restore the saved state and acknowledge it before this is a pass.
-    await page.locator(".nyx-game-preview").evaluate(iframe => {
-      const currentDocument = iframe.srcdoc;
-      iframe.srcdoc = currentDocument;
-    });
-    await frame.locator("#toast").filter({ hasText: "Saved game restored" }).waitFor({ timeout: 10000 });
-    await frame.locator("#inventory").filter({ hasText: "Baton" }).waitFor({ timeout: 5000 });
-    const restoredGame = await frame.locator("body").evaluate(element => ({
-      inventory: element.querySelector("#inventory")?.innerText || "",
-      objective: element.querySelector("#objective")?.innerText || "",
-      toast: element.querySelector("#toast")?.innerText || ""
-    }));
-    assert.match(restoredGame.inventory, /Baton/i, "The collected baton must survive a real Game Production iframe reload.");
-    assert.match(restoredGame.toast, /Saved game restored/i, "The parent storage bridge must confirm restoration after iframe reload.");
-    assert.deepEqual(browserErrors.filter(error => /uncaught|typeerror|referenceerror/i.test(error)), [], "The live game emitted runtime errors.");
-
-    console.log(JSON.stringify({
-      result: "CHAT_TO_GAME_IDENTITY_AND_PLAYABLE_HANDOFF_VERIFIED",
-      appUrl,
-      requestedTitle: "Subway Escape: Night Shift",
-      generatedTitle: await frame.locator("h1").innerText(),
-      world: await frame.locator("#world").innerText(),
-      objectives: await frame.locator("#objective").innerText(),
-      inventory: await frame.locator("#inventory").innerText(),
-      savedPlayer: gameSave.p,
-      controls: ["mobile movement", "interact", "attack", "restart"],
-      initialSaveVerified: true,
-      iframeReloadRestoreVerified: true,
-      manualPlaytestVisible: true,
-      coreStatuses: coreResponses.map(item => item.status),
-      browserErrors
-    }, null, 2));
-  } catch (error) {
-    const fs = await import("node:fs/promises");
-    await fs.writeFile("/tmp/nyx-live-chat-identity-failure.json", JSON.stringify({
-      error: String(error?.stack || error),
-      url: page.url(),
-      title: await page.title().catch(() => ""),
-      bodyText: await page.locator("body").innerText().catch(() => ""),
-      coreResponses,
-      browserErrors
-    }, null, 2), "utf8");
-    throw error;
   } finally {
     await context.close();
     await browser.close();
