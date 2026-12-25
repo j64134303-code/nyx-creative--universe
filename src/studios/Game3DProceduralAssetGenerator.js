@@ -262,5 +262,5 @@ export async function exportProceduralGame3DAsset({ kind = "subway-environment",
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false, animations: asset.userData.animations || [] });
   if (!(result instanceof ArrayBuffer) || result.byteLength < 24) throw new Error("PROCEDURAL_GLTF_EXPORT_INVALID");
-  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
+  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, worldScale: kind === "subway-environment" ? 14 : 1, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
 }
