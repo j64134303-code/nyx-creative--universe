@@ -48,6 +48,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  ];
  const modelAssets=await Promise.all(assetFiles.filter(item=>item?.file).map(item=>{const uploadFile=item.file.type==="model/gltf-binary"||item.file.name.toLowerCase().endsWith(".glb")?new File([item.file],item.file.name,{type:"application/octet-stream"}):item.file;return saveProjectAsset({projectId,studioId:"games",file:uploadFile,assetType:"document",metadata:{deliverableType:"game-3d-model-asset",title:spec.title,assetInspection:item.inspection,license:item.license||"unspecified",originalMimeType:item.file.type||"model/gltf-binary"}});}));
  const assets=await Promise.all(records.map(record=>saveProjectAsset({projectId,studioId:"games",file:new File([record.content],record.name,{type:record.type}),assetType:"document",metadata:{deliverableType:record.deliverableType,title:spec.title,gameSpecVersion:spec.schemaVersion,buildStatus:assessment.status,productionRunId:execution?.productionRunId||null,studioExecutionId:execution?.id||null}})));
+ // Register only the primary playable build with the shared execution queue; support files remain project assets.
  return [...assets,...modelAssets];
 }
 async function createSubwayEscapeProceduralAssetPack() {
