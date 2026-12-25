@@ -271,7 +271,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const pack=await createSubwayEscapeProceduralAssetPack();
      buildAssets=[...threeDAssets.filter(item=>!pack.assets.some(generated=>generated.id===item.id)),...pack.assets];
      buildRuntimeAssets=pack.runtimeBundle;
-     const environment=pack.assets.find(item=>item.inspection?.format==="glb"&&/subway-station-environment/i.test(item.filename));
+     const environment=pack.assets.find(item=>/subway-station-environment/i.test(item.filename));
      const guard=pack.assets.find(item=>/guard-human/i.test(item.filename));
      const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
      if(!environment||!guard||!survivor)throw new Error("The subway asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
