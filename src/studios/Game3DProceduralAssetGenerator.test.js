@@ -23,7 +23,8 @@ test("procedural human assets have human proportions and honest unrigged status"
     const meshes = character.children.filter(child => child.isMesh);
     assert.equal(character.userData.nyxAssetKind, "human-character");
     assert.equal(character.userData.nyxRole, role);
-    assert.equal(character.userData.nyxRigStatus, "unrigged");
+    assert.equal(character.userData.nyxRigStatus, "rigged");
+    assert.equal(character.userData.animations.length, 3);
     assert.ok(meshes.length >= 25);
     assert.ok(meshes.some(mesh => mesh.name === "Human head"));
     assert.ok(meshes.some(mesh => mesh.name === "Upper arm"));
@@ -56,4 +57,8 @@ test("procedural character is exported as an inspectable GLB asset", async () =>
   });
   assert.equal(inspection.ok, true, inspection.reason || "GLB inspection failed");
   assert.ok(inspection.counts.meshes > 0);
+  assert.equal(inspection.features.skeletal, true);
+  assert.equal(inspection.features.animated, true);
+  assert.ok(inspection.skeletons[0].boneCount >= 18);
+  assert.ok(inspection.skeletons[0].animatedBoneCount >= 4);
 });
