@@ -135,7 +135,6 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const generateProceduralAsset=async(kind,role="survivor")=>{
   try{
    setThreeDAssetStatus("Generating "+(kind==="human-character"?"human "+role+" character":"subway station")+" mesh asset…");
-   const {exportProceduralGame3DAsset}=await import("./Game3DProceduralAssetGenerator.js");
    const generated=await exportProceduralGame3DAsset({kind,role});
    const file=new File([generated.bytes],generated.filename,{type:"model/gltf-binary"});
    const bytes=new Uint8Array(await file.arrayBuffer());
