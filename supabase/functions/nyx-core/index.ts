@@ -4597,6 +4597,42 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   }
   return compacted.filter(message => message.content.length > 0);
 }
+function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NYXProviderMessage[] {
+  // Keep only the canonical executor registry and the exact latest creator
+  // input. The full identity prompt, conversation history and prior model
+  // prose are intentionally excluded from the free-provider recovery call.
+  const executorContract = [...messages].reverse().find(message =>
+    message.role === "system" && /REGISTERED|EXECUTOR|studio/i.test(message.content)
+  );
+  const creatorInput = [...messages].reverse().find(message =>
+    message.role === "user" && /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
+  ) ?? [...messages].reverse().find(message => message.role === "user");
+  if (!creatorInput) return messages.slice(-2);
+
+  const schema = [
+    "You are recovering a NYX production work order. Return exactly one valid JSON object and no markdown.",
+    "Required top-level fields: response, summary, deliverables, sources, followUpQuestion, productionStatus, memoryUpdate, projectCanon, executionPlan.",
+    "executionPlan must contain mode, leadStudio, supportingStudios, preserveExistingAssets, researchRequired, operations, clarification.",
+    "Each operation must contain studioId, operation, parameters (object), and dependsOn (array).",
+    "Use only studios and operations in the registered executor contract below. Do not invent capabilities or claim work is complete.",
+    "Preserve the creator request and all constraints exactly. Include every requested outcome in executable operations or state the precise unsupported capability.",
+    "If no safe registered operation applies, return an empty operations array and explain the blocker."
+  ].join("\\n");
+
+  return [
+    {
+      role: "system",
+      content: schema + (executorContract
+        ? "\\n\\nCANONICAL EXECUTOR CONTRACT:\\n" + executorContract.content.slice(-7_000)
+        : "")
+    },
+    {
+      role: "user",
+      content: creatorInput.content.slice(0, 8_000)
+    }
+  ];
+}
+
 async function runNYXIntelligence(
   messages: NYXProviderMessage[],
   options: NYXProviderCallOptions = {}
@@ -4627,12 +4663,13 @@ async function runNYXIntelligence(
 
   // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
   // 4,096-token budget and a compact, provider-neutral recovery request.
+  const recoveryMessages = buildCompactPlannerRecoveryMessages(messages);
   const recoveryOptions: NYXProviderCallOptions = {
-    // Keep fallback within the smaller output ceilings of free OpenRouter models,
-    // and leave TPM headroom for Groq rather than requesting a 4k-token answer.
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
-    maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
-    jsonMode: false
+    // A free fallback model must return a compact executable work order,
+    // not repeat the full planner prompt or produce another oversized roster.
+    maxInputChars: 9_000,
+    maxTokens: 1_200,
+    jsonMode: true
   };
 
   let groqFailure: unknown = null;
@@ -4664,7 +4701,7 @@ async function runNYXIntelligence(
 
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
+      return await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
