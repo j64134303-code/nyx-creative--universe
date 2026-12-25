@@ -2,6 +2,11 @@ name: NYX Minimal AI Provider Readiness Check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [verify/live-game-identity-preservation]
+    paths:
+      - 'tests/live-provider-readiness.mjs'
+      - '.github/workflows/nyx-provider-readiness.yml'
   pull_request:
     branches: [main]
     paths:
