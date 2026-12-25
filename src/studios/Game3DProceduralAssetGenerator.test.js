@@ -31,6 +31,17 @@ test("procedural human assets have human proportions and honest unrigged status"
   }
 });
 
+// Node's test runner has Blob but not the browser FileReader used by Three.js GLB export.
+class NodeFileReader {
+  readAsArrayBuffer(blob) {
+    blob.arrayBuffer().then(buffer => {
+      this.result = buffer;
+      this.onload?.({ target: this });
+    }).catch(error => this.onerror?.(error));
+  }
+}
+globalThis.FileReader ??= NodeFileReader;
+
 test("procedural character is exported as an inspectable GLB asset", async () => {
   const generated = await exportProceduralGame3DAsset({ kind: "human-character", role: "guard" });
   assert.ok(generated.bytes instanceof ArrayBuffer);
