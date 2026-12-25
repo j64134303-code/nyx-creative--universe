@@ -40,6 +40,17 @@ const waitForWorkspace = async (page, timeout = 6 * 60 * 1000) => {
   assert.ok(mounted > 0, "NYX replied but did not mount the actual Game Production preview.");
 };
 
+const waitForGameStatus = async (frame, page, pattern, timeout = 7000) => {
+  const deadline = Date.now() + timeout;
+  let latest = "";
+  while (Date.now() < deadline) {
+    latest = await frame.locator("#status").innerText();
+    if (pattern.test(latest)) return latest;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("Timed out waiting for game status " + pattern + ". Last status: " + latest);
+};
+
 test("real NYX chat preserves the exact requested Subway Escape horror game identity and playable handoff", { timeout: 24 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -112,6 +123,98 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The human animation path is missing.");
     assert.doesNotMatch(source, /nyx\.subway-escape-night-shift\.level1\.v1/, "The old 2D Subway runtime was selected instead of the requested 3D game.");
     assert.ok(browserErrors.every(message => !/Uncaught|ReferenceError|TypeError/i.test(message)), "The 3D handoff produced a browser runtime error: " + browserErrors.join(" | "));
+
+    // Play the actual Subway runtime: collect the baton and brass key through
+    // movement and interaction, then verify the progress message can restore
+    // both pieces of state rather than relying on source-string assertions.
+    await page.evaluate(() => {
+      window.__nyxSubwayProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS" && event.data.payload?.subway) {
+          window.__nyxSubwayProgress = event.data.payload;
+        }
+      });
+    });
+    await frame.locator("#world").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
+    const move = async (keys, duration) => {
+      for (const key of keys) await page.keyboard.down(key);
+      await page.waitForTimeout(duration);
+      for (const key of keys) await page.keyboard.up(key);
+    };
+    const interact = async () => {
+      await page.keyboard.down("e");
+      await page.waitForTimeout(120);
+      await page.keyboard.up("e");
+      await page.waitForTimeout(120);
+    };
+    await move(["a", "w"], 350);
+    await interact();
+    await waitForGameStatus(frame, page, /Baton: ready/);
+    await move(["a", "w"], 450);
+    await interact();
+    await waitForGameStatus(frame, page, /Brass key: found/);
+    await page.waitForFunction(() => Boolean(
+      window.__nyxSubwayProgress?.subway?.batonCollected &&
+      window.__nyxSubwayProgress?.subway?.keyCollected
+    ), null, { timeout: 12000 });
+    const savedProgress = await page.evaluate(() => window.__nyxSubwayProgress);
+    assert.equal(savedProgress.subway.batonCollected, true, "The service baton was not retained in saved progress.");
+    assert.equal(savedProgress.subway.keyCollected, true, "The brass key was not retained in saved progress.");
+    assert.ok(savedProgress.subway.guard && Number.isFinite(savedProgress.subway.guard.x), "Guard AI state is missing from saved progress.");
+
+    await page.evaluate(() => { window.__nyxSubwayProgress = null; });
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, savedProgress);
+    await page.waitForFunction(() => Boolean(
+      window.__nyxSubwayProgress?.subway?.batonCollected &&
+      window.__nyxSubwayProgress?.subway?.keyCollected
+    ), null, { timeout: 12000 });
+    await waitForGameStatus(frame, page, /Baton: ready.*Brass key: found/);
+
+    // Verify baton combat and the key-locked exit through the same live game
+    // state machine, restoring a known nearby encounter without faking a win.
+    const combatProgress = {
+      ...savedProgress,
+      ended: false,
+      health: 100,
+      player: { ...savedProgress.player, x: savedProgress.subway.guard.x - 2, z: savedProgress.subway.guard.z },
+      subway: {
+        ...savedProgress.subway,
+        keyCollected: true,
+        batonCollected: true,
+        exitUnlocked: false,
+        guard: { ...savedProgress.subway.guard, health: 100, stunUntil: 0, lastAttack: 0 }
+      }
+    };
+    await page.evaluate(() => { window.__nyxSubwayProgress = null; });
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, combatProgress);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await page.keyboard.down("f");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("f");
+    await waitForGameStatus(frame, page, /Guard: down/, 8000);
+
+    const exitProgress = {
+      ...combatProgress,
+      ended: false,
+      player: { ...combatProgress.player, x: 12, z: 2 },
+      subway: {
+        ...combatProgress.subway,
+        exitUnlocked: false,
+        guard: { ...combatProgress.subway.guard, health: 0 }
+      }
+    };
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, exitProgress);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await interact();
+    await waitForGameStatus(frame, page, /You escaped the abandoned station\./);
+
+
 
   } finally {
     await context.close();
