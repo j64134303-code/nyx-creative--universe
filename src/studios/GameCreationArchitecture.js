@@ -475,7 +475,7 @@ export function assessGameBuildRequirements(spec = {}) {
   const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
-  if (requires3D) blockers.push("production 3D engine asset and environment pipeline: real imported environment assets, human character models, skeletal rigging/animation, lighting and mobile/desktop performance verification");
+  if (requires3D) blockers.push("production 3D asset and environment pipeline (production 3D engine): real imported environment assets, human character models, skeletal rigging/animation, lighting and mobile/desktop performance verification");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
