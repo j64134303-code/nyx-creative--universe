@@ -6143,8 +6143,9 @@ function buildDeterministicGameCreationFallback(
 
   const requires3D = /\\b(3d|third[- ]person|first[- ]person|open[- ]world)\\b/i.test(message);
   const requestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(message);
-  const requestsCrossDevice = /\\b(android|phone|mobile|iphone|ipad|computer|desktop)\\b/i.test(message);
-  const targetPlatforms = requestsBrowser || requestsCrossDevice ? ["browser"] : ["browser"];
+  const explicitlyNativeTarget = /\\b(apk|native android|native ios|windows executable|desktop app|steam build)\\b/i.test(message);
+  if (explicitlyNativeTarget && !requestsBrowser) return null;
+  const targetPlatforms = ["browser"];
   const fallback: NYXStructuredOutput = {
     response: "NYX has accepted the game request and is routing it to the registered Game Studio builder. The game is not complete until its build and required playtests pass.",
     summary: "Start Game Studio creation from the creator's original brief.",
