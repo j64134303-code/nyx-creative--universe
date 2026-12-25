@@ -332,7 +332,6 @@ test("3D creator brief can explicitly identify the human protagonist model asset
 test("generated GLB assets are stored with a bucket-approved binary MIME type without changing their bytes or filenames", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /item\.file\.type===\"model\\/gltf-binary\"\|\|\/\\\\\.glb\$\/i\.test\(item\.file\.name\)/);
- assert.match(workspace, /new File\(\[item\.file\],item\.file\.name,\{type:\"application\\/octet-stream\"\}\)/);
- assert.match(workspace, /originalMimeType:item\.file\.type\|\|"model\\/gltf-binary"/);
+ assert.ok(workspace.includes('item.file.type==="model/gltf-binary"||item.file.name.toLowerCase().endsWith(".glb")?new File([item.file],item.file.name,{type:"application/octet-stream"})'));
+ assert.ok(workspace.includes('originalMimeType:item.file.type||"model/gltf-binary"'));
 });
