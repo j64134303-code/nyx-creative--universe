@@ -275,7 +275,8 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const guard=pack.assets.find(item=>/guard-human/i.test(item.filename));
      const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
      if(!environment||!guard||!survivor)throw new Error("The subway asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
-     buildScene=addGameSceneObject(scene,"model",{assetId:environment.id,name:"Abandoned subway station",x:0,y:0,z:0,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
+     const environmentWorldScale=Number(environment.worldScale)||14;
+     buildScene=addGameSceneObject(scene,"model",{assetId:environment.id,name:"Abandoned subway station",x:0,y:0,z:0,scaleX:environmentWorldScale,scaleY:environmentWorldScale,scaleZ:environmentWorldScale,solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:guard.id,name:"Human night guard",x:10,y:0,z:2,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:true});
      buildOptions={...next,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
      buildSpec={...projectSpec,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)};
