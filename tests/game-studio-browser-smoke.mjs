@@ -102,6 +102,53 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
   }
 });
 
+test("Subway Escape animates its characters and plays a pickup sound in Chromium", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await page.addInitScript(() => {
+      const NativeAudio = window.AudioContext || window.webkitAudioContext;
+      window.__nyxAudioStarts = 0;
+      if (NativeAudio) {
+        window.AudioContext = function (...args) {
+          const context = new NativeAudio(...args);
+          const create = context.createOscillator.bind(context);
+          context.createOscillator = () => {
+            const oscillator = create();
+            const start = oscillator.start.bind(oscillator);
+            oscillator.start = (...startArgs) => { window.__nyxAudioStarts++; return start(...startArgs); };
+            return oscillator;
+          };
+          return context;
+        };
+      }
+    });
+    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
+    const sample = () => page.evaluate(() => {
+      const context = document.querySelector("#game").getContext("2d");
+      return [...context.getImageData(65, 435, 60, 60).data];
+    });
+    const firstFrame = await sample();
+    await page.waitForTimeout(190);
+    const secondFrame = await sample();
+    assert.notDeepEqual(secondFrame, firstFrame, "player character must visibly animate between frames");
+
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(510);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(220);
+    await page.keyboard.up("ArrowRight");
+    await page.getByRole("button", { name: "INTERACT" }).click();
+    await page.locator("#inventory").filter({ hasText: "Baton" }).waitFor();
+    const audioStarts = await page.evaluate(() => window.__nyxAudioStarts);
+    assert.ok(audioStarts > 0, "collecting the service baton must trigger a real browser audio cue");
+    await browser.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test("3D game starts a WebGL scene in Chromium on desktop and Android-sized screens", async () => {
   const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader"] });
   try {
