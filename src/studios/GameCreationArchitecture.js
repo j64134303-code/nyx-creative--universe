@@ -466,10 +466,13 @@ export function assessGameBuildRequirements(spec = {}) {
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
+  // The built-in WebGL renderer is a prototype path, not a production 3D asset pipeline.
+  // Keep it available for vertical slices, but never mark a 3D project production-ready
+  // until real asset import, environment rendering, character rigging and animation pass.
+  const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
-  if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
+  if (requires3D) blockers.push("production 3D asset and environment pipeline: real imported environment assets, human character models, skeletal rigging/animation, lighting and mobile/desktop performance verification");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
