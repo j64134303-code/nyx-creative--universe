@@ -177,7 +177,6 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   torso.receiveShadow = true;
   root.add(torso);
   const skeleton = new THREE.Skeleton(Object.values(bones));
-  torso.add(bones.Hips);
   torso.bind(skeleton);
 
   if (guard) {
