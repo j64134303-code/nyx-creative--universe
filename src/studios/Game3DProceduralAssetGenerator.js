@@ -109,50 +109,124 @@ export function createProceduralSubwayEnvironment() {
 export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   const root = new THREE.Group();
   const guard = role === "guard";
-  root.name = guard ? "Subway Night Guard - Human Character" : "Subway Survivor - Human Character";
+  root.name = guard ? "Subway Night Guard - Rigged Human Character" : "Subway Survivor - Rigged Human Character";
   const skin = makeMaterial(guard ? "#9a684e" : "#ad795b");
   const coat = makeMaterial(guard ? "#343b3a" : "#51443c");
   const shirt = makeMaterial(guard ? "#b7b2a3" : "#6c7770");
   const trousers = makeMaterial("#292b2c"), boots = makeMaterial("#171a1b", .55, .2);
   const hair = makeMaterial(guard ? "#24201d" : "#302720");
-  const eye = makeMaterial("#171513", .25);
-  const fabric = makeMaterial("#777066");
-  // Torso and pelvis have tapered human proportions rather than a single box.
-  addMesh(root, "Pelvis", new THREE.CapsuleGeometry(.24, .22, 5, 10), trousers, [0, 1.0, 0]);
-  addMesh(root, "Jacket torso", new THREE.CapsuleGeometry(.34, .62, 7, 14), coat, [0, 1.68, 0]);
-  addMesh(root, "Shirt collar", new THREE.TorusGeometry(.18, .045, 8, 18), shirt, [0, 2.03, 0]);
-  addMesh(root, "Neck", new THREE.CylinderGeometry(.09, .11, .2, 12), skin, [0, 2.13, 0]);
-  addMesh(root, "Human head", new THREE.SphereGeometry(.205, 20, 16), skin, [0, 2.42, 0]);
-  addMesh(root, "Hair", new THREE.SphereGeometry(.213, 18, 12, 0, Math.PI * 2, 0, Math.PI * .58), hair, [0, 2.47, -.015]);
+  const eye = makeMaterial("#171513", .25), fabric = makeMaterial("#777066");
+
+  const bones = {};
+  const makeBone = (id, parent, position) => {
+    const bone = new THREE.Bone();
+    bone.name = id;
+    bone.position.set(position[0], position[1], position[2]);
+    (parent || root).add(bone);
+    bones[id] = bone;
+    return bone;
+  };
+  const hips = makeBone("Hips", null, [0, 1.0, 0]);
+  const spine = makeBone("Spine", hips, [0, .55, 0]);
+  const neck = makeBone("Neck", spine, [0, .45, 0]);
+  const head = makeBone("Head", neck, [0, .2, 0]);
+  for (const [side, sign] of [["Left", -1], ["Right", 1]]) {
+    const shoulder = makeBone(side + "Shoulder", spine, [sign * .32, .24, 0]);
+    const upperArm = makeBone(side + "UpperArm", shoulder, [sign * .12, -.08, 0]);
+    const foreArm = makeBone(side + "ForeArm", upperArm, [0, -.38, 0]);
+    const hand = makeBone(side + "Hand", foreArm, [0, -.29, 0]);
+    const upperLeg = makeBone(side + "UpperLeg", hips, [sign * .14, -.08, 0]);
+    const lowerLeg = makeBone(side + "LowerLeg", upperLeg, [0, -.43, 0]);
+    makeBone(side + "Foot", lowerLeg, [0, -.35, .05]);
+    addMesh(shoulder, side + "Shoulder Mesh", new THREE.SphereGeometry(.16, 12, 10), coat, [0, 0, 0]);
+    addMesh(upperArm, side + "Upper Arm Mesh", new THREE.CapsuleGeometry(.105, .34, 5, 9), coat, [0, -.19, 0]);
+    addMesh(foreArm, side + "Forearm Mesh", new THREE.CapsuleGeometry(.082, .30, 5, 9), shirt, [0, -.17, 0]);
+    addMesh(hand, side + "Hand Mesh", new THREE.SphereGeometry(.08, 10, 8), skin, [0, 0, 0]);
+    addMesh(upperLeg, side + "Thigh Mesh", new THREE.CapsuleGeometry(.14, .38, 5, 10), trousers, [0, -.19, 0]);
+    addMesh(lowerLeg, side + "Shin Mesh", new THREE.CapsuleGeometry(.105, .35, 5, 10), trousers, [0, -.17, 0]);
+    addMesh(bones[side + "Foot"], side + "Boot Mesh", new THREE.CapsuleGeometry(.12, .16, 4, 8), boots, [0, -.02, .07], [Math.PI / 2, 0, 0]);
+  }
+  addMesh(hips, "Pelvis Mesh", new THREE.CapsuleGeometry(.23, .2, 5, 10), trousers, [0, 0, 0]);
+  addMesh(neck, "Neck Mesh", new THREE.CylinderGeometry(.09, .11, .2, 12), skin, [0, .02, 0]);
+  addMesh(head, "Human head", new THREE.SphereGeometry(.205, 20, 16), skin, [0, .12, 0]);
+  addMesh(head, "Hair", new THREE.SphereGeometry(.213, 18, 12, 0, Math.PI * 2, 0, Math.PI * .58), hair, [0, .17, -.015]);
   for (const side of [-1, 1]) {
-    addMesh(root, "Ear", new THREE.SphereGeometry(.045, 10, 8), skin, [side * .205, 2.42, 0]);
-    addMesh(root, "Eye", new THREE.SphereGeometry(.022, 8, 8), eye, [side * .078, 2.44, .188]);
-    addMesh(root, "Shoulder", new THREE.SphereGeometry(.17, 12, 10), coat, [side * .34, 1.91, 0]);
-    addMesh(root, "Upper arm", new THREE.CapsuleGeometry(.105, .37, 5, 9), coat, [side * .42, 1.55, 0]);
-    addMesh(root, "Forearm", new THREE.CapsuleGeometry(.082, .32, 5, 9), shirt, [side * .46, 1.19, .015]);
-    addMesh(root, "Hand", new THREE.SphereGeometry(.085, 10, 8), skin, [side * .46, .96, .025]);
-    addMesh(root, "Thigh", new THREE.CapsuleGeometry(.14, .43, 5, 10), trousers, [side * .14, .68, 0]);
-    addMesh(root, "Shin", new THREE.CapsuleGeometry(.105, .39, 5, 10), trousers, [side * .14, .27, .015]);
-    addMesh(root, "Boot", new THREE.CapsuleGeometry(.12, .17, 4, 8), boots, [side * .14, .08, .075]);
+    addMesh(head, "Ear", new THREE.SphereGeometry(.045, 10, 8), skin, [side * .205, .12, 0]);
+    addMesh(head, "Eye", new THREE.SphereGeometry(.022, 8, 8), eye, [side * .078, .14, .188]);
   }
+  addMesh(spine, "Shirt collar", new THREE.TorusGeometry(.18, .045, 8, 18), shirt, [0, .38, 0]);
+
+  // A skinned torso gives the exported GLB a genuine skeleton binding.
+  const torsoGeometry = new THREE.CapsuleGeometry(.32, .58, 8, 14);
+  torsoGeometry.translate(0, 1.68, 0);
+  const position = torsoGeometry.getAttribute("position");
+  const skinIndices = new Uint16Array(position.count * 4);
+  const skinWeights = new Float32Array(position.count * 4);
+  const hipsIndex = Object.keys(bones).indexOf("Hips");
+  const spineIndex = Object.keys(bones).indexOf("Spine");
+  for (let i = 0; i < position.count; i++) {
+    const boneIndex = position.getY(i) < 1.55 ? hipsIndex : spineIndex;
+    skinIndices[i * 4] = boneIndex;
+    skinWeights[i * 4] = 1;
+  }
+  torsoGeometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4));
+  torsoGeometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4));
+  const torso = new THREE.SkinnedMesh(torsoGeometry, coat);
+  torso.name = "Skinned Jacket Torso";
+  torso.castShadow = true;
+  torso.receiveShadow = true;
+  root.add(torso);
+  const skeleton = new THREE.Skeleton(Object.values(bones));
+  torso.add(bones.Hips);
+  torso.bind(skeleton);
+
   if (guard) {
-    addMesh(root, "Guard cap", new THREE.CylinderGeometry(.22, .22, .07, 16), coat, [0, 2.64, 0]);
-    addMesh(root, "Guard badge", new THREE.CylinderGeometry(.045, .045, .018, 12), yellowMaterial(), [0, 1.78, .34]);
+    addMesh(head, "Guard cap", new THREE.CylinderGeometry(.22, .22, .07, 16), coat, [0, .34, 0]);
+    addMesh(spine, "Guard badge", new THREE.CylinderGeometry(.045, .045, .018, 12), yellowMaterial(), [0, .1, .32]);
   } else {
-    addMesh(root, "Shoulder bag", new THREE.BoxGeometry(.28, .34, .16), fabric, [-.3, 1.45, -.18], [0, 0, -.12]);
+    addMesh(spine, "Shoulder bag", new THREE.BoxGeometry(.28, .34, .16), fabric, [-.3, -.08, -.18], [0, 0, -.12]);
   }
+
+  const q = angle => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), angle);
+  const track = (boneName, angles, times) => new THREE.QuaternionKeyframeTrack(
+    boneName + ".quaternion",
+    times,
+    angles.flatMap(angle => { const value = q(angle); return [value.x, value.y, value.z, value.w]; })
+  );
+  const walkTimes = [0, .25, .5, .75, 1];
+  const idle = new THREE.AnimationClip("idle", 2, [
+    track("Head", [0, .025, 0, -.025, 0], [0, .5, 1, 1.5, 2])
+  ]);
+  const walk = new THREE.AnimationClip("walk", 1, [
+    track("LeftUpperArm", [-.42, 0, .42, 0, -.42], walkTimes),
+    track("RightUpperArm", [.42, 0, -.42, 0, .42], walkTimes),
+    track("LeftUpperLeg", [.34, 0, -.34, 0, .34], walkTimes),
+    track("RightUpperLeg", [-.34, 0, .34, 0, -.34], walkTimes),
+    track("LeftForeArm", [-.12, -.2, -.12, -.2, -.12], walkTimes),
+    track("RightForeArm", [-.2, -.12, -.2, -.12, -.2], walkTimes)
+  ]);
+  const run = new THREE.AnimationClip("run", .72, [
+    track("LeftUpperArm", [-.72, 0, .72, 0, -.72], [0, .18, .36, .54, .72]),
+    track("RightUpperArm", [.72, 0, -.72, 0, .72], [0, .18, .36, .54, .72]),
+    track("LeftUpperLeg", [.55, 0, -.55, 0, .55], [0, .18, .36, .54, .72]),
+    track("RightUpperLeg", [-.55, 0, .55, 0, -.55], [0, .18, .36, .54, .72])
+  ]);
   root.userData.nyxAssetKind = "human-character";
   root.userData.nyxGenerated = true;
   root.userData.nyxRole = guard ? "guard" : "survivor";
-  root.userData.nyxRigStatus = "unrigged";
-  root.userData.nyxMeshCount = root.children.filter(child => child.isMesh).length;
+  root.userData.nyxRigStatus = "rigged";
+  root.userData.nyxMeshCount = (() => { let count = 0; root.traverse(object => { if (object.isMesh) count++; }); return count; })();
+  root.userData.animations = [idle, walk, run];
   return root;
 }
-
 function yellowMaterial() { return makeMaterial("#c4a45b", .4, .25); }
 
 function mergeForStandaloneRuntime(source) {
   source.updateMatrixWorld(true);
+  let hasSkinnedMesh = false;
+  source.traverse(object => { if (object.isSkinnedMesh) hasSkinnedMesh = true; });
+  // Preserve the skeleton and its bone-attached meshes; the character stays below the 32-mesh runtime cap.
+  if (hasSkinnedMesh) return source;
   const buckets = new Map();
   source.traverse(object => {
     if (!object.isMesh || !object.geometry || Array.isArray(object.material)) return;
@@ -187,7 +261,7 @@ export async function exportProceduralGame3DAsset({ kind = "subway-environment",
   const runtimeAsset = mergeForStandaloneRuntime(asset);
   scene.add(runtimeAsset);
   const exporter = new GLTFExporter();
-  const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false });
+  const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false, animations: asset.userData.animations || [] });
   if (!(result instanceof ArrayBuffer) || result.byteLength < 24) throw new Error("PROCEDURAL_GLTF_EXPORT_INVALID");
-  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable" };
+  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
 }
