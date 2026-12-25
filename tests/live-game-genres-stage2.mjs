@@ -4,6 +4,8 @@ import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
+const supabaseUrl = process.env.NYX_E2E_SUPABASE_URL || "https://wjlhqrzaihtsuhuyqcau.supabase.co";
+const supabasePublishableKey = process.env.NYX_E2E_SUPABASE_PUBLISHABLE_KEY || "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ";
 
 const genres = [
   {
@@ -148,8 +150,8 @@ async function runGenreCase(genre) {
 
   try {
     const supabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+      supabaseUrl,
+      supabasePublishableKey
     );
     const { data, error } = await supabase.auth.signInAnonymously();
     assert.ok(data?.session?.access_token, "Isolated anonymous sign-in failed: " + (error?.message || "no session"));
@@ -162,7 +164,7 @@ async function runGenreCase(genre) {
         }
       });
     }, {
-      key: "sb-wjlhqrzaihtsuhuyqcau-auth-token",
+      key: supabase.auth.storageKey,
       session: data.session
     });
 
