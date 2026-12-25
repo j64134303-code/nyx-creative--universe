@@ -127,17 +127,13 @@ test("Subway Escape animates its characters and plays a pickup sound in Chromium
     await page.addInitScript(() => {
       const NativeAudio = window.AudioContext || window.webkitAudioContext;
       window.__nyxAudioStarts = 0;
-      if (NativeAudio) {
-        window.AudioContext = function (...args) {
-          const context = new NativeAudio(...args);
-          const create = context.createOscillator.bind(context);
-          context.createOscillator = () => {
-            const oscillator = create();
-            const start = oscillator.start.bind(oscillator);
-            oscillator.start = (...startArgs) => { window.__nyxAudioStarts++; return start(...startArgs); };
-            return oscillator;
-          };
-          return context;
+      if (NativeAudio?.prototype) {
+        const create = NativeAudio.prototype.createOscillator;
+        NativeAudio.prototype.createOscillator = function (...args) {
+          const oscillator = create.apply(this, args);
+          const start = oscillator.start.bind(oscillator);
+          oscillator.start = (...startArgs) => { window.__nyxAudioStarts++; return start(...startArgs); };
+          return oscillator;
         };
       }
     });
@@ -268,7 +264,7 @@ test("Subway Escape baton combat defeats the guard and guard contact reduces hea
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     for (let hit = 0; hit < 4; hit++) {
-      await page.getByRole("button", { name: "BATON / ATTACK" }).click();
+      await page.locator("#attack").click();
       await page.waitForTimeout(620);
     }
     let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
