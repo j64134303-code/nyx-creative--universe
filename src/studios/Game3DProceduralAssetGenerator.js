@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const makeMaterial = (color, roughness = 0.82, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -150,15 +151,43 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
 
 function yellowMaterial() { return makeMaterial("#c4a45b", .4, .25); }
 
+function mergeForStandaloneRuntime(source) {
+  source.updateMatrixWorld(true);
+  const buckets = new Map();
+  source.traverse(object => {
+    if (!object.isMesh || !object.geometry || Array.isArray(object.material)) return;
+    const key = object.material.uuid;
+    if (!buckets.has(key)) buckets.set(key, { material: object.material, geometries: [] });
+    const geometry = object.geometry.clone();
+    geometry.applyMatrix4(object.matrixWorld);
+    buckets.get(key).geometries.push(geometry);
+  });
+  const mergedRoot = new THREE.Group();
+  mergedRoot.name = source.name + " - Runtime Meshes";
+  for (const [index, bucket] of [...buckets.values()].entries()) {
+    const geometry = mergeGeometries(bucket.geometries, false);
+    for (const item of bucket.geometries) item.dispose();
+    if (!geometry) throw new Error("PROCEDURAL_MESH_MERGE_FAILED");
+    const mesh = new THREE.Mesh(geometry, bucket.material);
+    mesh.name = "Merged material mesh " + index;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mergedRoot.add(mesh);
+  }
+  mergedRoot.userData.nyxMeshCount = mergedRoot.children.length;
+  return mergedRoot;
+}
+
 export async function exportProceduralGame3DAsset({ kind = "subway-environment", role = "survivor" } = {}) {
   const scene = new THREE.Scene();
   scene.name = "NYX Procedural Asset Export";
   const asset = kind === "human-character"
     ? createProceduralHumanCharacter({ role })
     : createProceduralSubwayEnvironment();
-  scene.add(asset);
+  const runtimeAsset = mergeForStandaloneRuntime(asset);
+  scene.add(runtimeAsset);
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false });
   if (!(result instanceof ArrayBuffer) || result.byteLength < 24) throw new Error("PROCEDURAL_GLTF_EXPORT_INVALID");
-  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, meshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable" };
+  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable" };
 }
