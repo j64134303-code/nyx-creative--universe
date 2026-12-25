@@ -454,10 +454,10 @@ export function createGameProjectSpec(input = {}) {
 export function resolveGameTargetPlatforms({ brief = "", plannerTargets = [] } = {}) {
   const targets = Array.isArray(plannerTargets) ? plannerTargets : [];
   const source = String(brief || "");
-  const explicitlyRequestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(source) ||
+  const explicitlyRequestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(source) ||
     targets.some(target => /browser|webgl/i.test(String(target)));
-  const requestsCrossDevice = /\\b(android|phone|mobile|iphone|ipad|computer|desktop)\\b/i.test(source);
-  const requests3DBrowser = /\\b(3d|third[- ]person|first[- ]person)\\b/i.test(source);
+  const requestsCrossDevice = /\b(android|phone|mobile|iphone|ipad|computer|desktop)\b/i.test(source);
+  const requests3DBrowser = /\b(3d|third[- ]person|first[- ]person)\b/i.test(source);
   if (explicitlyRequestsBrowser && requestsCrossDevice && requests3DBrowser) return ["browser"];
   return targets.length ? targets : ["browser"];
 }
