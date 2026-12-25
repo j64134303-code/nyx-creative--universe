@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
-  createGameProjectSpec, resolveCreatorGameBrief, assessGameBuildRequirements,
+  createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements,
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
 } from "../src/studios/GameCreationArchitecture.js";
 
@@ -479,4 +479,17 @@ test("3D browser starter is never mistaken for a production-ready 3D pipeline", 
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.match(blueprint, /not a finished open-world or full 3D game/);
   assert.match(blueprint, /production 3D asset and environment pipeline/);
+});
+
+test("Android plus desktop-browser third-person 3D requests route to the browser WebGL build, not native packaging", () => {
+  const brief = "Create Subway Escape as a third-person 3D horror survival game for Android and desktop browsers.";
+  assert.deepEqual(resolveGameTargetPlatforms({brief,plannerTargets:["Android","desktop browsers"]}),["browser"]);
+  const spec = createGameProjectSpec({brief,requires3D:true,platforms:resolveGameTargetPlatforms({brief,plannerTargets:["Android","desktop browsers"]})});
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.browser3DStarterAvailable,true);
+  assert.equal(assessment.requiresEngineAdapter,true);
+  assert.ok(assessment.adapterRequirements.some(item=>item.includes("production 3D asset")));
+});
+test("explicit native Android packaging remains gated when no browser target is requested", () => {
+  assert.deepEqual(resolveGameTargetPlatforms({brief:"Build a native Android 3D game APK.",plannerTargets:["Android APK"]}),["Android APK"]);
 });
