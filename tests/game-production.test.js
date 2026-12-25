@@ -335,3 +335,18 @@ test("generated GLB assets are stored with a bucket-approved binary MIME type wi
  assert.ok(workspace.includes('item.file.type==="model/gltf-binary"||item.file.name.toLowerCase().endsWith(".glb")?new File([item.file],item.file.name,{type:"application/octet-stream"})'));
  assert.ok(workspace.includes('originalMimeType:item.file.type||"model/gltf-binary"'));
 });
+
+test("adapter-required 3D builds save GLB support assets before saving the playable HTML handoff", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
+ const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start + 10);
+ const branch = workspace.slice(start, end);
+ const supportSave = branch.indexOf("await saveGameSupportFiles({projectId,spec:buildSpec");
+ const playableSave = branch.indexOf("const prototypeAsset=prototypeSave?await prototypeSave():null");
+ assert.ok(supportSave >= 0 && playableSave > supportSave, "the playable HTML must not be saved before its required 3D support assets");
+ const helperStart = workspace.indexOf("async function saveGameSupportFiles");
+ const helperEnd = workspace.indexOf("async function createSubwayEscapeProceduralAssetPack", helperStart);
+ const helper = workspace.slice(helperStart, helperEnd);
+ assert.ok(helper.indexOf("const modelAssets=await Promise.all") < helper.indexOf("const assets=await Promise.all(records.map"), "GLB storage must succeed before support documents are saved");
+});
