@@ -447,6 +447,21 @@ export function createGameProjectSpec(input = {}) {
   };
 }
 
+/**
+ * Resolve browser-first device requests without confusing Android/desktop
+ * browser targets with native APK/desktop application packaging.
+ */
+export function resolveGameTargetPlatforms({ brief = "", plannerTargets = [] } = {}) {
+  const targets = Array.isArray(plannerTargets) ? plannerTargets : [];
+  const source = String(brief || "");
+  const explicitlyRequestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(source) ||
+    targets.some(target => /browser|webgl/i.test(String(target)));
+  const requestsCrossDevice = /\\b(android|phone|mobile|iphone|ipad|computer|desktop)\\b/i.test(source);
+  const requests3DBrowser = /\\b(3d|third[- ]person|first[- ]person)\\b/i.test(source);
+  if (explicitlyRequestsBrowser && requestsCrossDevice && requests3DBrowser) return ["browser"];
+  return targets.length ? targets : ["browser"];
+}
+
 export function assessGameBuildRequirements(spec = {}) {
   const targets = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const genres = Array.isArray(spec.genres) ? spec.genres : [];
