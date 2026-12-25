@@ -99,9 +99,9 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(gameText, /abandoned underground subway station/i, "NYX substituted the requested setting.");
     assert.match(gameText, /Find the brass key/i, "The brass-key objective is missing.");
     assert.match(gameText, /guard/i, "The hostile station guard is missing.");
-    assert.match(gameText, /Find the brass key to unlock the exit/i, "The locked-exit rule is missing.");
-    assert.ok(await frame.locator('[data-move="up"]').isVisible(), "Mobile movement controls are missing.");
-    assert.ok(await frame.locator(".pad").isVisible(), "The touch movement pad is missing.");
+    assert.match(gameText, /Find the brass key to escape/i, "The brass-key escape objective is missing.");
+    assert.ok(await frame.locator("#stick").isVisible(), "The mobile movement joystick is missing.");
+    assert.equal(await frame.locator("[data-move]").count(), 0, "The game must not use obsolete directional arrow controls.");
     assert.ok(await frame.locator("#interact").isVisible(), "The interaction control is missing.");
     assert.ok(await frame.locator("#restart").isVisible(), "The restart control is missing.");
     assert.ok(await frame.locator("#attack").isVisible(), "The combat control is missing.");
