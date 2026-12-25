@@ -4435,7 +4435,7 @@ async function callNYXProvider(
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
     },
-    REQUEST_TIMEOUT_MS,
+    provider === "openrouter" ? 30_000 : REQUEST_TIMEOUT_MS,
     true
   );
 
