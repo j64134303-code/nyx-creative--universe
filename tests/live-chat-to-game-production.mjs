@@ -197,12 +197,31 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.keyboard.up("f");
     await waitForGameStatus(frame, page, /Guard: down/, 8000);
 
+    const lockedExitProgress = {
+      ...combatProgress,
+      ended: false,
+      player: { ...combatProgress.player, x: 12, z: 2 },
+      subway: {
+        ...combatProgress.subway,
+        keyCollected: false,
+        exitUnlocked: false,
+        guard: { ...combatProgress.subway.guard, health: 0 }
+      }
+    };
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, lockedExitProgress);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await interact();
+    await waitForGameStatus(frame, page, /Emergency exit locked/);
+
     const exitProgress = {
       ...combatProgress,
       ended: false,
       player: { ...combatProgress.player, x: 12, z: 2 },
       subway: {
         ...combatProgress.subway,
+        keyCollected: true,
         exitUnlocked: false,
         guard: { ...combatProgress.subway.guard, health: 0 }
       }
