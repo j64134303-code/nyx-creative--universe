@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { createProceduralHumanCharacter, createProceduralSubwayEnvironment } from "./Game3DProceduralAssetGenerator.js";
+import { createProceduralHumanCharacter, createProceduralSubwayEnvironment, exportProceduralGame3DAsset } from "./Game3DProceduralAssetGenerator.js";
+import { inspectGame3DAsset } from "./Game3DAssetPipeline.js";
 
 test("procedural subway generator creates a named multi-part station environment", () => {
   const station = createProceduralSubwayEnvironment();
@@ -28,4 +29,18 @@ test("procedural human assets have human proportions and honest unrigged status"
     assert.ok(meshes.some(mesh => mesh.name === "Upper arm"));
     assert.ok(meshes.some(mesh => mesh.name === "Boot"));
   }
+});
+
+test("procedural character is exported as an inspectable GLB asset", async () => {
+  const generated = await exportProceduralGame3DAsset({ kind: "human-character", role: "guard" });
+  assert.ok(generated.bytes instanceof ArrayBuffer);
+  assert.ok(generated.bytes.byteLength > 1000);
+  assert.ok(generated.meshCount <= 32, "standalone runtime mesh limit must be respected");
+  const inspection = inspectGame3DAsset({
+    filename: generated.filename,
+    mimeType: "model/gltf-binary",
+    bytes: new Uint8Array(generated.bytes)
+  });
+  assert.equal(inspection.ok, true, inspection.reason || "GLB inspection failed");
+  assert.ok(inspection.counts.meshes > 0);
 });
