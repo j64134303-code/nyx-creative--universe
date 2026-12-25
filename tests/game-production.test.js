@@ -47,14 +47,15 @@ test("game artifact quality accepts interactive branching stories as well as can
 });
 
 
-test("3D runtime compilation is bundled reliably while heavy asset preview and procedural generation remain lazy", async () => {
+test("Subway 3D runtime compilation and procedural generation are bundled reliably while the asset preview remains lazy", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /import\s+\{\s*compileGame3DRuntimeAssets\s*\}\s+from/);
+ assert.match(workspace, /import\s+\{\s*compileGame3DRuntimeAssets\s*\}\s+from\s+"\.\/Game3DRuntimeAssetCompiler\.js"/);
+ assert.match(workspace, /import\s+\{\s*exportProceduralGame3DAsset\s*\}\s+from\s+"\.\/Game3DProceduralAssetGenerator\.js"/);
  assert.doesNotMatch(workspace, /import\("\.\/Game3DRuntimeAssetCompiler\.js"\)/);
+ assert.doesNotMatch(workspace, /await import\("\.\/Game3DProceduralAssetGenerator\.js"\)/);
  assert.doesNotMatch(workspace, /import\s+Game3DAssetPreview\s+from/);
  assert.match(workspace, /React\.lazy\(\(\) => import\("\.\/Game3DAssetPreview\.jsx"\)\)/);
- assert.match(workspace, /await import\("\.\/Game3DProceduralAssetGenerator\.js"\)/);
 });
 
 
