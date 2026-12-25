@@ -381,3 +381,13 @@ test("generated subway scene objects are preserved in the saved project specific
  assert.match(workspace, /buildSpec=createGameProjectSpec\(\{\.\.\.projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest\(buildAssets\)/);
  assert.match(workspace, /buildOptions=\{\.\.\.next,playerModelAssetId:survivor\.id,scene:buildScene/);
 });
+
+test("production builds preserve identifiers used by the self-serialized standalone game runtime", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const config = await readFile(new URL("../vite.config.js", import.meta.url), "utf8");
+ assert.match(config, /minifyIdentifiers:\s*false/);
+ const { buildGameRuntimeScript } = await import("../src/studios/GameRuntimeSystems.js");
+ const runtime = buildGameRuntimeScript();
+ assert.match(runtime, /function createGameRuntime/);
+ assert.doesNotMatch(runtime, /function Z\\d+\\s*\\(/);
+});
