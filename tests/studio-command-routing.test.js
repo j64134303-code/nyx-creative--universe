@@ -470,7 +470,7 @@ test("NYX structured planning recovers from provider JSON-mode rejection and out
  assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(4096,/);
  assert.match(core,/maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true/);
  assert.match(core,/function buildCompactPlannerRecoveryMessages/);
- assert.match(core,/maxTokens: 1_200/);
+ assert.match(core,/maxTokens: 4_096/);
  assert.match(core,/jsonMode: true/);
  assert.match(core,/callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
  assert.match(core,/CANONICAL EXECUTOR CONTRACT/);
