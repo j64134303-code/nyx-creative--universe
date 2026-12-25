@@ -6403,7 +6403,7 @@ async function generateNYXStructuredResponse(
       } else {
         const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
         const safeFailure = rawFailure
-          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+          .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
           .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
           .slice(0, 300);
         console.error("NYX structured-output repair failed", {
