@@ -126,15 +126,13 @@ test("Subway Escape animates its characters and plays a pickup sound in Chromium
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
     await page.evaluate(() => {
-      const NativeAudio = window.AudioContext || window.webkitAudioContext;
       window.__nyxAudioStarts = 0;
-      if (NativeAudio?.prototype) {
-        const create = NativeAudio.prototype.createOscillator;
-        NativeAudio.prototype.createOscillator = function (...args) {
-          const oscillator = create.apply(this, args);
-          const start = oscillator.start.bind(oscillator);
-          oscillator.start = (...startArgs) => { window.__nyxAudioStarts++; return start(...startArgs); };
-          return oscillator;
+      const NativeScheduledSource = window.AudioScheduledSourceNode;
+      if (NativeScheduledSource?.prototype) {
+        const start = NativeScheduledSource.prototype.start;
+        NativeScheduledSource.prototype.start = function (...args) {
+          window.__nyxAudioStarts++;
+          return start.apply(this, args);
         };
       }
     });
