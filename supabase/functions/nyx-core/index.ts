@@ -6388,24 +6388,37 @@ async function generateNYXStructuredResponse(
       assertStructuredPlannerEnvelope(result.content);
       parsed = parseNYXOutput(result.content);
     } catch (repairError) {
-      const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
-      const safeFailure = rawFailure
-        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
-        .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
-        .slice(0, 300);
-      console.error("NYX structured-output repair failed", {
-        leadStudio: context.studio.id,
-        failure: safeFailure
-      });
-      throw new Error(
-        "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
-        (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
-      );
+      const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+      if (gameFallback) {
+        parsed = gameFallback;
+        result = {
+          content: JSON.stringify(gameFallback),
+          provider: "local",
+          model: "registered-game-creation-fallback"
+        };
+        console.warn("NYX structured repair unavailable; routing the explicit game request through the registered Game Studio executor.", {
+          studio: context.studio.id,
+          requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+        });
+      } else {
+        const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
+        const safeFailure = rawFailure
+          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+          .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
+          .slice(0, 300);
+        console.error("NYX structured-output repair failed", {
+          leadStudio: context.studio.id,
+          failure: safeFailure
+        });
+        throw new Error(
+          "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
+          (safeFailure || "No valid structured plan was returned.") +
+          " No studio work was started."
+        );
+      }
     }
   }
   }
-
   // Recover planner-format failures before returning an empty work order.
   // A roster or prose-only answer is not executable: ask the same provider
   // pipeline to convert its own answer into the exact executor contract.
