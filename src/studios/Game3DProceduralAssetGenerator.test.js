@@ -28,7 +28,7 @@ test("procedural human assets have human proportions, a rig and animation clips"
     assert.equal(character.userData.animations.length, 3);
     assert.ok(meshes.length >= 25);
     assert.ok(meshes.some(mesh => mesh.name === "Human head"));
-    assert.ok(meshes.some(mesh => /Upper Arm Mesh/.test(mesh.name)));
+    assert.ok(meshes.some(mesh => /UpperArm Mesh/.test(mesh.name)));
     assert.ok(meshes.some(mesh => /Boot Mesh/.test(mesh.name)));
   }
 });
