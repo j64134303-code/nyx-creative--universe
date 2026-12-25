@@ -351,3 +351,16 @@ test("adapter-required 3D builds save GLB support assets before saving the playa
  const helper = workspace.slice(helperStart, helperEnd);
  assert.ok(helper.indexOf("const modelAssets=await Promise.all") < helper.indexOf("const assets=await Promise.all(records.map"), "GLB storage must succeed before support documents are saved");
 });
+
+test("Subway survival gameplay requires the service baton, preserves key and baton state, and provides collision and atmospheric audio", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const engine = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+ assert.match(engine, /subwayBaton=\{x:-3,z:-4,collected:false\}/);
+ assert.match(engine, /if\(attack&&subwayBaton\.collected/);
+ assert.match(engine, /batonCollected:subwayBaton\.collected/);
+ assert.match(engine, /subwayBaton\.collected=p\.subway\.batonCollected===true/);
+ assert.match(engine, /x>-2\.2&&x<2\.2&&z<-2&&z>-23/);
+ assert.match(engine, /function ensureSubwayAudio\(\)/);
+ assert.match(engine, /playSubwaySfx\('whisper'\)/);
+ assert.match(engine, /playSubwaySfx\('guardStep'\)/);
+});
