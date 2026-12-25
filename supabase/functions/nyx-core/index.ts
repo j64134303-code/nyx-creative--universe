@@ -6282,6 +6282,7 @@ async function generateNYXStructuredResponse(
   // for a full structured plan; the old 7k limit discarded the executor map.
   let result: NYXProviderResult;
   let parsed: NYXStructuredOutput;
+  let deterministicGameFallbackUsed = false;
   try {
     result = await runNYXIntelligence(
       messages,
@@ -6291,6 +6292,7 @@ async function generateNYXStructuredResponse(
     const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
     if (gameFallback) {
       parsed = gameFallback;
+      deterministicGameFallbackUsed = true;
       result = {
         content: JSON.stringify(gameFallback),
         provider: "local",
@@ -6319,15 +6321,7 @@ async function generateNYXStructuredResponse(
     }
   }
 
-  if (!parsed!) {
-    try {
-      assertStructuredPlannerEnvelope(result.content);
-      parsed = parseNYXOutput(result.content);
-    } catch (fallbackParseError) {
-      throw fallbackParseError;
-    }
-  }
-
+  if (!deterministicGameFallbackUsed) {
   try {
     assertStructuredPlannerEnvelope(result.content);
     parsed = parseNYXOutput(result.content);
@@ -6408,6 +6402,7 @@ async function generateNYXStructuredResponse(
         " No studio work was started."
       );
     }
+  }
   }
 
   // Recover planner-format failures before returning an empty work order.
