@@ -121,7 +121,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const inspection=inspectGame3DAsset({filename:file.name,mimeType:file.type,bytes});
    if(!inspection.ok)throw new Error("Generated GLB failed inspection: "+inspection.reason);
    setThreeDAssets(current=>[...current.filter(item=>item.filename!==file.name),{id:file.name,filename:file.name,file,inspection,license:"creator-owned",generated:true,rigStatus:generated.rigStatus}]);
-   setThreeDAssetStatus(file.name+" generated, GLB-exported and inspected · "+generated.meshCount+" meshes. "+(generated.rigStatus==="unrigged"?"Character still requires rigging and animation before it can pass.":"Environment asset ready for placement and scene verification."));
+   setThreeDAssetStatus(file.name+" generated, GLB-exported and inspected · "+generated.meshCount+" meshes. "+(generated.rigStatus==="rigged"?"Human skeleton and "+generated.animationClipCount+" animation clips exported.":"Environment asset ready for placement and scene verification."));
   }catch(error){setThreeDAssetStatus("Procedural asset generation failed: "+(error?.message||"unknown error"));}
  };
  const html=useMemo(()=>applyGameMaturityGate(dimension==="3d"?createGame3DHtml(options):createGameHtml(options),{...maturityInput,title}),[options,dimension,maturityInput,title]),name=fileName(title);
