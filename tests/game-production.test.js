@@ -340,7 +340,8 @@ test("adapter-required 3D builds save GLB support assets before saving the playa
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
- const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start + 10);
+ const first3D = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start);
+ const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", first3D + 1);
  const branch = workspace.slice(start, end);
  const supportSave = branch.indexOf("await saveGameSupportFiles({projectId,spec:buildSpec");
  const playableSave = branch.indexOf("const prototypeAsset=prototypeSave?await prototypeSave():null");
