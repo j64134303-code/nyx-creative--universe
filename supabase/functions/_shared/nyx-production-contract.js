@@ -226,7 +226,14 @@ export function getRequiredGameVerificationChecks(brief = "") {
   if (/\b(?:open.?world|massive world|large world|persistent world|seamless world)\b/.test(text)) {
     checks.add("worldStreaming");
   }
-  if (/\b(?:people|persons|personnel|crowd|crowds|villagers|civilians|residents|farmers|workers|animals|wildlife|dinosaurs?|monsters?|dragons?|creatures|beasts|inhabited|living world|busy city|populated world)\b/.test(text)) {
+  // Remove explicitly negated population terms before inferring a living-world
+  // requirement. "No people or animals" must not turn an abandoned setting
+  // into a populated-world asset requirement.
+  const positivePopulationText = text.replace(
+    /\b(?:no|without|zero)\s+(?:people|persons|personnel|crowds?|villagers|civilians|residents|farmers|workers|animals|wildlife|dinosaurs?|monsters?|dragons?|creatures|beasts)\b(?:\s+(?:or|and)\s+(?:people|persons|personnel|crowds?|villagers|civilians|residents|farmers|workers|animals|wildlife|dinosaurs?|monsters?|dragons?|creatures|beasts)\b)*/g,
+    " "
+  );
+  if (/\b(?:people|persons|personnel|crowd|crowds|villagers|civilians|residents|farmers|workers|animals|wildlife|dinosaurs?|monsters?|dragons?|creatures|beasts|inhabited|living world|busy city|populated world)\b/.test(positivePopulationText)) {
     checks.add("worldPopulationAssets");
   }
   if (/\b(?:online|multiplayer|co.?op|cooperative|team game|team play|live session|shared world)\b/.test(text)) {
