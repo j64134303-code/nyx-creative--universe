@@ -4,6 +4,10 @@ on:
     branches: [feat/nyx-advanced-game-creation]
     paths:
       - "src/studios/Game3DEngine.js"
+      - "src/studios/GameWorldStreaming.js"
+      - "src/studios/GameWorldStreaming.test.js"
+      - "src/studios/GameWorldStreaming.js"
+      - "src/studios/GameWorldStreaming.test.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
       - "src/studios/GameMaturityProfile.js"
@@ -88,5 +92,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js src/studios/GameLiveKitAdapter.test.js src/studios/Game3DSystems.test.js src/studios/Game3DAssetPipeline.test.js src/studios/Game3DSkeletonSystem.test.js tests/game-3d-runtime-assets.test.js tests/game-authoritative-server.test.js
+      - run: node --test src/studios/GameWorldStreaming.test.js src/studios/Game3DEngine.test.js tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js src/studios/GameLiveKitAdapter.test.js src/studios/Game3DSystems.test.js src/studios/Game3DAssetPipeline.test.js src/studios/Game3DSkeletonSystem.test.js tests/game-3d-runtime-assets.test.js tests/game-authoritative-server.test.js
       - run: npm run build
