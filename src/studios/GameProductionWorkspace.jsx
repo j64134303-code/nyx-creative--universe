@@ -288,7 +288,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false){
    const blockers=[...(buildAssessment.genreProductionBlockers||[]),...(buildAssessment.adapterRequirements||[])];
    const reason="NYX has not generated or saved a game because the requested genre(s) do not yet have verified production-ready engines across all required workstreams. No default template or prototype will be substituted. Remaining gates: "+(blockers.length?blockers.join("; "):"genre runtime and full production verification")+".";
-   setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:true});return;
+   setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:false});return;
   }
   // Production requests route only to the selected genre and dimension engines.
   const isAdaptation=false;
