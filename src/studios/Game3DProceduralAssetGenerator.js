@@ -211,6 +211,108 @@ export function createProceduralSubwayTrain() {
 }
 
 /**
+ * Generates a reusable themed 3D world foundation for any browser 3D genre.
+ * Geometry is deterministic and exportable; this is a low-poly procedural
+ * foundation, not photogrammetry or a claim of photorealistic production art.
+ */
+export function createProceduralGameWorldEnvironment({ theme = "forest", seed = "nyx-world", worldType = "level-based" } = {}) {
+  const normalizedTheme = String(theme || "forest").toLowerCase();
+  const palettes = {
+    forest: { ground: "#465c3b", soil: "#554331", stone: "#77776b", trunk: "#5a4030", foliage: "#315a35", accent: "#b3a36b" },
+    desert: { ground: "#b99a64", soil: "#8d6945", stone: "#a58b69", trunk: "#80613d", foliage: "#52734a", accent: "#d6bd83" },
+    snow: { ground: "#c5d0d4", soil: "#687781", stone: "#87949b", trunk: "#554b46", foliage: "#405b58", accent: "#e6edf0" },
+    urban: { ground: "#565b5e", soil: "#292e32", stone: "#777d80", trunk: "#4a4038", foliage: "#485a4a", accent: "#d4a45e" },
+    fantasy: { ground: "#455344", soil: "#3e3931", stone: "#77766f", trunk: "#564538", foliage: "#365b46", accent: "#9c83bc" },
+    scifi: { ground: "#303a45", soil: "#1d2631", stone: "#697c8c", trunk: "#34414d", foliage: "#3f7377", accent: "#4eb4c1" }
+  };
+  const palette = palettes[normalizedTheme] || palettes.forest;
+  let randomState = 2166136261;
+  for (const char of String(seed)) { randomState ^= char.charCodeAt(0); randomState = Math.imul(randomState, 16777619); }
+  const random = () => {
+    randomState += 0x6D2B79F5;
+    let value = randomState;
+    value = Math.imul(value ^ value >>> 15, value | 1);
+    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+  const root = new THREE.Group();
+  root.name = "NYX " + normalizedTheme + " procedural world environment";
+  const ground = makeMaterial(palette.ground, .96), soil = makeMaterial(palette.soil, .98);
+  const stone = makeMaterial(palette.stone, .82), trunk = makeMaterial(palette.trunk, .9);
+  const foliage = makeMaterial(palette.foliage, .88), accent = makeMaterial(palette.accent, .38, .22);
+  const terrain = new THREE.PlaneGeometry(72, 72, 48, 48);
+  terrain.rotateX(-Math.PI / 2);
+  const positions = terrain.getAttribute("position");
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), z = positions.getZ(i);
+    const broad = Math.sin(x * .105 + randomState * .000001) * 1.1 + Math.cos(z * .09) * .8;
+    const detail = Math.sin((x + z) * .31) * .22 + Math.cos((x - z) * .23) * .16;
+    positions.setY(i, normalizedTheme === "urban" ? broad * .12 : broad + detail);
+  }
+  positions.needsUpdate = true;
+  terrain.computeVertexNormals();
+  const terrainMesh = new THREE.Mesh(terrain, ground);
+  terrainMesh.name = "World terrain";
+  terrainMesh.receiveShadow = true;
+  root.add(terrainMesh);
+  box(root, "Main traversal route", [4.4, .12, 54], soil, [0, .05, 0]);
+  box(root, "World landmark foundation", [5.2, .35, 5.2], stone, [0, .18, -18]);
+  if (normalizedTheme === "urban") {
+    for (let i = 0; i < 22; i++) {
+      const side = i % 2 ? 1 : -1, z = -27 + i * 2.45, x = side * (7 + random() * 8);
+      const width = 2.8 + random() * 3.2, height = 4 + random() * 15, depth = 2.8 + random() * 4;
+      box(root, "City building " + i, [width, height, depth], i % 3 ? stone : soil, [x, height / 2, z]);
+      for (let floor = 0; floor < Math.min(5, Math.floor(height / 3)); floor++) {
+        box(root, "Building window " + i + "-" + floor, [.055, .42, .42], accent, [x - side * (width / 2 + .035), 1.5 + floor * 2.2, z]);
+      }
+    }
+  } else if (normalizedTheme === "desert") {
+    for (let i = 0; i < 42; i++) {
+      const x = (random() - .5) * 60, z = (random() - .5) * 60;
+      if (Math.abs(x) < 4 && Math.abs(z) < 28) continue;
+      const radius = .3 + random() * 1.25;
+      if (i % 4 === 0) {
+        cylinder(root, "Desert cactus trunk " + i, radius * .28, radius * .34, 1.8 + random() * 1.6, foliage, [x, 1.0, z], 8);
+        cylinder(root, "Desert cactus arm " + i, radius * .16, radius * .18, .8, foliage, [x + .35, 1.25, z], 8);
+      } else {
+        addMesh(root, "Desert boulder " + i, new THREE.DodecahedronGeometry(radius, 0), stone, [x, radius * .5, z]);
+      }
+    }
+  } else if (normalizedTheme === "snow" || normalizedTheme === "forest" || normalizedTheme === "fantasy") {
+    for (let i = 0; i < (normalizedTheme === "snow" ? 34 : 46); i++) {
+      const x = (random() - .5) * 60, z = (random() - .5) * 60;
+      if (Math.abs(x) < 4 && Math.abs(z) < 28) continue;
+      const height = 2.8 + random() * 3.8, radius = .75 + random() * .85;
+      cylinder(root, "Tree trunk " + i, .18, .28, height * .42, trunk, [x, height * .21, z], 8);
+      if (normalizedTheme === "snow") {
+        cylinder(root, "Pine crown " + i, .12, radius, height * .68, foliage, [x, height * .66, z], 7);
+      } else {
+        addMesh(root, "Tree canopy " + i, new THREE.IcosahedronGeometry(radius, 1), foliage, [x, height * .65, z]);
+      }
+    }
+    if (normalizedTheme === "fantasy") {
+      for (let i = 0; i < 8; i++) {
+        const x = (random() - .5) * 42, z = -25 + random() * 50;
+        addMesh(root, "Fantasy crystal " + i, new THREE.OctahedronGeometry(.35 + random() * .45, 0), accent, [x, .8, z]);
+      }
+    }
+  } else {
+    for (let i = 0; i < 28; i++) {
+      const x = (random() - .5) * 58, z = (random() - .5) * 58;
+      if (Math.abs(x) < 4 && Math.abs(z) < 28) continue;
+      const height = 2 + random() * 7;
+      box(root, "Sci-fi structure " + i, [.8 + random() * 1.8, height, .8 + random() * 1.8], i % 3 ? stone : accent, [x, height / 2, z]);
+    }
+  }
+  root.userData.nyxAssetKind = "game-world-environment";
+  root.userData.nyxGenerated = true;
+  root.userData.nyxTheme = normalizedTheme;
+  root.userData.nyxWorldType = String(worldType || "level-based");
+  root.userData.nyxMeshCount = (() => { let count = 0; root.traverse(object => { if (object.isMesh) count++; }); return count; })();
+  return root;
+}
+
+/**
  * Creates a human-proportioned, dressed character with an exported skeleton
  * and idle/walk/run clips. It is a procedural production asset, not a scan.
  */
@@ -378,18 +480,21 @@ function mergeForStandaloneRuntime(source) {
   return mergedRoot;
 }
 
-export async function exportProceduralGame3DAsset({ kind = "subway-environment", role = "survivor" } = {}) {
+export async function exportProceduralGame3DAsset({ kind = "subway-environment", role = "survivor", theme = "forest", seed = "nyx-world", worldType = "level-based" } = {}) {
   const scene = new THREE.Scene();
   scene.name = "NYX Procedural Asset Export";
   const asset = kind === "human-character"
     ? createProceduralHumanCharacter({ role })
     : kind === "subway-train"
       ? createProceduralSubwayTrain()
-      : createProceduralSubwayEnvironment();
+      : kind === "game-world-environment"
+        ? createProceduralGameWorldEnvironment({ theme, seed, worldType })
+        : createProceduralSubwayEnvironment();
   const runtimeAsset = mergeForStandaloneRuntime(asset);
   scene.add(runtimeAsset);
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false, animations: asset.userData.animations || [] });
   if (!(result instanceof ArrayBuffer) || result.byteLength < 24) throw new Error("PROCEDURAL_GLTF_EXPORT_INVALID");
-  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : kind === "subway-train" ? "nyx-subway-train.glb" : "nyx-subway-station-environment.glb", kind, role, worldScale: kind === "subway-environment" ? 14 : 1, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
+  const themeSlug = String(theme || "forest").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 32) || "forest";
+  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : kind === "subway-train" ? "nyx-subway-train.glb" : kind === "game-world-environment" ? `nyx-${themeSlug}-world-environment.glb` : "nyx-subway-station-environment.glb", kind, role, theme: themeSlug, worldScale: kind === "subway-environment" ? 14 : kind === "game-world-environment" ? 36 : 1, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
 }
