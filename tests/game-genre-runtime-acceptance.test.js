@@ -54,7 +54,7 @@ test("unknown genres fail closed instead of inheriting a generic engine", () => 
   assert.equal(result.adapterId, null);
 });
 
-test("runtime bootstrap is generated for every registered genre adapter", () => {
+test("runtime bootstrap is generated and syntactically valid for every registered adapter", () => {
   for (const { family } of listGameGenreEngines()) {
     const source = buildGameGenreRuntimeScript({
       genre: family,
@@ -63,6 +63,9 @@ test("runtime bootstrap is generated for every registered genre adapter", () => 
     });
     assert.equal(typeof source, "string", family);
     assert.ok(source.length > 100, family);
-    assert.match(source, /NYX|genre|runtime/i, family);
+    assert.match(source, /^<script>/, family);
+    assert.match(source, /<\\/script>$/, family);
+    const executable = source.replace(/^<script>/, "").replace(/<\\/script>$/, "");
+    assert.doesNotThrow(() => new Function(executable), family);
   }
 });
