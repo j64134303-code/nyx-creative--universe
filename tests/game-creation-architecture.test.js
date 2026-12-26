@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
   createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements,
-  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
+  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan, buildGameProductionWorkstreams
 } from "../src/studios/GameCreationArchitecture.js";
 
 test("actual worker assignment creatorIntent is the authoritative game brief", () => {
@@ -492,4 +492,32 @@ test("Android plus desktop-browser third-person 3D requests route to the browser
 });
 test("explicit native Android packaging remains gated when no browser target is requested", () => {
   assert.deepEqual(resolveGameTargetPlatforms({brief:"Build a native Android 3D game APK.",plannerTargets:["Android APK"]}),["Android APK"]);
+});
+
+test("six shared production workstreams block professional certification until implementation and playthrough evidence exist", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game with a human survivor, intelligent enemies, combat, a large abandoned subway, atmospheric sound and saved progress.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    camera: "third-person",
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const workstreams = buildGameProductionWorkstreams(spec, assessment);
+  assert.deepEqual(workstreams.map(item => item.id), [
+    "world-environment",
+    "characters-animation",
+    "ai-physics",
+    "genre-gameplay",
+    "audio-cinematics",
+    "production-qa"
+  ]);
+  assert.ok(workstreams.every(item => item.required));
+  assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
+  assert.ok(workstreams.some(item => item.id === "genre-gameplay" && item.status === "implementation-required"));
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.productionReadiness, "implementation-required");
+  assert.match(buildGameProductionPlan(spec, assessment), /Professional release readiness: not certified/);
+  assert.match(buildGameProductionPlan(spec, assessment), /complete beginning-to-end playthrough/i);
 });
