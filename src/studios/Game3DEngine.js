@@ -39,7 +39,7 @@ export function createGame3DHtml({
     sceneGraph: createGame3DSceneGraph({ name: title, nodes: (scene?.objects || []).map(object => ({ id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh", transform: { position: { x: object.x, y: object.y, z: object.z }, rotation: { x: object.rotationX*Math.PI/180, y: object.rotationY*Math.PI/180, z: object.rotationZ*Math.PI/180 }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } }, components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: object.type === "model" ? "imported" : "box", assetId: object.assetId || null }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null } })) }),
     threeDProfile: createGame3DProfile(threeDProfile),
     runtimeAssets: runtimeAssets && Array.isArray(runtimeAssets.assets) ? runtimeAssets : { version: 1, assets: [] },
-    playerModelAssetId: cleanText(playerModelAssetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240),
+    playerModelAssetId: cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240),
     localPlayers: normalizeGameLocalPlayerCount(localPlayers),
     genres: Array.isArray(genres) ? genres.map(item => cleanText(item, 80)).filter(Boolean).slice(0, 12) : [],
     gameMode: cleanText(gameMode, 80) || "custom",
