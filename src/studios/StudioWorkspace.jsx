@@ -1137,12 +1137,18 @@ export default function StudioWorkspace({
         return;
       }
       const browserQaEvidence = result.browserQaEvidence || result.manualPlaytestEvidence?.browserQaEvidence || null;
+      const worldPopulationRequired = getRequiredGameVerificationChecks(finalCreatorMessage).includes("worldPopulationAssets");
+      const worldPopulationAssetReadiness = browserQaEvidence?.worldPopulationAssetReadiness ||
+        verifiedExistingArtifact?.metadata?.worldPopulationAssetReadiness || null;
       const browserQaPassed = Boolean(browserQaEvidence?.status === "passed" && browserQaEvidence?.passed === true &&
         browserQaEvidence?.runtimeBooted === true && Array.isArray(browserQaEvidence?.adapterQa) &&
         browserQaEvidence.adapterQa.length > 0 && browserQaEvidence.adapterQa.every(item => item.passed === true) &&
         browserQaEvidence?.viewportQa?.viewportMeta === true && browserQaEvidence?.viewportQa?.canvas === true &&
         browserQaEvidence?.viewportQa?.touchTargets === true &&
-        browserQaEvidence?.inputBridge?.keyboard === true && browserQaEvidence?.inputBridge?.touchControls === true);
+        browserQaEvidence?.inputBridge?.keyboard === true && browserQaEvidence?.inputBridge?.touchControls === true &&
+        (!worldPopulationRequired || (worldPopulationAssetReadiness?.ready === true &&
+          Array.isArray(worldPopulationAssetReadiness.required) && worldPopulationAssetReadiness.required.length > 0 &&
+          Array.isArray(worldPopulationAssetReadiness.blockers) && worldPopulationAssetReadiness.blockers.length === 0)));
       if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
           result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
         const requiredChecks = getRequiredGameVerificationChecks(
@@ -1187,6 +1193,7 @@ export default function StudioWorkspace({
             method: "creator-attested-manual-playthrough"
           },
           gameplayVerification,
+          ...(worldPopulationRequired ? { worldPopulationAssetReadiness } : {}),
           browserQa: {
             status: browserQaPassed ? "passed" : "pending",
             evidence: browserQaEvidence,
