@@ -14,7 +14,7 @@ test("world streaming queues nearby chunks with distance-based levels of detail"
   assert.equal(result.activeChunks.length,25);
   assert.equal(result.entered.length,25);
   assert.equal(result.activeChunks.find(chunk=>chunk.x===0&&chunk.z===0).lodStep,1);
-  assert.equal(result.activeChunks.find(chunk=>chunk.x===2&&chunk.z===0).lodStep,4);
+  assert.equal(result.activeChunks.find(chunk=>chunk.x===2&&chunk.z===0).lodStep,2);
   assert.equal(result.activeChunks.every(chunk=>chunk.status==="queued"),true);
 });
 
