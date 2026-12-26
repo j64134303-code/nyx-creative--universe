@@ -280,7 +280,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      buildScene=addGameSceneObject(scene,"model",{assetId:environment.id,name:"Abandoned subway station",x:0,y:0,z:0,scaleX:environmentWorldScale,scaleY:environmentWorldScale,scaleZ:environmentWorldScale,solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:train.id,name:"Moving subway train",x:18,y:0,z:-2.1,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:guard.id,name:"Human night guard",x:10,y:0,z:2,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:true});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:true});
+     buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:false});
      buildOptions={...next,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
