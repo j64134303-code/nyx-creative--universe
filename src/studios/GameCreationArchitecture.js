@@ -336,7 +336,23 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
       status,
       adapters: adapters.map(adapter => ({ id: adapter.id, ready: adapter.ready, productionReady: adapter.productionReady === true })),
       missingAdapters,
-      acceptanceCriteria: [...workstream.acceptanceCriteria]
+      acceptanceCriteria: [
+        ...workstream.acceptanceCriteria,
+        ...(workstream.id === "genre-gameplay"
+          ? [
+              ...stringList(spec.genreSystems?.requiredMechanics).map(mechanic => "Live-play verify required mechanic: " + mechanic),
+              ...stringList(spec.genreSystems?.inputActions).map(action => "Verify player input action: " + action),
+              ...stringList(spec.genreSystems?.combinedLoop).map((step, index) => "Verify gameplay loop stage " + (index + 1) + ": " + step)
+            ]
+          : [])
+      ],
+      genreRequirements: workstream.id === "genre-gameplay" ? {
+        genres: stringList(spec.genreSystems?.genres || spec.genres),
+        mechanics: stringList(spec.genreSystems?.requiredMechanics),
+        inputActions: stringList(spec.genreSystems?.inputActions),
+        gameplayLoop: stringList(spec.genreSystems?.combinedLoop),
+        stateModel: stringList(spec.genreSystems?.stateModel)
+      } : null
     };
   });
 }
