@@ -1399,8 +1399,33 @@ export default function StudioWorkspace({
         }
       });
     }
+    const failureMessage = failureEvidence.message ||
+      ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped.");
     setStudioExecution(null);
-    setError(failureEvidence.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    setError(failureMessage);
+    // A terminal Game Creation readiness blocker must survive transient UI
+    // state resets and remain visible in the project conversation. It is a
+    // blocker notice only: no game, prototype or deliverable is claimed.
+    if (queue?.conversationId && result.studioId === "games" &&
+        result.operation === "create_game" &&
+        /NYX has not generated or saved a game because/i.test(failureMessage)) {
+      const blockerNotice = "Game Production stopped before creating or saving a game. " + failureMessage;
+      void saveStudioMessage({
+        conversationId: queue.conversationId,
+        role: "assistant",
+        content: blockerNotice,
+        metadata: {
+          productionStatus: "blocked",
+          errorCode: failureEvidence.errorCode || "game_engine_not_ready",
+          studioId: "games",
+          operation: "create_game"
+        }
+      }).then(savedMessage => {
+        if (savedMessage) setMessages(previous => [...previous, savedMessage]);
+      }).catch(saveError => {
+        console.warn("NYX could not persist the Game Production blocker notice:", saveError);
+      });
+    }
     dispatchNextStudioOperation();
   }
 
