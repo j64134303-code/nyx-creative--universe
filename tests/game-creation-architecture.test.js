@@ -196,11 +196,14 @@ test("unfamiliar game ideas are preserved as custom projects instead of rejected
   assert.equal(spec.brief, brief);
   assert.equal(spec.capabilities.rhythm, true);
   assert.equal(spec.gameMode, "custom");
-  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.browser2DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
   assert.match(blueprint, /Do not reject a novel game idea/);
   assert.match(blueprint, /living constellations/);
-  assert.match(blueprint, /Build a playable vertical slice/);
+  assert.match(blueprint, /Build the complete creator-directed game/);
+  assert.doesNotMatch(blueprint, /playable vertical slice/);
 });
 
 test("natural-language game briefs infer multiple systems without requiring fixed genre keywords", () => {
@@ -217,13 +220,13 @@ test("natural-language game briefs infer multiple systems without requiring fixe
   assert.ok(inferGameCapabilities(spec.brief).openWorld);
 });
 
-test("massive 3D worlds get a playable vertical slice while full streaming remains gated", () => {
+test("3D worlds remain blocked until the finished-game 3D engine is production-ready", () => {
   const starter = createGameProjectSpec({ brief: "A 3D third-person adventure with a character exploring a strange island." });
   const starterAssessment = assessGameBuildRequirements(starter);
-  assert.equal(starterAssessment.browser3DStarterAvailable, true);
+  assert.equal(starterAssessment.browser3DStarterAvailable, false);
   assert.equal(starterAssessment.browser2DStarterAvailable, false);
   const massive = createGameProjectSpec({ brief: "A massive 3D open-world adventure", worldScale: "massive" });
-  assert.equal(assessGameBuildRequirements(massive).browser3DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(massive).browser3DStarterAvailable, false);
   assert.equal(assessGameBuildRequirements(massive).requiresEngineAdapter, true);
 });
 
@@ -263,11 +266,11 @@ test("multiplayer game concepts can get an offline 2D vertical slice without cla
   assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
 });
 
-test("massive open-world language is preserved as a vertical slice with streaming-world requirements", () => {
+test("massive open-world language is preserved while release remains gated on streaming-world requirements", () => {
   const spec = createGameProjectSpec({ brief: "Build a massive 3D open-world adventure across a huge city." });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.worldScale, "massive");
-  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.browser3DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("streaming world architecture")));
 });
@@ -472,7 +475,7 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(assessGameBuildRequirements(spec).templateFallbackAllowed, false);
 });
 
-test("3D browser starter is never mistaken for a production-ready 3D pipeline", () => {
+test("3D engine foundation is never mistaken for a production-ready 3D pipeline", () => {
   const spec = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
     brief: "Create a realistic third-person 3D horror game with a detailed explorable subway, connected underground levels, real human characters and cinematic lighting for Android and desktop browsers.",
@@ -481,9 +484,9 @@ test("3D browser starter is never mistaken for a production-ready 3D pipeline", 
   });
   const assessment = assessGameBuildRequirements(spec);
   const plan = resolveGameEnginePlan(spec, assessment);
-  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.browser3DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
-  assert.equal(assessment.status, "playable-3d-prototype-plus-adapters-required");
+  assert.equal(assessment.status, "production-engine-required");
   assert.ok(assessment.adapterRequirements.some(item => item.includes("authored/imported environment assets")));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
   assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
@@ -498,7 +501,7 @@ test("Android plus desktop-browser third-person 3D requests route to the browser
   assert.deepEqual(resolveGameTargetPlatforms({brief,plannerTargets:["Android","desktop browsers"]}),["browser"]);
   const spec = createGameProjectSpec({brief,requires3D:true,platforms:resolveGameTargetPlatforms({brief,plannerTargets:["Android","desktop browsers"]})});
   const assessment = assessGameBuildRequirements(spec);
-  assert.equal(assessment.browser3DStarterAvailable,true);
+  assert.equal(assessment.browser3DStarterAvailable,false);
   assert.equal(assessment.requiresEngineAdapter,true);
   assert.ok(assessment.adapterRequirements.some(item=>item.includes("production 3D engine")));
 });
