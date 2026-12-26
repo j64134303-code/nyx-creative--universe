@@ -60,6 +60,33 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
   }
 });
 
+test("3D Subway Escape keeps the guard dormant until the brass key is collected", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    instructions: "Escape the abandoned subway station and find the brass key.",
+    scene: { objects: [{
+      id: "subway-guard",
+      name: "Human Guard",
+      type: "model",
+      assetId: "nyx-guard-human.glb",
+      x: 12, y: 0, z: 2,
+      scaleX: 1, scaleY: 1.8, scaleZ: 1,
+      color: "#8b3038",
+      solid: false,
+      interactive: false
+    }] }
+  });
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  const script = html.slice(start, end);
+  assert.match(script, /if\(subwayKey\.collected&&gd<subwayGuard\.alertRadius\)/,
+    "the guard must not hunt the player before the key pickup triggers the alarm");
+  assert.match(script, /if\(subwayKey\.collected&&gd<1\.35&&frame-subwayGuard\.lastAttack>48\)/,
+    "the guard must not damage the player before the alarm, and attacks must have a readable cooldown");
+  assert.match(script, /Math\.min\(\.09,Math\.max\(0,gd-\.85\)\*\.05\)/,
+    "guard pursuit speed must leave the player a fair chance to evade");
+});
+
 test("generated 3D game script parses before it can be shipped", () => {
   const html = createGame3DHtml({ title: "3D Preflight" });
   const start = html.indexOf("<script>") + 8;
