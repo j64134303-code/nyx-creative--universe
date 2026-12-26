@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createProceduralSubwayEnvironment, createProceduralSubwayTrain, createProceduralHumanCharacter } from "../src/studios/Game3DProceduralAssetGenerator.js";
+import { createProceduralSubwayEnvironment, createProceduralSubwayTrain, createProceduralHumanCharacter, createProceduralGameWorldEnvironment } from "../src/studios/Game3DProceduralAssetGenerator.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 function collectNames(root) {
@@ -132,4 +132,32 @@ test("3D subway runtime activates, attacks, fights and saves multiple ambush thr
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "ambush runtime script must parse");
+});
+
+test("generic 3D world generator builds deterministic themed terrain and traversal landmarks", () => {
+  for (const theme of ["forest", "desert", "snow", "urban", "fantasy", "scifi"]) {
+    const first = createProceduralGameWorldEnvironment({ theme, seed: "same-world-seed", worldType: "level-based" });
+    const second = createProceduralGameWorldEnvironment({ theme, seed: "same-world-seed", worldType: "level-based" });
+    const names = collectNames(first);
+    assert.equal(first.userData.nyxTheme, theme);
+    assert.equal(first.userData.nyxWorldType, "level-based");
+    assert.ok(names.includes("World terrain"));
+    assert.ok(names.includes("Main traversal route"));
+    assert.ok(names.includes("World landmark foundation"));
+    assert.ok(first.userData.nyxMeshCount >= 25, theme + " world should contain authored environment geometry");
+    assert.deepEqual(
+      first.children.map(item => [item.name, item.position?.x, item.position?.y, item.position?.z]),
+      second.children.map(item => [item.name, item.position?.x, item.position?.y, item.position?.z]),
+      theme + " world generation must be deterministic for the same seed"
+    );
+  }
+});
+
+test("non-subway 3D creation routes through the themed world and character asset pack", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /async function createProceduralGame3DWorldAssetPack/);
+  assert.match(workspace, /kind:"game-world-environment"/);
+  assert.match(workspace, /else if\(is3D\)/);
+  assert.match(workspace, /Generated \+pack\.theme\+" world"/);
+  assert.match(workspace, /playerModelAssetId:survivor\.id/);
 });
