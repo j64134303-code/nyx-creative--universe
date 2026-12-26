@@ -14,8 +14,8 @@ export function normalizeGameWorldPopulation(input={},brief="") {
  return {
   version:1,enabled,
   mainCharacter:{id:"nyx-main-player",role:"player",controllable:true,visuallyDistinct:true,assetId:String(source.mainCharacter?.assetId||"").slice(0,180)},
-  people:{enabled:people.enabled!==false&&!deserted,count:Math.floor(clamp(people.count,0,160,urban?24:rural?8:12)),roles:list(people.roles,["resident","worker","vendor","traveller","child","elder","guard"]),activities:list(people.activities,ACTIVITIES),uniqueAppearance:true,independentRoutines:true},
-  animals:{enabled:animals.enabled!==false&&!/no animals/i.test(text),count:Math.floor(clamp(animals.count,0,120,rural?14:/zoo|pet|animal|wildlife|safari|farm|forest|jungle/i.test(text)?10:0)),species:list(animals.species,rural?["deer","rabbit","bird","fox","horse","cow","goat"]:SPECIES),behaviours:list(animals.behaviours,["wander","graze","forage","rest","flee","follow"]),habitats:String(animals.habitats||"world-native").slice(0,80)},
+  people:{enabled:people.enabled!==false&&!deserted,count:Math.floor(clamp(people.count,0,160,deserted?0:urban?24:rural?8:12)),roles:list(people.roles,["resident","worker","vendor","traveller","child","elder","guard"]),activities:list(people.activities,ACTIVITIES),uniqueAppearance:true,independentRoutines:true},
+  animals:{enabled:animals.enabled!==false&&!/no animals/i.test(text),count:Math.floor(clamp(animals.count,0,120,deserted?0:rural?14:/zoo|pet|animal|wildlife|safari|farm|forest|jungle/i.test(text)?10:0)),species:list(animals.species,rural?["deer","rabbit","bird","fox","horse","cow","goat"]:SPECIES),behaviours:list(animals.behaviours,["wander","graze","forage","rest","flee","follow"]),habitats:String(animals.habitats||"world-native").slice(0,80)},
   activityDensity:["low","medium","high"].includes(source.activityDensity)?source.activityDensity:urban?"high":"medium",
   simulationRadius:Math.floor(clamp(source.simulationRadius,12,120,42)),
   maxActiveActors:Math.floor(clamp(source.maxActiveActors,8,220,72))
