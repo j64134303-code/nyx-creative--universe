@@ -582,7 +582,7 @@ test("every catalog genre is either backed by its own defined profile or explici
   for (const genre of GAME_GENRE_CATALOG) {
     const systems = resolveGameGenreSystems({ genres: [genre] });
     assert.equal(systems.templateFallbackAllowed, false, genre + " must never permit a generic template");
-    assert.equal(systems.genres[0], genre);
+    assert.equal(systems.profiles.length, 1, genre + " must resolve to exactly one explicit profile");
     const profile = systems.profiles[0];
     if (profile.profileStatus === "unsupported") {
       assert.deepEqual(profile.loop, [], genre + " must not inherit another genre's gameplay loop");
