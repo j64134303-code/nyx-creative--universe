@@ -124,7 +124,8 @@ test("GLB animation clips are baked into offline vertex frames",async()=>{
     scene:0,
     scenes:[{nodes:[0]}],
     nodes:[{name:"AnimatedRoot",mesh:0}],
-    meshes:[{primitives:[{attributes:{POSITION:0}}]}],
+    meshes:[{primitives:[{attributes:{POSITION:0},material:0}]}],
+    materials:[{name:"Brushed steel",pbrMetallicRoughness:{baseColorFactor:[0.72,0.74,0.78,1],metallicFactor:0.7,roughnessFactor:0.28},emissiveFactor:[0.02,0.01,0]}],
     buffers:[{byteLength:binBytes.length}],
     bufferViews:[
       {buffer:0,byteOffset:0,byteLength:36,target:34962},
@@ -148,6 +149,9 @@ test("GLB animation clips are baked into offline vertex frames",async()=>{
   const bundle=await compileGame3DRuntimeAssets([{id:"animated.glb",filename:"animated.glb",file}]);
   assert.equal(bundle.errors.length,0);
   assert.equal(bundle.assets[0].animated,true);
+  assert.equal(bundle.assets[0].meshes[0].surface.roughness,0.28);
+  assert.equal(bundle.assets[0].meshes[0].surface.metalness,0.7);
+  assert.equal(bundle.assets[0].meshes[0].surface.emissiveIntensity,1);
   assert.equal(bundle.assets[0].meshes[0].animations[0].name,"Lift");
   const frames=bundle.assets[0].meshes[0].animations[0].frames;
   assert.ok(frames.length>=2);
