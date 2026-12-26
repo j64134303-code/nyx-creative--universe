@@ -187,13 +187,15 @@ test("2D game prototype exposes safe local controls and remote multiplayer avata
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "2D multiplayer game script must parse");
 });
 
-test("Game Studio exposes a selectable 3D world mode and routes previews through WebGL", async () => {
+test("Game Studio infers 3D from the creator brief and routes finished builds through WebGL", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /nyx-game-dimension/);
-  assert.match(workspace, /option value="3d">3D \/ WebGL/);
-  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):createGameHtml\(options\)/);
-  assert.match(workspace, /requires3D:dimension==="3d"/);
-  assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
+  const engine3d = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+  assert.doesNotMatch(workspace, /nyx-game-dimension/);
+  assert.match(workspace, /const is3D=Boolean\(projectSpec\.requires3D/);
+  assert.match(workspace, /createGame3DHtml\(buildOptions\)/);
+  assert.match(workspace, /creatorDirected:true/);
+  assert.match(engine3d, /buildGameGenreRuntimeScript/);
+  assert.match(engine3d, /NYX_GAME_ENGINE_QA_RESULT/);
 });
 
 test("3D scene builder validates and edits reusable world objects", () => {
@@ -432,7 +434,8 @@ test("Game Studio publishing targets and monetization selections feed the saved 
   const spec = createGameProjectSpec({ title: "Cross Platform Quest", targetPlatforms: ["browser", "android", "windows"], monetization: ["premium purchase", "optional purchases"] });
   const plan = buildGamePublishingPlan(spec);
   assert.match(workspace, /nyx-game-publish-platforms/);
-  assert.match(workspace, /targetPlatforms,monetization/);
+  assert.match(workspace, /saveGameSupportFiles\(\{projectId,spec:pendingGameBuild\.spec/);
+  assert.match(workspace, /buildGamePublishingPlan\(spec\)/);
   assert.match(plan, /itch\.io/);
   assert.match(plan, /Google Play/);
   assert.match(plan, /Steam/);
