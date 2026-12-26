@@ -515,7 +515,10 @@ test("six shared production workstreams block professional certification until i
   ]);
   assert.ok(workstreams.every(item => item.required));
   assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
-  assert.ok(workstreams.some(item => item.id === "genre-gameplay" && item.status === "implementation-required"));
+  const genreWorkstream = workstreams.find(item => item.id === "genre-gameplay");
+  assert.equal(genreWorkstream.status, "implementation-required");
+  assert.ok(genreWorkstream.genreRequirements.mechanics.length > 0, "genre-specific mechanics must be carried into the release gate");
+  assert.ok(genreWorkstream.acceptanceCriteria.some(item => /Live-play verify required mechanic/.test(item)));
   assert.equal(assessment.professionalReady, false);
   assert.equal(assessment.productionReadiness, "implementation-required");
   assert.match(buildGameProductionPlan(spec, assessment), /Professional release readiness: not certified/);
