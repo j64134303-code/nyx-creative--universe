@@ -306,7 +306,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const is3D=buildAssessment.browser3DStarterAvailable;setDimension(is3D?"3d":"2d");
    (async()=>{
     let buildAssets=threeDAssets,buildRuntimeAssets=threeDRuntimeAssets,buildScene=scene,buildSpec=projectSpec;
-    let buildOptions={...next,scene,threeDProfile,runtimeAssets:threeDRuntimeAssets};
+    let buildOptions={...next,brief:creatorBrief,scene,threeDProfile,runtimeAssets:threeDRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
     const subwayRequest=is3D&&/\b(subway|metro|underground station|train station|railway station)\b/i.test(creatorBrief);
     if(subwayRequest){
      setStatus("NYX is generating the subway environment, survivor and guard models, then compiling their GLB assets and animations…");
