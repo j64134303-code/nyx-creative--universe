@@ -8,6 +8,7 @@ import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js"
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+import { describeGameGenreEngine } from "./GameGenreEngineRuntime.js";
 
 /**
  * Resolve the creator's durable source brief before planner summaries.
@@ -545,25 +546,16 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = [...new Set([...(spec.genreSystems?.unsupportedGenres || []), ...genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre))])];
-  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
-  // Other unfamiliar genres remain adapter-required until their full systems
-  // are actually implemented; a browser prototype is not a finished engine.
-  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
-  const unresolvedGameplayGenres = unsupportedGenres.filter(genre => !creatorDirectedBrowserGenres.has(genre));
-  const modeSupported = unresolvedGameplayGenres.length === 0 && (
-    SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
-    (spec.gameMode === "custom" && genres.length > 0 &&
-      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)))
-  );
+  const unsupportedGenres = [...new Set([...(spec.genreSystems?.unsupportedGenres || []), ...genres.filter(genre => !describeGameGenreEngine(genre).supported)])];
+  const modeSupported = genres.length > 0 && unsupportedGenres.length === 0 &&
+    (spec.genreSystems?.profiles || []).length === genres.length &&
+    spec.genreSystems.profiles.every(profile => profile.profileStatus === "defined" && Boolean(profile.runtimeAdapterId));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
-  const browser3DStarterAvailable = targets.includes("browser") && requires3D;
-  const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  // The built-in WebGL renderer is a prototype path, not a production 3D asset pipeline.
-  // Keep it available for vertical slices, but never mark a 3D project production-ready
-  // until real asset import, environment rendering, character rigging and animation pass.
-  const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
-    ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
+  // Starter/prototype renderers are not finished-game engines and must never be
+  // offered as substitutes for a creator's requested production build.
+  const browser3DStarterAvailable = false;
+  const browserAdaptationStarterAvailable = false;
+  const needsEngineAdapter = true;
   const blockers = [];
   if (requires3D) blockers.push("production 3D engine and high-fidelity asset pipeline: authored/imported environment assets, detailed human and creature models, robust animation and retargeting, physically based materials and lighting, advanced physics, level streaming, and mobile/desktop performance verification");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
@@ -577,17 +569,15 @@ export function assessGameBuildRequirements(spec = {}) {
   }
   const assessment = {
     modeSupported,
-    browser2DStarterAvailable: targets.includes("browser") && !requires3D && (modeSupported || spec.gameMode === "custom"),
+    browser2DStarterAvailable: false,
     browser3DStarterAvailable,
     browserAdaptationStarterAvailable,
     requiresEngineAdapter: needsEngineAdapter,
-    adapterRequirements: [...new Set(blockers)],
+    adapterRequirements: [...new Set([...blockers, "all six game production workstreams must be implemented and live-verified"])],
     unsupportedTargets: nativeTargets,
-    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : "browser-prototype-path-available"),
+    status: "production-engine-required",
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
-    note: needsEngineAdapter
-      ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
-      : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
+    note: "NYX will not generate or save a prototype, starter, reskin or default template. A finished game is created only after its dedicated genre engine and all six production workstreams pass."
   };
   assessment.productionWorkstreams = buildGameProductionWorkstreams(spec, assessment);
   assessment.genreContractValidation = validateGameGenreProductionContract(spec.genreSystems || {});
