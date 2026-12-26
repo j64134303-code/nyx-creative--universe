@@ -541,7 +541,7 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
+  const unsupportedGenres = [...new Set([...(spec.genreSystems?.unsupportedGenres || []), ...genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre))])];
   // The instruction-driven 2D runtime has explicit adventure/puzzle support.
   // Other unfamiliar genres remain adapter-required until their full systems
   // are actually implemented; a browser prototype is not a finished engine.
@@ -586,7 +586,17 @@ export function assessGameBuildRequirements(spec = {}) {
       : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
   };
   assessment.productionWorkstreams = buildGameProductionWorkstreams(spec, assessment);
-  assessment.professionalReady = assessment.productionWorkstreams.every(item => !item.required || item.status === "verified");
+  assessment.genreProductionReady = spec.genreSystems?.templateFallbackAllowed === false &&
+    spec.genreSystems?.productionReady === true &&
+    Array.isArray(spec.genreSystems?.profiles) && spec.genreSystems.profiles.length === genres.length &&
+    spec.genreSystems.profiles.every(profile => profile.productionReady === true && Boolean(profile.runtimeAdapterId));
+  assessment.genreProductionBlockers = [
+    ...(spec.genreSystems?.unsupportedGenres || []).map(genre => "No dedicated gameplay profile exists for " + genre),
+    ...((spec.genreSystems?.profiles || []).filter(profile => profile.productionReady !== true || !profile.runtimeAdapterId).map(profile => "Dedicated production runtime is not verified for " + profile.genre))
+  ];
+  assessment.templateFallbackAllowed = false;
+  assessment.professionalReady = assessment.genreProductionReady &&
+    assessment.productionWorkstreams.every(item => !item.required || item.status === "verified");
   assessment.productionReadiness = assessment.professionalReady ? "verified" :
     assessment.productionWorkstreams.some(item => item.required && item.status === "implementation-required")
       ? "implementation-required"
