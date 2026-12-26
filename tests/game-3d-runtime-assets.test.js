@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { compileGame3DRuntimeAssets, applyGame3DRigWeightsToMesh } from "../src/studios/Game3DRuntimeAssetCompiler.js";
+import { compileGame3DRuntimeAssets, applyGame3DRigWeightsToMesh, validateCompiledGame3DRuntimeAssets } from "../src/studios/Game3DRuntimeAssetCompiler.js";
 import { readFile } from "node:fs/promises";
 import { createGameSceneBlueprint, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
@@ -160,4 +160,24 @@ test("human player assets are selected by either stable asset ID or human-readab
   assert.match(html, /"playerModelAssetId":"asset-001"/);
   assert.match(html, /if\(assetId&&runtimeAssets\.has\(assetId\)\)\{drawRuntimeModel\(pv,\{assetId,x,y,z,scaleX:\.78,scaleY:1\.7,scaleZ:\.78,animationClip:moving\?'walk':'idle'\}\);return;\}/);
   assert.match(html, /Human character model required/);
+});
+
+
+test("compiled 3D runtime bundles fail closed for malformed mesh buffers and missing required assets", () => {
+  const validMesh = { name: "Hero", vertexCount: 3, vertices: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", animations: [] };
+  const base = { ready: true, estimatedBytes: 36, assets: [{ id: "hero", meshes: [validMesh] }] };
+  assert.equal(validateCompiledGame3DRuntimeAssets(base).valid, true);
+  const missing = validateCompiledGame3DRuntimeAssets(base, { requiredAssetIds: ["hero", "guard"] });
+  assert.equal(missing.valid, false);
+  assert.ok(missing.errors.includes("RUNTIME_REQUIRED_ASSET_MISSING:guard"));
+  const malformed = validateCompiledGame3DRuntimeAssets({ ...base, assets: [{ id: "hero", meshes: [{ ...validMesh, vertices: "AAAA" }] }] });
+  assert.ok(malformed.errors.includes("RUNTIME_MESH_VERTEX_BUFFER_INVALID:hero:0"));
+});
+
+test("required human or creature runtime assets must contain baked animation frames", () => {
+  const mesh = { name: "Creature", vertexCount: 3, vertices: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", animations: [] };
+  const bundle = { ready: true, estimatedBytes: 36, assets: [{ id: "dinosaur", meshes: [mesh] }] };
+  const result = validateCompiledGame3DRuntimeAssets(bundle, { requiredAssetIds: ["dinosaur"], requireAnimatedAssetIds: ["dinosaur"] });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("RUNTIME_ANIMATION_REQUIRED_BUT_MISSING:dinosaur"));
 });
