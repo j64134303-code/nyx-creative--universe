@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createProceduralSubwayEnvironment, createProceduralHumanCharacter } from "../src/studios/Game3DProceduralAssetGenerator.js";
+import { createProceduralSubwayEnvironment, createProceduralSubwayTrain, createProceduralHumanCharacter } from "../src/studios/Game3DProceduralAssetGenerator.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 function collectNames(root) {
@@ -21,13 +21,20 @@ test("procedural subway production world contains connected station, ticket hall
     "Elevator car floor",
     "East tunnel floor",
     "East tunnel rail",
-    "Abandoned train carriage body",
-    "Train passenger window 0",
     "Maintenance walkway",
     "West service corridor floor",
     "Staff maintenance door"
   ]) assert.ok(names.includes(required), "missing subway production feature: " + required);
   assert.ok(world.userData.nyxMeshCount >= 100, "the station should be a substantial authored environment, not a handful of placeholder blocks");
+});
+
+test("subway train is a separate detailed asset that can move independently through the tunnel", () => {
+  const train = createProceduralSubwayTrain();
+  const names = collectNames(train);
+  assert.equal(train.userData.nyxAssetKind, "subway-train");
+  for (const required of ["Abandoned train carriage body", "Train passenger window 0", "Train sliding door -2.7", "Train wheel", "Train front headlamp"]) {
+    assert.ok(names.includes(required), "missing train feature: " + required);
+  }
 });
 
 test("procedural horror doll is a rigged animated character asset with distinct visual details", () => {
@@ -55,6 +62,10 @@ test("subway game runtime moves the doll as a stalking encounter and persists it
   assert.match(html, /frame%540===0&&dollDistance>7/);
   assert.match(html, /doll:dollSceneObject\?\{x:dollSceneObject\.x,z:dollSceneObject\.z\}:null/);
   assert.match(html, /p\.subway\.doll&&dollSceneObject/);
+  assert.match(html, /trainCycle=frame%2400/);
+  assert.match(html, /trainSceneObject\.x=34-trainCycle\/600\*20/);
+  assert.match(html, /train:trainSceneObject\?\{x:trainSceneObject\.x\}:null/);
+  assert.match(html, /p\.subway\.train&&trainSceneObject/);
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "stalking doll runtime script must parse");
