@@ -262,7 +262,9 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     }, combatProgress);
     await frame.locator("#world").evaluate(canvas => canvas.focus());
     await page.keyboard.down("f");
-    await page.waitForTimeout(1500);
+    // The 3D combat loop applies one baton hit every 12 frames; hold long
+    // enough for the five hits required to defeat a full-health guard.
+    await page.waitForTimeout(4000);
     await page.keyboard.up("f");
     await waitForGameStatus(frame, page, /Guard: down/, 8000);
 
