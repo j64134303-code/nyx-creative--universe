@@ -79,7 +79,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   // Creator-directed builds use the instruction runtime for every 2D genre.
   // Genre labels describe the design intent; they must not select a preset scene.
   if (creatorDirected) {
-    const requestedGenres=genres.length?genres:(genreSystems.genres||[]);
+    const requestedGenres=genres.length?genres:((genreSystems.genres||[]).length?genreSystems.genres:[mode]);
     if(!requestedGenres.length)throw new Error("Creator-directed games must declare a dedicated genre engine. No default template is available.");
     const html=createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign:{...gameDesign,genreEngineAdapters:requestedGenres.map(genre=>resolveGameGenreEngine(genre))}, levelCampaign, gameInstanceId });
     return attachGenreEngineRuntime(html,requestedGenres,brief||instructions);
