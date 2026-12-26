@@ -64,7 +64,7 @@ test("subway game runtime moves the doll as a stalking encounter and persists it
     runtimeAssets: { version: 1, assets: [{ id: "nyx-doll-human.glb", meshes: [] }] },
     scene: { objects: [{ id: "doll", type: "model", name: "Cursed porcelain doll", assetId: "nyx-doll-human.glb", x: -8, y: 0, z: -8, scaleX: 1, scaleY: 1, scaleZ: 1, interactive: true }] }
   });
-  assert.match(html, /dollSceneObject=subwayMode\?C\.scene\.objects\.find/);
+  assert.match(html, /dollSceneObjects=subwayMode\?C\.scene\.objects\.filter/);
   assert.match(html, /frame%540===0&&dollDistance>7/);
   assert.match(html, /doll:dollSceneObject\?\{x:dollSceneObject\.x,z:dollSceneObject\.z\}:null/);
   assert.match(html, /p\.subway\.doll&&dollSceneObject/);
@@ -91,7 +91,7 @@ test("3D engine fails closed on missing production models instead of drawing pla
 
 test("NYX production workspace keeps the stalking doll in the world instead of collecting it as loot", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /name:"Cursed porcelain doll"[^\n]*interactive:false/);
+  assert.match(workspace, /name:"Cursed porcelain doll on platform"[^\n]*interactive:false/);
 });
 
 test("NYX creates two distinct rigged ambush enemies with attack-ready animations", () => {
@@ -124,7 +124,7 @@ test("3D subway runtime activates, attacks, fights and saves multiple ambush thr
       { id: "crawler", type: "model", name: "Track crawler", assetId: "crawler.glb", x: 27, y: 0, z: -20, scaleX: 1, scaleY: 1, scaleZ: 1 }
     ] }
   });
-  assert.match(html, /subwayThreats=ambusherSceneObjects\.map/);
+  assert.match(html, /subwayThreats=\[\.\.\.ambusherSceneObjects\.map/);
   assert.match(html, /distance<13\|\|subwayKey\.collected/);
   assert.match(html, /runtime\.damagePlayer\(threat\.kind==='crawler'\?14:12\)/);
   assert.match(html, /threats:subwayThreats\.map/);
