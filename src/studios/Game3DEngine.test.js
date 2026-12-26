@@ -91,3 +91,32 @@ test("3D generated worlds use spatial chunk streaming with bounded resident terr
   assert.match(html,/for\(const chunk of streamedWorld\.activeChunks\)drawTerrainChunk\(pv,chunk\.x,chunk\.z,chunk\.lodStep\)/);
   assert.match(html,/unloadRadius=5,maxChunks=49/);
 });
+
+test("creator-described worlds include living people and wildlife with a separate controllable main character", () => {
+  const html = createGame3DHtml({
+    title: "Green Valley Village",
+    instructions: "A lively village with farmers working, people shopping, dogs, horses and birds in the forest.",
+    scene: { worldPopulation: { people: { count: 18, activities: ["working", "shopping", "talking"] }, animals: { count: 9, species: ["dog", "horse", "bird"] } } }
+  });
+  assert.match(html, /__NYX_CREATE_WORLD_POPULATION/);
+  assert.match(html, /__NYX_MAIN_CHARACTER_ID/);
+  assert.match(html, /population\.update\(player\.x,player\.z\)/);
+  assert.match(html, /function drawAmbientActor\(pv,a\)/);
+  assert.match(html, /a\.kind==='animal'/);
+  assert.match(html, /drawPlayerCharacter\(pv,player\.x,player\.y,player\.z\)/);
+  assert.match(html, /"peopleCount":18/);
+  assert.match(html, /"animalCount":9/);
+});
+
+test("creator can request an abandoned unpopulated world without forced civilian crowds", () => {
+  const html = createGame3DHtml({ title: "Abandoned Deserted Outpost", instructions: "Explore an empty, uninhabited place with no people and no animals." });
+  assert.match(html, /"peopleCount":0/);
+  assert.match(html, /"animalCount":0/);
+});
+
+test("generated ambient population script remains valid JavaScript", () => {
+  const html = createGame3DHtml({ title: "Living City", instructions: "A busy city full of people and animals." });
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(() => new Function(script));
+});
