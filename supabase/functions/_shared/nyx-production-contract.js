@@ -10,7 +10,7 @@
 export const PRODUCTION_CONTRACT_VERSION = 4;
 
 // Versioned contract shared by NYX CORE, Game Creation, workers and QA.
-export const GAME_ENGINE_CONTRACT_VERSION = 4;
+export const GAME_ENGINE_CONTRACT_VERSION = 5;
 
 export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
   version: GAME_ENGINE_CONTRACT_VERSION,
@@ -24,13 +24,16 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "audio-cinematics",
     "production-qa"
   ],
-  conditionalWorkstreams: ["online-live-services", "large-world-streaming"],
+  conditionalWorkstreams: ["online-live-services", "large-world-streaming", "horror-survival-mechanics"],
   requiredEvidence: [
     "creator-brief-preserved",
     "genre-specific-runtime-identity",
     "asset-integrity-and-provenance",
     "distinct-main-character-and-population-models-and-animation-evidence-when-requested",
     "large-world-chunk-streaming-and-recovery-when-requested",
+    "horror-threat-director-patrol-pursuit-and-ambush-when-requested",
+    "horror-player-combat-and-independent-cooldowns-when-requested",
+    "horror-key-gated-exit-and-survival-endings-when-requested",
     "runtime-boot-and-no-critical-errors",
     "android-touch-controls",
     "desktop-keyboard-controls",
@@ -223,6 +226,10 @@ export function getRequiredGameVerificationChecks(brief = "") {
   for (const [pattern, names] of requirements) {
     if (pattern.test(text)) names.forEach(name => checks.add(name));
   }
+  const horrorRequest = /\b(?:horror|survival horror|slasher|paranormal horror|psychological horror)\b/.test(text);
+  if (horrorRequest && /\b(?:guard|enemy|hostile|ambush|threat director)\b/.test(text)) checks.add("horrorThreatDirector");
+  if (horrorRequest && /\b(?:combat|fight|attack|baton|weapon)\b/.test(text)) checks.add("horrorCombatCooldowns");
+  if (horrorRequest && /\b(?:key|locked exit|emergency exit|escape)\b/.test(text)) checks.add("horrorKeyGatedExit");
   if (/\b(?:open.?world|massive world|large world|persistent world|seamless world)\b/.test(text)) {
     checks.add("worldStreaming");
   }
