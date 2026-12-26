@@ -5,6 +5,8 @@ import {
   createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements,
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan, buildGameProductionWorkstreams
 } from "../src/studios/GameCreationArchitecture.js";
+import { GAME_GENRE_CATALOG, resolveGameGenreSystems, validateGameGenreProductionContract } from "../src/studios/GameGenreSystems.js";
+import { GAME_ENGINE_CONTRACT_VERSION, PRODUCTION_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
 
 test("actual worker assignment creatorIntent is the authoritative game brief", () => {
   const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
@@ -561,4 +563,60 @@ test("even supported 2D genres remain uncertified until the shared runtime reach
   assert.equal(genreWorkstream.status, "implementation-required");
   assert.ok(genreWorkstream.adaptersRequiringUpgrade.includes("NYX browser 2D engine"));
   assert.equal(assessment.professionalReady, false);
+});
+
+
+test("NYX CORE and Game Creation share one explicit versioned production contract", () => {
+  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 1);
+  assert.equal(PRODUCTION_CONTRACT_VERSION, 4);
+  const systems = resolveGameGenreSystems({ genres: ["horror", "survival"] });
+  assert.equal(systems.version, GAME_ENGINE_CONTRACT_VERSION);
+  assert.equal(systems.templateFallbackAllowed, false);
+  const validation = validateGameGenreProductionContract(systems);
+  assert.equal(validation.valid, false, "profiles alone must never certify an engine without verified runtime adapters");
+  assert.ok(validation.errors.some(error => error.includes("genre-runtime-adapter-unverified")));
+});
+
+test("every catalog genre is either backed by its own defined profile or explicitly blocked without a template", () => {
+  assert.ok(GAME_GENRE_CATALOG.length >= 100, "the catalog should cover the supported genre breadth");
+  for (const genre of GAME_GENRE_CATALOG) {
+    const systems = resolveGameGenreSystems({ genres: [genre] });
+    assert.equal(systems.templateFallbackAllowed, false, genre + " must never permit a generic template");
+    assert.equal(systems.genres[0], genre);
+    const profile = systems.profiles[0];
+    if (profile.profileStatus === "unsupported") {
+      assert.deepEqual(profile.loop, [], genre + " must not inherit another genre's gameplay loop");
+      assert.ok(validateGameGenreProductionContract(systems).errors.some(error => error.includes("genre-profile-unsupported")));
+    } else {
+      for (const field of ["loop", "mechanics", "state", "inputs", "needs"]) {
+        assert.ok(profile[field]?.length, genre + " requires a complete " + field + " contract");
+      }
+      assert.equal(profile.productionReady, false, "a design profile is not a verified runtime");
+    }
+  }
+});
+
+test("a genre cannot be certified by a profile without a real adapter identity and matching contract version", () => {
+  const systems = {
+    version: GAME_ENGINE_CONTRACT_VERSION,
+    genres: ["horror"],
+    unsupportedGenres: [],
+    templateFallbackAllowed: false,
+    profiles: [{
+      genre: "horror",
+      profileStatus: "defined",
+      loop: ["explore", "survive"],
+      mechanics: ["threat director"],
+      state: ["health", "threat"],
+      inputs: ["move", "hide"],
+      needs: ["ai", "audio"],
+      productionReady: true,
+      runtimeAdapterId: ""
+    }]
+  };
+  const result = validateGameGenreProductionContract(systems);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("genre-runtime-adapter-unverified:horror"));
+  systems.version = GAME_ENGINE_CONTRACT_VERSION + 1;
+  assert.ok(validateGameGenreProductionContract(systems).errors.includes("game-engine-contract-version-mismatch"));
 });
