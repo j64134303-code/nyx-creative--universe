@@ -33,6 +33,9 @@ test("OBJ uploads compile into embedded triangle meshes for standalone 3D games"
   assert.equal(bundle.assets[0].meshCount, 1);
   assert.equal(bundle.assets[0].vertexCount, 3);
   assert.equal(decodeFloat32(bundle.assets[0].meshes[0].vertices).length, 9);
+  assert.deepEqual(bundle.assets[0].meshes[0].surface, {
+    baseColor: "#b8a0d8", roughness: 0.82, metalness: 0, emissive: "#000000", emissiveIntensity: 0
+  });
   assert.deepEqual(bundle.errors, []);
   assert.equal(bundle.validation.valid, true);
   assert.equal(bundle.ready, true);
@@ -64,6 +67,10 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   });
   assert.match(html, /"id":"hero\.glb"/);
   assert.match(html, /function drawRuntimeModel/);
+  assert.match(html, /uniform float uRoughness/);
+  assert.match(html, /uniform float uMetalness/);
+  assert.match(html, /uEmissiveIntensity/);
+  assert.match(html, /setSurface\(mesh\.surface\|\|\{\}\)/);
   assert.match(html, /o\.rotationY\|\|0/);
   assert.match(html, /"rotationY":90/);
   const engineSource=await readFile(new URL("../src/studios/Game3DEngine.js",import.meta.url),"utf8");
