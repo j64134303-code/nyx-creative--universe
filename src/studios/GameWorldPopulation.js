@@ -31,6 +31,35 @@ export function createGameWorldPopulation(input={},seed="nyx-world") {
  if(config.enabled&&config.animals.enabled)for(let i=0;i<Math.min(config.animals.count,Math.max(0,config.maxActiveActors-actors.length));i++)add("animal",i);
  return {config,actors};
 }
+/** Production gate: a populated 3D world is not complete unless each role has a distinct, loaded, animated model asset. */
+export function validateGameWorldPopulationAssets(population={},runtimeAssets={},playerModelAssetId="") {
+ const assets=Array.isArray(runtimeAssets?.assets)?runtimeAssets.assets:[];
+ const byId=new Map(assets.map(asset=>[String(asset?.id||""),asset]));
+ const config=population?.config||population||{};
+ const mainId=String(playerModelAssetId||config.mainCharacter?.assetId||"");
+ const peopleId=String(config.people?.assetId||"");
+ const animalIds=config.animals?.assetIds&&typeof config.animals.assetIds==="object"?config.animals.assetIds:{};
+ const required=[];
+ const add=(role,id)=>{if(id)required.push({role,id:String(id)});else required.push({role,id:""});};
+ add("main-character",mainId);
+ if(config.enabled!==false&&config.people?.enabled!==false&&Number(config.people?.count)>0)add("people",peopleId);
+ if(config.enabled!==false&&config.animals?.enabled!==false&&Number(config.animals?.count)>0){
+  const species=Array.isArray(config.animals.species)?config.animals.species:[];
+  for(const kind of species)add("animal:"+String(kind),animalIds[kind]||"");
+ }
+ const blockers=[];
+ for(const item of required){
+  if(!item.id){blockers.push({role:item.role,reason:"MODEL_ASSET_NOT_ASSIGNED"});continue;}
+  const asset=byId.get(item.id),meshes=Array.isArray(asset?.meshes)?asset.meshes:[];
+  if(!meshes.length){blockers.push({role:item.role,assetId:item.id,reason:"MODEL_MESH_NOT_LOADED"});continue;}
+  const animated=meshes.some(mesh=>(Array.isArray(mesh.animations)?mesh.animations:[]).some(clip=>Array.isArray(clip.frames)&&clip.frames.length>0));
+  if(!animated)blockers.push({role:item.role,assetId:item.id,reason:"ANIMATION_CLIPS_NOT_LOADED"});
+ }
+ const ambient=required.filter(item=>item.role!=="main-character"&&item.id).map(item=>item.id);
+ if(mainId&&ambient.includes(mainId))blockers.push({role:"main-character",assetId:mainId,reason:"MAIN_CHARACTER_ASSET_MUST_BE_DISTINCT"});
+ return {ready:blockers.length===0,required,blockers,verifiedAssetCount:new Set(required.filter(item=>item.id&&byId.has(item.id)).map(item=>item.id)).size};
+}
+
 /** Embedded browser-side population simulation. Main player is never part of the ambient actor collection. */
 export function buildGameWorldPopulationScript() {
  return `window.__NYX_CREATE_WORLD_POPULATION=(seed)=>{const C=seed||{},all=(Array.isArray(C.actors)?C.actors:[]).slice(0,Math.max(8,Number(C.config?.maxActiveActors)||72));let tick=0;for(const actor of all){actor.targetX=Number(actor.x)||0;actor.targetZ=Number(actor.z)||0;actor.nextActivity=90+Math.floor(Math.random()*240);actor.walkPhase=Math.random()*6.28;}function update(px,pz,advance=true){if(!advance)return all.filter(a=>Math.hypot(a.x-px,a.z-pz)<(Number(C.config?.simulationRadius)||42));tick++;for(const a of all){const dx=a.targetX-a.x,dz=a.targetZ-a.z,d=Math.hypot(dx,dz);if(d<.5||tick%a.nextActivity===0){const radius=a.kind==='animal'?18:13;const mobile=a.kind==='animal'?!['rest','graze'].includes(a.activity):['walking','shopping','patrolling','gathering'].includes(a.activity);if(mobile){a.targetX=a.homeX+(Math.random()-.5)*radius*2;a.targetZ=a.homeZ+(Math.random()-.5)*radius*2;}else{a.targetX=a.homeX;a.targetZ=a.homeZ;}a.nextActivity=100+Math.floor(Math.random()*260);if(a.kind==='person'){const choices=['working','talking','walking','shopping','resting','watching','playing','patrolling','gathering'];a.activity=choices[Math.floor(Math.random()*choices.length)];}else{const choices=['wander','graze','forage','rest','flee','follow'];a.activity=choices[Math.floor(Math.random()*choices.length)];}}const mobile=a.kind==='animal'?!['rest','graze'].includes(a.activity):['walking','shopping','patrolling','gathering'].includes(a.activity);if(mobile&&d>.2){const step=Math.min(d,a.speed*1.5);a.x+=dx/d*step;a.z+=dz/d*step;a.heading=Math.atan2(dx,dz);a.walkPhase+=.12;}else{a.x+=(a.homeX-a.x)*.02;a.z+=(a.homeZ-a.z)*.02;a.walkPhase+=.025;}}return all.filter(a=>Math.hypot(a.x-px,a.z-pz)<(Number(C.config?.simulationRadius)||42));}return Object.freeze({actors:all,update,get count(){return all.length;},get peopleCount(){return all.filter(a=>a.kind==='person').length;},get animalCount(){return all.filter(a=>a.kind==='animal').length;}});};`;
