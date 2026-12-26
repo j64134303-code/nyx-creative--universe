@@ -104,7 +104,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
     localKeyMaps:GAME_LOCAL_KEYMAPS
   };
   const json=JSON.stringify(config).replace(/</g,"\\u003c");
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${config.title}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:18px}
@@ -189,6 +189,7 @@ document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.ad
 document.getElementById("fire").hidden=C.mode!=="shooter";document.getElementById("fire").addEventListener("pointerdown",e=>{e.preventDefault();if(C.mode==="shooter")shootQueued=true;});
 document.getElementById("restart").onclick=reset;reset();loop();})();
 </script></body></html>`;
+  return attachGenreEngineRuntime(html,genres.length?genres:[mode],brief||instructions);
 }
 
 export function buildGameFile(options){return new Blob([createGameHtml(options)],{type:"text/html;charset=utf-8"});}
