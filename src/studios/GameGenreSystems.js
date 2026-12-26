@@ -40,31 +40,33 @@ const clean=value=>String(value??"").trim().toLowerCase().replaceAll("_","-").re
 const list=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(clean).filter(Boolean);
 const authoredList=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(item=>String(item??"").trim()).filter(Boolean);
 function hasPositiveGenreMention(source, genre) {
- const escaped = genre.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}){
- const source=clean([brief,...list(mechanics),...list(features),gameMode].join(" "));
- const requested=[...list(genres),clean(gameMode)].filter(Boolean).map(value=>aliases[value]||value);
- const detected=Object.keys(GAME_GENRE_SYSTEMS).filter(genre=>source.includes(genre.replace(/-/g," "))||source.includes(genre));");
- const matcher = new RegExp(escaped.replace(/-/g, "[-\\\\s]+"), "gi");
+ const escaped = genre.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+ const matcher = new RegExp(escaped.replace(/-/g, "[-\\s]+"), "gi");
  return [...String(source || "").matchAll(matcher)].some(match => {
   const index = match.index ?? 0;
   const text = String(source || "");
-  const boundary = Math.max(text.lastIndexOf(".", index - 1), text.lastIndexOf("!", index - 1), text.lastIndexOf("?", index - 1), text.lastIndexOf(";", index - 1), text.lastIndexOf("\\n", index - 1));
+  const boundary = Math.max(
+   text.lastIndexOf(".", index - 1),
+   text.lastIndexOf("!", index - 1),
+   text.lastIndexOf("?", index - 1),
+   text.lastIndexOf(";", index - 1),
+   text.lastIndexOf("\n", index - 1)
+  );
   const prefix = text.slice(boundary + 1, index);
-  const negation = [...prefix.matchAll(/\\b(?:do not|don't|never|avoid|without)\\b/gi)].pop();
+  const negation = [...prefix.matchAll(/\b(?:do not|don't|never|avoid|without)\b/gi)].pop();
   if (!negation) return true;
   const remainder = prefix.slice((negation.index ?? 0) + negation[0].length);
-  return /\\b(?:but|however|instead|rather)\\b/i.test(remainder);
+  return /\b(?:but|however|instead|rather)\b/i.test(remainder);
  });
 }
 
-export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}){
- const rawSource=[brief,...authoredList(mechanics),...authoredList(features),gameMode].join(" ");
- const source=clean(rawSource);
- const requested=[...list(genres),clean(gameMode)].filter(Boolean).map(value=>aliases[value]||value);
- // Explicit genre fields are authoritative. Text inference must ignore genres
- // that appear only in a negated exclusion (for example, "no puzzle-only demo").
- const detected=Object.keys(GAME_GENRE_SYSTEMS).filter(genre=>hasPositiveGenreMention(rawSource, genre));
- const selected=[...new Set([...requested,...detected])];
+export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}) {
+ const rawSource = [brief, ...authoredList(mechanics), ...authoredList(features), gameMode].join(" ");
+ const requested = [...list(genres), clean(gameMode)].filter(Boolean).map(value => aliases[value] || value);
+ // Explicit genre fields are authoritative. Text inference ignores genres
+ // appearing only in negated exclusions, such as "no puzzle-only demo".
+ const detected = Object.keys(GAME_GENRE_SYSTEMS).filter(genre => hasPositiveGenreMention(rawSource, genre));
+ const selected = [...new Set([...requested, ...detected])];
  if(!selected.length)selected.push("custom");
  // Unknown, niche, hybrid and newly invented genres are retained as first-class profiles.
  // They receive an adaptable creator-defined loop instead of being discarded.
