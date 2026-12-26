@@ -54,8 +54,6 @@ export function buildDeterministicGameCreationOperation(message = "", {
       originalBrief: brief,
       gameMode: "custom",
       mode: "custom",
-      genre: /\badventure\b/i.test(brief) ? "adventure" : "custom",
-      controls: "Move with the on-screen arrow buttons or keyboard WASD/arrow keys. Tap Interact or press Space/Enter to use items and solve puzzles. Use Restart to start over.",
       controlScheme: "touch-and-keyboard",
       targetPlatforms: ["browser"],
       requires3D: /\b3d\b/i.test(brief) && !/\b2d\b/i.test(brief),
