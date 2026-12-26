@@ -10,7 +10,7 @@ export function isExplicitNoActionFixedReply(message = "") {
   return asksForFixedReply && explicitlyForbidsWork && text.length <= 500;
 }
 
-export function createNoActionConversationEnvelope({ response, leadStudio } = {}) {
+export function createNoActionConversationEnvelope({ response, leadStudio, contractVersion = 3 } = {}) {
   return {
     response: String(response || "").trim() || "READY",
     summary: "No-action conversational reply.",
@@ -21,6 +21,7 @@ export function createNoActionConversationEnvelope({ response, leadStudio } = {}
     memoryUpdate: null,
     projectCanon: null,
     executionPlan: {
+      contractVersion,
       mode: "conversation",
       leadStudio: String(leadStudio || "games"),
       supportingStudios: [],
