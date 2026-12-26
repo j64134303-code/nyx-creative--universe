@@ -620,3 +620,22 @@ test("a genre cannot be certified by a profile without a real adapter identity a
   systems.version = GAME_ENGINE_CONTRACT_VERSION + 1;
   assert.ok(validateGameGenreProductionContract(systems).errors.includes("game-engine-contract-version-mismatch"));
 });
+
+
+test("Game Creation rejects stale NYX CORE game-engine contracts before generation", () => {
+  assert.throws(() => createGameProjectSpec({
+    title: "Contract mismatch",
+    brief: "Create a horror survival game with a distinct threat director and stealth loop.",
+    genres: ["horror", "survival"],
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION - 1,
+    targetPlatforms: ["browser"]
+  }), /contract versions do not match/i);
+  const current = createGameProjectSpec({
+    title: "Current contract",
+    brief: "Create a horror survival game with a distinct threat director and stealth loop.",
+    genres: ["horror", "survival"],
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(current.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION);
+});
