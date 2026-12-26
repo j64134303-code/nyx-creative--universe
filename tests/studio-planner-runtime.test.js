@@ -354,6 +354,25 @@ test("hard Game Studio engine readiness blockers stop instead of requesting an u
   assert.equal(plan.requiresSemanticPlanner, false);
 });
 
+test("failed Game Creation stages never trigger a duplicate semantic replan", () => {
+  const failed = {
+    studioId: "games",
+    operation: "create_game",
+    ledgerExecutionId: "subway-create-game",
+    ledgerState: { status: "failed", error_code: "unspecified_studio_failure" }
+  };
+  const plan = buildStudioAdaptivePlan({
+    id: "subway-failed-create",
+    stopSemanticReplan: true,
+    originalBrief: "Create Subway Escape: Night Shift as a playable 3D horror game.",
+    operations: [failed],
+    ledgerOperations: [failed]
+  });
+  assert.equal(plan.strategy, "stop_at_production_gate");
+  assert.equal(plan.terminalProductionGateFailure, true);
+  assert.equal(plan.requiresSemanticPlanner, false);
+});
+
 test("supervisor treats an explicitly replaced failed stage as resolved only alongside verified replacement work", () => {
   const snapshot = buildStudioSupervisorSnapshot({
     id: "run-replaced-stage",
