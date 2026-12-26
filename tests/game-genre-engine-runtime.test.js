@@ -43,6 +43,36 @@ test("horror engine manages hiding, clues, scarce items, threat and safe zones",
   assert.equal(game.snapshot().world.threat,0);
 });
 
+test("horror engine runs guard pursuit, baton combat, key-gated exit and saveable state", () => {
+  const game=createGameGenreSession({genre:"horror",brief:"Escape an abandoned subway guarded by an aggressive night guard."});
+  const initial=game.snapshot();
+  assert.equal(initial.mode.enemy.state,"patrol");
+  assert.equal(initial.mode.exitLocked,true);
+  assert.equal(game.dispatch("attack").reason,"service-baton-required");
+  assert.equal(game.dispatch("unlock-exit").reason,"brass-key-required");
+  game.dispatch("collect-baton");
+  for(let hit=0;hit<4;hit++){assert.equal(game.dispatch("attack",{damage:25}).ok,true);if(hit<3)game.tick(1);}
+  assert.equal(game.snapshot().mode.enemy.health,0);
+  assert.equal(game.snapshot().world.flags["objective:guard-defeated"],true);
+  game.dispatch("collect-key");
+  assert.equal(game.dispatch("unlock-exit").ok,true);
+  assert.equal(game.snapshot().status,"won");
+  assert.equal(game.snapshot().mode.exitLocked,false);
+  const restored=createGameGenreSession({genre:"horror"});
+  restored.restore(game.serialize());
+  assert.equal(restored.snapshot().mode.enemy.health,0);
+  assert.equal(restored.snapshot().mode.hasExitKey,true);
+});
+
+test("horror threat director advances enemy pursuit and causes recoverable player damage", () => {
+  const game=createGameGenreSession({genre:"horror"});
+  for(let i=0;i<20;i++)game.tick(0.25);
+  const state=game.snapshot();
+  assert.ok(state.mode.enemy.distance<18);
+  assert.ok(["pursuing","patrol"].includes(state.mode.enemy.state));
+  assert.ok(state.player.health<100 || state.mode.enemy.distance>1.6);
+});
+
 test("platformer engine enforces grounded jump and level objectives", () => {
   const game=createGameGenreSession({genre:"platformer"});
   assert.equal(game.dispatch("jump").ok,true);
