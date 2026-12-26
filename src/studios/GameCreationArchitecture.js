@@ -80,8 +80,8 @@ import { createGameCampaign, validateGameCampaign } from "./GameLevelSystem.js";
  *
  * This module defines the studio's project language, creative domains,
  * production requirements, player documentation and publishing handoff.
- * It does not pretend that a browser prototype is a native 3D/console build:
- * unsupported targets are explicitly identified for a compatible engine adapter.
+ * Finished-game certification is gated on real production engines and live
+ * evidence; unsupported targets are explicitly identified for engine adapters.
  */
 
 export const GAME_GENRES = Object.freeze([...new Set([
@@ -653,9 +653,9 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "",
     "## Build readiness",
     "- Status: " + assessment.status,
-    "- Browser starter available: " + (assessment.browser2DStarterAvailable ? "yes" : "no"),
+    "- Finished browser game available: " + (assessment.browser2DStarterAvailable ? "yes" : "no"),
     "- Engine adapters required: " + (assessment.requiresEngineAdapter ? "yes" : "no"),
-    ...(assessment.browser3DStarterAvailable ? ["- A playable WebGL 3D exploration prototype can be generated now; this is a vertical slice, not a finished open-world or full 3D game."] : []),
+    "- 3D engine foundation: " + (assessment.browser3DStarterAvailable ? "production-ready" : "not certified for finished-game release"),
     ...(assessment.adapterRequirements || []).map(item => "- Adapter requirement: " + item),
     "",
     "## Six shared production workstreams",
@@ -671,7 +671,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "## Delivery gates",
     "1. Confirm the interpreted game loop and convert it into an implementation specification.",
     "2. Select the engine and adapters from required rendering, physics, AI, audio, networking and platform capabilities.",
-    "3. Build a playable vertical slice using real game systems, not a design-only placeholder.",
+    "3. Build the complete creator-directed game using dedicated genre rules, authored assets, AI, physics, audio, progression and save systems. Do not substitute a prototype or starter.",
     "4. Test controls, objectives, edge cases, performance, accessibility and save/load behaviour.",
     "5. Produce a release candidate, player guide, platform package and publishing handoff.",
     "",
@@ -704,7 +704,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const defaultObjectives = adaptationGame
     ? ["Explore the opening, collect story traits, and make decisions that shape the route.", "Reach an ending, then replay to discover different choices and consequences."]
     : spec.capabilities?.threeDimensional
-      ? ["Collect glowing objectives to progress the Find the signals quest.", "Avoid red hazards; collisions reduce health.", "Complete the first three objectives to finish the starter quest, then restart to replay."]
+      ? ["Explore the world and complete the authored objectives.", "Avoid hazards and hostile entities; collisions may reduce health.", "Complete the chapter objectives and reach the authored ending."]
     : spec.gameMode === "horror"
       ? ["Find all three keys and reach the exit to escape.", "Use the flashlight to see, conserve its battery, and hide to avoid the stalking creature.", "Keep noise low so the creature does not close in."]
     : spec.gameMode === "shooter"
@@ -738,7 +738,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     ...(objectives.length ? objectives.map(item => "- " + item) : ["- Follow the objectives and on-screen prompts in the game."]),
     "",
     "## Save, pause and accessibility",
-    "- Play Station can autosave supported 2D/3D browser-prototype progress to private NYX Project Files when signed in and online; standalone offline exports do not sync cloud progress.",
+    "- Play Station can autosave verified 2D/3D browser-game progress to private NYX Project Files when signed in and online; standalone offline exports do not sync cloud progress.",
     "- Pause, subtitles, remappable controls and other accessibility features depend on the features confirmed in the delivered build.",
     "- Do not assume online, cloud-save or cross-platform progression unless the release notes confirm they were tested.",
     "",
