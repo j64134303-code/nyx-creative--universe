@@ -84,6 +84,67 @@ export function createProceduralSubwayEnvironment() {
     box(root, "Entrance stair tread " + i, [.48, .16, 2.1], tile, [x, y, 3.05]);
   }
   box(root, "Stairwell left wall", [4.5, 3.2, .22], concrete, [-11.2, 1.5, 1.85]);
+  // Connected ticket hall: floor, enclosing walls, ticket barriers and machines.
+  box(root, "Ticket hall floor", [11, .32, 7], tile, [-20.5, -.12, 7.4]);
+  box(root, "Ticket hall rear wall", [11, 4.8, .3], concrete, [-20.5, 2.25, 10.8]);
+  box(root, "Ticket hall left wall", [.3, 4.8, 7], concrete, [-26, 2.25, 7.4]);
+  box(root, "Ticket hall right wall", [.3, 4.8, 7], concrete, [-15, 2.25, 7.4]);
+  box(root, "Ticket hall ceiling", [11, .3, 7], darkConcrete, [-20.5, 4.65, 7.4]);
+  for (let i = 0; i < 4; i++) {
+    const x = -24 + i * 2.1;
+    box(root, "Ticket turnstile body " + i, [.72, 1.05, .42], steel, [x, .55, 5.2]);
+    box(root, "Ticket turnstile glass " + i, [.62, .72, .035], glass, [x, 1.35, 5.2]);
+    box(root, "Ticket reader " + i, [.18, .08, .22], yellow, [x, 1.1, 5.2]);
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = -24 + i * 6;
+    box(root, "Ticket vending machine " + i, [.85, 1.8, .48], steel, [x, .9, 9.65]);
+    box(root, "Ticket machine display " + i, [.58, .55, .035], glass, [x, 1.18, 9.39]);
+  }
+  // Lift shaft and lift car connect the ticket hall to the platform level.
+  box(root, "Elevator shaft left", [.18, 5.1, 3.2], steel, [-14.3, 2.45, 7.2]);
+  box(root, "Elevator shaft right", [.18, 5.1, 3.2], steel, [-10.9, 2.45, 7.2]);
+  box(root, "Elevator shaft rear", [3.5, 5.1, .18], steel, [-12.6, 2.45, 8.8]);
+  box(root, "Elevator car floor", [2.9, .18, 2.6], rust, [-12.6, .18, 6.9]);
+  box(root, "Elevator car rear panel", [2.9, 3.4, .12], steel, [-12.6, 1.9, 8.1]);
+  box(root, "Elevator doors", [1.35, 2.65, .08], glass, [-12.6, 1.55, 5.62]);
+  // Maintenance tunnel extends beyond the platform with rails, walkway and cable runs.
+  box(root, "East tunnel floor", [22, .28, 7.5], darkConcrete, [24.5, -.24, -2.1]);
+  box(root, "East tunnel ceiling", [22, .3, 7.5], darkConcrete, [24.5, 4.8, -2.1]);
+  box(root, "East tunnel left wall", [22, 4.9, .28], concrete, [24.5, 2.2, -5.82]);
+  box(root, "East tunnel right wall", [22, 4.9, .28], concrete, [24.5, 2.2, 1.62]);
+  box(root, "Maintenance walkway", [22, .22, 1.25], tile, [24.5, .08, 1.05]);
+  for (const z of [-2.85, -1.35]) box(root, "East tunnel rail", [22, .12, .12], railSteel, [24.5, .12, z]);
+  for (let i = 0; i < 30; i++) {
+    const x = 14 + i * .72;
+    box(root, "East tunnel sleeper " + i, [.16, .1, 2.5], rust, [x, -.01, -2.1]);
+    if (i % 5 === 0) {
+      box(root, "Tunnel emergency lamp " + i, [.34, .12, .22], red, [x, 3.65, 1.36]);
+      box(root, "Tunnel cable tray " + i, [2.1, .12, .18], steel, [x, 4.3, -5.35]);
+    }
+  }
+  // Parked underground train: carriage shell, lit windows, doors, bogies and wheels.
+  const train = makeMaterial("#454d4d", .48, .62);
+  const trainGlass = new THREE.MeshStandardMaterial({ color: "#9aada9", emissive: "#344744", emissiveIntensity: .22, roughness: .2, metalness: .28 });
+  box(root, "Abandoned train carriage body", [10.2, 2.65, 2.55], train, [25, 1.65, -2.1]);
+  box(root, "Train roof", [10.4, .22, 2.65], steel, [25, 3.08, -2.1]);
+  for (let i = 0; i < 6; i++) {
+    const x = 20.7 + i * 1.72;
+    box(root, "Train passenger window " + i, [1.05, .78, .045], trainGlass, [x, 2.05, -.795]);
+  }
+  for (const x of [22.3, 27.7]) {
+    box(root, "Train sliding door " + x, [.92, 2.05, .055], steel, [x, 1.65, -.775]);
+    box(root, "Train door glass " + x, [.55, 1.1, .04], glass, [x, 1.95, -.73]);
+  }
+  for (const x of [21.5, 28.5]) for (const z of [-2.9, -1.3]) {
+    cylinder(root, "Train wheel", .38, .38, .18, steel, [x, .48, z], 16);
+  }
+  // West service corridor and locked staff rooms create a second connected route.
+  box(root, "West service corridor floor", [8, .25, 4], darkConcrete, [-31, -.2, -2.2]);
+  box(root, "West service corridor ceiling", [8, .22, 4], darkConcrete, [-31, 3.4, -2.2]);
+  box(root, "West service corridor wall", [8, 3.6, .2], concrete, [-31, 1.5, -4.2]);
+  box(root, "Staff maintenance door", [1.2, 2.5, .14], rust, [-33.8, 1.25, -.35]);
+  box(root, "Electrical cabinet", [.85, 1.7, .55], steel, [-28.2, .85, -3.35]);
   // Fluorescent housings and emissive tubes.
   for (let i = 0; i < 9; i++) {
     const x = -11.5 + i * 2.85;
@@ -109,13 +170,14 @@ export function createProceduralSubwayEnvironment() {
 export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   const root = new THREE.Group();
   const guard = role === "guard";
-  root.name = guard ? "Subway Night Guard - Rigged Human Character" : "Subway Survivor - Rigged Human Character";
-  const skin = makeMaterial(guard ? "#9a684e" : "#ad795b");
-  const coat = makeMaterial(guard ? "#343b3a" : "#51443c");
-  const shirt = makeMaterial(guard ? "#b7b2a3" : "#6c7770");
-  const trousers = makeMaterial("#292b2c"), boots = makeMaterial("#171a1b", .55, .2);
-  const hair = makeMaterial(guard ? "#24201d" : "#302720");
-  const eye = makeMaterial("#171513", .25), fabric = makeMaterial("#777066");
+  const doll = role === "doll";
+  root.name = doll ? "Subway Cursed Porcelain Doll - Rigged Character" : guard ? "Subway Night Guard - Rigged Human Character" : "Subway Survivor - Rigged Human Character";
+  const skin = makeMaterial(doll ? "#d8cbb8" : guard ? "#9a684e" : "#ad795b");
+  const coat = makeMaterial(doll ? "#71302d" : guard ? "#343b3a" : "#51443c");
+  const shirt = makeMaterial(doll ? "#d5c7b0" : guard ? "#b7b2a3" : "#6c7770");
+  const trousers = makeMaterial(doll ? "#4a2527" : "#292b2c"), boots = makeMaterial("#171a1b", .55, .2);
+  const hair = makeMaterial(doll ? "#211916" : guard ? "#24201d" : "#302720");
+  const eye = makeMaterial(doll ? "#761d19" : "#171513", .25), fabric = makeMaterial(doll ? "#8b3630" : "#777066");
 
   const bones = {};
   const makeBone = (id, parent, position) => {
@@ -182,6 +244,11 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   if (guard) {
     addMesh(head, "Guard cap", new THREE.CylinderGeometry(.22, .22, .07, 16), coat, [0, .34, 0]);
     addMesh(spine, "Guard badge", new THREE.CylinderGeometry(.045, .045, .018, 12), yellowMaterial(), [0, .1, .32]);
+  } else if (doll) {
+    addMesh(hips, "Porcelain doll dress", new THREE.ConeGeometry(.48, .82, 14), fabric, [0, -.22, 0]);
+    addMesh(head, "Doll hair bow", new THREE.BoxGeometry(.34, .1, .12), coat, [0, .36, -.06]);
+    addMesh(head, "Doll stitched mouth", new THREE.BoxGeometry(.11, .018, .018), hair, [0, .055, .2]);
+    for (const side of [-1, 1]) addMesh(head, "Doll red glass eye", new THREE.SphereGeometry(.027, 8, 8), eye, [side * .078, .14, .19]);
   } else {
     addMesh(spine, "Shoulder bag", new THREE.BoxGeometry(.28, .34, .16), fabric, [-.3, -.08, -.18], [0, 0, -.12]);
   }
@@ -212,7 +279,7 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   ]);
   root.userData.nyxAssetKind = "human-character";
   root.userData.nyxGenerated = true;
-  root.userData.nyxRole = guard ? "guard" : "survivor";
+  root.userData.nyxRole = doll ? "doll" : guard ? "guard" : "survivor";
   root.userData.nyxRigStatus = "rigged";
   root.userData.nyxMeshCount = (() => { let count = 0; root.traverse(object => { if (object.isMesh) count++; }); return count; })();
   root.userData.animations = [idle, walk, run];
