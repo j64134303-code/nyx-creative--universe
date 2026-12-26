@@ -22,8 +22,9 @@ test("Level 1 natural-language genre requests resolve to their playable 2D engin
     const spec = createGameProjectSpec({ title: "Genre matrix", brief, targetPlatforms: ["browser"] });
     assert.equal(spec.gameMode, expectedMode, brief);
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.browser2DStarterAvailable, true, brief);
-    assert.equal(assessment.requiresEngineAdapter, false, brief);
+    assert.equal(assessment.professionalReady, false, brief);
+    assert.equal(assessment.templateFallbackAllowed, false, brief);
+    assert.ok(assessment.genreProductionBlockers.length > 0, brief);
   }
 });
 
@@ -65,7 +66,8 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
   ];
   const horrorSpec = createGameProjectSpec({ title: "Horror adapter", brief: "Create a psychological horror game with a flashlight, hiding and a stalking creature.", targetPlatforms: ["browser"] });
   assert.equal(horrorSpec.gameMode, "horror");
-  assert.equal(assessGameBuildRequirements(horrorSpec).requiresEngineAdapter, false);
+  assert.equal(assessGameBuildRequirements(horrorSpec).professionalReady, false);
+  assert.equal(assessGameBuildRequirements(horrorSpec).templateFallbackAllowed, false);
   for (const [genre, brief] of cases) {
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
@@ -91,7 +93,8 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     const assessment = assessGameBuildRequirements(spec);
     if (genre === "escape-room") {
       assert.equal(spec.gameMode, "escape-room");
-      assert.equal(assessment.requiresEngineAdapter, false, "escape room now has a dedicated built-in gameplay engine");
+      assert.equal(assessment.professionalReady, false, "a genre profile alone is not a production-ready game engine");
+      assert.equal(assessment.templateFallbackAllowed, false);
     } else {
       assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
       assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
