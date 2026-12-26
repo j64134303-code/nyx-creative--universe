@@ -119,7 +119,7 @@ test("planner dependencies reject malformed references with a precise diagnostic
 });
 
 
-test("novel combined 2D genres use the creator-directed browser runtime instead of failing for a missing genre adapter", async () => {
+test("novel combined 2D genres preserve their brief but block generic starter substitution", async () => {
   const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
   const spec = createGameProjectSpec({
     title: "Signal in the Fog",
@@ -130,9 +130,9 @@ test("novel combined 2D genres use the creator-directed browser runtime instead 
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.gameMode, "custom");
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
-  assert.deepEqual(assessment.adapterRequirements, []);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
+  assert.ok(assessment.genreProductionBlockers.length > 0);
 });
 
 test("every new create_game operation requires a manual playtest even when the planner omits test_game", async () => {
