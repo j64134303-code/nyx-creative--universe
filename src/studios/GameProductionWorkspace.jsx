@@ -90,9 +90,13 @@ function inferProceduralWorldTheme(brief="") {
 }
 async function createProceduralGame3DWorldAssetPack(spec={}) {
  const theme=inferProceduralWorldTheme(spec.brief||spec.title||"");
+ const brief=String(spec.brief||"")+" "+String((spec.genres||[]).join(" "));
+ const horrorGame=/\\b(horror|survival|thriller|paranormal|slasher)\\b/i.test(brief);
+ const combatGame=/\\b(combat|action|shooter|role.?playing|rpg|battle)\\b/i.test(brief);
  const definitions=[
   {kind:"game-world-environment",theme,seed:String(spec.title||"nyx")+"|"+String(spec.brief||""),worldType:spec.worldScale||"level-based"},
-  {kind:"human-character",role:"survivor"}
+  {kind:"human-character",role:"survivor"},
+  ...(horrorGame?[{kind:"human-character",role:"ambusher"},{kind:"human-character",role:"crawler"},{kind:"human-character",role:"doll"}]:combatGame?[{kind:"human-character",role:"guard"}]:[])
  ];
  const assets=[];
  for(const definition of definitions){
