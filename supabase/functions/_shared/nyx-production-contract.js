@@ -222,6 +222,19 @@ export function getRequiredGameVerificationChecks(brief = "") {
   for (const [pattern, names] of requirements) {
     if (pattern.test(text)) names.forEach(name => checks.add(name));
   }
+  if (/\b(?:open.?world|massive world|large world|persistent world|seamless world)\b/.test(text)) {
+    checks.add("worldStreaming");
+  }
+  if (/\b(?:online|multiplayer|co.?op|cooperative|team game|team play|live session|shared world)\b/.test(text)) {
+    for (const check of [
+      "onlineSessionLifecycle",
+      "authoritativeStateSync",
+      "teamObjectiveSync",
+      "reconnectAndLatencyRecovery",
+      "networkSecurityAndAntiCheat",
+      "concurrentPlayerLoad"
+    ]) checks.add(check);
+  }
   return [...checks];
 }
 
