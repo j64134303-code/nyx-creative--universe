@@ -61,13 +61,31 @@ const brief = [
   "Build the playable game now. Do not substitute another title, genre, setting, generic adventure, puzzle-only demo, plan, or design document."
 ].join(" ");
 
-const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) => {
-  await page.waitForFunction((count) => {
-    const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
-    const body = document.body?.innerText || "";
-    const failed = /NYX CORE request failed:|no connected studio executor/i.test(body);
-    return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || failed;
-  }, previousCount, { timeout });
+const waitForAssistant = async (page, previousCount, timeout = 90 * 1000, diagnostics = {}) => {
+  try {
+    await page.waitForFunction((count) => {
+      const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
+      const body = document.body?.innerText || "";
+      const failed = /NYX CORE request failed:|no connected studio executor/i.test(body);
+      return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || failed;
+    }, previousCount, { timeout });
+  } catch (error) {
+    const ui = await page.evaluate(() => ({
+      assistantCount: document.querySelectorAll(".nyx-chat-message.assistant").length,
+      typingVisible: Boolean(document.querySelector(".nyx-chat-typing")),
+      composerDisabled: Boolean(document.querySelector(".nyx-chat-composer button[type='submit']")?.disabled),
+      gameWorkspaceCount: document.querySelectorAll(".nyx-game-workspace").length,
+      bodyTail: (document.body?.innerText || "").slice(-2200)
+    })).catch(() => ({ evaluationFailed: true }));
+    const pending = [...(diagnostics.pendingRequests || new Map()).entries()].map(([request, startedAt]) => ({
+      method: request.method(),
+      url: request.url(),
+      pendingForMs: Date.now() - startedAt
+    })).slice(-20);
+    throw new Error(error.message + "; UI diagnostics: " + JSON.stringify(ui) +
+      "; pending requests: " + JSON.stringify(pending) +
+      "; recent network events: " + JSON.stringify((diagnostics.recentNetworkEvents || []).slice(-30)));
+  }
   const count = await page.locator(".nyx-chat-message.assistant").count();
   if (count > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
   return (await page.locator("body").innerText()).slice(-1500);
@@ -117,6 +135,23 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   const page = await context.newPage();
   const coreResponses = [];
   const browserErrors = [];
+  const pendingRequests = new Map();
+  const recentNetworkEvents = [];
+  page.on("request", request => {
+    pendingRequests.set(request, Date.now());
+    recentNetworkEvents.push({ type: "request", method: request.method(), url: request.url() });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
+  });
+  page.on("requestfinished", request => pendingRequests.delete(request));
+  page.on("requestfailed", request => {
+    pendingRequests.delete(request);
+    recentNetworkEvents.push({ type: "requestfailed", method: request.method(), url: request.url(), error: request.failure()?.errorText || "unknown" });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
+  });
+  page.on("response", response => {
+    recentNetworkEvents.push({ type: "response", status: response.status(), url: response.url() });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
+  });
   let cleanupClient = null;
   let isolatedUserId = null;
   let originalProjectIds = [];
@@ -162,7 +197,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await composer.fill(brief);
     const before = await page.locator(".nyx-chat-message.assistant").count();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
-    const reply = await waitForAssistant(page, before);
+    const reply = await waitForAssistant(page, before, 90 * 1000, { pendingRequests, recentNetworkEvents });
     assert.doesNotMatch(reply, /NYX CORE request failed:|no connected studio executor/i, "NYX Core rejected the creation request.");
     assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
     assert.ok(coreResponses.every(item => item.status >= 200 && item.status < 300), "NYX Core returned a failed HTTP response.");
