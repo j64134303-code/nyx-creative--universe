@@ -163,9 +163,8 @@ export function createProceduralSubwayEnvironment() {
 }
 
 /**
- * Creates a recognizably human-proportioned, dressed character mesh asset.
- * It is deliberately marked unrigged: a real skeleton/animation pass remains
- * mandatory before it can satisfy the character production gate.
+ * Creates a human-proportioned, dressed character with an exported skeleton
+ * and idle/walk/run clips. It is a procedural production asset, not a scan.
  */
 export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   const root = new THREE.Group();
