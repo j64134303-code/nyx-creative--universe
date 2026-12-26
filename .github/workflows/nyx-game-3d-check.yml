@@ -6,8 +6,6 @@ on:
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameWorldStreaming.js"
       - "src/studios/GameWorldStreaming.test.js"
-      - "src/studios/GameWorldStreaming.js"
-      - "src/studios/GameWorldStreaming.test.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
       - "src/studios/GameMaturityProfile.js"
@@ -44,6 +42,9 @@ on:
       - ".github/workflows/nyx-game-3d-check.yml"
   pull_request:
     paths:
+      - "src/studios/GameWorldStreaming.js"
+      - "src/studios/GameWorldStreaming.test.js"
+      - "src/studios/Game3DEngine.test.js"
       - "src/studios/GameLiveStreaming.js"
       - "src/studios/GameLiveStreaming.test.js"
       - "src/studios/Game3DSystems.js"
