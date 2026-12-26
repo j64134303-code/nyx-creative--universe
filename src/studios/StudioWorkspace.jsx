@@ -1312,6 +1312,12 @@ export default function StudioWorkspace({
     });
     const queue = studioExecutionQueueRef.current;
     if (queue) {
+      // A failed create_game stage must not trigger an automatic semantic replan
+      // that could submit a duplicate game request. Preserve the blocker and
+      // wait for an explicit creator retry after the engine is ready.
+      if (failureEvidence.studioId === "games" && failureEvidence.operation === "create_game") {
+        queue.stopSemanticReplan = true;
+      }
       const failedLedgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       const retryDecision = decideSafeStudioRetry({
         ...failureEvidence,
