@@ -27,7 +27,7 @@ test("negative genre mention does not suppress a separately contrasted positive 
 
 test("explicit structured genre selections remain authoritative over negative prose examples", () => {
   const systems = resolveGameGenreSystems({ genres: ["puzzle"], brief: "Do not substitute a horror-only demo." });
-  assert.deepEqual(systems.genres, ["puzzle", "horror"]);
+  assert.deepEqual(systems.genres, ["puzzle"]);
 });
 
 test("unknown and newly added genres never receive a generic gameplay template", () => {
