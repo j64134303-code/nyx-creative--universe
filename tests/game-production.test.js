@@ -118,7 +118,7 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
 });
 
 
-test("plain-language Coin Quest brief routes to NYX's complete built-in 2D platformer engine", async () => {
+test("Coin Quest is not called production-ready until a dedicated platformer engine is verified", async () => {
   const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
   const brief = "Create Coin Quest, a fully playable 2D platformer for desktop and Android browsers. Include left and right movement, jumping, collectible coins, hazards, a finish flag, restart, touch controls, and save/resume progress.";
   const spec = createGameProjectSpec({
@@ -129,8 +129,10 @@ test("plain-language Coin Quest brief routes to NYX's complete built-in 2D platf
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.gameMode, "platformer");
-  assert.equal(assessment.browser2DStarterAvailable, true, JSON.stringify({ genres: spec.genres, mode: spec.gameMode, targets: spec.targetPlatforms, assessment }));
-  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.browser2DStarterAvailable, false, JSON.stringify({ genres: spec.genres, mode: spec.gameMode, targets: spec.targetPlatforms, assessment }));
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
   const html = createGameHtml({ title: spec.title, mode: spec.gameMode, instructions: brief });
   assert.match(html, /data-hold="left"/);
   assert.match(html, /data-jump/);
@@ -177,15 +179,16 @@ test("NYX game self-repair refuses to invent missing gameplay and reports why th
  assert.equal(result.report.repairs.length, 0);
 });
 
-test("explicit creator 2D browser brief overrides planner device and 3D guesses", async () => {
+test("explicit creator 2D browser brief still requires its dedicated production runtime", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume.";
  const spec = createGameProjectSpec({ title:"Subway Escape: Night Shift", brief, targetPlatforms:["browser"], requires3D:false });
  const assessment = assessGameBuildRequirements(spec);
  assert.deepEqual(spec.targetPlatforms, ["browser"]);
  assert.equal(assessment.browser3DStarterAvailable, false);
- assert.equal(assessment.requiresEngineAdapter, false, JSON.stringify({ genres:spec.genres, mode:spec.gameMode, assessment }));
- assert.equal(assessment.browser2DStarterAvailable, true);
+ assert.equal(assessment.requiresEngineAdapter, true, JSON.stringify({ genres:spec.genres, mode:spec.gameMode, assessment }));
+ assert.equal(assessment.professionalReady, false);
+ assert.equal(assessment.templateFallbackAllowed, false);
 });
 
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
