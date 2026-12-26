@@ -26,7 +26,8 @@ const FAMILY_BY_GENRE=Object.freeze({
  fighting:"fighting", "beat-em-up":"fighting", "arena-combat":"fighting", "tank-combat":"fighting",
  mystery:"investigation", detective:"investigation", thriller:"investigation", "thriller-mystery":"investigation", "mystery-thriller":"investigation", "detective-thriller":"investigation", investigation:"investigation", "crime-thriller":"investigation",
  "escape-room":"escape-room", "point-and-click":"escape-room", "environmental-puzzle":"escape-room",
- "role-playing":"rpg", rpg:"rpg", adventure:"rpg", "open-world":"rpg", "rescue-adventure":"rpg", "villain-simulator":"rpg", "visual-novel":"narrative", "creative-adaptation-and-imagination":"narrative", party:"party", flight:"flight"
+ "role-playing":"rpg", rpg:"rpg", adventure:"rpg", "open-world":"rpg", "rescue-adventure":"rpg", "villain-simulator":"rpg", "visual-novel":"narrative", "creative-adaptation-and-imagination":"narrative", party:"party", flight:"flight",
+ "action-adventure":"rpg","action-rpg":"rpg","arena-brawler":"fighting","beat-em-up":"fighting","bullet-hell":"shooter","metroidvania":"platformer","soulslike":"rpg","hack-and-slash":"fighting","hero-shooter":"shooter","tactical-shooter":"tactics","extraction-shooter":"shooter","looter-shooter":"shooter","battle-royale":"shooter","moba":"strategy","auto-battler":"tactics","card-battler":"board","deck-builder":"board","collectible-card-game":"board","digital-board-game":"board","tabletop-adaptation":"board","dice-game":"board","tile-placement":"puzzle","word-game":"puzzle","trivia":"puzzle","physics-puzzle":"puzzle","hidden-object":"investigation","adventure-puzzle":"escape-room","walking-simulator":"narrative","interactive-fiction":"narrative","text-adventure":"narrative","choose-your-own-adventure":"narrative","otome":"narrative","dating-sim":"narrative","romance":"narrative","life-simulation":"management","social-simulation":"management","relationship-simulation":"narrative","job-simulation":"management","business-simulation":"management","flight-simulation":"flight","space-flight-simulation":"flight","train-simulation":"racing","fishing":"survival","hunting":"survival","cooking":"management","restaurant-management":"management","tycoon":"management","colony-simulation":"management","god-game":"management","ecosystem-simulation":"survival","medical-simulation":"management","educational-simulation":"management","historical-simulation":"strategy","grand-strategy":"strategy","real-time-strategy":"strategy","4x-strategy":"strategy","auto-chess":"tactics","wargame":"tactics","military-simulation":"tactics","sports-management":"management","racing-simulation":"racing","arcade-racing":"racing","driving":"racing","motorcycle-racing":"racing","football-management":"management","sports-arcade":"sports","music-creation":"rhythm","music-adventure":"rhythm","stealth-action":"stealth","detective-mystery":"investigation","crime":"investigation","noir":"investigation","superhero":"fighting","fantasy":"rpg","science-fiction":"rpg","cyberpunk":"rpg","post-apocalyptic":"survival","western":"rpg","historical-fiction":"narrative","mythology":"rpg","cozy":"management","relaxation":"management","idle":"management","incremental":"management","clicker":"management","endless-runner":"platformer","precision-platformer":"platformer","rhythm-platformer":"platformer","party-minigame":"party","social-deduction":"party","asymmetric-multiplayer":"party","co-op-adventure":"rpg","massively-multiplayer-online":"rpg","persistent-world":"rpg","sandbox":"rpg","experimental":null
 });
 
 const ADAPTERS=Object.freeze({
@@ -53,6 +54,57 @@ const ADAPTERS=Object.freeze({
  flight:{id:"nyx-flight-dynamics-engine",actions:["pitch","roll","yaw","throttle","brake","land"],mechanics:["thrust","lift","drag","fuel","altitude","flight-envelope","landing-check"]
  }
 });
+
+const LOOPS=Object.freeze({
+ platformer:["traverse authored platforms","time jumps and movement","collect or activate level objectives","avoid hazards and enemies","reach the level exit"],
+ horror:["explore the authored environment","read threat cues and investigate clues","manage fear, health and scarce supplies","hide, evade or use the environment","survive the authored ending conditions"],
+ survival:["explore and assess environmental needs","gather domain-specific resources","craft tools and secure shelter","manage health, hunger and thirst","survive changing world conditions"],
+ shooter:["survey the encounter and objectives","move, aim and manage cover","engage threats with controlled resources","reload and adapt equipment","complete mission objectives"],
+ racing:["launch into the authored course","accelerate, brake and steer","manage traction, boost and vehicle condition","hit checkpoints and complete laps","finish within the race rules"],
+ sports:["start the match under its rules","control movement and possession","pass, defend and create scoring chances","manage stamina and match clock","resolve the final score"],
+ puzzle:["inspect the authored puzzle state","discover constraints and valid actions","test moves and use undo or hints","satisfy linked puzzle conditions","validate the solution"],
+ strategy:["survey the authored map and economy","allocate resources and develop units","issue movement and construction orders","respond to opponent turns and events","achieve strategic victory conditions"],
+ tactics:["inspect the tactical board and mission","select units and manage action points","move with range and line-of-sight rules","attack or use unit abilities","complete mission objectives"],
+ "tower-defense":["inspect enemy routes and wave rules","place and upgrade defenses","manage resources and target priorities","stop enemies before they breach","survive the final wave"],
+ stealth:["study patrols, visibility and sound","choose cover and movement posture","create distractions and avoid detection","complete the infiltration objective","extract under the alert threshold"],
+ rhythm:["calibrate timing and latency","read the authored beat chart","hit, hold and release notes in timing windows","build combos and manage accuracy","complete the chart and earn a rank"],
+ management:["inspect the authored economy and goals","allocate resources and build systems","manage production, demand and staff","respond to events and constraints","meet the scenario's success conditions"],
+ board:["read the board and rule set","take a legal turn","resolve effects and opponent response","track score and victory conditions","finish the match or reach a draw"],
+ fighting:["read opponent stance and spacing","choose attacks, guard or evade","resolve hit windows, stun and combos","manage meter and round timer","win the required rounds"],
+ investigation:["survey the authored case scene","collect and preserve evidence","link clues and test hypotheses","question suspects and resolve contradictions","present a supported conclusion"],
+ "escape-room":["inspect the room and mechanisms","collect and combine relevant objects","solve dependent puzzles and stateful locks","unlock connected spaces","validate the escape"],
+ rpg:["explore the authored world and meet characters","accept quests and make dialogue choices","resolve encounters and abilities","earn experience, equipment and reputation","complete quest and story conditions"],
+ narrative:["read the authored scene and context","choose a consequential response","update character relationships and story flags","unlock conditional scenes and routes","reach an authored ending"],
+ party:["join the authored round and learn its rules","take a timed challenge action","score or vote under round rules","rotate players or challenge","resolve the final standings"],
+ flight:["configure the craft and inspect instruments","manage throttle and flight controls","navigate while respecting flight envelope","complete mission and approach","land safely and validate flight"]
+});
+const STATE_MODELS=Object.freeze({
+ platformer:["position","velocity","grounded","lives","collectibles","checkpoint","level-state"],
+ horror:["position","health","stamina","fear","threat","inventory","clues","safe-zones","story-flags"],
+ survival:["health","hunger","thirst","temperature","resources","crafting","shelter","day-cycle"],
+ shooter:["health","ammo","weapon","cover","enemy-state","mission-objectives"],
+ racing:["speed","traction","lane","boost","damage","checkpoints","lap-time"],
+ sports:["score","possession","stamina","match-clock","fouls","match-phase"],
+ puzzle:["board-state","valid-moves","undo-history","hints","solution-state"],
+ strategy:["resources","units","territory","turn","research","opponent-state"],
+ tactics:["units","action-points","line-of-sight","turn","mission-state"],
+ "tower-defense":["wave","resources","towers","enemy-paths","leaks","lives"],
+ stealth:["visibility","noise","suspicion","alert","patrol-state","objective"],
+ rhythm:["song-time","timing-offset","combo","accuracy","score","rank"],
+ management:["resources","buildings","workers","production","budget","demand","events"],
+ board:["board-state","turn","legal-actions","score","victory-state"],
+ fighting:["health","meter","stun","combo","guard","round","timer"],
+ investigation:["evidence","links","hypotheses","suspect-trust","case-state"],
+ "escape-room":["room-state","inventory","puzzle-dependencies","locks","clue-notebook"],
+ rpg:["level","experience","attributes","inventory","quests","dialogue-flags","reputation"],
+ narrative:["scene-id","story-flags","relationships","route-state","ending"],
+ party:["players","round","scores","teams","turn"],
+ flight:["altitude","airspeed","heading","fuel","throttle","damage","flight-envelope"]
+});
+export function describeGameGenreEngine(genre){
+ const resolved=resolveGameGenreEngine(genre);if(!resolved.supported)return {...resolved,loop:[],state:[],needs:["dedicated-genre-engine-required"]};
+ return {...resolved,loop:[...(LOOPS[resolved.family]||[])],state:[...(STATE_MODELS[resolved.family]||[])],needs:[resolved.adapterId,"deterministic-simulation","versioned-save-restore","runtime-qa"]};
+}
 
 function createInitialState(family,brief,seed){
  return {schemaVersion:1,engineVersion:1,family,brief:clean(brief,4000),seed:Math.max(1,Math.floor(finite(seed,1))),tick:0,elapsed:0,status:"running",score:0,progress:0,player:{x:0,y:0,z:0,health:100,stamina:100,ammo:12,maxAmmo:12,inventory:[],experience:0,level:1},world:{resources:100,threat:0,suspicion:0,alert:0,weather:"clear",day:1,objectives:[],clues:[],flags:{},entities:[]},mode:{},history:[],events:[]};
@@ -137,7 +189,7 @@ export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}
  let disposed=false;
  return {
   adapter:resolved,
-  dispatch(action,payload={}){if(disposed)return {ok:false,reason:"session-disposed"};const before=clone(state);const result=applyAction(state,action,payload);if(result.ok){state.history.push(before);if(state.history.length>50)state.history.shift();}return result;},
+  dispatch(action,payload={}){if(disposed)return {ok:false,reason:"session-disposed"};const before=clone(state);const isUndo=String(action).toLowerCase()==="undo";const result=applyAction(state,action,payload);if(result.ok&&!isUndo){state.history.push(before);if(state.history.length>50)state.history.shift();}return result;},
   tick(delta=1/60){if(disposed||state.status!=="running")return this.snapshot();const dt=clamp(delta,0,0.25);state.tick++;state.elapsed+=dt;
    if(state.family==="horror"){state.world.threat=clamp(state.world.threat+(state.mode.hidden?-0.025:state.mode.threatRate||0.08),0,100);state.mode.fear=clamp(finite(state.mode.fear)+state.world.threat*dt*0.02,0,100);if(state.world.threat>=100){state.player.health=Math.max(0,state.player.health-5);if(state.player.health===0)finish(state,"lost","threat-caught-player");}}
    if(state.family==="survival"){state.mode.hunger=clamp(finite(state.mode.hunger,100)-dt*0.2,0,100);state.mode.thirst=clamp(finite(state.mode.thirst,100)-dt*0.3,0,100);if(state.mode.hunger===0||state.mode.thirst===0)state.player.health=Math.max(0,state.player.health-dt*2);if(state.player.health===0)finish(state,"lost","survival-needs-depleted");}
