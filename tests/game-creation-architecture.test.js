@@ -531,7 +531,8 @@ test("seven shared production workstreams block certification until implementati
     "production-qa",
     "online-live-services"
   ]);
-  assert.ok(workstreams.every(item => item.required));
+  assert.ok(workstreams.filter(item => item.id !== "online-live-services").every(item => item.required));
+  assert.equal(workstreams.find(item => item.id === "online-live-services").required, false, "offline single-player games must not require online infrastructure");
   assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
   const genreWorkstream = workstreams.find(item => item.id === "genre-gameplay");
   assert.equal(genreWorkstream.status, "implementation-required");
