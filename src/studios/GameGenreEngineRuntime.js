@@ -179,9 +179,11 @@ function hasBoardLine(board,mark){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[
  * The generated page owns a separate authoritative genre state machine; it
  * never chooses a substitute adapter at runtime.
  */
-export function buildGameGenreRuntimeScript({genre,brief="",seed=1,initialMode={}}={}){
- const resolved=resolveGameGenreEngine(genre);
- if(!resolved.supported)throw new Error(resolved.reason);
+export function buildGameGenreRuntimeScript({genre,genres=[],brief="",seed=1,initialMode={}}={}){
+ const requestedGenres=[...new Set((Array.isArray(genres)&&genres.length?genres:[genre]).filter(Boolean))];
+ const resolved=requestedGenres.map(resolveGameGenreEngine);
+ const unsupported=resolved.find(item=>!item.supported);
+ if(unsupported)throw new Error(unsupported.reason);
  const declarations=[
   `const clamp=${clamp.toString()};`,
   `const finite=${finite.toString()};`,
@@ -200,8 +202,8 @@ export function buildGameGenreRuntimeScript({genre,brief="",seed=1,initialMode={
   `const applyAction=${applyAction.toString()};`,
   `const createGameGenreSession=${createGameGenreSession.toString()};`
  ];
- const config=JSON.stringify({genre,brief,seed,initialMode}).replace(/</g,"\\u003c");
- return `<script>(()=>{try{${declarations.join("\\n")}const C=${config};const engine=createGameGenreSession(C);window.NYX_GAME_ENGINE=engine;window.dispatchEvent(new CustomEvent("nyx:game-engine-ready",{detail:{adapter:engine.adapter}}));window.addEventListener("nyx:game-action",event=>{const result=engine.dispatch(event.detail?.action,event.detail?.payload||{});window.dispatchEvent(new CustomEvent("nyx:game-engine-state",{detail:{result,state:engine.snapshot()}}));});let last=0;const frame=time=>{if(time-last>=16){engine.tick(Math.min(.05,(time-last)/1000||1/60));last=time;}if(!engine.snapshot().status||engine.snapshot().status==="running")requestAnimationFrame(frame);};requestAnimationFrame(frame);}catch(error){window.dispatchEvent(new CustomEvent("nyx:game-engine-error",{detail:{message:error?.message||String(error)}}));}})();</script>`;
+ const config=JSON.stringify({genres:requestedGenres,brief,seed,initialMode}).replace(/</g,"\\u003c");
+ return `<script>(()=>{try{${declarations.join("\n")}const C=${config};const engines=C.genres.map(genre=>createGameGenreSession({genre,brief:C.brief,seed:C.seed,initialMode:C.initialMode}));window.NYX_GAME_ENGINES=engines;window.NYX_GAME_ENGINE=engines[0];window.dispatchEvent(new CustomEvent("nyx:game-engine-ready",{detail:{adapters:engines.map(engine=>engine.adapter)}}));window.addEventListener("nyx:game-action",event=>{const results=engines.map(engine=>engine.dispatch(event.detail?.action,event.detail?.payload||{}));window.dispatchEvent(new CustomEvent("nyx:game-engine-state",{detail:{results,states:engines.map(engine=>engine.snapshot())}}));});let last=0;const frame=time=>{if(time-last>=16){for(const engine of engines)engine.tick(Math.min(.05,(time-last)/1000||1/60));last=time;}if(engines.some(engine=>engine.snapshot().status==="running"))requestAnimationFrame(frame);};requestAnimationFrame(frame);}catch(error){window.dispatchEvent(new CustomEvent("nyx:game-engine-error",{detail:{message:error?.message||String(error)}}));}})();</script>`;
 }
 
 export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}){
