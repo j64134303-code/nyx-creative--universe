@@ -20,6 +20,49 @@ test("shared game checks always require desktop gameplay and add requested mobil
   ]) assert.ok(checks.includes(check), "missing " + check);
 });
 
+test("populated worlds require separate verified human and creature asset readiness", () => {
+  const brief = "Create a living fantasy forest with people, moving dinosaurs, exotic animals and monsters.";
+  const requiredChecks = getRequiredGameVerificationChecks(brief);
+  assert.ok(requiredChecks.includes("worldPopulationAssets"));
+  const base = {
+    id: "living-world",
+    signedUrl: "https://example.invalid/living-world.html",
+    metadata: {
+      deliverableType: "playable-html5-game",
+      prototypeOnly: false,
+      finishedGame: true,
+      qualityStatus: "verified",
+      handoffReady: true,
+      artifactValidation: { valid: true },
+      gameplayVerification: {
+        passed: true,
+        requiredChecks,
+        ...Object.fromEntries(requiredChecks.map(check => [check, true]))
+      }
+    }
+  };
+  const blocked = validateGameCompletionEvidence(base, brief);
+  assert.equal(blocked.valid, false);
+  assert.ok(blocked.errors.includes("world_population_assets_not_ready"));
+  const verified = validateGameCompletionEvidence({
+    ...base,
+    metadata: {
+      ...base.metadata,
+      worldPopulationAssetReadiness: {
+        ready: true,
+        required: [
+          { role: "main-character", id: "hero-human.glb" },
+          { role: "people", id: "resident-human.glb" },
+          { role: "animal:dinosaur", id: "dinosaur.glb" },
+          { role: "animal:forest-monster", id: "monster.glb" }
+        ],
+        blockers: []
+      }
+    }
+  }, brief);
+  assert.equal(verified.valid, true, verified.errors.join(", "));
+});
+
 test("a saved prototype cannot pass the shared finished-game contract", () => {
   const result = validateGameCompletionEvidence({
     id: "asset-1",
