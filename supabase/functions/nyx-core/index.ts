@@ -6135,11 +6135,15 @@ function buildDeterministicGameCreationFallback(
   if (!gameStudioSelected) return null;
 
   const message = String(context.message || "").trim();
-  const explicitCreationVerb = /\b(create|build|make|develop|prototype|generate)\b/i.test(message);
+  const explicitCreationIntent =
+    /^(?:please\s+)?(?:create|build|make|develop|prototype|generate)\b/i.test(message) ||
+    /\b(?:i want|i need|please)\b.{0,100}\b(?:create|build|make|develop|prototype|generate)\b/i.test(message);
   const explicitGameOutcome = /\b(playable|video game|game)\b/i.test(message);
   const conceptOnly = /\b(concept|blueprint|outline|design document|game plan)\b/i.test(message) &&
     !/\b(playable|fully playable|finished game)\b/i.test(message);
-  if (!explicitCreationVerb || !explicitGameOutcome || conceptOnly) return null;
+  const capabilityQuestion = /\?|^(?:can|could|would|will|do|does|is|are|how|what)\b/i.test(message) ||
+    /\b(?:are you able to|can you|could you|how do i)\b/i.test(message);
+  if (!explicitCreationIntent || !explicitGameOutcome || conceptOnly || capabilityQuestion) return null;
 
   const requires3D = /\b(3d|third[- ]person|first[- ]person|open[- ]world)\b/i.test(message);
   const requestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(message);
@@ -6491,6 +6495,22 @@ async function generateNYXStructuredResponse(
         productionStatus: "requires_service",
         executionPlan: { ...parsed.executionPlan, operations: [] }
       };
+    }
+  }
+
+  // If the planner returns a valid but empty conversational envelope for an
+  // unmistakable direct game-creation command, use the same registry-checked
+  // Game Studio fallback as malformed-plan recovery. Capability questions,
+  // quoted examples and concept-only requests are excluded by the fallback.
+  if (parsed.executionPlan.operations.length === 0) {
+    const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+    if (gameFallback) {
+      parsed = gameFallback;
+      result = { ...result, content: JSON.stringify(gameFallback) };
+      deterministicGameFallbackUsed = true;
+      console.warn("NYX planner returned no Game Creation operation for an explicit playable-game request; registered Game Studio fallback applied.", {
+        requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+      });
     }
   }
 
