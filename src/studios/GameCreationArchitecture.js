@@ -265,12 +265,12 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", productionReady: false, capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
   { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", productionReady: false, capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", productionReady: false, capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
-  { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", productionReady: false, capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
-  { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", productionReady: false, capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
+  { id: "character-and-animation", label: "Procedural character, rigging and animation foundation", availability: "connected", productionReady: false, capabilities: ["procedural-human-models", "skeletal-rigging", "idle-walk-run-crawl-clips"] },
+  { id: "npc-ai-simulation", label: "NPC pursuit, combat and state-machine foundation", availability: "connected", productionReady: false, capabilities: ["npc-state-machines", "pursuit", "attack-cooldowns", "threat-state-save-restore"] },
   { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
   { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", productionReady: false, capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
-  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", productionReady: false, capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
-  { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", productionReady: false, capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
+  { id: "cinematic-audio-pipeline", label: "Procedural spatial audio and soundscape foundation", availability: "connected", productionReady: false, capabilities: ["synthesized-ambient-audio", "positional-stingers", "spatial-panning"] },
+  { id: "custom-gameplay-systems", label: "Selected browser genre gameplay adapters", availability: "connected", productionReady: false, capabilities: ["specialized-2d-genre-vertical-slices", "creator-directed-2d-games", "generic-3d-horror-threats"] }
 ]);
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
@@ -559,7 +559,7 @@ export function assessGameBuildRequirements(spec = {}) {
   const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
-  if (requires3D) blockers.push("production 3D asset and environment pipeline (production 3D engine): real imported environment assets, human character models, skeletal rigging/animation, lighting and mobile/desktop performance verification");
+  if (requires3D) blockers.push("production 3D engine and high-fidelity asset pipeline: authored/imported environment assets, detailed human and creature models, robust animation and retargeting, physically based materials and lighting, advanced physics, level streaming, and mobile/desktop performance verification");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
