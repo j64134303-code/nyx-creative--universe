@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines } from "../src/studios/GameGenreEngineRuntime.js";
+import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines, buildGameGenreRuntimeScript } from "../src/studios/GameGenreEngineRuntime.js";
 import { GAME_GENRE_CATALOG } from "../src/studios/GameGenreSystems.js";
 
 test("every catalog genre has an explicit engine family or is deliberately blocked without a template", () => {
@@ -65,6 +65,17 @@ test("resource and tactical engines enforce costs, turns and valid state transit
   survival.dispatch("gather",{item:"wood"});assert.equal(survival.dispatch("craft",{recipe:"shelter"}).ok,true);
   const tactics=createGameGenreSession({genre:"tactical"});assert.equal(tactics.dispatch("move-unit",{x:2,y:3}).reason,"select-unit-first");
   tactics.dispatch("select-unit",{unit:"scout"});assert.equal(tactics.dispatch("move-unit",{x:2,y:3}).ok,true);
+});
+
+test("browser runtime bundle includes the selected dedicated engine and hybrid adapters", () => {
+  const html=buildGameGenreRuntimeScript({genres:["horror","survival"],brief:"Explore a haunted station and escape."});
+  assert.match(html,/NYX_GAME_ENGINES/);
+  assert.match(html,/createGameGenreSession/);
+  assert.match(html,/nyx:game-action/);
+  const script=html.match(/<script>([\\s\\S]*)<\\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(()=>new Function(script),"generated engine runtime must parse before the game is built");
+  assert.throws(()=>buildGameGenreRuntimeScript({genre:"unknown-fiction"}),/No dedicated NYX genre engine/);
 });
 
 test("unknown genres fail closed and cannot inherit a default engine", () => {
