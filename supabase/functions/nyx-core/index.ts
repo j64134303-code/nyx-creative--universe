@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
+import { applyGameEngineContractVersion } from "./game-contract-routing.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6600,6 +6601,9 @@ async function generateNYXStructuredResponse(
   // The selected tone must reach the registered audio engine as a concrete
   // parameter even when the planner omits it or the latest turn is a brief confirmation.
   parsed = applyAudioCreativeIntent(context, parsed);
+  // CORE supplies the canonical version to every Games operation when absent
+  // and rejects stale planner versions before any studio worker can start.
+  parsed = applyGameEngineContractVersion(parsed, GAME_ENGINE_CONTRACT_VERSION);
 
   const hasContentDeliverable = (pattern: RegExp, minimumCharacters = 41) => parsed.deliverables.some(item =>
     isPlainObject(item) &&
