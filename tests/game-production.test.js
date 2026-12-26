@@ -379,7 +379,7 @@ test("generated subway scene objects are preserved in the saved project specific
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /buildSpec=createGameProjectSpec\(\{\.\.\.projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest\(buildAssets\)/);
- assert.match(workspace, /buildOptions=\{\.\.\.next,playerModelAssetId:survivor\.id,scene:buildScene/);
+ assert.match(workspace, /buildOptions=\{\.\.\.next,instructions:creatorBrief,playerModelAssetId:survivor\.id,scene:buildScene/);
 });
 
 test("production builds preserve identifiers used by the self-serialized standalone game runtime", async () => {
