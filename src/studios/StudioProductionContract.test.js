@@ -16,8 +16,16 @@ test("shared game checks always require desktop gameplay and add requested mobil
   for (const check of [
     "desktopBrowser", "androidBrowser", "mobileControls",
     "health", "combat", "guardAI", "aggressiveGuard", "brassKey",
-    "serviceBaton", "lockedExit", "exitUnlock"
+    "serviceBaton", "lockedExit", "exitUnlock",
+    "horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"
   ]) assert.ok(checks.includes(check), "missing " + check);
+});
+
+test("horror production requests require threat, combat cooldown and key-gated exit evidence", () => {
+  const checks = getRequiredGameVerificationChecks("Create a horror game with an aggressive guard, baton combat, a brass key and a locked emergency exit.");
+  for (const check of ["horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"]) assert.ok(checks.includes(check), "missing " + check);
+  const nonHorror = getRequiredGameVerificationChecks("Create a cozy garden game with a locked garden gate.");
+  for (const check of ["horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"]) assert.equal(nonHorror.includes(check), false, "horror checks must stay conditional");
 });
 
 test("populated worlds require separate verified human and creature asset readiness", () => {
