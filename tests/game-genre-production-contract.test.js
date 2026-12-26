@@ -24,6 +24,12 @@ test("negative genre mention does not suppress a separately contrasted positive 
   assert.deepEqual(systems.genres, ["horror"]);
 });
 
+
+test("explicit structured genre selections remain authoritative over negative prose examples", () => {
+  const systems = resolveGameGenreSystems({ genres: ["puzzle"], brief: "Do not substitute a horror-only demo." });
+  assert.deepEqual(systems.genres, ["puzzle", "horror"]);
+});
+
 test("unknown and newly added genres never receive a generic gameplay template", () => {
   const systems = resolveGameGenreSystems({ genres: ["experimental-fictional-sport"] });
   assert.deepEqual(systems.unsupportedGenres, ["experimental-fictional-sport"]);
