@@ -6253,7 +6253,8 @@ async function generateNYXStructuredResponse(
     ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false });
     const parsed = createNoActionConversationEnvelope({
       response: direct.content,
-      leadStudio: context.studio.id
+      leadStudio: context.studio.id,
+      contractVersion: PRODUCTION_CONTRACT_VERSION
     }) as NYXStructuredOutput;
     assertStructuredPlannerEnvelope(JSON.stringify(parsed));
     return { parsed, provider: direct.provider, model: direct.model };
