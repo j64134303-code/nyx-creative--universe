@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines, buildGameGenreRuntimeScript } from "../src/studios/GameGenreEngineRuntime.js";
+import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines, buildGameGenreRuntimeScript, runGameGenreEngineAcceptance } from "../src/studios/GameGenreEngineRuntime.js";
 import { GAME_GENRE_CATALOG } from "../src/studios/GameGenreSystems.js";
 
 test("every catalog genre has an explicit engine family or is deliberately blocked without a template", () => {
@@ -8,6 +8,14 @@ test("every catalog genre has an explicit engine family or is deliberately block
   for(const genre of GAME_GENRE_CATALOG){const engine=resolveGameGenreEngine(genre);if(!engine.supported)missing.push(genre);}
   assert.deepEqual(missing,["experimental"]);
   assert.ok(listGameGenreEngines().length>=18);
+});
+
+test("every catalog genre passes its own deterministic gameplay-state acceptance suite", () => {
+  for(const genre of GAME_GENRE_CATALOG.filter(value=>value!=="experimental")){
+    const result=runGameGenreEngineAcceptance(genre,"Acceptance run for "+genre,7);
+    assert.equal(result.passed,true,genre+" failed its dedicated gameplay-state suite: "+JSON.stringify(result.checks));
+    assert.ok(result.checks.length>0,genre+" must execute real state transitions");
+  }
 });
 
 test("genre engine descriptors provide distinct gameplay loops, state and action contracts", () => {
