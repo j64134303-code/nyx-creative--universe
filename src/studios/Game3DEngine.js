@@ -67,6 +67,7 @@ export function createGame3DHtml({
     "<script>",
     buildGameRuntimeScript(),
     buildGameWorldStreamingScript(),
+    buildGameWorldPopulationScript(),
     "(()=>{",
     "window.__NYX_GAME_RUNTIME_STARTED=true;window.__NYX_GAME_RUNTIME_PHASE='script-start';window.addEventListener('error',event=>{window.__NYX_GAME_RUNTIME_ERROR=JSON.stringify({message:String(event.message||'unknown runtime error'),filename:String(event.filename||''),line:Number(event.lineno)||0,column:Number(event.colno)||0,stack:String(event.error?.stack||'').slice(0,1200)});});",
     "const C=" + json + ",canvas=document.getElementById('world'),status=document.getElementById('status'),gl=canvas.getContext('webgl',{antialias:true}),population=window.__NYX_CREATE_WORLD_POPULATION(C.worldPopulation);window.__NYX_MAIN_CHARACTER_ID=C.worldPopulation.config.mainCharacter.id;let runtime=createGameRuntime({spec:{brief:C.instructions},seed:C.title,worldRadius:64}),physics3D;",
