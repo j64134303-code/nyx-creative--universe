@@ -59,7 +59,9 @@ async function createSubwayEscapeProceduralAssetPack() {
   {kind:"subway-train",role:"survivor"},
   {kind:"human-character",role:"survivor"},
   {kind:"human-character",role:"guard"},
-  {kind:"human-character",role:"doll"}
+  {kind:"human-character",role:"doll"},
+  {kind:"human-character",role:"ambusher"},
+  {kind:"human-character",role:"crawler"}
  ];
  const assets=[];
  for(const definition of definitions){
@@ -275,12 +277,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const guard=pack.assets.find(item=>/guard-human/i.test(item.filename));
      const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
      const doll=pack.assets.find(item=>/doll-human/i.test(item.filename));
-     if(!environment||!train||!guard||!survivor||!doll)throw new Error("The subway asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
+     const ambusher=pack.assets.find(item=>/ambusher-human/i.test(item.filename));
+     const crawler=pack.assets.find(item=>/crawler-human/i.test(item.filename));
+     if(!environment||!train||!guard||!survivor||!doll||!ambusher||!crawler)throw new Error("The subway asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
      const environmentWorldScale=Number(environment.worldScale)||14;
      buildScene=addGameSceneObject(scene,"model",{assetId:environment.id,name:"Abandoned subway station",x:0,y:0,z:0,scaleX:environmentWorldScale,scaleY:environmentWorldScale,scaleZ:environmentWorldScale,solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:train.id,name:"Moving subway train",x:18,y:0,z:-2.1,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:guard.id,name:"Human night guard",x:10,y:0,z:2,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:true});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:false});
+     buildScene=addGameSceneObject(buildScene,"model",{assetId:ambusher.id,name:"Tunnel ambusher",x:-27,y:0,z:-15,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"idle",solid:false,interactive:false});
+     buildScene=addGameSceneObject(buildScene,"model",{assetId:crawler.id,name:"Track crawler",x:27,y:0,z:-20,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"crawl",solid:false,interactive:false});
      buildOptions={...next,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
