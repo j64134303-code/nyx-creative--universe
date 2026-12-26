@@ -127,6 +127,16 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     let body = null;
     try { body = await response.json(); } catch {}
     coreResponses.push({ status: response.status(), body });
+    console.log("NYX_LIVE_CORE_RESPONSE", JSON.stringify({
+      status: response.status(),
+      success: body?.success ?? null,
+      error: body?.error ?? null,
+      provider: body?.provider ?? null,
+      model: body?.model ?? null,
+      productionStatus: body?.productionStatus ?? null,
+      operations: body?.executionPlan?.operations ?? body?.plan?.operations ?? null,
+      responseBody: body
+    }).slice(0, 12000));
   });
 
   try {
