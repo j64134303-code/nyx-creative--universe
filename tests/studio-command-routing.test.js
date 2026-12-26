@@ -897,7 +897,8 @@ test("Studio execution surfaces normalized engine failure evidence instead of hi
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/normalizeStudioFailureEvidence\(/);
  assert.match(workspace,/error_message: failureEvidence\.message/);
- assert.match(workspace,/setError\(failureEvidence\.message/);
+ assert.match(workspace,/const failureMessage = failureEvidence\.message/);
+ assert.match(workspace,/setError\(failureMessage\)/);
 });
 
 test("Film operations are provided by the registered Film editor, not a deterministic fallback allowlist",()=>{
