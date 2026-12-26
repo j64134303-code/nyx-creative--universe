@@ -1,3 +1,4 @@
+import { GAME_ENGINE_CONTRACT_VERSION } from "../../supabase/functions/_shared/nyx-production-contract.js";
 /**
  * Resolve ordinary conversational follow-ups locally before the AI planner.
  * Short acknowledgements continue the existing brief; progress questions stay
@@ -48,6 +49,7 @@ export function buildDeterministicGameCreationOperation(message = "", {
     parameters: {
       ...(title ? { title } : {}),
       brief,
+      gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
       prompt: brief,
       originalBrief: brief,
       gameMode: "custom",
