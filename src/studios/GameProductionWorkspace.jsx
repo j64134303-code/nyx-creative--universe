@@ -322,7 +322,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:ambusher.id,name:"Tunnel ambusher",x:-27,y:0,z:-15,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"idle",solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:crawler.id,name:"Track crawler",x:27,y:0,z:-20,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"crawl",solid:false,interactive:false});
-     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
+     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
      setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" procedural subway assets compiled · human survivor and guard skeletons and animation clips included.");
@@ -342,7 +342,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
       const position=role==="ambusher"?{x:-16,z:-16}:role==="crawler"?{x:16,z:-24}:role==="doll"?{x:0,z:-30}:{x:18,z:-10};
       buildScene=addGameSceneObject(buildScene,"model",{assetId:enemy.id,name:role==="doll"?"Stalking doll":role==="crawler"?"Track crawler":role==="ambusher"?"Hidden ambusher":"Hostile guard",x:position.x,y:0,z:position.z,scaleX:1,scaleY:1,scaleZ:1,animationClip:role==="crawler"?"crawl":"idle",solid:false,interactive:false});
      }
-     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
+     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
      setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" generated world and character assets compiled · "+buildRuntimeAssets.warnings.length+" warning(s).");
