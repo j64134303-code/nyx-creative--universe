@@ -3,7 +3,7 @@ const list=(value,fallback)=>Array.isArray(value)?value.map(item=>String(item).t
 const COLORS=["#d49a68","#8d5d48","#e0b38c","#b97855","#e3c4a1","#78513d"];
 const SKIN_COLORS=["#f1c7a2","#d49b72","#a96f50","#80513d","#e0b28c","#68412f"];
 const ACTIVITIES=["walking","talking","working","shopping","resting","watching","playing","patrolling","gathering"];
-const SPECIES=["dog","cat","bird","deer","rabbit","horse","cow","goat","wolf","fox"];
+const SPECIES=["dog","cat","bird","deer","rabbit","horse","cow","goat","wolf","fox","elephant","giraffe","zebra","lion","tiger","rhino","hippo","monkey","crocodile","eagle","owl","dinosaur","t-rex","triceratops","raptor","dragon","forest-monster","giant","mythical-beast"];
 export function normalizeGameWorldPopulation(input={},brief="") {
  const text=String(brief||"").toLowerCase(),source=input&&typeof input==="object"?input:{};
  const urban=/city|town|village|street|market|station|subway|school|hospital|airport|mall|neighbourhood|neighborhood|crowd|people/i.test(text);
