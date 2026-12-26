@@ -43,7 +43,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan, shouldRunStudioSemanticReplan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
@@ -554,7 +554,7 @@ export default function StudioWorkspace({
       const adaptivePlan = buildStudioAdaptivePlan(queue);
       const semanticReplanCount = Number(queue.semanticReplanCount) || 0;
       if (
-        adaptivePlan.requiresSemanticPlanner &&
+        shouldRunStudioSemanticReplan(queue, adaptivePlan) &&
         semanticReplanCount < MAX_SEMANTIC_REPLANS_PER_RUN &&
         adaptivePlan.originalBrief
       ) {
