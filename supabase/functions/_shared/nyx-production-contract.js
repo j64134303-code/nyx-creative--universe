@@ -10,7 +10,7 @@
 export const PRODUCTION_CONTRACT_VERSION = 4;
 
 // Versioned contract shared by NYX CORE, Game Creation, workers and QA.
-export const GAME_ENGINE_CONTRACT_VERSION = 2;
+export const GAME_ENGINE_CONTRACT_VERSION = 3;
 
 export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
   version: GAME_ENGINE_CONTRACT_VERSION,
@@ -22,12 +22,14 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "ai-physics",
     "genre-gameplay",
     "audio-cinematics",
-    "production-qa"
+    "production-qa",
+    "online-live-services"
   ],
   requiredEvidence: [
     "creator-brief-preserved",
     "genre-specific-runtime-identity",
     "asset-integrity-and-provenance",
+    "large-world-chunk-streaming-and-recovery-when-requested",
     "runtime-boot-and-no-critical-errors",
     "android-touch-controls",
     "desktop-keyboard-controls",
@@ -38,6 +40,11 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "save-close-reopen-resume",
     "audio-and-accessibility",
     "mobile-and-desktop-performance",
+    "online-authoritative-session-and-state-sync-when-requested",
+    "team-objective-and-scoring-sync-when-requested",
+    "reconnect-latency-and-network-impairment-recovery-when-requested",
+    "anti-cheat-and-server-validation-when-requested",
+    "concurrent-player-load-and-soak-test-when-requested",
     "end-to-end-live-gameplay"
   ],
   rejectionConditions: [
