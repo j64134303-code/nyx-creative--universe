@@ -8,10 +8,11 @@ import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 const cases = [
-  ...GAME_MODES.map(({ id }) => [`built-in mode: ${id}`, () => createGameHtml({ title: `Smoke: ${id}`, mode: id })]),
+  ...GAME_MODES.filter(({ id }) => id !== "custom").map(({ id }) => [`built-in mode: ${id}`, () => createGameHtml({ title: `Smoke: ${id}`, mode: id })]),
   ["creator-directed brief", () => createInstructionDrivenGameHtml({
     title: "Smoke: Creator Directed",
     brief: "Explore a ruined station, collect the access key, avoid the guard and reach the exit.",
+    genres: ["horror"],
     gameDesign: { world: "Ruined station", entities: [
       { id: "guard", name: "Guard", kind: "enemy", x: 600, y: 240 },
       { id: "key", name: "Access key", kind: "item", x: 250, y: 250 },
@@ -20,6 +21,10 @@ const cases = [
   })],
   ["Subway Escape Level 1", () => createSubwayEscapeGameHtml()]
 ];
+
+test("custom mode refuses to generate without an explicit genre engine", () => {
+  assert.throws(() => createGameHtml({ title: "Smoke: Missing Genre", mode: "custom" }), /dedicated genre engine/);
+});
 
 test("generated 2D games execute in Chromium at desktop and mobile sizes", async () => {
   const browser = await chromium.launch({ headless: true });
