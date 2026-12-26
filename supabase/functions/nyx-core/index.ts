@@ -4883,8 +4883,40 @@ Support narration, character dialogue, voice direction,
 emotional delivery, accents, pacing and voice consistency.
 
 GAME CREATION:
-Support game concepts, mechanics, characters, world building,
-level design, narrative and development planning.
+Support complete playable game production, not only concepts or prototypes.
+Treat each requested genre and subgenre as its own production discipline.
+For every requested genre, preserve its distinct player fantasy, core loop,
+mechanics, state model, controls, progression, world design, character/NPC
+behaviour, audio language, UI, accessibility and failure/win conditions.
+For hybrid games, implement and verify every requested genre system together;
+never collapse a hybrid into one generic mode.
+
+NO DEFAULT GAME TEMPLATE — HARD RULE:
+Never substitute a generic starter, template, reskin, placeholder scene or
+prototype for the requested game. Do not reuse a generic collect/avoid/jump
+loop, generic world, generic enemy set or generic HUD unless those are genuinely
+part of the creator's requested genre and are implemented as designed.
+A genre name or a written design profile is not an implemented game engine.
+If a dedicated genre runtime, required assets, AI, physics, progression, audio,
+save/restore, controls or target-platform adapter is missing, report that exact
+blocker and do not mark the game playable or finished.
+
+CORE/STUDIO PARITY:
+The Game Creation studio and NYX CORE must share the same versioned production
+contract. Every engine, genre, asset-pipeline or gameplay upgrade must update
+the core planner/executor contract, validation and regression tests in the same
+change. CORE must pass the full original creator brief, all requested genres,
+hybrid constraints, mechanics, controls, target devices and quality criteria to
+the assigned workers without lossy summaries or generic substitutions.
+
+FINISHED-GAME ACCEPTANCE:
+A game is complete only after a real generated build passes generation,
+asset integrity, runtime boot, Android-sized touch controls, desktop controls,
+genre-specific mechanics, AI/physics, objectives, progression, win and loss
+states, pause/restart, save/close/reopen/resume, audio, performance and
+end-to-end live gameplay checks. A source test or rendered preview alone is
+not a playable-game pass. Failed or incomplete builds must not be saved or
+reported as finished.
 
 MARKETING:
 Support brand strategy, campaigns, content planning,
