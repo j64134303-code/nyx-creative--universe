@@ -59,3 +59,15 @@ test("subway game runtime moves the doll as a stalking encounter and persists it
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "stalking doll runtime script must parse");
 });
+
+test("3D engine fails closed on missing production models instead of drawing placeholder cubes", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    scene: { objects: [{ id: "missing", type: "model", name: "Missing train", assetId: "train.glb", x: 0, y: 0, z: 0, scaleX: 1, scaleY: 1, scaleZ: 1 }] },
+    runtimeAssets: { version: 1, assets: [] }
+  });
+  assert.match(html, /window\.__NYX_GAME_ASSET_READINESS=\{ready:missingRequiredModelAssets\.length===0/);
+  assert.match(html, /human-player-model/);
+  assert.match(html, /Required 3D model unavailable/);
+  assert.doesNotMatch(html, /drawBox\(pv,o\.x,o\.y\+o\.scaleY\*\.5,o\.z,o\.scaleX,o\.scaleY,o\.scaleZ,\[\.9,\.18,\.48,1\]\)/);
+});
