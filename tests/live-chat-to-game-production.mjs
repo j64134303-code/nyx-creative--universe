@@ -3,6 +3,55 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 
+
+const SUPABASE_URL = "https://wjlhqrzaihtsuhuyqcau.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ";
+
+async function listTestUserProjects(client, userId) {
+  const { data, error } = await client.from("nyx_projects").select("id").eq("user_id", userId);
+  if (error) throw new Error("Could not list isolated test projects: " + error.message);
+  return data || [];
+}
+
+async function cleanIsolatedTestProjects(client, userId, originalProjectIds) {
+  const original = new Set(originalProjectIds);
+  const current = await listTestUserProjects(client, userId);
+  const createdIds = current.map(project => project.id).filter(id => !original.has(id));
+  if (createdIds.length === 0) return { projectsRemoved: 0, storageObjectsRemoved: 0 };
+
+  const { data: assets, error: assetsError } = await client
+    .from("nyx_project_assets")
+    .select("storage_bucket, storage_path")
+    .eq("user_id", userId)
+    .in("project_id", createdIds);
+  if (assetsError) throw new Error("Could not list test project files: " + assetsError.message);
+
+  const bucketPaths = new Map();
+  for (const asset of assets || []) {
+    if (!asset.storage_bucket || !asset.storage_path) continue;
+    if (!bucketPaths.has(asset.storage_bucket)) bucketPaths.set(asset.storage_bucket, new Set());
+    bucketPaths.get(asset.storage_bucket).add(asset.storage_path);
+  }
+
+  let storageObjectsRemoved = 0;
+  for (const [bucket, paths] of bucketPaths) {
+    const uniquePaths = [...paths];
+    const { error } = await client.storage.from(bucket).remove(uniquePaths);
+    if (error) throw new Error("Storage cleanup failed for isolated test bucket " + bucket + ": " + error.message);
+    storageObjectsRemoved += uniquePaths.length;
+  }
+
+  const { error: deleteError } = await client.from("nyx_projects")
+    .delete().eq("user_id", userId).in("id", createdIds);
+  if (deleteError) throw new Error("Could not delete isolated test projects: " + deleteError.message);
+
+  const remaining = await listTestUserProjects(client, userId);
+  if (remaining.some(project => createdIds.includes(project.id))) {
+    throw new Error("Cleanup verification failed: test-created project records remain.");
+  }
+  return { projectsRemoved: createdIds.length, storageObjectsRemoved };
+}
+
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
 const brief = [
   "Create Subway Escape: Night Shift as a third-person 3D horror survival game for Android and desktop browsers. The camera must follow a visible human survivor through a fully modeled subway station.",
@@ -68,6 +117,9 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   const page = await context.newPage();
   const coreResponses = [];
   const browserErrors = [];
+  let cleanupClient = null;
+  let isolatedUserId = null;
+  let originalProjectIds = [];
   page.on("pageerror", error => browserErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
   page.on("response", async response => {
@@ -78,12 +130,12 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   });
 
   try {
-    const supabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
-    );
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    cleanupClient = supabase;
     const { data, error } = await supabase.auth.signInAnonymously();
     assert.ok(data?.session?.access_token, "Isolated anonymous test sign-in failed: " + (error?.message || "no session"));
+    isolatedUserId = data.session.user.id;
+    originalProjectIds = (await listTestUserProjects(supabase, isolatedUserId)).map(project => project.id);
     await page.addInitScript(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), {
       key: "sb-wjlhqrzaihtsuhuyqcau-auth-token",
       session: data.session
@@ -253,7 +305,14 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
 
 
   } finally {
-    await context.close();
-    await browser.close();
+    try {
+      if (cleanupClient && isolatedUserId) {
+        const cleanup = await cleanIsolatedTestProjects(cleanupClient, isolatedUserId, originalProjectIds);
+        console.log("NYX_LIVE_TEST_CLEANUP_VERIFIED", JSON.stringify(cleanup));
+      }
+    } finally {
+      await context.close();
+      await browser.close();
+    }
   }
 });
