@@ -11,6 +11,7 @@ function lazyWithDeploymentRefresh(importer, moduleName) {
     return module;
   }).catch(error => {
     const message = String(error?.message || error || "");
+    console.error("NYX lazy studio module load failed:", { moduleName, message, pageUrl: window.location.href, error });
     if (!/Failed to fetch dynamically imported module|Loading chunk .* failed|ChunkLoadError|Expected a JavaScript-or-Wasm module script/i.test(message)) throw error;
     let shouldReload = false;
     try {
