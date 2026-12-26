@@ -141,3 +141,24 @@ test("creator-selected hero, resident and animal models stay distinct in a popul
   assert.match(html, /"assetId":"dog\.glb"/);
   assert.match(html, /runtimeAssets\.has\(a\.assetId\)/);
 });
+
+
+test("3D runtime reports actual population asset readiness to the workspace QA gate", () => {
+  const html = createGame3DHtml({
+    title: "Populated Dinosaur Reserve",
+    instructions: "A living world with rangers, dinosaurs and wildlife.",
+    scene: { worldPopulation: {
+      mainCharacter: { assetId: "hero.glb" },
+      people: { count: 2, assetId: "ranger.glb" },
+      animals: { count: 1, species: ["t-rex"], assetIds: { "t-rex": "rex.glb" } }
+    } },
+    runtimeAssets: { version: 1, assets: [
+      { id: "hero.glb", meshes: [] },
+      { id: "ranger.glb", meshes: [] },
+      { id: "rex.glb", meshes: [] }
+    ] }
+  });
+  assert.match(html, /NYX_GAME_POPULATION_ASSET_READINESS_REQUEST/);
+  assert.match(html, /NYX_GAME_POPULATION_ASSET_READINESS/);
+  assert.match(html, /window\.__NYX_GAME_POPULATION_ASSET_READINESS/);
+});
