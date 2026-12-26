@@ -34,6 +34,8 @@ test("OBJ uploads compile into embedded triangle meshes for standalone 3D games"
   assert.equal(bundle.assets[0].vertexCount, 3);
   assert.equal(decodeFloat32(bundle.assets[0].meshes[0].vertices).length, 9);
   assert.deepEqual(bundle.errors, []);
+  assert.equal(bundle.validation.valid, true);
+  assert.equal(bundle.ready, true);
 });
 
 test("scene blueprints preserve imported model references and reject missing asset IDs", () => {
