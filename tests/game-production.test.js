@@ -59,35 +59,29 @@ test("Subway 3D runtime compilation and procedural generation are bundled reliab
 });
 
 
-test("adapter-required game scaffolds never report a finished playable game", async () => {
+test("Game Creation never saves a prototype and only saves a finished build after live QA and manual playthrough", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
- const first3D = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start);
- const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", first3D + 1);
- assert.ok(start >= 0 && first3D > start && end > first3D, "adapter-required build branch must exist");
- const branch = workspace.slice(start, end);
- assert.ok(branch.includes("saveGameSupportFiles"));
- assert.ok(workspace.includes("buildStatus:assessment.status"));
- assert.ok(branch.includes("No playable build is available yet"));
- assert.ok(branch.includes("onOperationFailed?.("));
- assert.match(branch,/if\(isBrowserGameCandidate&&prototypeAsset\)/,"only a validated complete 2D game may report completion");
- assert.match(branch,/onOperationCompleted\?\.\(/,"the complete 2D game path must report successful completion");
- assert.match(branch,/verifyGeneratedGame\(prototypeHtml/);
- assert.match(branch,/const prototypeSave=prototypeHtml\?/);
+ const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
+ assert.ok(gate>=0&&start>gate,"production gate must run before the engine branch");
+ assert.match(workspace,/const finishedGameHtml=applyGameMaturityGate/);
+ assert.match(workspace,/setPendingGameBuild\(/);
+ assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+ assert.match(workspace,/finishedGame:true/);
+ assert.match(workspace,/prototypeOnly:false/);
+ assert.match(workspace,/await saveGameSupportFiles/);
+ assert.doesNotMatch(workspace,/const prototypeSave=prototypeHtml/);
 });
-
-
-test("simple browser game candidates remain prototypes until gameplay verification passes", async () => {
+test("simple browser requests cannot bypass production gates or create starter prototypes", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace,/const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
- assert.match(workspace,/prototypeType=isBrowserGameCandidate\?"playable-html5-2d-prototype"/);
- assert.match(workspace,/prototypeOnly:true,finishedGame:false/);
- assert.match(workspace,/if\(isBrowserGameCandidate&&prototypeAsset\)/);
- assert.match(workspace,/finishedGame:false,prototypeOnly:true/);
+ assert.match(workspace,/const simpleBrowserPlatformer=false/);
+ assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.doesNotMatch(workspace,/browser2DStarterAvailable=true/);
+ assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
-
 test("Game Studio playtests reopen only the playable artifact from the same production run", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
@@ -202,19 +196,21 @@ test("unsupported creator-defined genres remain adapter-required and cannot be m
  assert.equal(spec.gameMode, "custom");
  assert.equal(assessment.browser2DStarterAvailable, false);
  assert.equal(assessment.requiresEngineAdapter, true);
- assert.equal(assessment.browser3DStarterAvailable, true);
+ assert.equal(assessment.browser3DStarterAvailable, false);
+ assert.equal(assessment.professionalReady, false);
 });
 
 
-test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
+test("explicit original 2D browser briefs still require a dedicated production engine", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
- assert.match(workspace, /isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
+ assert.match(workspace,/explicitBrowser2DRequest/);
+ assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
+ assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.match(workspace,/browser2DStarterAvailable/);
+ assert.match(workspace,/professionalReady/);
+ assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
 });
-
-
 test("Subway Escape receives its own creator-directed horror level instead of a generic preset", async () => {
  const { normalizeInstructionGameDesign, createInstructionDrivenGameHtml } = await import("../src/studios/GameInstructionRuntime.js");
  const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume.";
@@ -287,17 +283,15 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /will not test a different game's file/);
 });
 
-test("ordinary phone-and-computer game requests use the shared responsive browser runtime instead of planner-inferred native engine adapters", async () => {
+test("phone-and-computer requests preserve browser targets but never bypass the production engine gate", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
- assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+ assert.match(workspace,/crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
+ assert.match(workspace,/requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
+ assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
+ assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
 });
-
-
 test("3D player uses a supplied human character model and blocks instead of showing a fake box person", async () => {
  const { createGame3DHtml } = await import("../src/studios/Game3DEngine.js");
  const html = createGame3DHtml({
@@ -328,22 +322,17 @@ test("generated GLB assets are stored with a bucket-approved binary MIME type wi
  assert.ok(workspace.includes('originalMimeType:item.file.type||"model/gltf-binary"'));
 });
 
-test("adapter-required 3D builds save GLB support assets before saving the playable HTML handoff", async () => {
+test("3D finished-game assets are saved only after engine QA and creator playthrough pass", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
- const first3D = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start);
- const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", first3D + 1);
- const branch = workspace.slice(start, end);
- const supportSave = branch.indexOf("await saveGameSupportFiles({projectId,spec:buildSpec");
- const playableSave = branch.indexOf("const prototypeAsset=prototypeSave?await prototypeSave():null");
- assert.ok(supportSave >= 0 && playableSave > supportSave, "the playable HTML must not be saved before its required 3D support assets");
- const helperStart = workspace.indexOf("async function saveGameSupportFiles");
- const helperEnd = workspace.indexOf("async function createSubwayEscapeProceduralAssetPack", helperStart);
- const helper = workspace.slice(helperStart, helperEnd);
- assert.ok(helper.indexOf("const modelAssets=await Promise.all") < helper.indexOf("const assets=await Promise.all(records.map"), "GLB storage must succeed before support documents are saved");
+ const button = workspace.indexOf("disabled={busy||!pendingGameBuild||browserQaEvidence?.passed!==true}");
+ const supportSave = workspace.indexOf("await saveGameSupportFiles", button);
+ const playableSave = workspace.indexOf("const asset=await saveProjectAsset", supportSave);
+ assert.ok(button>=0&&supportSave>button&&playableSave>supportSave,"finished assets must be saved after both QA and playthrough confirmation");
+ assert.match(workspace,/browserQa:browserQaEvidence/);
+ assert.match(workspace,/finishedGame:true/);
+ assert.match(workspace,/prototypeOnly:false/);
 });
-
 test("Subway survival gameplay requires the service baton, preserves key and baton state, and provides collision and atmospheric audio", async () => {
  const { readFile } = await import("node:fs/promises");
  const engine = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
