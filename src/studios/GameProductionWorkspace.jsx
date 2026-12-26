@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { buildGameControlInstructions } from "./GameControlInstructions.js";
-import { getCreatorManualGameplayChecks } from "./StudioProductionContract.js";
+import { getCreatorManualGameplayChecks, GAME_ENGINE_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { listProjectAssets, refreshProjectAssetUrl, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
@@ -259,6 +259,10 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   });
   const next={playerModelAssetId:String(p.playerModelAssetId||p.player_model_asset_id||p.characterModelAssetId||p.character_model_asset_id||""),title:String(p.title||p.gameTitle||p.game_title||p.projectTitle||p.project_name||p.projectName||p.game_name||p.name||title),mode:String(p.mode||p.gameMode||p.game_mode||p.gameType||mode),instructions:String(controlInstructions||p.instructions||p.mechanics||p.coreMechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??p.local_player_count??localPlayerCount)||1,gameDesign:p.gameDesign||p.game_design||p.design||p.worldDesign||p.world_design||{world:p.world||p.environment||p.setting,entities:p.entities||p.objects||p.props||p.interactables,objectives:p.objectives||p.missions||p.coreObjectives,mechanics:p.coreMechanics||p.mechanics||p.features,camera:p.camera,description:p.description||p.story||p.brief||p.prompt},brief:String(p.brief||p.prompt||p.userPrompt||p.idea||p.request||p.userRequest||p.gameIdea||p.gameBrief||p.gameplayIdea||p.concept||p.description||p.story||"")};
   const creatorBrief=resolveCreatorGameBrief(execution,p,next.instructions);
+  if(Number(p.gameEngineContractVersion)!==GAME_ENGINE_CONTRACT_VERSION){
+   const reason="NYX CORE and Game Creation contract mismatch: this operation must carry gameEngineContractVersion "+GAME_ENGINE_CONTRACT_VERSION+". No game or prototype was generated or saved.";
+   setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:true});return;
+  }
   // When a recovery/replan operation has no title parameters, recover the
   // project title from the creator's saved brief rather than naming it
   // "My NYX Game". This keeps the same game identity across retries.
