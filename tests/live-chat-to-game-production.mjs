@@ -201,8 +201,23 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     });
 
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
-    await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).waitFor({ state: "visible", timeout: 30000 });
-    await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
+    const studiosNav = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+    try {
+      await studiosNav.waitFor({ state: "visible", timeout: 30000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        url: location.href,
+        title: document.title,
+        readyState: document.readyState,
+        bodyText: (document.body?.innerText || "").slice(0, 5000),
+        navText: [...document.querySelectorAll("nav")].map(nav => nav.innerText),
+        navCount: document.querySelectorAll(".nyx-bottom-nav").length,
+        studiosButtonCount: [...document.querySelectorAll("button")].filter(button => /studios/i.test(button.innerText)).length
+      })).catch(() => null);
+      console.error("NYX live test could not locate the Studios navigation:", JSON.stringify({ diagnostics, browserErrors, recentNetworkEvents: recentNetworkEvents.slice(-30) }));
+      throw error;
+    }
+    await studiosNav.click();
     await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
     await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
 
