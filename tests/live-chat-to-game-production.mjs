@@ -110,6 +110,9 @@ const waitForWorkspace = async (page, timeout = 6 * 60 * 1000) => {
   const gate = gateText.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0] ||
     body.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0];
   if (gate) throw new Error("Game Production stopped at its fail-closed engine readiness gate: " + gate);
+  const persistedBlocker = (await page.locator(".nyx-chat-message.assistant").allTextContents())
+    .find(message => /Game Production stopped before creating or saving a game/i.test(message));
+  if (persistedBlocker) throw new Error("NYX safely persisted the Game Production blocker, but no playable game exists yet: " + persistedBlocker);
   const mounted = await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count();
   assert.ok(mounted > 0, "NYX replied but did not mount the actual Game Production preview.");
 };
