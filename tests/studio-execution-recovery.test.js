@@ -794,7 +794,10 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
     exitUnlock: true,
     abandonedStation: true,
     darkTunnels: true,
-    flickeringLights: true
+    flickeringLights: true,
+    horrorThreatDirector: true,
+    horrorCombatCooldowns: true,
+    horrorKeyGatedExit: true
   };
   const completeAsset = {
     id: "finished-game",
@@ -864,17 +867,18 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
 });
 
 
-test("manual Subway Escape playtest evidence is required before the saved prototype can be finalized", async () => {
+test("Game Creation refuses prototype finalization and enforces CORE parity before any build", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(gameWorkspace, /import \{ getCreatorManualGameplayChecks \} from "\.\/StudioProductionContract\.js"/);
-  assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(creatorBrief\)/);
-  assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(String\(execution\.message/);
-  assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
+  assert.match(gameWorkspace, /GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(gameWorkspace, /Number\(p\.gameEngineContractVersion\)!==GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(gameWorkspace, /if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(gameWorkspace, /No default template or prototype will be substituted/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
-  assert.match(workspace, /finishedGame: false/);
-  assert.match(workspace, /prototypeOnly: true/);
-  assert.match(workspace, /browserQa: \{\s*status: "pending"/);
+  assert.match(workspace, /const browserQaPassed = Boolean/);
+  assert.match(workspace, /prototypeOnly: !browserQaPassed/);
+  assert.match(workspace, /finishedGame: browserQaPassed/);
+  assert.match(workspace, /status: browserQaPassed \? "passed" : "pending"/);
   assert.match(workspace, /game_browser_qa_pending/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
 });

@@ -8,10 +8,11 @@ import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 const cases = [
-  ...GAME_MODES.map(({ id }) => [`built-in mode: ${id}`, () => createGameHtml({ title: `Smoke: ${id}`, mode: id })]),
+  ...GAME_MODES.filter(({ id }) => id !== "custom").map(({ id }) => [`built-in mode: ${id}`, () => createGameHtml({ title: `Smoke: ${id}`, mode: id })]),
   ["creator-directed brief", () => createInstructionDrivenGameHtml({
     title: "Smoke: Creator Directed",
     brief: "Explore a ruined station, collect the access key, avoid the guard and reach the exit.",
+    genres: ["horror"],
     gameDesign: { world: "Ruined station", entities: [
       { id: "guard", name: "Guard", kind: "enemy", x: 600, y: 240 },
       { id: "key", name: "Access key", kind: "item", x: 250, y: 250 },
@@ -20,6 +21,10 @@ const cases = [
   })],
   ["Subway Escape Level 1", () => createSubwayEscapeGameHtml()]
 ];
+
+test("custom mode refuses to generate without an explicit genre engine", () => {
+  assert.throws(() => createGameHtml({ title: "Smoke: Missing Genre", mode: "custom" }), /dedicated genre engine/);
+});
 
 test("generated 2D games execute in Chromium at desktop and mobile sizes", async () => {
   const browser = await chromium.launch({ headless: true });
@@ -58,6 +63,33 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
   } finally {
     await browser.close();
   }
+});
+
+test("3D Subway Escape keeps the guard dormant until the brass key is collected", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    instructions: "Escape the abandoned subway station and find the brass key.",
+    scene: { objects: [{
+      id: "subway-guard",
+      name: "Human Guard",
+      type: "model",
+      assetId: "nyx-guard-human.glb",
+      x: 12, y: 0, z: 2,
+      scaleX: 1, scaleY: 1.8, scaleZ: 1,
+      color: "#8b3038",
+      solid: false,
+      interactive: false
+    }] }
+  });
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  const script = html.slice(start, end);
+  assert.match(script, /if\(subwayKey\.collected&&gd<subwayGuard\.alertRadius\)/,
+    "the guard must not hunt the player before the key pickup triggers the alarm");
+  assert.match(script, /if\(subwayKey\.collected&&gd<1\.35&&frame-subwayGuard\.lastAttack>48\)/,
+    "the guard must not damage the player before the alarm, and attacks must have a readable cooldown");
+  assert.match(script, /Math\.min\(\.09,Math\.max\(0,gd-\.85\)\*\.05\)/,
+    "guard pursuit speed must leave the player a fair chance to evade");
 });
 
 test("generated 3D game script parses before it can be shipped", () => {
@@ -99,6 +131,65 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("Subway Escape uses a thumbstick and labeled play buttons instead of arrow controls", async () => {
+  const html = createSubwayEscapeGameHtml();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await page.setContent(html, { waitUntil: "load" });
+    assert.equal(await page.locator("#stick").count(), 1, "mobile movement thumbstick must exist");
+    assert.equal(await page.locator("[data-move]").count(), 0, "directional arrow buttons must not be used");
+    assert.match(await page.locator("#help").textContent(), /joystick/i, "help must explain the joystick controls");
+    for (const id of ["sprint", "sound", "attack", "interact", "pause", "restart"]) {
+      assert.ok(await page.locator("#" + id).isVisible(), "missing labeled game control: " + id);
+    }
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Subway Escape animates its characters and plays a pickup sound in Chromium", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
+    await page.evaluate(() => {
+      window.__nyxAudioStarts = 0;
+      const NativeScheduledSource = window.AudioScheduledSourceNode;
+      if (NativeScheduledSource?.prototype) {
+        const start = NativeScheduledSource.prototype.start;
+        NativeScheduledSource.prototype.start = function (...args) {
+          window.__nyxAudioStarts++;
+          return start.apply(this, args);
+        };
+      }
+    });
+    const sample = () => page.evaluate(() => {
+      const context = document.querySelector("#game").getContext("2d");
+      return [...context.getImageData(65, 435, 60, 60).data];
+    });
+    const firstFrame = await sample();
+    await page.waitForTimeout(190);
+    const secondFrame = await sample();
+    assert.notDeepEqual(secondFrame, firstFrame, "player character must visibly animate between frames");
+
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(510);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(220);
+    await page.keyboard.up("ArrowRight");
+    await page.getByRole("button", { name: "INTERACT" }).click();
+    await page.locator("#inventory").filter({ hasText: "Baton" }).waitFor();
+    const audioStarts = await page.evaluate(() => window.__nyxAudioStarts);
+    assert.ok(audioStarts > 0, "collecting the service baton must trigger a real browser audio cue");
+    await browser.close();
+  } finally {
+    await browser.close();
   }
 });
 
@@ -203,7 +294,7 @@ test("Subway Escape baton combat defeats the guard and guard contact reduces hea
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     for (let hit = 0; hit < 4; hit++) {
-      await page.getByRole("button", { name: "BATON / ATTACK" }).click();
+      await page.locator("#attack").click();
       await page.waitForTimeout(620);
     }
     let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
@@ -248,10 +339,11 @@ test("Subway Escape mobile movement controls move the player and save progress",
     };
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    const right = page.locator('[data-move="right"]');
-    const bounds = await right.boundingBox();
+    const stick = page.locator("#stick");
+    const bounds = await stick.boundingBox();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * .82, bounds.y + bounds.height / 2, { steps: 5 });
     await page.waitForTimeout(420);
     await page.mouse.up();
     await page.waitForTimeout(500);

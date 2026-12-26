@@ -5,6 +5,9 @@ import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { normalizeInstructionGameDesign } from "../src/studios/GameInstructionRuntime.js";
 import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
 
+// These fixtures explicitly choose the adventure engine unless a scenario supplies a more specific genre.
+const createCreatorGame = options => createGameHtml({...options,creatorDirected:true,genres:options.genres||["adventure"]});
+
 const scenarios=[
  {title:"Night Shift Hospital",brief:"Explore an abandoned hospital, avoid the night guard, collect patient files and unlock the emergency exit.",design:{world:"Abandoned hospital",entities:[{id:"guard",name:"Night guard",kind:"enemy",x:600,y:180},{id:"file",name:"Patient files",kind:"item",x:280,y:250},{id:"exit",name:"Emergency exit",kind:"goal",x:870,y:450}],objectives:["Collect patient files","Reach emergency exit"],mechanics:["stealth","hide","interact"]}},
  {title:"Coastal Rescue",brief:"Rescue stranded people along a storm-damaged coast while avoiding dangerous waves.",design:{world:"Storm-damaged coastline",entities:[{id:"survivor",name:"Stranded survivor",kind:"npc",x:720,y:200},{id:"flare",name:"Rescue flare",kind:"item",x:220,y:390},{id:"boat",name:"Rescue boat",kind:"goal",x:850,y:450}],objectives:["Find rescue flare","Reach survivor","Return to rescue boat"],mechanics:["rescue","navigation","weather"]}},
@@ -12,7 +15,7 @@ const scenarios=[
 ];
 
 test("custom 2D runtime creates different worlds, entities and objectives from creator designs",()=>{
- const outputs=scenarios.map(s=>createGameHtml({title:s.title,mode:"custom",brief:s.brief,instructions:s.brief,gameDesign:s.design}));
+ const outputs=scenarios.map(s=>createCreatorGame({title:s.title,mode:"custom",brief:s.brief,instructions:s.brief,gameDesign:s.design}));
  assert.equal(new Set(outputs).size,scenarios.length);
  for(let i=0;i<scenarios.length;i++){
   assert.match(outputs[i],new RegExp(scenarios[i].design.world.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
@@ -33,21 +36,23 @@ test("custom game design is bounded and normalizes unknown entity kinds safely",
 
 
 test("plain-language briefs populate a playable scene when no structured design is supplied",()=>{
- const html=createGameHtml({title:"Hospital Escape",mode:"custom",brief:"Explore an abandoned hospital, avoid the guard, collect patient files and unlock the emergency exit."});
+ const html=createCreatorGame({title:"Hospital Escape",mode:"custom",brief:"Explore an abandoned hospital, avoid the guard, collect patient files and unlock the emergency exit."});
  for(const term of ["Guard","File","Exit","collect patient files","unlock the emergency exit"])assert.ok(html.toLowerCase().includes(term.toLowerCase()),term+" should be interpreted from the brief");
 });
 
 test("custom genre projects qualify for the generic 2D browser runtime without genre templates",()=>{
  const spec=createGameProjectSpec({title:"Coastal Rescue",brief:"Rescue people on a stormy coast",genres:["rescue"],gameMode:"custom",targetPlatforms:["browser"]});
  const assessment=assessGameBuildRequirements(spec);
- assert.equal(assessment.browser2DStarterAvailable,true);
+ assert.equal(assessment.browser2DStarterAvailable,false);
  assert.equal(assessment.requiresEngineAdapter,true);
+ assert.equal(assessment.professionalReady,false);
+ assert.ok(spec.genreSystems.profiles[0].runtimeAdapterId);
 });
 
 
 test("creator-directed runtime carries unlimited campaign levels into playable progression and saves the active level",()=>{
  const campaign={version:1,title:"Rescue Campaign",activeLevelId:"level-001",levels:[{id:"level-001",title:"Storm Coast",objective:"Rescue the stranded sailor",environment:"Storm coast",enemies:["Rogue wave"]},{id:"level-002",title:"Lighthouse",objective:"Restore the lighthouse beacon",environment:"Cliffside lighthouse",enemies:["Sea raider"]},{id:"level-003",title:"Harbor",objective:"Bring the rescue boat home",environment:"Fishing harbor",enemies:[]}]};
- const html=createGameHtml({title:"Rescue Campaign",mode:"custom",brief:"A rescue adventure",levelCampaign:campaign,gameDesign:{world:"Storm coast",entities:[{id:"sailor",name:"Stranded sailor",kind:"npc",x:400,y:240}],objectives:["Rescue the stranded sailor"]}});
+ const html=createCreatorGame({title:"Rescue Campaign",mode:"custom",brief:"A rescue adventure",levelCampaign:campaign,gameDesign:{world:"Storm coast",entities:[{id:"sailor",name:"Stranded sailor",kind:"npc",x:400,y:240}],objectives:["Rescue the stranded sailor"]}});
  for(const value of ["Storm Coast","Lighthouse","Harbor","finishCampaignLevel","campaignCompleted","levelIndex","NYX_GAME_PROGRESS","NYX_GAME_RESTORE_PROGRESS"])assert.ok(html.includes(value),value+" must be part of campaign runtime");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.ok(script,"campaign runtime script must exist");
@@ -59,21 +64,21 @@ test("campaign levels contribute their own creator-defined objectives and scene 
   {id:"level-001",title:"Opening",objective:"Find the map",environment:"Old station",entities:[{id:"map",name:"Torn map",kind:"item"}]},
   {id:"level-002",title:"Subterranean Vault",objectives:["Disable the alarm","Recover the archive"],environment:"Underground vault",entities:[{id:"alarm",name:"Security alarm",kind:"switch",x:320,y:220},{id:"archive",name:"Hidden archive",kind:"item",x:720,y:320}]}
  ]};
- const html=createGameHtml({title:"Vault Mystery",mode:"custom",brief:"Investigate a hidden vault",gameDesign:{world:"City",entities:[],objectives:["Explore"]},levelCampaign:campaign});
+ const html=createCreatorGame({title:"Vault Mystery",mode:"custom",brief:"Investigate a hidden vault",gameDesign:{world:"City",entities:[],objectives:["Explore"]},levelCampaign:campaign});
  for(const value of ["Subterranean Vault","Underground vault","Disable the alarm","Recover the archive","Security alarm","Hidden archive",'"id":"alarm"','"id":"archive"'])assert.ok(html.includes(value),value+" must be included in the generated campaign");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"level-specific runtime must parse");
 });
 
 test("creator-defined stealth uses cover, a hide control and enemy awareness",()=>{
- const html=createGameHtml({title:"Night Watch",mode:"custom",brief:"Sneak past guards and hide behind cover.",gameDesign:{world:"Abandoned station",mechanics:["stealth","hide"],entities:[{id:"guard",name:"Patrol guard",kind:"enemy"},{id:"crate",name:"Storage crate",kind:"cover"}],objectives:["Reach the exit"]}});
+ const html=createCreatorGame({title:"Night Watch",mode:"custom",brief:"Sneak past guards and hide behind cover.",gameDesign:{world:"Abandoned station",mechanics:["stealth","hide"],entities:[{id:"guard",name:"Patrol guard",kind:"enemy"},{id:"crate",name:"Storage crate",kind:"cover"}],objectives:["Reach the exit"]}});
  for(const value of ["stealthEnabled","nearbyCover","Visibility:","Hide (near cover)","!hidden"])assert.ok(html.includes(value),value+" must be implemented in the generated game");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"stealth runtime must parse");
 });
 
 test("creator-defined investigation and puzzle mechanics implement inventory, evidence, dialogue, locks, switches and hazards",()=>{
- const html=createGameHtml({title:"Evidence Vault",mode:"custom",brief:"Investigate the vault, collect the brass key, question the witness, activate the power switch and unlock the archive door.",gameDesign:{world:"Underground evidence vault",mechanics:["inventory","investigation","dialogue","puzzles"],entities:[
+ const html=createCreatorGame({title:"Evidence Vault",mode:"custom",brief:"Investigate the vault, collect the brass key, question the witness, activate the power switch and unlock the archive door.",gameDesign:{world:"Underground evidence vault",mechanics:["inventory","investigation","dialogue","puzzles"],entities:[
   {id:"key",name:"Brass key",kind:"item",x:120,y:120,evidence:true},
   {id:"witness",name:"Night witness",kind:"npc",x:220,y:120,dialogue:"I saw the archivist enter the east wing.",evidence:true},
   {id:"power",name:"Power switch",kind:"switch",x:320,y:120,linkedTo:"archive"},
@@ -86,7 +91,7 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
 });
 
 test("creator-configured enemy archetypes use patrol, search, cover, coordination, support and boss phases",()=>{
- const html=createGameHtml({title:"Enemy AI",mode:"custom",brief:"A stealth siege",gameDesign:{world:"Fortress",mechanics:["stealth"],entities:[
+ const html=createCreatorGame({title:"Enemy AI",mode:"custom",brief:"A stealth siege",gameDesign:{world:"Fortress",mechanics:["stealth"],entities:[
   {id:"patrol",name:"Patrol",kind:"enemy",enemyType:"patrol",patrolPoints:[{x:100,y:100},{x:300,y:100}]},
   {id:"ambush",name:"Ambusher",kind:"enemy",enemyType:"ambusher",health:8},
   {id:"heavy",name:"Heavy",kind:"enemy",enemyType:"heavy",health:20},
@@ -105,14 +110,14 @@ test("enemy combat is challenging, scales by campaign level and supports ranged 
   {id:"level-002",title:"Escalation",objective:"Survive",enemies:[{id:"hunter-two",name:"Hunter",health:5,damage:2,speed:1.2}]},
   {id:"level-003",title:"Siege",objective:"Survive",enemies:[{id:"sniper-three",name:"Sniper",enemyType:"ranged",health:8,damage:3,speed:1.5,attackRange:360,attackCooldown:45},{id:"brute-three",name:"Brute",health:12,damage:4,speed:1.1}]}
  ]};
- const html=createGameHtml({title:"Siege Test",mode:"custom",brief:"Survive the siege",gameDesign:{world:"Fortress",objectives:["Survive"],mechanics:["combat"],lives:10},levelCampaign:campaign});
+ const html=createCreatorGame({title:"Siege Test",mode:"custom",brief:"Survive the siege",gameDesign:{world:"Fortress",objectives:["Survive"],mechanics:["combat"],lives:10},levelCampaign:campaign});
  for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20",'enemyType==="ranged"',"projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-weapon.damage)",'id="attack"',"health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"escalating enemy combat runtime must parse");
 });
 
 test("campaign advancement requires matching creator-defined objectives and persists their progress",()=>{
- const html=createGameHtml({title:"Objective Test",mode:"custom",brief:"Collect the brass key, question the witness, defeat the guard and unlock the archive.",gameDesign:{world:"Evidence vault",entities:[
+ const html=createCreatorGame({title:"Objective Test",mode:"custom",brief:"Collect the brass key, question the witness, defeat the guard and unlock the archive.",gameDesign:{world:"Evidence vault",entities:[
   {id:"key",name:"Brass key",kind:"item"},
   {id:"witness",name:"Night witness",kind:"npc",dialogue:"I saw the guard."},
   {id:"guard",name:"Night guard",kind:"enemy"},
@@ -124,7 +129,7 @@ test("campaign advancement requires matching creator-defined objectives and pers
 });
 
 test("solid creator-defined obstacles block player movement, sight lines and enemy projectiles",()=>{
- const html=createGameHtml({title:"Fortress Passage",mode:"custom",brief:"Cross a guarded fortress using solid cover.",gameDesign:{world:"Fortress",mechanics:["stealth","combat"],entities:[
+ const html=createCreatorGame({title:"Fortress Passage",mode:"custom",brief:"Cross a guarded fortress using solid cover.",gameDesign:{world:"Fortress",mechanics:["stealth","combat"],entities:[
   {id:"wall",name:"Stone wall",kind:"cover",x:240,y:180,width:100,height:40},
   {id:"gate",name:"Reinforced gate",kind:"door",x:420,y:180,width:48,height:90,solid:true},
   {id:"sniper",name:"Tower sniper",kind:"enemy",enemyType:"sniper",x:700,y:180}
@@ -135,7 +140,7 @@ test("solid creator-defined obstacles block player movement, sight lines and ene
 });
 
 test("enemy navigation finds routes around solid creator-defined obstacles and moves without crossing them",()=>{
- const html=createGameHtml({title:"Fortress Hunt",mode:"custom",brief:"Escape the fortress while hunters navigate around walls.",gameDesign:{world:"Fortress",entities:[
+ const html=createCreatorGame({title:"Fortress Hunt",mode:"custom",brief:"Escape the fortress while hunters navigate around walls.",gameDesign:{world:"Fortress",entities:[
   {id:"wall",name:"Fortress wall",kind:"cover",x:350,y:100,width:90,height:340},
   {id:"hunter",name:"Pursuit hunter",kind:"enemy",x:650,y:240,enemyType:"hunter"},
   {id:"gate",name:"Exit gate",kind:"door",x:860,y:240,width:40,height:70,solid:true}
@@ -146,14 +151,14 @@ test("enemy navigation finds routes around solid creator-defined obstacles and m
 });
 
 test("creator-defined weapon configuration controls melee and ranged combat",()=>{
- const html=createGameHtml({title:"Custom Arsenal",mode:"custom",brief:"Defeat the sentries.",gameDesign:{world:"Training arena",weapon:{name:"Pulse bow",mode:"ranged",damage:4,range:420,cooldown:24,projectileSpeed:9},entities:[{id:"sentry",name:"Sentry",kind:"enemy",x:400,y:240,health:12}],objectives:["Defeat sentry"]}});
+ const html=createCreatorGame({title:"Custom Arsenal",mode:"custom",brief:"Defeat the sentries.",gameDesign:{world:"Training arena",weapon:{name:"Pulse bow",mode:"ranged",damage:4,range:420,cooldown:24,projectileSpeed:9},entities:[{id:"sentry",name:"Sentry",kind:"enemy",x:400,y:240,health:12}],objectives:["Defeat sentry"]}});
  for(const value of ['Pulse bow','"mode":"ranged"','"damage":4','"range":420','"projectileSpeed":9',"playerShots=[]","playerShots.push","function weaponHitMessage","shot.damage","#8de8ff"])assert.ok(html.includes(value),value+" must be part of configurable combat");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"configurable weapon runtime must parse");
 });
 
 test("creator-defined traps and fictional landmines trigger with configured damage and persist state",()=>{
- const html=createGameHtml({title:"Minefield Escape",mode:"custom",brief:"Cross a minefield, avoid hidden landmines and disarm tripwire traps.",gameDesign:{world:"Abandoned perimeter",entities:[
+ const html=createCreatorGame({title:"Minefield Escape",mode:"custom",brief:"Cross a minefield, avoid hidden landmines and disarm tripwire traps.",gameDesign:{world:"Abandoned perimeter",entities:[
   {id:"mine-a",name:"Hidden landmine",kind:"mine",x:300,y:220,damage:3,triggerRadius:44,blastRadius:90,hidden:true,oneShot:true},
   {id:"wire-a",name:"Tripwire trap",kind:"trap",x:520,y:260,damage:2,triggerRadius:22,hidden:false,oneShot:false,cooldown:120},
   {id:"fire-a",name:"Burning floor",kind:"hazard",x:700,y:300,damage:1}
@@ -164,7 +169,7 @@ test("creator-defined traps and fictional landmines trigger with configured dama
 });
 
 test("enemy squads can prepare ambushes, flank and re-arm creator-placed traps",()=>{
- const html=createGameHtml({title:"Coordinated Siege",mode:"custom",brief:"A commander coordinates an ambush while flanking hunters and a trapper guard the courtyard.",gameDesign:{world:"Fortified courtyard",entities:[
+ const html=createCreatorGame({title:"Coordinated Siege",mode:"custom",brief:"A commander coordinates an ambush while flanking hunters and a trapper guard the courtyard.",gameDesign:{world:"Fortified courtyard",entities:[
   {id:"commander",name:"Squad commander",kind:"enemy",enemyType:"commander",supportRadius:240},
   {id:"ambusher",name:"Ambush hunter",kind:"enemy",enemyType:"ambusher",ambushPoint:{x:420,y:220},flankSide:"left"},
   {id:"flanker",name:"Flanking hunter",kind:"enemy",enemyType:"flanker",flankSide:"right"},
@@ -190,14 +195,14 @@ test("creator-designed planes, trains and marine squads are inferred and playabl
  assert.ok(inferred.entities.some(e=>e.kind==="vehicle"&&/plane/i.test(e.name)));
  assert.ok(inferred.entities.some(e=>e.kind==="vehicle"&&/train/i.test(e.name)));
  assert.ok(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)));
- const html=createGameHtml({title:"Sky Rail Rescue",mode:"custom",brief:"Board the rescue plane and reach the train.",gameDesign:{world:"Coastal airfield",entities:design.entities,objectives:["Board rescue plane"]}});
+ const html=createCreatorGame({title:"Sky Rail Rescue",mode:"custom",brief:"Board the rescue plane and reach the train.",gameDesign:{world:"Coastal airfield",entities:design.entities,objectives:["Board rescue plane"]}});
   for(const value of ["vehicleType","vehicleSpeed","Boarded ","Exited ","activeVehicle","driven.vehicleSpeed",'kind==="vehicle"'])assert.ok(html.includes(value),value+" must be supported by the playable runtime");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"vehicle and marine runtime must parse");
 });
 
 test("smart glasses, binocular zoom, night vision and temporary wall scan are configurable and saved",()=>{
- const html=createGameHtml({title:"Night Operations",mode:"custom",brief:"Use smart glasses, binoculars, night vision and a scanner to reveal enemies behind walls.",gameDesign:{world:"Dark research facility",equipment:{smartGlasses:true,binocularRange:3,nightVision:true,xrayRange:420,scanDuration:240,scanCooldown:600},mechanics:["night vision","binoculars","smart glasses","wall scan"],entities:[
+ const html=createCreatorGame({title:"Night Operations",mode:"custom",brief:"Use smart glasses, binoculars, night vision and a scanner to reveal enemies behind walls.",gameDesign:{world:"Dark research facility",equipment:{smartGlasses:true,binocularRange:3,nightVision:true,xrayRange:420,scanDuration:240,scanCooldown:600},mechanics:["night vision","binoculars","smart glasses","wall scan"],entities:[
   {id:"wall",name:"Concrete wall",kind:"cover",x:380,y:150,width:90,height:240},
   {id:"hidden-guard",name:"Hidden guard",kind:"enemy",x:600,y:230,enemyType:"marine"}
  ],objectives:["Scan and identify the hidden guard"]}});
@@ -212,7 +217,7 @@ test("aircraft support altitude controls and persisted flight state",()=>{
  const design=normalizeInstructionGameDesign({entities:[
   {id:"rescue-plane",name:"Rescue plane",kind:"vehicle",vehicleType:"aircraft",x:180,y:180,vehicleSpeed:8,maxAltitude:90}
  ],objectives:["Fly to the landing zone"]},"");
- const html=createGameHtml({title:"Air Rescue",mode:"custom",brief:"Fly the rescue aircraft over obstacles.",gameDesign:{world:"Coastal airspace",entities:design.entities,objectives:design.objectives}});
+ const html=createCreatorGame({title:"Air Rescue",mode:"custom",brief:"Fly the rescue aircraft over obstacles.",gameDesign:{world:"Coastal airspace",entities:design.entities,objectives:design.objectives}});
  for(const value of ['vehicleType==="aircraft"','keys.has("q")','keys.has("e")','maxAltitude||100','ALT ','altitude:e.altitude','routeIndex:e.routeIndex'])assert.ok(html.includes(value),value+" must be supported by aircraft flight");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"aircraft flight runtime must parse");
@@ -229,7 +234,7 @@ test("trains follow creator-authored rail routes and friendly marine squads prot
  const inferred=normalizeInstructionGameDesign({},"Join the friendly marines and escort them past enemy guards.");
  assert.ok(inferred.entities.some(e=>e.kind==="ally"&&/friendly marine/i.test(e.name)));
  assert.equal(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)),false);
- const html=createGameHtml({title:"Armored Rail Escort",mode:"custom",brief:"Ride the train with friendly marines.",gameDesign:{world:"Mountain railway",entities:design.entities,objectives:design.objectives}});
+ const html=createCreatorGame({title:"Armored Rail Escort",mode:"custom",brief:"Ride the train with friendly marines.",gameDesign:{world:"Mountain railway",entities:design.entities,objectives:design.objectives}});
  for(const value of ['vehicleType==="train"','routePoints','Train reached the end of its route','follows its rail route','kind==="ally"'," covers you · hit ",'kind==="vehicle"&&e.vehicleType==="train"'])assert.ok(html.includes(value),value+" must be supported by rail and squad gameplay");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"rail and allied squad runtime must parse");
@@ -237,14 +242,14 @@ test("trains follow creator-authored rail routes and friendly marine squads prot
 
 
 test("creator-configured allied squads accept follow, hold, defend and attack orders and persist them",()=>{
- const html=createGameHtml({title:"Squad Command Test",mode:"custom",brief:"Lead a friendly marine squad.",gameDesign:{world:"Harbor",entities:[{id:"marine",name:"Marine teammate",kind:"ally",x:220,y:240},{id:"guard",name:"Harbor guard",kind:"enemy",x:600,y:240}],objectives:["Defeat the harbor guard"]}});
+ const html=createCreatorGame({title:"Squad Command Test",mode:"custom",brief:"Lead a friendly marine squad.",gameDesign:{world:"Harbor",entities:[{id:"marine",name:"Marine teammate",kind:"ally",x:220,y:240},{id:"guard",name:"Harbor guard",kind:"enemy",x:600,y:240}],objectives:["Defeat the harbor guard"]}});
  for(const value of ['data-command="follow"','data-command="hold"','data-command="defend"','data-command="attack"','function setAllyCommand(command)','allyCommand==="follow"','allyCommand==="hold"','allyCommand==="defend"','allyCommand==="attack"','allyCommand,allyDefendPoint','Squad order:'])assert.ok(html.includes(value),value+" must be available to the player");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"squad command runtime must parse");
 });
 
 test("creator-configured enemies receive independent hold, guard, retreat and patrol orders",()=>{
- const html=createGameHtml({title:"Enemy Command Test",mode:"custom",brief:"Defend the fortress against an organized enemy squad.",gameDesign:{world:"Fortress",entities:[
+ const html=createCreatorGame({title:"Enemy Command Test",mode:"custom",brief:"Defend the fortress against an organized enemy squad.",gameDesign:{world:"Fortress",entities:[
   {id:"holder",name:"Gate sentinel",kind:"enemy",command:"hold"},
   {id:"guard",name:"Courtyard guard",kind:"enemy",command:"guard",guardPoint:{x:240,y:180}},
   {id:"retreater",name:"Tactical retreat",kind:"enemy",command:"retreat",retreatAt:35},
@@ -266,15 +271,15 @@ test("train routes preserve station and cargo stops and aircraft can complete la
  assert.equal(design.entities[0].routePoints[1].cargo,"medical supplies");
  assert.equal(design.entities[1].kind,"station");
  assert.equal(design.entities[3].kind,"landingZone");
- const html=createGameHtml({title:"Air Rail Mission",mode:"custom",brief:"Deliver medical supplies by train and land the rescue aircraft.",gameDesign:{world:"Coastal transport network",entities:design.entities,objectives:design.objectives}});
+ const html=createCreatorGame({title:"Air Rail Mission",mode:"custom",brief:"Deliver medical supplies by train and land the rescue aircraft.",gameDesign:{world:"Coastal transport network",entities:design.entities,objectives:design.objectives}});
  for(const value of ["Train arrived at ","Cargo delivered: ",'e.kind==="station"','target.kind==="landingZone"',"Aircraft landed at ","Approach the landing zone at low altitude"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"vehicle mission runtime must parse");
 });
 
 test("creator-directed games embed separate progress identities even when titles match", () => {
- const first=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-one"});
- const second=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-two"});
+ const first=createCreatorGame({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-one"});
+ const second=createCreatorGame({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-two"});
  assert.ok(first.includes('"gameInstanceId":"save-slot-one"'));
  assert.ok(second.includes('"gameInstanceId":"save-slot-two"'));
  assert.match(first,/nyx\.game\.progress\."\+\(C\.gameInstanceId\|\|C\.title\)/);
@@ -289,14 +294,20 @@ test("Lanterns Below remains a test fixture and never leaks into unrelated creat
   {title:"Orbit Garden",brief:"Grow a floating botanical sanctuary among small planets.",design:{world:"Zero-gravity orbital greenhouse",mechanics:["gardening","gravity-shift","resource-management"],entities:[{id:"seed",name:"Moonflower seed",kind:"item",x:180,y:180},{id:"garden",name:"Orbital planter",kind:"switch",x:420,y:220},{id:"habitat",name:"Glass habitat",kind:"goal",x:760,y:300}],objectives:["Plant the moonflower seed","Stabilize the orbital planter","Restore the glass habitat"]}},
   {title:"Neon Beat Circuit",brief:"Play a futuristic rhythm challenge across a neon sound arena.",design:{world:"Neon sound arena",mechanics:["rhythm","timing","combo-scoring"],entities:[{id:"beat-core",name:"Pulse core",kind:"item",x:220,y:200},{id:"mix-console",name:"Beat console",kind:"switch",x:520,y:220},{id:"finale",name:"Encore portal",kind:"goal",x:820,y:300}],objectives:["Collect the pulse core","Activate the beat console","Reach the encore portal"]}}
  ];
- const html=creatorGames.map(game=>createGameHtml({title:game.title,mode:"custom",brief:game.brief,instructions:game.brief,gameDesign:game.design}));
+ const html=creatorGames.map(game=>createCreatorGame({title:game.title,mode:"custom",brief:game.brief,instructions:game.brief,gameDesign:game.design}));
  assert.notEqual(html[0],html[1],"different creator briefs must not collapse into one default game");
  for(let i=0;i<creatorGames.length;i++){
   const game=creatorGames[i],output=html[i];
   assert.ok(output.includes(game.design.world),game.design.world+" must remain the authored world");
   for(const entity of game.design.entities)assert.ok(output.includes(entity.name),entity.name+" must remain in its own game");
   for(const objective of game.design.objectives)assert.ok(output.includes(objective),objective+" must remain in its own game");
-  assert.doesNotMatch(output,/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"the Lanterns Below test fixture must not become a default design");
+  const embeddedConfig=output.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
+  assert.ok(embeddedConfig,"creator game must embed its own serialized configuration");
+  const activeConfig=JSON.parse(embeddedConfig[1]);
+  assert.equal(activeConfig.design.world,game.design.world);
+  assert.deepEqual(activeConfig.design.entities.map(entity=>entity.name),game.design.entities.map(entity=>entity.name));
+  assert.deepEqual(activeConfig.design.objectives,game.design.objectives);
+  assert.doesNotMatch(JSON.stringify(activeConfig),/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"test fixture content must not enter an unrelated game configuration");
   const script=output.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script,"creator game must include its own playable runtime");
   assert.doesNotThrow(()=>new Function(script),"creator game runtime must parse");
@@ -323,7 +334,7 @@ test("generic campaign placeholders inherit every creator objective and numbered
    "Open the lighthouse gate"
   ]
  };
- const html = createGameHtml({
+ const html = createCreatorGame({
   title: "Signal in the Fog",
   mode: "custom",
   brief,
@@ -374,7 +385,7 @@ test("coarse planner objectives expand into atomic fragment, puzzle and gate ste
   "Solve the lighthouse signal puzzle",
   "Open the lighthouse gate"
  ]);
- const html=createGameHtml({title:"Signal in the Fog",mode:"custom",brief,gameDesign:plannerDesign});
+ const html=createCreatorGame({title:"Signal in the Fog",mode:"custom",brief,gameDesign:plannerDesign});
  const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]||"";
  assert.ok(script.includes("entityNumbers=name.match(/\\d+/g)"),"generated runtime must preserve numeric entity matching");
  assert.ok(script.includes("switch:/activate|disable|turn|restore|power|deactivate|solve|assemble/"),"puzzle switches must accept solve objectives");

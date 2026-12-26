@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 test("Game Studio does not pass test_game when it only reopens a saved file", async () => {
   const source = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const start = source.indexOf('if(op.operation==="test_game"){');
-  const end = source.indexOf("  const next={title:", start);
+  const end = source.indexOf("  const rawControls=", start);
   assert.ok(start >= 0 && end > start, "test_game operation block must exist");
   const testBlock = source.slice(start, end);
   assert.match(testBlock, /setManualTestSession\(/);

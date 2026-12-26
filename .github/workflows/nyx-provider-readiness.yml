@@ -1,0 +1,45 @@
+name: NYX Minimal AI Provider Readiness Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/live-game-identity-preservation]
+    paths:
+      - 'tests/live-provider-readiness.mjs'
+      - '.github/workflows/nyx-provider-readiness.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/live-provider-readiness.mjs'
+      - '.github/workflows/nyx-provider-readiness.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-provider-readiness
+  cancel-in-progress: false
+
+jobs:
+  provider-readiness:
+    name: Submit a no-save readiness prompt through the live NYX app
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app and browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Build frontend
+        run: npm run build
+      - name: Run minimal provider check against live NYX
+        env:
+          NYX_E2E_APP_URL: https://nyx-creative--universe.pages.dev
+        run: node --test --test-concurrency=1 tests/live-provider-readiness.mjs

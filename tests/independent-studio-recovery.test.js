@@ -47,7 +47,7 @@ test("Games and Research failures release the shared execution queue with explic
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
   assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /Game production package could not be saved[\s\S]{0,180}onOperationFailed/);
   assert.match(research, /No direct downloadable media files were found; available previews and source pages remain references/);
   assert.match(research, /if\(inspectedCount===0\|\|independentDomains\.size<requiredIndependentSources\)[\s\S]{0,700}onOperationFailed/);
 });

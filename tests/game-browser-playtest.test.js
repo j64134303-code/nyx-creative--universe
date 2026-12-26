@@ -39,6 +39,7 @@ test("NYX original 2D Level 1 plays through its own archive world, combat, objec
       title: "Lanterns Below",
       mode: "custom",
       creatorDirected: true,
+      genres: ["adventure"],
       gameInstanceId: "nyx-internal-level1-lanterns-below",
       brief: "A top-down 2D adventure through a flooded archive beneath Mombasa. Recover a brass key, collect a signal flare, defeat the archive warden and open the floodgate exit.",
       gameDesign: {
@@ -195,7 +196,7 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
 
     await hold(["w", "d"], 400);
     await page.waitForTimeout(500);
-    await hold(["ArrowLeft"], 50);
+    await hold(["a"], 50);
     await waitForCoins(5);
 
     await hold(["w", "d"], 500);
@@ -206,9 +207,9 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
     await page.waitForTimeout(150);
     await hold(["d"], 250);
     await waitForCoins(7);
-    await page.locator("#game").click({ position: { x: 900, y: 400 } });
-    await hold(["d"], 250);
-    await page.waitForTimeout(800);
+    await page.locator("#game").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
+    await holdFrames("d", 30);
+    await page.waitForTimeout(1000);
     try { await page.waitForFunction(() => /LEVEL COMPLETE/i.test(document.querySelector("#status")?.textContent || ""), undefined, { timeout: 5000 }); }
     catch (error) { const state = await page.evaluate(() => ({ hud: document.querySelector("#coinCount")?.textContent, status: document.querySelector("#status")?.textContent, player: window.__nyxProgress.at(-1)?.player || null, progress: window.__nyxProgress.at(-1) || null })); throw new Error(error.message + " · finish state: " + JSON.stringify(state)); }
     assert.deepEqual(pageErrors, []);
@@ -381,6 +382,10 @@ test("every built-in 2D genre engine launches in Chromium with a real interactiv
     page.on("pageerror", error => failures.push(error.stack || error.message));
     for (const mode of GAME_MODES) {
       failures.length = 0;
+      if (mode.id === "custom") {
+        assert.throws(() => createGameHtml({ title: "NYX Genre Smoke Test — custom", mode: "custom" }), /dedicated genre engine/);
+        continue;
+      }
       const html = createGameHtml({
         title: "NYX Genre Smoke Test — " + mode.label,
         mode: mode.id,
@@ -626,7 +631,7 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
       }
     },
     {
-      genre: "tactical-combat",
+      genre: "tactical",
       title: "Outpost Delta",
       brief: "Create an original 2D tactical combat mission. Defeat the sentry and secure the outpost.",
       design: { world: "Remote desert communications outpost", camera: "top-down", mechanics: ["tactical combat", "melee combat", "enemy encounter"], weapon: { name: "Pulse blade", mode: "melee", damage: 1, range: 120, cooldown: 18 }, entities: [{ id: "sentry", name: "Outpost sentry", kind: "enemy", x: 95, y: 245, width: 38, height: 48, health: 2, speed: 0.1, command: "hold", sightRange: 80 }], objectives: ["Defeat the outpost sentry"] },
@@ -662,7 +667,7 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
   ];
   try {
     for (const scenario of cases) {
-      const html = createGameHtml({ title: scenario.title, mode: "custom", brief: scenario.brief, instructions: scenario.brief, gameDesign: scenario.design, creatorDirected: true, gameInstanceId: "genre-test-" + scenario.genre });
+      const html = createGameHtml({ title: scenario.title, mode: "custom", brief: scenario.brief, instructions: scenario.brief, gameDesign: scenario.design, creatorDirected: true, genres: [scenario.genre], gameInstanceId: "genre-test-" + scenario.genre });
       assert.ok(html.includes(scenario.design.world), scenario.genre + ": creator world was not included in the build");
       for (const entity of scenario.design.entities) assert.ok(html.includes(entity.name), scenario.genre + ": entity missing: " + entity.name);
       for (const objective of scenario.design.objectives) assert.ok(html.includes(objective), scenario.genre + ": objective missing: " + objective);

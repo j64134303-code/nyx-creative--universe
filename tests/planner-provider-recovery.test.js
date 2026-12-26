@@ -208,3 +208,53 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+test("free-provider planner recovery keeps the original brief and registered executor contract in a compact JSON request", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
+ const end = core.indexOf("async function runNYXIntelligence", start);
+ const recovery = core.slice(start, end);
+ assert.ok(start >= 0 && end > start, "compact planner recovery helper must exist");
+ assert.match(recovery, /CURRENT EXECUTION INPUT/);
+ assert.match(recovery, /CANONICAL EXECUTOR CONTRACT/);
+ assert.match(recovery, /creatorInput\.content\.slice\(0, 8_000\)/);
+ assert.match(recovery, /STRUCTURED OUTPUT REPAIR\\|WORK-ORDER RECOVERY/);
+ assert.match(recovery, /repairInstruction/);
+ assert.match(recovery, /previousMalformedOutput/);
+ assert.match(recovery, /repairInstruction\.content\.slice/);
+ assert.match(recovery, /previousMalformedOutput\.content\.slice/);
+ assert.match(recovery, /operations, clarification/);
+ assert.match(core, /maxTokens: 4_096/);
+ assert.match(core, /provider === "openrouter" \? 55_000 : REQUEST_TIMEOUT_MS/);
+ assert.match(core, /finish_reason\s*===\s*"length"/);
+ assert.match(core, /jsonMode: true/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core, /No studio operations were started/);
+});
+
+test("explicit playable Game Studio requests route locally before provider calls when AI providers are unavailable", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const fallback = await read("../supabase/functions/nyx-core/game-creation-fallback.js");
+ assert.match(core, /buildRegisteredGameCreationFallback/);
+ assert.match(fallback, /studioId === "games"/);
+ assert.match(fallback, /selectedStudios\.includes\("games"\)/);
+ assert.match(fallback, /operation: "create_game"/);
+ assert.match(fallback, /brief: message/);
+ assert.match(fallback, /requires3D/);
+ assert.match(fallback, /productionStatus: "preparing"/);
+ assert.match(fallback, /The game is not complete until its build and required playtests pass/);
+ assert.match(fallback, /conceptOnly/);
+ assert.match(fallback, /explicitlyNativeTarget/);
+ assert.match(fallback, /if \(explicitlyNativeTarget && !requestsBrowser\) return null/);
+ const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
+ const plannerEnd = core.indexOf("function buildNYXResponseData", plannerStart);
+ const planner = core.slice(plannerStart, plannerEnd);
+ const localRouteIndex = planner.indexOf("const offlineGameFallback");
+ const providerCallIndex = planner.indexOf("result = await runNYXIntelligence", localRouteIndex);
+ assert.ok(localRouteIndex >= 0 && providerCallIndex > localRouteIndex, "explicit game routing must run before provider-dependent planning");
+ assert.match(planner, /buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ assert.match(planner, /provider: "local"/);
+ assert.match(planner, /model: "registered-game-creation-fallback"/);
+ assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ assert.match(planner, /structured repair unavailable; routing the explicit game request/);
+});

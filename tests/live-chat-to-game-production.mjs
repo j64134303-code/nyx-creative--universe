@@ -2,464 +2,439 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
+import { GAME_ENGINE_CONTRACT_VERSION, PRODUCTION_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
+
+
+const SUPABASE_URL = "https://wjlhqrzaihtsuhuyqcau.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ";
+
+async function listTestUserProjects(client, userId) {
+  const { data, error } = await client.from("nyx_projects").select("id").eq("user_id", userId);
+  if (error) throw new Error("Could not list isolated test projects: " + error.message);
+  return data || [];
+}
+
+async function cleanIsolatedTestProjects(client, userId, originalProjectIds) {
+  const original = new Set(originalProjectIds);
+  const current = await listTestUserProjects(client, userId);
+  const createdIds = current.map(project => project.id).filter(id => !original.has(id));
+  if (createdIds.length === 0) return { projectsRemoved: 0, storageObjectsRemoved: 0 };
+
+  const { data: assets, error: assetsError } = await client
+    .from("nyx_project_assets")
+    .select("storage_bucket, storage_path")
+    .eq("user_id", userId)
+    .in("project_id", createdIds);
+  if (assetsError) throw new Error("Could not list test project files: " + assetsError.message);
+
+  const bucketPaths = new Map();
+  for (const asset of assets || []) {
+    if (!asset.storage_bucket || !asset.storage_path) continue;
+    if (!bucketPaths.has(asset.storage_bucket)) bucketPaths.set(asset.storage_bucket, new Set());
+    bucketPaths.get(asset.storage_bucket).add(asset.storage_path);
+  }
+
+  let storageObjectsRemoved = 0;
+  for (const [bucket, paths] of bucketPaths) {
+    const uniquePaths = [...paths];
+    const { error } = await client.storage.from(bucket).remove(uniquePaths);
+    if (error) throw new Error("Storage cleanup failed for isolated test bucket " + bucket + ": " + error.message);
+    storageObjectsRemoved += uniquePaths.length;
+  }
+
+  const { error: deleteError } = await client.from("nyx_projects")
+    .delete().eq("user_id", userId).in("id", createdIds);
+  if (deleteError) throw new Error("Could not delete isolated test projects: " + deleteError.message);
+
+  const remaining = await listTestUserProjects(client, userId);
+  if (remaining.some(project => createdIds.includes(project.id))) {
+    throw new Error("Cleanup verification failed: test-created project records remain.");
+  }
+  return { projectsRemoved: createdIds.length, storageObjectsRemoved };
+}
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
 const brief = [
-  "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island.",
-  "I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.",
-  "Please make it into a real game I can play on my phone or computer. Give me simple controls, tell me what to do, let me restart, and save my progress.",
-  "Please build the game now rather than just giving me ideas or a design document."
+  "Create Subway Escape: Night Shift as a third-person 3D horror survival game for Android and desktop browsers. The camera must follow a visible human survivor through a fully modeled subway station.",
+  "Level 1 must be an abandoned underground subway station with dark tunnels, flickering fluorescent lights, platforms and railway tracks.",
+  "I am a stranded night-shift worker trying to escape before the station guard catches me. I must find a hidden brass key, collect and use a service baton, survive an aggressive guard ordered to protect the emergency exit, and unlock that exit.",
+  "Include a real game world, lively character animation, atmospheric subway sound effects, health and damage, collision, enemy pursuit and attacks, clear objectives, responsive touch and keyboard controls, restart, and save/resume progress.",
+  "Build the playable game now. Do not substitute another title, genre, setting, generic adventure, puzzle-only demo, plan, or design document."
 ].join(" ");
 
-const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) => {
-  await page.waitForFunction((count) => {
-    const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
-    const body = document.body?.innerText || "";
-    const coreFailure = /NYX CORE request failed:|no connected studio executor/i.test(body);
-    return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || coreFailure;
-  }, previousCount, { timeout });
-  const assistantCount = await page.locator(".nyx-chat-message.assistant").count();
-  if (assistantCount > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
-  const body = await page.locator("body").innerText();
-  return body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || body.slice(-1500);
-};
-
-const waitForWorkspaceMount = async (page, timeout) => {
+const waitForAssistant = async (page, previousCount, timeout = 90 * 1000, diagnostics = {}) => {
   try {
-    await page.waitForFunction(() => {
-      const workspace = document.querySelector(".nyx-game-workspace");
-      const iframe = workspace?.querySelector("iframe.nyx-game-preview");
-      const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
-      const mounted = Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest);
+    await page.waitForFunction((count) => {
+      const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
       const body = document.body?.innerText || "";
-      return mounted || /NYX CORE request failed:|no connected studio executor/i.test(body);
-    }, null, { timeout });
-  } catch {}
-  return page.evaluate(() => {
-    const workspace = document.querySelector(".nyx-game-workspace");
-    const iframe = workspace?.querySelector("iframe.nyx-game-preview");
-    const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
-    const body = document.body?.innerText || "";
-    return {
-      mounted: Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest),
-      error: body.match(/NYX CORE request failed:[^\n]*/i)?.[0] || null
-    };
-  });
+      const failed = /NYX CORE request failed:|no connected studio executor|NYX has not generated or saved a game because/i.test(body);
+      return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || failed;
+    }, previousCount, { timeout });
+  } catch (error) {
+    const ui = await page.evaluate(() => ({
+      assistantCount: document.querySelectorAll(".nyx-chat-message.assistant").length,
+      typingVisible: Boolean(document.querySelector(".nyx-chat-typing")),
+      composerDisabled: Boolean(document.querySelector(".nyx-chat-composer button[type='submit']")?.disabled),
+      gameWorkspaceCount: document.querySelectorAll(".nyx-game-workspace").length,
+      bodyTail: (document.body?.innerText || "").slice(-2200),
+      url: location.href,
+      readyState: document.readyState,
+      serviceWorkerController: Boolean(navigator.serviceWorker?.controller)
+    })).catch(() => ({ evaluationFailed: true }));
+    const pending = [...(diagnostics.pendingRequests || new Map()).entries()].map(([request, startedAt]) => ({
+      method: request.method(),
+      url: request.url(),
+      pendingForMs: Date.now() - startedAt
+    })).slice(-20);
+    throw new Error(error.message + "; UI diagnostics: " + JSON.stringify(ui) +
+      "; pending requests: " + JSON.stringify(pending) +
+      "; recent network events: " + JSON.stringify((diagnostics.recentNetworkEvents || []).slice(-30)));
+  }
+  const count = await page.locator(".nyx-chat-message.assistant").count();
+  if (count > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
+  return (await page.locator("body").innerText()).slice(-1500);
 };
 
-const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
+const waitForWorkspace = async (page, timeout = 6 * 60 * 1000) => {
   await page.waitForFunction(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
-    const iframe = workspace?.querySelector("iframe.nyx-game-preview");
-    const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
+    const frame = workspace?.querySelector("iframe.nyx-game-preview");
+    const manual = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
     const body = document.body?.innerText || "";
-    return Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest) ||
-      /NYX CORE request failed:|no connected studio executor/i.test(body);
+    const errorText = document.querySelector(".nyx-chat-error")?.textContent || "";
+    const productionGate = /NYX has not generated or saved a game because/i;
+    return Boolean(workspace && frame && frame.srcdoc.length > 500 && manual) ||
+      /NYX CORE request failed:|no connected studio executor/i.test(body) ||
+      productionGate.test(body) || productionGate.test(errorText);
   }, null, { timeout });
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
+  const gateText = (await page.locator(".nyx-chat-error").allTextContents()).join(" ");
+  const gate = gateText.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0] ||
+    body.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0];
+  if (gate) throw new Error("Game Production stopped at its fail-closed engine readiness gate: " + gate);
+  const persistedBlocker = (await page.locator(".nyx-chat-message.assistant").allTextContents())
+    .find(message => /Game Production stopped before creating or saving a game/i.test(message));
+  if (persistedBlocker) throw new Error("NYX safely persisted the Game Production blocker, but no playable game exists yet: " + persistedBlocker);
+  const mounted = await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count();
+  assert.ok(mounted > 0, "NYX replied but did not mount the actual Game Production preview.");
 };
 
-test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000 }, async () => {
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+const waitForGameStatus = async (frame, page, pattern, timeout = 7000) => {
+  const deadline = Date.now() + timeout;
+  let latest = "";
+  while (Date.now() < deadline) {
+    latest = await frame.locator("#status").innerText();
+    if (pattern.test(latest)) return latest;
+    await page.waitForTimeout(100);
+  }
+  const diagnostics = await frame.locator("body").evaluate(body => ({
+    status: body.querySelector("#status")?.textContent || "",
+    readyState: document.readyState,
+    scriptCount: document.scripts.length,
+    runtimeStarted: window.__NYX_GAME_RUNTIME_STARTED === true,
+    runtimeReady: window.__NYX_GAME_RUNTIME_READY === true,
+    runtimeError: window.__NYX_GAME_RUNTIME_ERROR || null,
+    subwayMode: window.__NYX_GAME_SUBWAY_MODE ?? null,
+    guardModelFound: window.__NYX_GAME_GUARD_MODEL_FOUND ?? null,
+    sceneCanvas: Boolean(document.querySelector("#world"))
+  }));
+  throw new Error("Timed out waiting for game status " + pattern + ". Last status: " + latest + ". Runtime diagnostics: " + JSON.stringify(diagnostics));
+};
+
+test("real NYX chat preserves the exact requested Subway Escape horror game identity and playable handoff", { timeout: 24 * 60 * 1000 }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  const coreCalls = [];
-  const coreRequests = [];
+  const coreResponses = [];
   const browserErrors = [];
-  const progressSamples = [];
-  const requestStarts = new Map();
-  let progressTimer = null;
-  const startedAt = Date.now();
-  const captureProgress = async (label = "poll") => {
-    try {
-      const snapshot = await page.evaluate((label) => {
-        const typing = document.querySelector(".nyx-chat-typing");
-        const composer = document.querySelector(".nyx-chat-composer textarea");
-        const messages = [...document.querySelectorAll(".nyx-chat-message")];
-        const assistants = [...document.querySelectorAll(".nyx-chat-message.assistant")];
-        const workspace = document.querySelector(".nyx-game-workspace");
-        return {
-          label,
-          elapsedSeconds: Math.round(performance.now() / 1000),
-          url: location.href,
-          title: document.title,
-          nyxThinkingVisible: Boolean(typing),
-          thinkingText: typing?.innerText || null,
-          composerVisible: Boolean(composer),
-          composerDisabled: composer ? composer.disabled : null,
-          messageCount: messages.length,
-          assistantMessageCount: assistants.length,
-          latestAssistantText: assistants.at(-1)?.innerText?.slice(0, 1200) || null,
-          gameWorkspaceVisible: Boolean(workspace),
-          gameWorkspaceText: workspace?.innerText?.slice(0, 1600) || null,
-          gamePreviewVisible: Boolean(workspace?.querySelector("iframe.nyx-game-preview")),
-          gamePreviewHtmlLength: workspace?.querySelector("iframe.nyx-game-preview")?.srcdoc?.length || 0,
-          manualPlaytestVisible: Boolean(workspace?.querySelector('[aria-label="Manual playtest confirmation"]'))
-        };
-      }, label);
-      progressSamples.push({ capturedAt: new Date().toISOString(), ...snapshot });
-    } catch (error) {
-      progressSamples.push({ capturedAt: new Date().toISOString(), label, captureError: String(error) });
-    }
-  };
-  const saveProgress = async (reason) => {
-    const fs = await import("node:fs/promises");
-    await captureProgress(reason);
-    await fs.writeFile("/tmp/nyx-live-chat-progress.json", JSON.stringify({
-      reason, appUrl, startedAt: new Date(startedAt).toISOString(),
-      elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
-      progressSamples, coreRequests, coreCalls, browserErrors
-    }, null, 2), "utf8");
-  };
+  const pendingRequests = new Map();
+  const recentNetworkEvents = [];
   page.on("request", request => {
-    if (request.url().includes("/functions/v1/nyx-core")) {
-      requestStarts.set(request, Date.now());
-      coreRequests.push({ event: "started", at: new Date().toISOString(), method: request.method(), url: request.url() });
-    }
+    pendingRequests.set(request, Date.now());
+    recentNetworkEvents.push({ type: "request", method: request.method(), url: request.url(), navigation: request.isNavigationRequest(), frameUrl: request.isNavigationRequest() ? request.frame().url() : null, redirectedFrom: request.redirectedFrom()?.url() || null });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
   });
-  page.on("requestfinished", request => {
-    if (requestStarts.has(request)) {
-      coreRequests.push({ event: "finished", durationMs: Date.now() - requestStarts.get(request), at: new Date().toISOString() });
-      requestStarts.delete(request);
-    }
-  });
+  page.on("framenavigated", frame => { if (frame === page.mainFrame()) { recentNetworkEvents.push({ type: "main-frame-navigation", url: frame.url() }); if (recentNetworkEvents.length > 100) recentNetworkEvents.shift(); } });
+  page.on("requestfinished", request => pendingRequests.delete(request));
   page.on("requestfailed", request => {
-    if (requestStarts.has(request)) {
-      coreRequests.push({ event: "failed", durationMs: Date.now() - requestStarts.get(request), failure: request.failure()?.errorText || "unknown", at: new Date().toISOString() });
-      requestStarts.delete(request);
-    }
+    pendingRequests.delete(request);
+    recentNetworkEvents.push({ type: "requestfailed", method: request.method(), url: request.url(), error: request.failure()?.errorText || "unknown" });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
   });
+  page.on("response", response => {
+    recentNetworkEvents.push({ type: "response", status: response.status(), url: response.url() });
+    if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
+  });
+  let cleanupClient = null;
+  let isolatedUserId = null;
+  let originalProjectIds = [];
   page.on("pageerror", error => browserErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
   page.on("response", async response => {
-    if (response.url().includes("/functions/v1/nyx-core")) {
-      let body = null;
-      try { body = await response.json(); } catch {}
-      coreCalls.push({ status: response.status(), at: new Date().toISOString(), body });
-    }
+    if (!response.url().includes("/functions/v1/nyx-core")) return;
+    let body = null;
+    try { body = await response.json(); } catch {}
+    coreResponses.push({ status: response.status(), body });
+    console.log("NYX_LIVE_CORE_RESPONSE", JSON.stringify({
+      status: response.status(),
+      success: body?.success ?? null,
+      error: body?.error ?? null,
+      provider: body?.provider ?? null,
+      model: body?.model ?? null,
+      productionStatus: body?.productionStatus ?? null,
+      operations: body?.executionPlan?.operations ?? body?.plan?.operations ?? null,
+      responseBody: body
+    }).slice(0, 12000));
   });
 
   try {
-    const testSupabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
-    );
-    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
-    assert.equal(Boolean(authData?.session?.access_token), true,
-      "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
-    const auth = { ok: true, userId: authData.user.id };
-    const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
-    await page.addInitScript(({ key, session }) => {
-      localStorage.setItem(key, JSON.stringify(session));
-    }, { key: authStorageKey, session: authData.session });
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    cleanupClient = supabase;
+    const { data, error } = await supabase.auth.signInAnonymously();
+    assert.ok(data?.session?.access_token, "Isolated anonymous test sign-in failed: " + (error?.message || "no session"));
+    isolatedUserId = data.session.user.id;
+    originalProjectIds = (await listTestUserProjects(supabase, isolatedUserId)).map(project => project.id);
+    await page.addInitScript(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), {
+      key: "sb-wjlhqrzaihtsuhuyqcau-auth-token",
+      session: data.session
+    });
+
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
-    // Follow the same visible navigation path a creator uses from Home.
-    // "Game Creation" is a studio card, not a homepage button.
-    const studiosNavigation = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
-    await studiosNavigation.waitFor({ state: "visible", timeout: 30000 });
-    await studiosNavigation.click();
+    const studiosNav = page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i });
+    try {
+      await studiosNav.waitFor({ state: "visible", timeout: 30000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        url: location.href,
+        title: document.title,
+        readyState: document.readyState,
+        bodyText: (document.body?.innerText || "").slice(0, 5000),
+        navText: [...document.querySelectorAll("nav")].map(nav => nav.innerText),
+        navCount: document.querySelectorAll(".nyx-bottom-nav").length,
+        studiosButtonCount: [...document.querySelectorAll("button")].filter(button => /studios/i.test(button.innerText)).length
+      })).catch(() => null);
+      console.error("NYX live test could not locate the Studios navigation:", JSON.stringify({ diagnostics, browserErrors, recentNetworkEvents: recentNetworkEvents.slice(-30) }));
+      throw error;
+    }
+    await studiosNav.click();
     await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 30000 });
     await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
-    // Use the actual creator chat composer mounted by StudioWorkspace.
+
     const composer = page.locator(".nyx-chat-composer textarea").first();
     await composer.waitFor({ state: "visible", timeout: 30000 });
     await composer.fill(brief);
-    const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
-    const initialRequestStartedAt = Date.now();
+    const before = await page.locator(".nyx-chat-message.assistant").count();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
-    await captureProgress("initial-message-submitted");
-    progressTimer = setInterval(() => { void captureProgress("waiting-for-initial-reply"); }, 1000);
-    const nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
-    clearInterval(progressTimer);
-    progressTimer = null;
-    const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
-    await saveProgress("initial-reply-received");
-    if (/NYX CORE request failed:|no connected studio executor/i.test(nyxReply)) {
-      throw new Error("NYX Core rejected the creator request before studio execution: " + nyxReply);
-    }
-    await page.waitForTimeout(300);
-    assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
-    assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
-      "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
+    const reply = await waitForAssistant(page, before, 90 * 1000, { pendingRequests, recentNetworkEvents, browserErrors });
+    assert.doesNotMatch(reply, /NYX CORE request failed:|no connected studio executor/i, "NYX Core rejected the creation request.");
+    assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
+    assert.equal(coreResponses.length, 1, "A terminal Game Production readiness blocker must not trigger a duplicate semantic planner request.");
+    assert.ok(coreResponses.every(item => item.status >= 200 && item.status < 300), "NYX Core returned a failed HTTP response.");
+    const livePlan = coreResponses[0].body?.executionPlan;
+    assert.equal(livePlan?.contractVersion, PRODUCTION_CONTRACT_VERSION, "The deployed NYX CORE is stale: its production contract does not match the source branch. Deploy the matching CORE and shared contract before running the Game Production handoff.");
+    const liveGameOperation = (livePlan?.operations || []).find(operation => operation.studioId === "games");
+    assert.equal(liveGameOperation?.parameters?.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION, "The deployed NYX CORE is routing a stale game-engine contract. Deploy the matching CORE and shared contract before Game Studio execution.");
 
-    let followUpReply = null;
-    let followUpSent = false;
-    let followUpReason = null;
-    const workspaceWait = await waitForWorkspaceMount(page, initialResponseSeconds >= 90 ? 30000 : 90000);
-    if (workspaceWait.error) throw new Error("NYX Core error before Game Production mounted: " + workspaceWait.error);
-    if (!workspaceWait.mounted) {
-      const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
-      await followUpComposer.waitFor({ state: "visible", timeout: 30000 });
-      await page.waitForFunction(() => {
-        const input = document.querySelector(".nyx-chat-composer textarea");
-        return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
-      }, null, { timeout: 30000 });
-      const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
-      await followUpComposer.fill(
-        "Please continue building Signal in the Fog from where you are. Do not restart or replace work already completed. Finish the playable game and show me the actual result."
-      );
-      await page.locator(".nyx-chat-composer button[type='submit']").click();
-      followUpSent = true;
-      followUpReason = initialResponseSeconds >= 90
-        ? "Initial response was delayed and Game Production had not mounted."
-        : "Game Production had not mounted 90 seconds after the initial response.";
-      await captureProgress("delayed-follow-up-submitted");
-      progressTimer = setInterval(() => { void captureProgress("waiting-for-follow-up-reply"); }, 1000);
-      followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
-      clearInterval(progressTimer);
-      progressTimer = null;
-      await saveProgress("follow-up-reply-received");
-      if (/NYX CORE request failed:|no connected studio executor/i.test(followUpReply)) {
-        throw new Error("NYX Core rejected the Game Studio follow-up: " + followUpReply);
-      }
-    }
+    console.log("NYX_LIVE_CREATOR_REPLY_DIAGNOSTICS", JSON.stringify({
+      reply: String(reply || "").slice(-3500),
+      coreResponses: coreResponses.map(item => ({
+        status: item.status,
+        success: item.body?.success ?? null,
+        error: item.body?.error ?? null,
+        provider: item.body?.provider ?? null,
+        model: item.body?.model ?? null,
+        productionStatus: item.body?.productionStatus ?? null,
+        operations: item.body?.executionPlan?.operations ?? item.body?.plan?.operations ?? null
+      })),
+      workspaceCount: await page.locator(".nyx-game-workspace").count(),
+      gameResultCount: await page.locator(".nyx-game-chat-result").count(),
+      assistantMessages: (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).slice(-4),
+      visiblePageTail: (await page.locator("body").innerText()).slice(-4500),
+      browserErrors: browserErrors.slice(-15)
+    }));
+    await waitForWorkspace(page);
+    const chatOnly = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
+    assert.equal(chatOnly, true, "The game result should appear in the chat-first creator flow.");
+    assert.equal(await page.locator(".nyx-game-chat-result").isVisible(), true, "The playable game result was not handed back into chat.");
+    const workspaceText = await page.locator(".nyx-game-workspace").innerText();
+    assert.match(workspaceText, /Manual playtest/i, "The saved game must be opened for the required playtest.");
+    const frame = page.frameLocator(".nyx-game-preview");
+    await frame.locator("canvas#world").waitFor({ state: "visible", timeout: 30000 });
+    const runtimeAssetReadiness = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.contentWindow.__NYX_GAME_ASSET_READINESS || null);
+    assert.equal(runtimeAssetReadiness?.ready, true, "The generated 3D scene did not load every required GLB model: " + JSON.stringify(runtimeAssetReadiness));
+    assert.deepEqual(runtimeAssetReadiness?.missing || [], [], "The playable runtime is missing one or more generated 3D assets.");
+    const gameText = await frame.locator("body").innerText();
+    assert.match(gameText, /Subway Escape: Night Shift/i, "NYX substituted the requested title.");
+    assert.match(gameText, /WASD|arrow keys/i, "Desktop movement guidance is missing.");
+    assert.ok(await frame.locator("#restart").isVisible(), "The 3D game restart control is missing.");
 
-    assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
-    assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
-      "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
-    const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
-    assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
-    const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
-    const assistantTranscript = (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).join("\\n");
-    const deterministicGameWorkOrderVisible = /NYX has created an executable Games Studio work order/i.test(assistantTranscript);
-    assert.ok(
-      plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game") || deterministicGameWorkOrderVisible,
-      "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
-    );
+    // Verify the actual 3D build path and the compiled generated assets embedded
+    // into the playable document, not the older dedicated 2D Subway runtime.
+    const source = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    assert.match(source, /canvas id="world"/, "NYX did not mount the WebGL 3D runtime.");
+    assert.match(source, /getContext\('webgl'/, "The playable handoff is not using WebGL.");
+    assert.match(source, /nyx-subway-station-environment\.glb/i, "The generated subway environment is not embedded in the game.");
+    assert.match(source, /nyx-survivor-human\.glb/i, "The generated human survivor model is not embedded in the game.");
+    assert.match(source, /nyx-guard-human\.glb/i, "The generated human guard model is not embedded in the game.");
+    assert.match(source, /function drawRuntimeModel/, "The runtime has no compiled mesh renderer.");
+    assert.match(source, /function drawPlayerCharacter/, "The runtime has no player character renderer.");
+    assert.match(source, /assetId/, "The scene does not bind generated models to scene objects.");
+    assert.match(source, /"scaleX":14|"scaleX":14\.0/, "The station's authored world scale was lost before rendering.");
+    assert.match(source, /"playerModelAssetId":"nyx-survivor-human\.glb"/, "The survivor model is not assigned as the player character.");
+    assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The human animation path is missing.");
+    assert.doesNotMatch(source, /nyx\.subway-escape-night-shift\.level1\.v1/, "The old 2D Subway runtime was selected instead of the requested 3D game.");
+    assert.ok(browserErrors.every(message => !/Uncaught|ReferenceError|TypeError/i.test(message)), "The 3D handoff produced a browser runtime error: " + browserErrors.join(" | "));
 
-    await waitForManualPlaytest(page, 6 * 60 * 1000);
-    const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
-    const gameResultVisible = await page.locator(".nyx-game-chat-result").isVisible();
-    const chatOnlyStillActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
-    assert.ok(chatOnlyWasActive && chatOnlyStillActive, "The live creator flow should remain in chat-first mode while showing the result.");
-    assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
-    const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
-    assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
-    const gameFrame = page.frameLocator(".nyx-game-preview");
-    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
-    const gameBody = await gameFrame.locator("body").innerText();
-    assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
-    assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
-    assert.match(gameBody, /(?:rounded on-screen movement controls|on-screen arrow buttons) or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
-    assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
-    assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
-    assert.doesNotMatch(gameBody, /^(?:touch, keyboard|simple walk)$/im, "Generic control labels are not actionable instructions.");
-    assert.ok(await gameFrame.locator('[data-key="up"]').isVisible(), "The mobile movement control is not visible.");
-    assert.ok(await gameFrame.locator(".movement-pad").isVisible(), "The rounded mobile movement pad is not visible.");
-    const movementPadRadius = await gameFrame.locator(".movement-pad").evaluate(element => Number.parseFloat(getComputedStyle(element).borderRadius));
-    assert.ok(movementPadRadius >= 18, "The touch movement pad should use rounded, polished controls.");
-    assert.ok(await gameFrame.locator("#action").isVisible(), "The simple Interact control is not visible.");
-    assert.ok(await gameFrame.locator("#restart").isVisible(), "The simple Restart control is not visible.");
-    assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
-    assert.ok(await gameFrame.locator('[data-command="follow"]').isHidden(), "A solo adventure should not show irrelevant squad controls.");
-    assert.ok(await gameFrame.locator('[data-key="q"]').isHidden(), "A walking adventure should not show irrelevant vertical movement controls.");
-    assert.ok(await gameFrame.locator("#glasses").isHidden(), "A simple adventure should not show irrelevant vision tools.");
-    assert.ok(await gameFrame.locator("#binoculars").isHidden(), "A simple adventure should not show irrelevant binocular controls.");
-    assert.ok(await gameFrame.locator("#nightvision").isHidden(), "A simple adventure should not show irrelevant night-vision controls.");
-    assert.ok(await gameFrame.locator("#scan").isHidden(), "A simple adventure should not show irrelevant wall-scan controls.");
-    const visibleControlLabels = (await gameFrame.locator(".controls button:visible").allInnerTexts()).map(label => label.trim()).filter(Boolean);
-    assert.ok(!visibleControlLabels.some(label => /attack|squad|ascend|descend|hide|glasses|binoculars|night vision|wall scan/i.test(label)),
-      "The adventure should expose only the controls its mechanics require. Visible controls: " + visibleControlLabels.join(", "));
-    assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
-
-    const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
-    const configMatch = gameSource.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
-    assert.ok(configMatch, "The generated game preview did not include its serialized gameplay design.");
-    const gameConfig = JSON.parse(configMatch[1]);
-    assert.equal(gameConfig.levelCampaign?.title, gameConfig.title, "The default campaign title must inherit the creator game title.");
-    const fragments = gameConfig.design.entities
-      .filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const puzzle = gameConfig.design.entities.find(entity => entity.kind === "switch" && /lighthouse signal puzzle/i.test(entity.name));
-    const gate = gameConfig.design.entities.find(entity => entity.kind === "door" && /lighthouse gate/i.test(entity.name));
-    assert.equal(fragments.length, 3, "The game must contain all three radio signal fragments.");
-    assert.ok(puzzle, "The game is missing its environmental lighthouse puzzle.");
-    assert.ok(gate, "The game is missing its lighthouse gate.");
-    assert.deepEqual(puzzle.requiresItems, fragments.map(entity => entity.name), "The puzzle must require all three fragments.");
-    assert.equal(puzzle.grantsItem, "Lighthouse frequency code");
-    assert.equal(gate.requiresItem, "Lighthouse frequency code", "The lighthouse gate must remain locked until the puzzle is solved.");
-    assert.equal(gameConfig.design.objectives.length, 5, "The game must expose all five creator objectives.");
-    assert.match(gameSource, /MISTY ISLAND/);
-
-    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
-    const progressKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.startsWith("nyx.game.save.")));
-    const readProgress = async () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
-    const initialProgress = await readProgress();
-    assert.ok(initialProgress?.player && Number.isFinite(initialProgress.player.x), "The game did not persist an initial player save through NYX's sandbox-safe storage bridge.");
-    assert.equal(initialProgress.ended, false, "A newly-created production run must not inherit a completed game session.");
-    assert.equal((initialProgress.inventory || []).length, 0, "A fresh game must start with an empty inventory, not stale progress from another run.");
-    assert.equal((initialProgress.objectiveDone || []).length, 0, "A fresh game must start with its objectives uncompleted.");
-    const startX = initialProgress.player.x;
-    const startY = initialProgress.player.y;
-    const moveAxis = async (direction, axis, target) => {
-      const control = gameFrame.locator('[data-key="' + direction + '"]');
-      for (let step = 0; step < 90; step++) {
-        const progress = await readProgress();
-        const difference = target - progress.player[axis];
-        if (Math.abs(difference) < 22) return;
-        await control.dispatchEvent("pointerdown");
-        await page.waitForTimeout(100);
-        await control.dispatchEvent("pointerup");
-        await page.waitForTimeout(80);
-      }
-      throw new Error("Movement control " + direction + " could not reach " + axis + "=" + target + ". Latest save: " + JSON.stringify(await readProgress()));
-    };
-    const moveTo = async entity => {
-      const targetX = entity.x + (entity.w || 32) / 2;
-      const targetY = entity.y + (entity.h || 32) / 2;
-      let progress = await readProgress();
-      if (Math.abs(targetX - progress.player.x) > 22) await moveAxis(targetX > progress.player.x ? "right" : "left", "x", targetX);
-      progress = await readProgress();
-      if (Math.abs(targetY - progress.player.y) > 22) await moveAxis(targetY > progress.player.y ? "down" : "up", "y", targetY);
-      progress = await readProgress();
-      assert.ok(Math.hypot(targetX - progress.player.x, targetY - progress.player.y) < 45,
-        "The player could not reach " + entity.name + " using the real movement controls. Latest save: " + JSON.stringify(progress));
-    };
-    const interactAndWait = async expectedInventoryItem => {
-      await gameFrame.locator("#action").click();
-      await page.waitForFunction(({ key, item }) => {
-        const progress = JSON.parse(localStorage.getItem(key) || "null");
-        return Array.isArray(progress?.inventory) && progress.inventory.includes(item);
-      }, { key: progressKey, item: expectedInventoryItem }, { timeout: 15000 });
-    };
-
-    for (let index = 0; index < fragments.length; index++) {
-      const fragment = fragments[index];
-      await moveTo(fragment);
-      await interactAndWait(fragment.name);
-      const progressAfterFragment = await readProgress();
-      assert.ok(progressAfterFragment.objectiveDone.includes(index),
-        "Collecting " + fragment.name + " must complete only its matching numbered objective. Progress: " + JSON.stringify(progressAfterFragment));
-      const expectedNextObjective = index < 2 ? "Find " + fragments[index + 1].name : "Solve the lighthouse signal puzzle";
-      const objectiveText = await gameFrame.locator("#objective").innerText();
-      assert.ok(objectiveText.toLowerCase().includes(expectedNextObjective.toLowerCase()),
-        "The game must advance to the next creator objective after collecting " + fragment.name + ". Actual: " + objectiveText);
-    }
-    const savedWithFragments = await readProgress();
-    assert.equal(savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length, 3);
-    assert.deepEqual([...savedWithFragments.objectiveDone].sort((a, b) => a - b), [0, 1, 2],
-      "The three fragments must complete exactly the first three objectives.");
-
-    await page.locator(".nyx-game-preview").evaluate(iframe => {
-      const source = iframe.srcdoc;
-      iframe.srcdoc = source;
+    // Play the actual Subway runtime: collect the baton and brass key through
+    // movement and interaction, then verify the progress message can restore
+    // both pieces of state rather than relying on source-string assertions.
+    await page.evaluate(() => {
+      window.__nyxSubwayProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS" && event.data.payload?.subway) {
+          window.__nyxSubwayProgress = event.data.payload;
+        }
+      });
     });
-    await gameFrame.locator("#status").waitFor({ state: "visible", timeout: 30000 });
-    let restoredStatus = "";
-    for (let attempt = 0; attempt < 30; attempt++) {
-      restoredStatus = await gameFrame.locator("#status").innerText();
-      if (/Items\s*:?\s*3/.test(restoredStatus)) break;
-      await page.waitForTimeout(250);
-    }
-    assert.match(restoredStatus, /Items\s*:?\s*3/, "Collected fragments did not restore after reloading the game.");
-    const restoredObjective = await gameFrame.locator("#objective").innerText();
-    assert.match(restoredObjective, /Solve the lighthouse signal puzzle/i, "The game did not restore the next objective.");
+    await frame.locator("#world").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
+    const move = async (keys, duration) => {
+      for (const key of keys) await page.keyboard.down(key);
+      await page.waitForTimeout(duration);
+      for (const key of keys) await page.keyboard.up(key);
+    };
+    const interact = async () => {
+      await page.keyboard.down("e");
+      await page.waitForTimeout(120);
+      await page.keyboard.up("e");
+      await page.waitForTimeout(120);
+    };
+    const approachAndInteract = async pattern => {
+      let lastError;
+      for (let step = 0; step < 20; step++) {
+        await move(["a", "w"], 100);
+        await interact();
+        try { return await waitForGameStatus(frame, page, pattern, 350); }
+        catch (error) { lastError = error; }
+      }
+      throw lastError || new Error("The player could not reach the requested Subway pickup: " + pattern);
+    };
+    await approachAndInteract(/Baton: ready/);
+    await approachAndInteract(/Brass key: found/);
+    await page.waitForFunction(() => Boolean(
+      window.__nyxSubwayProgress?.subway?.batonCollected &&
+      window.__nyxSubwayProgress?.subway?.keyCollected
+    ), null, { timeout: 12000 });
+    const savedProgress = await page.evaluate(() => window.__nyxSubwayProgress);
+    assert.equal(savedProgress.subway.batonCollected, true, "The service baton was not retained in saved progress.");
+    assert.equal(savedProgress.subway.keyCollected, true, "The brass key was not retained in saved progress.");
+    assert.ok(savedProgress.subway.guard && Number.isFinite(savedProgress.subway.guard.x), "Guard AI state is missing from saved progress.");
 
-    await gameFrame.locator("#restart").click();
-    await page.waitForFunction(({ key, x, y }) => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
-        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
-    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
-    assert.match(await gameFrame.locator("#objective").innerText(), /Find radio signal fragment 1/i,
-      "Restart did not reset the game's objectives.");
+    await page.evaluate(() => { window.__nyxSubwayProgress = null; });
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, savedProgress);
+    await page.waitForFunction(() => Boolean(
+      window.__nyxSubwayProgress?.subway?.batonCollected &&
+      window.__nyxSubwayProgress?.subway?.keyCollected
+    ), null, { timeout: 12000 });
+    await waitForGameStatus(frame, page, /Baton: ready.*Brass key: found/);
 
-    for (const fragment of fragments) {
-      await moveTo(fragment);
-      await interactAndWait(fragment.name);
-    }
-    await moveTo(puzzle);
-    await interactAndWait("Lighthouse frequency code");
-    // The generated game may open the gate immediately when the final puzzle is solved.
-    // Do not issue movement or interaction after its own completion state has fired.
-    await page.waitForFunction(key => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress?.ended === true && progress.objectiveDone?.length === 5;
-    }, progressKey, { timeout: 15000 });
-    const completedProgress = await readProgress();
-    assert.ok(completedProgress.inventory.includes("Lighthouse frequency code"));
-    assert.equal(completedProgress.objectiveDone.length, 5);
-    assert.equal(completedProgress.ended, true, "Opening the lighthouse gate must finish the adventure.");
-    assert.ok(!browserErrors.some(error => /uncaught|typeerror|referenceerror/i.test(error)),
-      "Browser runtime errors occurred: " + browserErrors.join("\n"));
+    // Verify baton combat and the key-locked exit through the same live game
+    // state machine, restoring a known nearby encounter without faking a win.
+    const combatProgress = {
+      ...savedProgress,
+      ended: false,
+      health: 100,
+      player: { ...savedProgress.player, x: savedProgress.subway.guard.x - 2, z: savedProgress.subway.guard.z },
+      subway: {
+        ...savedProgress.subway,
+        keyCollected: true,
+        batonCollected: true,
+        exitUnlocked: false,
+        guard: { ...savedProgress.subway.guard, health: 100, stunUntil: 0, lastAttack: 0 }
+      }
+    };
+    await page.evaluate(() => { window.__nyxSubwayProgress = null; });
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, combatProgress);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await page.keyboard.down("f");
+    // The 3D combat loop applies one baton hit every 12 frames; hold long
+    // enough for the five hits required to defeat a full-health guard.
+    await page.waitForTimeout(4000);
+    await page.keyboard.up("f");
+    await waitForGameStatus(frame, page, /Guard: down/, 8000);
 
-    // Continue the same NYX-built game in a desktop-sized viewport and verify keyboard movement.
-    await gameFrame.locator("#restart").click();
-    await page.waitForFunction(({ key, x, y }) => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
-        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
-    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.waitForTimeout(350);
-    const desktopCanvas = gameFrame.locator("canvas#game");
-    await desktopCanvas.click({ position: { x: 70, y: 270 } });
-    await desktopCanvas.focus();
-    const desktopStart = await readProgress();
-    await desktopCanvas.press("d", { delay: 600 });
-    await page.waitForTimeout(450);
-    const desktopMoved = await readProgress();
-    assert.ok(desktopMoved.player.x > desktopStart.player.x + 15,
-      "The same saved game did not respond to desktop WASD movement after the mobile playthrough.");
-    const desktopKeyboardMovementVerified = true;
-
-    console.log(JSON.stringify({
-      result: "CHAT_TO_PLAYABLE_GAME_FULL_PLAYTHROUGH_VERIFIED",
-      testUserId: auth.userId,
-      appUrl,
-      nyxReply,
-      initialResponseSeconds,
-      delayedFollowUpSent: followUpSent,
-      followUpReason,
-      chatOnlyWasActive,
-      chatOnlyStillActive,
-      gameResultVisibleInChatOnlyMode: gameResultVisible,
-      visibleControlLabels,
-      followUpReply,
-      executionPlan: payload.executionPlan,
-      plannerMode: payload.executionPlan.mode,
-      plannerOperationCount: plannerOperations.length,
-      deterministicGameWorkOrderVisible,
-      gameWorkspace: gameWorkspace.slice(0, 3000),
-      gameplay: {
-        title: gameConfig.title,
-        fragmentsCollected: savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length,
-        progressRestoredAfterIframeReload: /Items\s*:?\s*3/.test(restoredStatus),
-        restartResetVerified: true,
-        puzzleSolved: completedProgress.inventory.includes("Lighthouse frequency code"),
-        lighthouseGateOpened: completedProgress.ended && completedProgress.objectiveDone.length === 5,
-        desktopKeyboardMovementVerified,
-        manualPlaytestStillAwaitingCreatorConfirmation: true
+    assert.ok(savedProgress.subway.exit && Number.isFinite(savedProgress.subway.exit.x) && Number.isFinite(savedProgress.subway.exit.z), "The generated emergency-exit coordinates were not saved.");
+    const lockedExitProgress = {
+      ...combatProgress,
+      ended: false,
+      player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
+      runtimeState: {
+        ...combatProgress.runtimeState,
+        state: {
+          ...combatProgress.runtimeState.state,
+          player: { ...combatProgress.runtimeState.state.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z }
+        }
       },
-      coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
-      browserErrors,
-      coreRequests,
-      progressSamples
-    }, null, 2));
-    await saveProgress("test-passed");
-  } catch (error) {
-    if (progressTimer) clearInterval(progressTimer);
-    try {
-      await saveProgress("test-failed");
-      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
-      const fs = await import("node:fs/promises");
-      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
-      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
-        error: String(error?.stack || error),
-        url: page.url(),
-        title: await page.title().catch(() => ""),
-        bodyText: await page.locator("body").innerText().catch(() => ""),
-        coreCalls,
-        browserErrors
-      }, null, 2), "utf8");
-    } catch (diagnosticError) {
-      console.error("Could not capture browser diagnostics:", diagnosticError);
-    }
-    throw error;
+      subway: {
+        ...combatProgress.subway,
+        keyCollected: false,
+        exitUnlocked: false,
+        guard: { ...combatProgress.subway.guard, health: 0 }
+      }
+    };
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, lockedExitProgress);
+    // Wait until the runtime has applied the restored inventory and status
+    // before sending interaction; otherwise the keypress can race the restore.
+    await waitForGameStatus(frame, page, /Brass key: missing.*Exit: locked/, 5000);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await interact();
+    await waitForGameStatus(frame, page, /Emergency exit locked/);
+
+    const exitProgress = {
+      ...combatProgress,
+      ended: false,
+      player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
+      runtimeState: {
+        ...combatProgress.runtimeState,
+        state: {
+          ...combatProgress.runtimeState.state,
+          player: { ...combatProgress.runtimeState.state.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z }
+        }
+      },
+      subway: {
+        ...combatProgress.subway,
+        keyCollected: true,
+        exitUnlocked: false,
+        guard: { ...combatProgress.subway.guard, health: 0 }
+      }
+    };
+    await page.evaluate(payload => {
+      document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
+    }, exitProgress);
+    // Confirm the key and locked exit state are active before unlocking.
+    await waitForGameStatus(frame, page, /Brass key: found.*Exit: locked/, 5000);
+    await frame.locator("#world").evaluate(canvas => canvas.focus());
+    await interact();
+    await waitForGameStatus(frame, page, /You escaped the abandoned station\./);
+
+
+
   } finally {
-    await context.close();
-    await browser.close();
+    try {
+      if (cleanupClient && isolatedUserId) {
+        const cleanup = await cleanIsolatedTestProjects(cleanupClient, isolatedUserId, originalProjectIds);
+        console.log("NYX_LIVE_TEST_CLEANUP_VERIFIED", JSON.stringify(cleanup));
+      }
+    } finally {
+      await context.close();
+      await browser.close();
+    }
   }
 });

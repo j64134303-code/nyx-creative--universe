@@ -66,9 +66,13 @@ test("Games preserves an explicit platformer request from the user brief or plan
   assert.match(games, /const platformerRoutingContext=\[creatorBrief,JSON\.stringify\(p\),JSON\.stringify\(execution\.plan\|\|\{\}\)\]\.join\(" "\)/);
   assert.match(games, /const explicitPlatformer=\/\\b\(platformer\|platform game\|2d platform\|platform jumper\|side\.\?scrolling\)\\b\/i\.test\(platformerRoutingContext\)/);
   assert.match(games, /genres:explicitPlatformer\?\["platformer"\]:\(p\.genres\|\|p\.genre\)/);
-  assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(GAME_MODES\.some\(item=>item\.id===String\(p\.gameMode\|\|p\.mode\|\|""\)\)\?\(p\.gameMode\|\|p\.mode\):"custom"\)/);
-  assert.match(games, /const simpleBrowserPlatformer=explicitPlatformer/);
-  assert.match(games, /if\(simpleBrowserPlatformer\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false/);
+  assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(GAME_MODES\.some\(item=>item\.id===String\(p\.gameMode\|\|p\.mode\|\|""\)&&String\(p\.gameMode\|\|p\.mode\|\|""\)!=="custom"\)\?\(p\.gameMode\|\|p\.mode\):undefined\)/);
+  assert.doesNotMatch(games, /simpleBrowserPlatformer/);
+  assert.doesNotMatch(games, /creatorDirected2DBrowser/);
+  assert.match(games, /creatorDirected:true/);
+  assert.match(games, /if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.doesNotMatch(games, /buildAssessment\.browser2DStarterAvailable=true/);
+  assert.doesNotMatch(games, /buildAssessment\.requiresEngineAdapter=false/);
 });
 
 test("Games keeps one production operation open while all of its deliverables are registered", async () => {

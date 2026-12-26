@@ -11,6 +11,7 @@ function lazyWithDeploymentRefresh(importer, moduleName) {
     return module;
   }).catch(error => {
     const message = String(error?.message || error || "");
+    console.error("NYX lazy studio module load failed:", { moduleName, message, pageUrl: window.location.href, error });
     if (!/Failed to fetch dynamically imported module|Loading chunk .* failed|ChunkLoadError|Expected a JavaScript-or-Wasm module script/i.test(message)) throw error;
     let shouldReload = false;
     try {
@@ -43,13 +44,13 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan, shouldRunStudioSemanticReplan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isNonExecutablePlannerFallback } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -554,7 +555,7 @@ export default function StudioWorkspace({
       const adaptivePlan = buildStudioAdaptivePlan(queue);
       const semanticReplanCount = Number(queue.semanticReplanCount) || 0;
       if (
-        adaptivePlan.requiresSemanticPlanner &&
+        shouldRunStudioSemanticReplan(queue, adaptivePlan) &&
         semanticReplanCount < MAX_SEMANTIC_REPLANS_PER_RUN &&
         adaptivePlan.originalBrief
       ) {
@@ -1136,6 +1137,19 @@ export default function StudioWorkspace({
         dispatchNextStudioOperation();
         return;
       }
+      const browserQaEvidence = result.browserQaEvidence || result.manualPlaytestEvidence?.browserQaEvidence || null;
+      const worldPopulationRequired = getRequiredGameVerificationChecks(finalCreatorMessage).includes("worldPopulationAssets");
+      const worldPopulationAssetReadiness = browserQaEvidence?.worldPopulationAssetReadiness ||
+        verifiedExistingArtifact?.metadata?.worldPopulationAssetReadiness || null;
+      const browserQaPassed = Boolean(browserQaEvidence?.status === "passed" && browserQaEvidence?.passed === true &&
+        browserQaEvidence?.runtimeBooted === true && Array.isArray(browserQaEvidence?.adapterQa) &&
+        browserQaEvidence.adapterQa.length > 0 && browserQaEvidence.adapterQa.every(item => item.passed === true) &&
+        browserQaEvidence?.viewportQa?.viewportMeta === true && browserQaEvidence?.viewportQa?.canvas === true &&
+        browserQaEvidence?.viewportQa?.touchTargets === true &&
+        browserQaEvidence?.inputBridge?.keyboard === true && browserQaEvidence?.inputBridge?.touchControls === true &&
+        (!worldPopulationRequired || (worldPopulationAssetReadiness?.ready === true &&
+          Array.isArray(worldPopulationAssetReadiness.required) && worldPopulationAssetReadiness.required.length > 0 &&
+          Array.isArray(worldPopulationAssetReadiness.blockers) && worldPopulationAssetReadiness.blockers.length === 0)));
       if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
           result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
         const requiredChecks = getRequiredGameVerificationChecks(
@@ -1162,7 +1176,7 @@ export default function StudioWorkspace({
         const gameplayVerification = {
           version: 2,
           method: "creator-attested-manual-playthrough",
-          passed: false,
+          passed: browserQaPassed,
           creatorAttested: true,
           requiredChecks,
           creatorConfirmedChecks: [...attestedChecks],
@@ -1171,17 +1185,19 @@ export default function StudioWorkspace({
         const finalizedMetadata = {
           ...(verifiedExistingArtifact.metadata || {}),
           deliverableType: "playable-html5-game",
-          prototypeOnly: true,
-          finishedGame: false,
-          qualityStatus: "needs_review",
-          handoffReady: false,
+          prototypeOnly: !browserQaPassed,
+          finishedGame: browserQaPassed,
+          qualityStatus: browserQaPassed ? "verified" : "needs_review",
+          handoffReady: browserQaPassed,
           manualPlaytestEvidence: {
             ...result.manualPlaytestEvidence,
             method: "creator-attested-manual-playthrough"
           },
           gameplayVerification,
+          ...(worldPopulationRequired ? { worldPopulationAssetReadiness } : {}),
           browserQa: {
-            status: "pending",
+            status: browserQaPassed ? "passed" : "pending",
+            evidence: browserQaEvidence,
             requiredChecks: requiredChecks.filter(check => ["desktopBrowser", "androidBrowser"].includes(check))
           }
         };
@@ -1212,13 +1228,13 @@ export default function StudioWorkspace({
         queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
         setProjectAssets(current => [finalizedAssetWithUrl, ...(current || []).filter(asset => asset.id !== finalizedAssetWithUrl.id)]);
       }
-      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true) {
+      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true && !browserQaPassed) {
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "dispatched",
           asset_ids: [verifiedExistingArtifact.id],
           handoff_ready: false,
           error_code: "game_browser_qa_pending",
-          error_message: "Creator manual playthrough was recorded. NYX desktop/mobile browser QA is still required; this game remains a prototype.",
+          error_message: "Creator manual playthrough was recorded, but live browser QA has not passed. The game is not finished or handoff-ready.",
           details: {
             ...(ledgerOperation?.ledgerState?.details || {}),
             workerReport,
@@ -1227,7 +1243,7 @@ export default function StudioWorkspace({
           },
           finished_at: null
         });
-        setError("Manual playthrough recorded. This is still a prototype—not a finished game—until NYX runs and passes the required browser QA.");
+        setError("Manual playthrough recorded, but live browser QA has not passed. NYX will not mark or hand off this game as finished.");
         setStudioExecution(null);
         dispatchNextStudioOperation();
         return;
@@ -1297,6 +1313,12 @@ export default function StudioWorkspace({
     });
     const queue = studioExecutionQueueRef.current;
     if (queue) {
+      // A failed create_game stage must not trigger an automatic semantic replan
+      // that could submit a duplicate game request. Preserve the blocker and
+      // wait for an explicit creator retry after the engine is ready.
+      if (failureEvidence.studioId === "games" && failureEvidence.operation === "create_game") {
+        queue.stopSemanticReplan = true;
+      }
       const failedLedgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       const retryDecision = decideSafeStudioRetry({
         ...failureEvidence,
@@ -1378,8 +1400,33 @@ export default function StudioWorkspace({
         }
       });
     }
+    const failureMessage = failureEvidence.message ||
+      ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped.");
     setStudioExecution(null);
-    setError(failureEvidence.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    setError(failureMessage);
+    // A terminal Game Creation readiness blocker must survive transient UI
+    // state resets and remain visible in the project conversation. It is a
+    // blocker notice only: no game, prototype or deliverable is claimed.
+    if (queue?.conversationId && result.studioId === "games" &&
+        result.operation === "create_game" &&
+        /NYX has not generated or saved a game because/i.test(failureMessage)) {
+      const blockerNotice = "Game Production stopped before creating or saving a game. " + failureMessage;
+      void saveStudioMessage({
+        conversationId: queue.conversationId,
+        role: "assistant",
+        content: blockerNotice,
+        metadata: {
+          productionStatus: "blocked",
+          errorCode: failureEvidence.errorCode || "game_engine_not_ready",
+          studioId: "games",
+          operation: "create_game"
+        }
+      }).then(savedMessage => {
+        if (savedMessage) setMessages(previous => [...previous, savedMessage]);
+      }).catch(saveError => {
+        console.warn("NYX could not persist the Game Production blocker notice:", saveError);
+      });
+    }
     dispatchNextStudioOperation();
   }
 
@@ -2860,6 +2907,21 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      // An intake-only provider recovery preserves the brief but cannot build a
+      // game. Stop here instead of letting the generic deterministic Games
+      // fallback create a misleading custom prototype from that recovery plan.
+      const nonExecutablePlannerFallback = isNonExecutablePlannerFallback(coreFilmResponse);
+      if (nonExecutablePlannerFallback) {
+        plannedOperations = [];
+        executionPlan = executionPlan
+          ? { ...executionPlan, mode: "conversation", operations: [], clarification: null }
+          : null;
+        output = {
+          ...(output || {}),
+          response: "NYX's AI planner is temporarily unavailable. Your original game brief is preserved, but no placeholder game was created or saved. Retry when the planner connection is restored.",
+          productionStatus: "requires_service"
+        };
+      }
       const intakePlan = executionPlan && executionPlan.mode === "clarification" && !executionPlan.clarification
         ? { ...executionPlan, clarification: output?.followUpQuestion || "" }
         : executionPlan;
@@ -2875,7 +2937,7 @@ export default function StudioWorkspace({
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !hasGameBuildOperation
+      const deterministicGameOperation = !nonExecutablePlannerFallback && !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {

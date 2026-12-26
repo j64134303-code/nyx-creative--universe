@@ -13,9 +13,9 @@ test("Subway Escape builds its own playable Level 1 instead of a generic horror 
   });
   for (const feature of [
     "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "Deep, unlit tunnel mouths", "flicker",
-    "GUARD · HUNTING", "BATON / ATTACK", "INTERACT", "RESTART",
+    "GUARD · HUNTING", "ATTACK", "INTERACT", "RESTART",
     "nyx.subway-escape-night-shift.level1.v1", "localStorage",
-    "data-move", "Objective:", "YOU ESCAPED"
+    "#stick", "SPRINT", "SOUND: OFF", "drawStationDetails", "drawCharacter", "Objective:", "YOU ESCAPED"
   ]) assert.ok(html.includes(feature), "missing requested game feature: " + feature);
   assert.match(html, /function tick\(dt\)/);
   assert.match(html, /g\.alert=true/);
@@ -51,6 +51,17 @@ test("Subway Escape presents an abandoned station, dark tunnels and flickering l
   assert.match(html, /createRadialGradient/);
   assert.match(html, /LOCKED · KEY REQUIRED/);
   assert.match(html, /const chaseSpeed=d<120\?2\.05:1\.65/);
+});
+
+test("Subway Escape renders animated human characters and responsive sound cues", () => {
+  const html = createSubwayEscapeGameHtml();
+  assert.match(html, /function drawCharacter\(/, "player and guard must be drawn as characters, not plain circles");
+  assert.match(html, /Math\.sin\(t\)/, "character poses must animate over time");
+  assert.match(html, /function playSound\(/, "gameplay must provide sound effects");
+  assert.match(html, /AudioContext\|\|window\.webkitAudioContext/, "sound effects must use browser audio");
+  for (const cue of ['"pickup"', '"key"', '"hit"', '"damage"', '"win"']) {
+    assert.ok(html.includes('playSound(' + cue + ')'), "missing gameplay sound cue: " + cue);
+  }
 });
 
 test("Subway Escape recovery keeps the existing progress namespace", () => {

@@ -33,6 +33,20 @@ function materialColor(mesh) {
   return "#b8a0d8";
 }
 
+function materialSurface(mesh) {
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const color = material?.color?.isColor ? "#" + material.color.getHexString() : "#b8a0d8";
+  const emissive = material?.emissive?.isColor ? "#" + material.emissive.getHexString() : "#000000";
+  const finiteClamp = (value, fallback) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(1, Number(value))) : fallback;
+  return {
+    baseColor: color,
+    roughness: finiteClamp(material?.roughness, 0.82),
+    metalness: finiteClamp(material?.metalness, 0),
+    emissive,
+    emissiveIntensity: Math.max(0, Math.min(8, Number(material?.emissiveIntensity) || 0))
+  };
+}
+
 function meshVertexCount(mesh) {
   const position = mesh.geometry?.getAttribute?.("position");
   if (!position) return 0;
@@ -229,6 +243,60 @@ async function parseAssetRoot(item, manager) {
 }
 
 /**
+ * Fail-closed validation for the actual standalone renderer payload.
+ * Import success alone is not enough: every mesh and baked animation frame
+ * must be structurally renderable, and requested animated assets must animate.
+ */
+export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
+  const assets = Array.isArray(bundle.assets) ? bundle.assets : [];
+  const errors = [];
+  const ids = new Set();
+  const requiredIds = [...new Set((Array.isArray(options.requiredAssetIds) ? options.requiredAssetIds : []).map(String).filter(Boolean))];
+  const animatedIds = new Set((Array.isArray(options.requireAnimatedAssetIds) ? options.requireAnimatedAssetIds : []).map(String));
+  const encodedFloatBytes = value => {
+    if (typeof value !== "string" || !value || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return null;
+    return Math.floor(value.length * 3 / 4) - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+  };
+  if (bundle.ready !== true) errors.push("RUNTIME_ASSET_COMPILATION_NOT_READY");
+  if (!assets.length) errors.push("RUNTIME_ASSET_BUNDLE_EMPTY");
+  for (const asset of assets) {
+    const id = String(asset?.id || "").trim();
+    if (!id) { errors.push("RUNTIME_ASSET_ID_MISSING"); continue; }
+    if (ids.has(id)) errors.push("RUNTIME_ASSET_ID_DUPLICATE:" + id);
+    ids.add(id);
+    const meshes = Array.isArray(asset.meshes) ? asset.meshes : [];
+    if (!meshes.length) errors.push("RUNTIME_ASSET_HAS_NO_MESHES:" + id);
+    for (let index = 0; index < meshes.length; index++) {
+      const mesh = meshes[index] || {};
+      const vertexCount = Number(mesh.vertexCount);
+      const expectedBytes = vertexCount * 3 * Float32Array.BYTES_PER_ELEMENT;
+      if (!Number.isInteger(vertexCount) || vertexCount < 3 || vertexCount % 3 !== 0) {
+        errors.push("RUNTIME_MESH_VERTEX_COUNT_INVALID:" + id + ":" + index);
+      }
+      if (encodedFloatBytes(mesh.vertices) !== expectedBytes) errors.push("RUNTIME_MESH_VERTEX_BUFFER_INVALID:" + id + ":" + index);
+      for (const clip of Array.isArray(mesh.animations) ? mesh.animations : []) {
+        const frames = Array.isArray(clip.frames) ? clip.frames : [];
+        if (!String(clip.name || "").trim() || !(Number(clip.fps) > 0) || frames.length < 2) {
+          errors.push("RUNTIME_ANIMATION_METADATA_INVALID:" + id + ":" + index);
+          continue;
+        }
+        for (let frame = 0; frame < frames.length; frame++) {
+          if (encodedFloatBytes(frames[frame]) !== expectedBytes) errors.push("RUNTIME_ANIMATION_FRAME_INVALID:" + id + ":" + index + ":" + frame);
+        }
+      }
+    }
+    if (animatedIds.has(id) && !meshes.some(mesh => Array.isArray(mesh.animations) && mesh.animations.some(clip => Array.isArray(clip.frames) && clip.frames.length >= 2))) {
+      errors.push("RUNTIME_ANIMATION_REQUIRED_BUT_MISSING:" + id);
+    }
+  }
+  for (const id of requiredIds) if (!ids.has(id)) errors.push("RUNTIME_REQUIRED_ASSET_MISSING:" + id);
+  const estimatedBytes = Number(bundle.estimatedBytes) || 0;
+  const maxBundleBytes = Math.max(1024 * 1024, Number(options.maxBundleBytes) || GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES);
+  if (estimatedBytes > maxBundleBytes) errors.push("RUNTIME_ASSET_BUNDLE_LIMIT_EXCEEDED");
+  return { valid: errors.length === 0, assetCount: assets.length, requiredAssetIds: requiredIds, animatedAssetIds: [...animatedIds], estimatedBytes, errors: [...new Set(errors)] };
+}
+
+/**
  * Converts creator-imported 3D assets into a compact, self-contained mesh bundle.
  * Geometry is transformed to a normalized local space and skeletal/morph
  * animation is baked into vertex frames so the exported HTML game has no CDN,
@@ -277,6 +345,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             name: clean(mesh.name || "Mesh " + (index + 1), 120),
             vertexCount: vertices.length / 3,
             color: materialColor(mesh),
+            surface: materialSurface(mesh),
             vertices: encodeFloat32(vertices),
             animations: []
           };
@@ -369,7 +438,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap);
         });
-        if (hasTextures) warnings.push(filename + ": texture maps are simplified to material base colours in the standalone runtime; the editor preview retains the full materials.");
+        if (hasTextures) warnings.push(filename + ": texture maps are not embedded in the standalone renderer; UV/material texture fidelity is not verified.");
       } catch (error) {
         errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
       }
@@ -378,7 +447,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
     for (const url of urls.values()) URL.revokeObjectURL(url);
   }
 
-  return {
+  const bundle = {
     version: 1,
     assets: output,
     assetCount: output.length,
@@ -387,4 +456,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
     estimatedBytes,
     ready: output.length > 0 && errors.length === 0
   };
+  bundle.validation = validateCompiledGame3DRuntimeAssets(bundle, options);
+  bundle.ready = bundle.ready && bundle.validation.valid;
+  return bundle;
 }

@@ -46,9 +46,28 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /attribute vec3 aNormal/);
   assert.match(html, /uniform mat4 uModel/);
   assert.match(html, /function buildFlatNormals\(vertices\)/);
-  assert.match(html, /diffuse=max\(dot\(n,lightDir\),0\.0\)/);
+  assert.match(html, /mat3 normalMatrix=mat3\(c0,c1,c2\)/);
+  assert.match(html, /float distributionGGX\(vec3 N,vec3 H,float roughness\)/);
+  assert.match(html, /float geometrySmith\(vec3 N,vec3 V,vec3 L,float roughness\)/);
+  assert.match(html, /vec3 fresnelSchlick\(float cosTheta,vec3 F0\)/);
+  assert.match(html, /float roughness=clamp\(uRoughness,0\.05,1\.0\)/);
   assert.match(html, /modelNormalBuffer/);
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
+});
+
+test("3D horror and survival controls dispatch genre actions from keyboard and touch buttons", () => {
+  const html=createGame3DHtml({genres:["horror","survival"],instructions:"Escape the abandoned subway, hide from the guard, collect the brass key and use the service baton."});
+  assert.match(html,/window\.NYX_GAME_ENGINE/);
+  assert.match(html,/nyx:game-action/);
+  assert.match(html,/case "horror"/);
+  assert.match(html,/button\.addEventListener\("pointerdown"/);
+  assert.match(html,/send\("move",\{dx:0,dz:-1\}\)/);
+  assert.match(html,/send\("move",\{dx:0,dz:1\}\)/);
+  assert.match(html,/dispatchKey\("f"\)/);
+  assert.match(html,/wiredTouchKeys=new Set\(\)/);
+  assert.match(html,/touchControls:\["TouchUp","TouchDown","TouchLeft","TouchRight"\]\.every\(key=>wiredTouchKeys\.has\(key\)\)/);
+  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+  for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
 
 test("3D online player one can relay gamepad movement and jump while keeping local player keymaps isolated", () => {
@@ -82,4 +101,83 @@ test("3D remote player snapshots interpolate toward authoritative server positio
   assert.match(html, /existing\.targetX=x;existing\.targetZ=z/);
   assert.match(html, /p\.x\+\=\(p\.targetX-p\.x\)\*\.28/);
   assert.match(html, /p\.z\+\=\(p\.targetZ-p\.z\)\*\.28/);
+});
+
+test("3D generated worlds use spatial chunk streaming with bounded resident terrain",()=>{
+  const html=createGame3DHtml({title:"Expansive Frontier"});
+  assert.match(html,/window\.__NYX_WORLD_STREAMER=\(\(\)=>/);
+  assert.match(html,/const streamedWorld=window\.__NYX_WORLD_STREAMER\.update\(player\.x,player\.z\)/);
+  assert.match(html,/for\(const chunk of streamedWorld\.activeChunks\)drawTerrainChunk\(pv,chunk\.x,chunk\.z,chunk\.lodStep\)/);
+  assert.match(html,/unloadRadius=5,maxChunks=49/);
+});
+
+test("creator-described worlds include living people and wildlife with a separate controllable main character", () => {
+  const html = createGame3DHtml({
+    title: "Green Valley Village",
+    instructions: "A lively village with farmers working, people shopping, dogs, horses and birds in the forest.",
+    scene: { worldPopulation: { people: { count: 18, activities: ["working", "shopping", "talking"] }, animals: { count: 9, species: ["dog", "horse", "bird"] } } }
+  });
+  assert.match(html, /__NYX_CREATE_WORLD_POPULATION/);
+  assert.match(html, /__NYX_MAIN_CHARACTER_ID/);
+  assert.match(html, /population\.update\(player\.x,player\.z,!paused&&!ended\)/);
+  assert.match(html, /function drawAmbientActor\(pv,a\)/);
+  assert.match(html, /a\.kind==='animal'/);
+  assert.match(html, /drawPlayerCharacter\(pv,player\.x,player\.y,player\.z\)/);
+  assert.match(html, /"count":18/);
+  assert.match(html, /"count":9/);
+});
+
+test("creator can request an abandoned unpopulated world without forced civilian crowds", () => {
+  const html = createGame3DHtml({ title: "Abandoned Deserted Outpost", instructions: "Explore an empty, uninhabited place with no people and no animals." });
+  assert.match(html, /"people":\{"enabled":false,"count":0/);
+  assert.match(html, /"animals":\{"enabled":false,"count":0/);
+});
+
+test("generated ambient population script remains valid JavaScript", () => {
+  const html = createGame3DHtml({ title: "Living City", instructions: "A busy city full of people and animals." });
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(() => new Function(script));
+});
+
+test("creator-selected hero, resident and animal models stay distinct in a populated 3D world", () => {
+  const html = createGame3DHtml({
+    title: "Living Safari Reserve",
+    instructions: "A reserve with rangers, visitors, dogs and wildlife.",
+    scene: { worldPopulation: {
+      mainCharacter: { assetId: "hero-human.glb" },
+      people: { count: 2, assetId: "resident-human.glb" },
+      animals: { count: 1, species: ["dog"], assetIds: { dog: "dog.glb" } }
+    } },
+    runtimeAssets: { version: 1, assets: [
+      { id: "hero-human.glb", meshes: [] },
+      { id: "resident-human.glb", meshes: [] },
+      { id: "dog.glb", meshes: [] }
+    ] }
+  });
+  assert.match(html, /"playerModelAssetId":"hero-human\.glb"/);
+  assert.match(html, /"assetId":"resident-human\.glb"/);
+  assert.match(html, /"assetId":"dog\.glb"/);
+  assert.match(html, /runtimeAssets\.has\(a\.assetId\)/);
+});
+
+
+test("3D runtime reports actual population asset readiness to the workspace QA gate", () => {
+  const html = createGame3DHtml({
+    title: "Populated Dinosaur Reserve",
+    instructions: "A living world with rangers, dinosaurs and wildlife.",
+    scene: { worldPopulation: {
+      mainCharacter: { assetId: "hero.glb" },
+      people: { count: 2, assetId: "ranger.glb" },
+      animals: { count: 1, species: ["t-rex"], assetIds: { "t-rex": "rex.glb" } }
+    } },
+    runtimeAssets: { version: 1, assets: [
+      { id: "hero.glb", meshes: [] },
+      { id: "ranger.glb", meshes: [] },
+      { id: "rex.glb", meshes: [] }
+    ] }
+  });
+  assert.match(html, /NYX_GAME_POPULATION_ASSET_READINESS_REQUEST/);
+  assert.match(html, /NYX_GAME_POPULATION_ASSET_READINESS/);
+  assert.match(html, /window\.__NYX_GAME_POPULATION_ASSET_READINESS/);
 });

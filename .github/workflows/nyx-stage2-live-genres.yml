@@ -1,0 +1,58 @@
+name: NYX Stage 2 Live Genre Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "NYX app URL to test (use an isolated preview)"
+        required: true
+        type: string
+      supabase_url:
+        description: "Isolated Supabase URL (do not use production)"
+        required: true
+        type: string
+      supabase_publishable_key:
+        description: "Publishable key for the isolated Supabase project"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Manual-only: do not automatically send test traffic to the production
+# Supabase backend while preview isolation is being prepared.
+concurrency:
+  group: nyx-stage2-live-genre-verification
+  cancel-in-progress: false
+
+jobs:
+  live-genre-suite:
+    name: Real NYX chat-to-game tests for all remaining genres
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application and browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Run the real NYX chat, creation, gameplay, save and reopen tests
+        env:
+          NYX_E2E_APP_URL: ${{ inputs.app_url }}
+          NYX_E2E_SUPABASE_URL: ${{ inputs.supabase_url }}
+          NYX_E2E_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+        run: node --test --test-concurrency=1 tests/live-game-genres-stage2.mjs
+      - name: Upload per-genre diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyx-stage2-genre-diagnostics
+          path: /tmp/nyx-stage2-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14

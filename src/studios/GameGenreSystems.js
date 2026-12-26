@@ -1,3 +1,5 @@
+import { GAME_ENGINE_CONTRACT_VERSION } from "../../supabase/functions/_shared/nyx-production-contract.js";
+import { describeGameGenreEngine } from "./GameGenreEngineRuntime.js";
 /**
  * NYX Game Creation — data-driven genre and gameplay-loop resolver.
  * Profiles describe implementation needs; they are not claims that every renderer exists.
@@ -37,17 +39,87 @@ const aliases={"endless-runner":"runner",rpg:"role-playing",football:"sports",so
 const clean=value=>String(value??"").trim().toLowerCase().replaceAll("_","-").replaceAll(" ","-");
 const list=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(clean).filter(Boolean);
 const authoredList=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(item=>String(item??"").trim()).filter(Boolean);
-export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}){
- const source=clean([brief,...list(mechanics),...list(features),gameMode].join(" "));
- const requested=[...list(genres),clean(gameMode)].filter(Boolean).map(value=>aliases[value]||value);
- const detected=Object.keys(GAME_GENRE_SYSTEMS).filter(genre=>source.includes(genre.replace(/-/g," "))||source.includes(genre));
- const selected=[...new Set([...requested,...detected])];
+function hasPositiveGenreMention(source, genre) {
+ const escaped = genre.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+ const matcher = new RegExp(escaped.replace(/-/g, "[-\\s]+"), "gi");
+ return [...String(source || "").matchAll(matcher)].some(match => {
+  const index = match.index ?? 0;
+  const text = String(source || "");
+  const boundary = Math.max(
+   text.lastIndexOf(".", index - 1),
+   text.lastIndexOf("!", index - 1),
+   text.lastIndexOf("?", index - 1),
+   text.lastIndexOf(";", index - 1),
+   text.lastIndexOf("\n", index - 1)
+  );
+  const prefix = text.slice(boundary + 1, index);
+  const negation = [...prefix.matchAll(/\b(?:do not|don't|never|avoid|without)\b/gi)].pop();
+  if (!negation) return true;
+  const remainder = prefix.slice((negation.index ?? 0) + negation[0].length);
+  return /\b(?:but|however|instead|rather)\b/i.test(remainder);
+ });
+}
+
+export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}) {
+ const rawSource = [brief, ...authoredList(mechanics), ...authoredList(features), gameMode].join(" ");
+ const requested = [...list(genres), clean(gameMode)].filter(Boolean).map(value => aliases[value] || value);
+ // Explicit genre fields are authoritative. Text inference ignores genres
+ // appearing only in negated exclusions, such as "no puzzle-only demo".
+ const detected = Object.keys(GAME_GENRE_SYSTEMS).filter(genre => hasPositiveGenreMention(rawSource, genre));
+ const selected = [...new Set([...requested, ...detected])];
  if(!selected.length)selected.push("custom");
  // Unknown, niche, hybrid and newly invented genres are retained as first-class profiles.
  // They receive an adaptable creator-defined loop instead of being discarded.
- const profiles=selected.map(genre=>GAME_GENRE_SYSTEMS[genre]
-   ? ({genre,...GAME_GENRE_SYSTEMS[genre]})
-   : ({genre,loop:["interpret the creator's rules","generate the genre-specific player loop","play, evaluate and adapt","progress through creator-defined goals"],mechanics:["creator-defined rules","genre-specific objectives","custom progression","adaptive challenge"],state:["custom game state","player progress","world or match state"],inputs:["creator-defined player actions"],needs:["custom-gameplay-systems"]}));
  const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
- return {version:1,genres:selected,profiles,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:selected.some(genre=>!GAME_GENRE_SYSTEMS[genre])||selected.includes("custom")||selected.includes("experimental")};
+ const creatorIntent=String(brief||"").trim();
+ const profiles=selected.map(genre=>{
+  const declared=GAME_GENRE_SYSTEMS[genre];
+  const engine=describeGameGenreEngine(genre);
+  if(declared&&engine.supported) return {genre,...declared,profileStatus:"defined",productionReady:false,runtimeAdapterId:engine.adapterId,engineActions:engine.actions,engineMechanics:engine.mechanics,engineFamily:engine.family};
+  if(engine.supported) return {genre,profileStatus:"defined",productionReady:false,runtimeAdapterId:engine.adapterId,engineFamily:engine.family,loop:engine.loop,mechanics:engine.mechanics,state:engine.state,inputs:engine.actions,needs:engine.needs,creatorBrief:creatorIntent};
+  // Unknown creator genres are preserved but have no invented loop or template.
+  return {genre,profileStatus:"unsupported",productionReady:false,runtimeAdapterId:null,creatorBrief:creatorIntent,loop:[],mechanics:[],state:[],inputs:[],needs:["dedicated-genre-engine-required"]};
+ });
+ const unsupportedGenres=profiles.filter(profile=>profile.profileStatus!=="defined").map(profile=>profile.genre);
+ return {version:GAME_ENGINE_CONTRACT_VERSION,genres:selected,profiles,unsupportedGenres,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:unsupportedGenres.length>0||selected.includes("custom")||selected.includes("experimental"),templateFallbackAllowed:false,productionReady:profiles.length>0&&profiles.every(profile=>profile.productionReady===true&&Boolean(profile.runtimeAdapterId))};
+}
+
+
+/**
+ * Validate the genre contract before any renderer is allowed to build or save.
+ * A descriptive profile is not a production engine: every genre needs a
+ * verified runtime adapter and a complete, genre-specific playable loop.
+ */
+export function validateGameGenreProductionContract(genreSystems = {}) {
+ const errors = [];
+ const genres = list(genreSystems.genres);
+ const profiles = Array.isArray(genreSystems.profiles) ? genreSystems.profiles : [];
+ if (genreSystems.version !== GAME_ENGINE_CONTRACT_VERSION) errors.push("game-engine-contract-version-mismatch");
+ if (genreSystems.templateFallbackAllowed !== false) errors.push("default-template-fallback-not-explicitly-disabled");
+ if (!genres.length) errors.push("no-explicit-game-genre");
+ if (profiles.length !== genres.length) errors.push("genre-profile-count-mismatch");
+ if (new Set(profiles.map(profile => clean(profile?.genre))).size !== profiles.length) errors.push("duplicate-genre-profile");
+ for (const genre of genres) {
+  const profile = profiles.find(item => clean(item?.genre) === genre);
+  if (!profile) {
+   errors.push("missing-genre-profile:" + genre);
+   continue;
+  }
+  if (profile.profileStatus !== "defined") errors.push("genre-profile-unsupported:" + genre);
+  for (const field of ["loop", "mechanics", "state", "inputs", "needs"]) {
+   if (!Array.isArray(profile[field]) || profile[field].length === 0) errors.push("genre-profile-missing-" + field + ":" + genre);
+  }
+  if (profile.productionReady !== true) errors.push("genre-runtime-not-production-ready:" + genre);
+  if (typeof profile.runtimeAdapterId !== "string" || !profile.runtimeAdapterId.trim()) errors.push("genre-runtime-adapter-unverified:" + genre);
+ }
+ if (genreSystems.unsupportedGenres?.length) {
+  for (const genre of genreSystems.unsupportedGenres) errors.push("unsupported-genre:" + clean(genre));
+ }
+ return {
+  valid: errors.length === 0,
+  contractVersion: GAME_ENGINE_CONTRACT_VERSION,
+  genres,
+  profileCount: profiles.length,
+  errors: [...new Set(errors)]
+ };
 }

@@ -1,21 +1,87 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
-import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
+import { resolveGameGenreSystems, validateGameGenreProductionContract, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+import { describeGameGenreEngine } from "./GameGenreEngineRuntime.js";
+
+/**
+ * Resolve the creator's durable source brief before planner summaries.
+ * A short execution.message can be a generated label ("Creator-directed game");
+ * it must never shadow the original brief carried by the worker assignment.
+ */
+export function resolveCreatorGameBrief(execution = {}, parameters = {}, fallback = "") {
+  // The nested worker contract carries the uncompressed creator request.
+  // Treat it as authoritative: generated planner summaries can be longer than
+  // the source brief, so choosing the longest candidate can silently replace
+  // the creator's title, setting, or objectives.
+  const authoritativeBriefs = [
+    execution.workerAssignment?.assignment?.creatorIntent,
+    execution.workerAssignment?.assignment?.parameters?.originalBrief,
+    execution.workerAssignment?.assignment?.parameters?.creatorBrief,
+    execution.workerAssignment?.originalBrief,
+    execution.productionManifest?.brief,
+    execution.originalBrief
+  ].map(value => String(value ?? "").trim()).filter(Boolean);
+  const authoritativeDurable = authoritativeBriefs.find(value =>
+    value.length >= 80 &&
+    /\b(create|build|make|develop)\b/i.test(value) &&
+    /\b(game|playable|level|world|character|objective)\b/i.test(value)
+  );
+  if (authoritativeDurable) return authoritativeDurable;
+
+  const candidates = [
+    execution.workerAssignment?.assignment?.creatorIntent,
+    execution.workerAssignment?.assignment?.parameters?.originalBrief,
+    execution.workerAssignment?.assignment?.parameters?.creatorBrief,
+    execution.workerAssignment?.originalBrief,
+    execution.productionManifest?.brief,
+    execution.originalBrief,
+    execution.baseExecution?.originalBrief,
+    execution.baseExecution?.productionManifest?.brief,
+    execution.baseExecution?.message,
+    execution.userMessage,
+    execution.message,
+    execution.request,
+    parameters.brief,
+    parameters.prompt,
+    parameters.userPrompt,
+    parameters.idea,
+    parameters.request,
+    parameters.userRequest,
+    parameters.gameIdea,
+    parameters.gameBrief,
+    parameters.gameplayIdea,
+    parameters.concept,
+    parameters.description,
+    parameters.story,
+    parameters.mechanics,
+    parameters.theme,
+    execution.plan?.request,
+    execution.plan?.brief,
+    fallback
+  ].map(value => String(value ?? "").trim()).filter(Boolean);
+  const durableBriefs = candidates.filter(value =>
+    value.length >= 80 &&
+    /\b(create|build|make|develop)\b/i.test(value) &&
+    /\b(game|playable|level|world|character|objective)\b/i.test(value)
+  );
+  return durableBriefs.sort((a, b) => b.length - a.length)[0] || candidates.sort((a, b) => b.length - a.length)[0] || "";
+}
+
 import { createGameCampaign, validateGameCampaign } from "./GameLevelSystem.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
  * This module defines the studio's project language, creative domains,
  * production requirements, player documentation and publishing handoff.
- * It does not pretend that a browser prototype is a native 3D/console build:
- * unsupported targets are explicitly identified for a compatible engine adapter.
+ * Finished-game certification is gated on real production engines and live
+ * evidence; unsupported targets are explicitly identified for engine adapters.
  */
 
 export const GAME_GENRES = Object.freeze([...new Set([
@@ -57,6 +123,9 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "detective-thriller": "investigation",
   "crime-thriller": "investigation",
   "investigation": "investigation",
+  "city-simulation": "management", "city-sim": "management", "city-builder": "management",
+  "wilderness-survival": "survival",
+  "thriller": "investigation", "thriller-mystery": "investigation", "detective-thriller": "investigation",
   "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
   "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
   "tower-defense": "tower-defense", "tower-offense": "tower-defense",
@@ -167,45 +236,75 @@ const GENRE_HINTS = Object.freeze([
   [/\b(movie|film|series|documentary|song|music video|imagination|imagined world|dream|podcast|novel|comic)\b/i, "creative-adaptation-and-imagination"]
 ]);
 
+function isNegatedGenreMention(brief, pattern) {
+  const matcher = new RegExp(pattern.source, pattern.flags.replace(/g/g, "") + "g");
+  return [...String(brief || "").matchAll(matcher)].some(match => {
+    const index = match.index ?? 0;
+    const boundary = Math.max(
+      brief.lastIndexOf(".", index - 1),
+      brief.lastIndexOf("!", index - 1),
+      brief.lastIndexOf("?", index - 1),
+      brief.lastIndexOf(";", index - 1),
+      brief.lastIndexOf("\n", index - 1)
+    );
+    const prefix = brief.slice(boundary + 1, index);
+    const negation = [...prefix.matchAll(/\b(?:do not|don't|never|avoid|without)\b/gi)].pop();
+    if (!negation) return false;
+    const remainder = prefix.slice((negation.index ?? 0) + negation[0].length);
+    // A contrast starts a new positive intent: "not a puzzle, but a horror game".
+    return !/\b(?:but|however|instead|rather)\b/i.test(remainder);
+  });
+}
+
 function inferGenresFromBrief(brief) {
-  const matches = GENRE_HINTS.filter(([pattern]) => pattern.test(brief)).map(([, genre]) => genre);
+  // Negative examples and exclusions are not creator-selected genres. For
+  // example, "do not substitute a puzzle-only demo" must not add puzzle to
+  // a horror/survival game's required production engines.
+  const matches = GENRE_HINTS
+    .filter(([pattern]) => pattern.test(brief) && !isNegatedGenreMention(brief, pattern))
+    .map(([, genre]) => genre);
   return [...new Set(matches.length ? matches : ["custom"])];
 }
 
 export function inferGameCapabilities(brief = "", input = {}) {
   const source = [brief, ...(Array.isArray(input.mechanics) ? input.mechanics : [input.mechanics || ""]), ...(Array.isArray(input.features) ? input.features : [input.features || ""])].join(" ");
   const has = pattern => pattern.test(source);
-  return {
-    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|gta|grand theft auto|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
-    openWorld: has(/\b(gta|grand theft auto|open.?world|massive world|large world|free.?roam|seamless world)\b/i),
-    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together|with friends|play together)\b/i),
+  const inferred = {
+    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|gta|grand theft auto|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world|big world|big and wild|huge and wild)\b/i),
+    openWorld: has(/\b(gta|grand theft auto|open.?world|massive world|large world|big world|big and wild|huge and wild|free.?roam|seamless world)\b/i),
+    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|online game|team games?|team play|live games?|live session|playing live|players together|with friends|play together)\b/i),
     combat: has(/\b(gta|grand theft auto|combat|fight|battle|shooter|weapon|enemy|boss|gang)\b/i),
     vehicles: has(/\b(gta|grand theft auto|vehicle|cars?|trucks?|motorbikes?|aircraft|spaceships?|boats?|driving|racing)\b/i),
     narrative: has(/\b(story|series|movie|film|episode|character choice|branching|dialogue)\b/i),
     simulation: has(/\b(simulat|economy|ecosystem|management|city.?build|farming|physics)\b/i),
     rhythm: has(/\b(music|song|rhythm|dance|beat)\b/i),
     userGeneratedContent: has(/\b(player.?created|build anything|custom.?levels|user.?generated|modding)\b/i),
-    persistence: has(/\b(persistent|save progress|online world|live world|shared world)\b/i)
+    persistence: has(/\b(persistent|save progress|online world|live world|shared world|live session|playing live)\b/i)
   };
+  // Preserve explicit structured capabilities supplied by creators or planners.
+  const declared = input.capabilities && typeof input.capabilities === "object" ? input.capabilities : {};
+  return Object.fromEntries(Object.keys(inferred).map(key => [key, inferred[key] || declared[key] === true]));
 }
 
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
-  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
-  { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
-  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
-  { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
-  { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
-  { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
-  { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
-  { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
-  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
-  { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
+  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", productionReady: false, capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
+  { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", productionReady: false, capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
+  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", productionReady: false, capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
+  { id: "large-world-streaming", label: "Large-scale 3D world streaming and simulation", availability: "not-connected", productionReady: false, capabilities: ["world-partitioning", "seamless-region-streaming", "multi-biome-worlds", "interior-and-underground-worlds", "dynamic-day-night-and-weather", "crowd-and-traffic-streaming", "persistent-world-state", "world-scale-performance-budgets"] },
+  { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", productionReady: false, capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
+  { id: "character-and-animation", label: "Procedural character, rigging and animation foundation", availability: "connected", productionReady: false, capabilities: ["procedural-human-models", "skeletal-rigging", "idle-walk-run-crawl-clips"] },
+  { id: "npc-ai-simulation", label: "NPC pursuit, combat and state-machine foundation", availability: "connected", productionReady: false, capabilities: ["npc-state-machines", "pursuit", "attack-cooldowns", "threat-state-save-restore"] },
+  { id: "multiplayer-services", label: "Online multiplayer, live sessions and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "session-hosting", "room-and-party-management", "matchmaking-and-lobbies", "real-time-state-synchronization", "server-reconciliation", "latency-compensation", "reconnect-and-session-recovery", "cross-platform-parties", "team-and-squad-roles", "spectator-and-live-events", "persistent-worlds", "server-side-validation", "anti-cheat", "moderation-and-reporting", "load-and-soak-testing"] },
+  { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", productionReady: false, capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
+  { id: "cinematic-audio-pipeline", label: "Procedural spatial audio and soundscape foundation", availability: "connected", productionReady: false, capabilities: ["synthesized-ambient-audio", "positional-stingers", "spatial-panning"] },
+  { id: "custom-gameplay-systems", label: "Selected browser genre gameplay adapters", availability: "connected", productionReady: false, capabilities: ["specialized-2d-genre-vertical-slices", "creator-directed-2d-games", "generic-3d-horror-threats"] }
 ]);
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const caps = assessment.detectedCapabilities || spec.capabilities || {};
   const required = new Set(["nyx-gameplay-runtime", caps.threeDimensional ? "webgl-3d-engine" : "nyx-canvas-2d"]);
   if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
+  if (caps.openWorld) required.add("large-world-streaming");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
@@ -216,8 +315,82 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
     ...adapter,
     required: true,
-    ready: adapter.availability === "connected"
+    ready: adapter.availability === "connected",
+    productionReady: adapter.productionReady === true
   }));
+}
+
+export const GAME_PRODUCTION_WORKSTREAMS = Object.freeze([
+  { id: "world-environment", label: "World and environment creation", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine", "large-world-streaming"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "large, explorable multi-region worlds with meaningful landmarks and connected interiors where requested", "world partitioning, seamless region streaming and biome transitions where requested", "dynamic day-night, weather, environmental hazards and world events where requested", "traffic, crowds, wildlife and NPC population streaming where requested", "lighting, visibility and occlusion review", "mobile and desktop frame-time and memory budgets"] },
+  { id: "characters-animation", label: "Characters and animation", adapterIds: ["character-and-animation"], acceptanceCriteria: ["approved character identity and asset provenance", "validated skeleton and animation clips", "locomotion, interaction and combat animation review", "facial and dialogue performance where requested"] },
+  { id: "ai-physics", label: "AI, physics and simulation", adapterIds: ["physics-and-vehicles", "npc-ai-simulation"], acceptanceCriteria: ["collision and movement regression coverage", "NPC perception, navigation and state transitions", "genre-relevant physics, vehicles or destruction", "deterministic save and restore of simulation state"] },
+  { id: "genre-gameplay", label: "Genre-specific gameplay systems", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine", "custom-gameplay-systems"], acceptanceCriteria: ["genre-specific core loop implemented rather than reskinned", "all requested mechanics have working inputs and feedback", "difficulty, progression and win/loss conditions verified", "edge cases and exploit paths tested"] },
+  { id: "audio-cinematics", label: "Audio, dialogue and cinematics", adapterIds: ["cinematic-audio-pipeline"], acceptanceCriteria: ["scene-appropriate music and sound effects", "dialogue timing, captions and accessibility checks", "spatial or adaptive audio where required", "cutscene and gameplay transitions reviewed"] },
+  { id: "production-qa", label: "Production, release and quality assurance", adapterIds: [], acceptanceCriteria: ["complete beginning-to-end playthrough", "Android touch and desktop input verification", "save, resume, restart and recovery verification", "performance, accessibility and regression checks", "no unresolved critical defects or placeholder content"] },
+  { id: "online-live-services", label: "Online multiplayer, team play and live operations", adapterIds: ["multiplayer-services"], acceptanceCriteria: ["server-authoritative game state with validated player commands", "party, lobby, matchmaking, invite and session lifecycle flows", "co-op objectives, team roles, team scoring and competitive rules where requested", "real-time replication, latency handling, reconnect and host/server failure recovery", "cross-platform compatibility and privacy-safe player identity", "anti-cheat, abuse reporting, moderation and secure session access", "concurrent-player load, soak, disconnect and network impairment tests", "live event scheduling, spectator flow and persistent progression where requested"] }
+]);
+
+/**
+ * Translate the creator's requirements into six shared production workstreams.
+ * "Connected" means an adapter can be called; it does not mean its output is
+ * professional-ready. Release readiness requires implementation and evidence.
+ */
+export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
+  const evaluated = assessment || assessGameBuildRequirements(spec);
+  const capabilities = evaluated.detectedCapabilities || spec.capabilities || {};
+  const enginePlan = resolveGameEnginePlan(spec, evaluated);
+  const required = {
+    "world-environment": true,
+    "characters-animation": Boolean(capabilities.threeDimensional || capabilities.combat || capabilities.narrative),
+    "ai-physics": Boolean(capabilities.combat || capabilities.vehicles || capabilities.simulation || capabilities.openWorld),
+    "genre-gameplay": true,
+    "audio-cinematics": true,
+    "production-qa": true,
+    "online-live-services": Boolean(capabilities.multiplayer || capabilities.persistence)
+  };
+  return GAME_PRODUCTION_WORKSTREAMS.map(workstream => {
+    const needed = required[workstream.id] === true;
+    const adapters = enginePlan.filter(adapter => workstream.adapterIds.includes(adapter.id));
+    const missingAdapters = adapters.filter(adapter => adapter.ready !== true).map(adapter => adapter.label);
+    const adaptersRequiringUpgrade = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
+    const genreAdapterNeeds = stringList(spec.genreSystems?.specialistAdapters);
+    const implementationGap = needed && (
+      (workstream.id === "world-environment" && capabilities.threeDimensional) ||
+      (workstream.id === "genre-gameplay" && (evaluated.requiresEngineAdapter || genreAdapterNeeds.length > 0)) ||
+      (workstream.id === "audio-cinematics") ||
+      (workstream.id === "production-qa") ||
+      (workstream.id === "online-live-services" && (capabilities.multiplayer || capabilities.persistence))
+    );
+    const status = !needed ? "not-required" :
+      (missingAdapters.length || adaptersRequiringUpgrade.length || implementationGap ? "implementation-required" : "awaiting-verification");
+    return {
+      id: workstream.id,
+      label: workstream.label,
+      required: needed,
+      status,
+      adapters: adapters.map(adapter => ({ id: adapter.id, ready: adapter.ready, productionReady: adapter.productionReady === true })),
+      missingAdapters,
+      adaptersRequiringUpgrade,
+      acceptanceCriteria: [
+        ...workstream.acceptanceCriteria,
+        ...(workstream.id === "genre-gameplay"
+          ? [
+              ...stringList(spec.genreSystems?.requiredMechanics).map(mechanic => "Live-play verify required mechanic: " + mechanic),
+              ...stringList(spec.genreSystems?.inputActions).map(action => "Verify player input action: " + action),
+              ...stringList(spec.genreSystems?.combinedLoop).map((step, index) => "Verify gameplay loop stage " + (index + 1) + ": " + step)
+            ]
+          : [])
+      ],
+      genreRequirements: workstream.id === "genre-gameplay" ? {
+        genres: stringList(spec.genreSystems?.genres || spec.genres),
+        mechanics: stringList(spec.genreSystems?.requiredMechanics),
+        inputActions: stringList(spec.genreSystems?.inputActions),
+        gameplayLoop: stringList(spec.genreSystems?.combinedLoop),
+        stateModel: stringList(spec.genreSystems?.stateModel),
+        specialistAdapters: genreAdapterNeeds
+      } : null
+    };
+  });
 }
 
 export const GAME_EXPERIENCE_TYPES = Object.freeze([
@@ -295,6 +468,9 @@ export function createGameProjectSpec(input = {}) {
   const capabilities = inferGameCapabilities(brief, input);
   const runtimeSystems = inferGameRuntimeSystems({ brief, title: input.title, coreMechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), genres: inferredGenres, capabilities, multiplayer: input.multiplayer });
   const genreSystems = resolveGameGenreSystems({ genres: inferredGenres, brief, mechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), gameMode: input.gameMode || input.mode });
+  if (input.gameEngineContractVersion != null && Number(input.gameEngineContractVersion) !== genreSystems.version) {
+    throw new Error("NYX CORE and Game Creation engine contract versions do not match. Refusing to build with a stale planner/executor contract.");
+  }
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
@@ -304,7 +480,7 @@ export function createGameProjectSpec(input = {}) {
   const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
     ? "planetary"
-    : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
+    : /\b(massive|vast|huge|big and wild|huge and wild|seamless open world|large world|big world)\b/i.test(brief)
       ? "massive"
       : /\b(persistent|always.?on world|permanent online world)\b/i.test(brief)
         ? "persistent"
@@ -337,6 +513,7 @@ export function createGameProjectSpec(input = {}) {
   if (!levelCampaignValidation.valid) throw new Error("Invalid level campaign: " + levelCampaignValidation.errors.join(", "));
   return {
     schemaVersion: 1,
+    gameEngineContractVersion: genreSystems.version,
     title: clean(input.title || "Untitled NYX Game", 140),
     brief,
     genres: inferredGenres,
@@ -376,6 +553,21 @@ export function createGameProjectSpec(input = {}) {
   };
 }
 
+/**
+ * Resolve browser-first device requests without confusing Android/desktop
+ * browser targets with native APK/desktop application packaging.
+ */
+export function resolveGameTargetPlatforms({ brief = "", plannerTargets = [] } = {}) {
+  const targets = Array.isArray(plannerTargets) ? plannerTargets : [];
+  const source = String(brief || "");
+  const explicitlyRequestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(source) ||
+    targets.some(target => /browser|webgl/i.test(String(target)));
+  const requestsCrossDevice = /\b(android|phone|mobile|iphone|ipad|computer|desktop)\b/i.test(source);
+  const requests3DBrowser = /\b(3d|third[- ]person|first[- ]person)\b/i.test(source);
+  if (explicitlyRequestsBrowser && requestsCrossDevice && requests3DBrowser) return ["browser"];
+  return targets.length ? targets : ["browser"];
+}
+
 export function assessGameBuildRequirements(spec = {}) {
   const targets = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const genres = Array.isArray(spec.genres) ? spec.genres : [];
@@ -384,21 +576,18 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
-  // Other unfamiliar genres remain adapter-required until their full systems
-  // are actually implemented; a browser prototype is not a finished engine.
-  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
-  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
-    (spec.gameMode === "custom" && genres.length > 0 &&
-      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
+  const unsupportedGenres = [...new Set([...(spec.genreSystems?.unsupportedGenres || []), ...genres.filter(genre => !describeGameGenreEngine(genre).supported)])];
+  const modeSupported = genres.length > 0 && unsupportedGenres.length === 0 &&
+    (spec.genreSystems?.profiles || []).length === genres.length &&
+    spec.genreSystems.profiles.every(profile => profile.profileStatus === "defined" && Boolean(profile.runtimeAdapterId));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
-  const browser3DStarterAvailable = targets.includes("browser") && requires3D;
-  const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
-    ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
+  // Starter/prototype renderers are not finished-game engines and must never be
+  // offered as substitutes for a creator's requested production build.
+  const browser3DStarterAvailable = false;
+  const browserAdaptationStarterAvailable = false;
+  const needsEngineAdapter = true;
   const blockers = [];
-  if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
+  if (requires3D) blockers.push("production 3D engine and high-fidelity asset pipeline: authored/imported environment assets, detailed human and creature models, robust animation and retargeting, physically based materials and lighting, advanced physics, level streaming, and mobile/desktop performance verification");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
@@ -408,20 +597,33 @@ export function assessGameBuildRequirements(spec = {}) {
   if (spec.sourceUniverse && !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus)) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
-  return {
+  const assessment = {
     modeSupported,
-    browser2DStarterAvailable: targets.includes("browser") && !requires3D && (modeSupported || spec.gameMode === "custom"),
+    browser2DStarterAvailable: false,
     browser3DStarterAvailable,
     browserAdaptationStarterAvailable,
     requiresEngineAdapter: needsEngineAdapter,
-    adapterRequirements: [...new Set(blockers)],
+    adapterRequirements: [...new Set([...blockers, "all six game production workstreams must be implemented and live-verified"])],
     unsupportedTargets: nativeTargets,
-    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : "browser-prototype-path-available"),
+    status: "production-engine-required",
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
-    note: needsEngineAdapter
-      ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
-      : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
+    note: "NYX will not generate or save a prototype, starter, reskin or default template. A finished game is created only after its dedicated genre engine and all six production workstreams pass."
   };
+  assessment.productionWorkstreams = buildGameProductionWorkstreams(spec, assessment);
+  assessment.genreContractValidation = validateGameGenreProductionContract(spec.genreSystems || {});
+  assessment.genreProductionReady = assessment.genreContractValidation.valid &&
+    spec.genreSystems?.productionReady === true;
+  assessment.genreProductionBlockers = assessment.genreContractValidation.errors.map(error =>
+    "Game genre contract: " + error.replace(/-/g, " ")
+  );
+  assessment.templateFallbackAllowed = false;
+  assessment.professionalReady = assessment.genreProductionReady &&
+    assessment.productionWorkstreams.every(item => !item.required || item.status === "verified");
+  assessment.productionReadiness = assessment.professionalReady ? "verified" :
+    assessment.productionWorkstreams.some(item => item.required && item.status === "implementation-required")
+      ? "implementation-required"
+      : "awaiting-verification";
+  return assessment;
 }
 
 export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
@@ -481,15 +683,25 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "",
     "## Build readiness",
     "- Status: " + assessment.status,
-    "- Browser starter available: " + (assessment.browser2DStarterAvailable ? "yes" : "no"),
+    "- Finished browser game available: " + (assessment.browser2DStarterAvailable ? "yes" : "no"),
     "- Engine adapters required: " + (assessment.requiresEngineAdapter ? "yes" : "no"),
-    ...(assessment.browser3DStarterAvailable ? ["- A playable WebGL 3D exploration prototype can be generated now; this is a vertical slice, not a finished open-world or full 3D game."] : []),
+    "- 3D engine foundation: " + (assessment.browser3DStarterAvailable ? "production-ready" : "not certified for finished-game release"),
     ...(assessment.adapterRequirements || []).map(item => "- Adapter requirement: " + item),
+    "",
+    "## Six shared production workstreams",
+    ...((assessment.productionWorkstreams || buildGameProductionWorkstreams(spec, assessment)).map(item =>
+      "- " + item.label + ": " + (item.required ? item.status : "not required") +
+      (item.missingAdapters.length ? " — missing adapters: " + item.missingAdapters.join(", ") : "") +
+      (item.adaptersRequiringUpgrade.length ? " — production upgrades required: " + item.adaptersRequiringUpgrade.join(", ") : "") +
+      ". Acceptance: " + item.acceptanceCriteria.join("; ")
+    )),
+    "- Professional release readiness: " + (assessment.professionalReady ? "verified" : "not certified") +
+      ". A connected engine foundation is not evidence of a finished professional game.",
     "",
     "## Delivery gates",
     "1. Confirm the interpreted game loop and convert it into an implementation specification.",
     "2. Select the engine and adapters from required rendering, physics, AI, audio, networking and platform capabilities.",
-    "3. Build a playable vertical slice using real game systems, not a design-only placeholder.",
+    "3. Build the complete creator-directed game using dedicated genre rules, authored assets, AI, physics, audio, progression and save systems. Do not substitute a prototype or starter.",
     "4. Test controls, objectives, edge cases, performance, accessibility and save/load behaviour.",
     "5. Produce a release candidate, player guide, platform package and publishing handoff.",
     "",
@@ -522,7 +734,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const defaultObjectives = adaptationGame
     ? ["Explore the opening, collect story traits, and make decisions that shape the route.", "Reach an ending, then replay to discover different choices and consequences."]
     : spec.capabilities?.threeDimensional
-      ? ["Collect glowing objectives to progress the Find the signals quest.", "Avoid red hazards; collisions reduce health.", "Complete the first three objectives to finish the starter quest, then restart to replay."]
+      ? ["Explore the world and complete the authored objectives.", "Avoid hazards and hostile entities; collisions may reduce health.", "Complete the chapter objectives and reach the authored ending."]
     : spec.gameMode === "horror"
       ? ["Find all three keys and reach the exit to escape.", "Use the flashlight to see, conserve its battery, and hide to avoid the stalking creature.", "Keep noise low so the creature does not close in."]
     : spec.gameMode === "shooter"
@@ -556,7 +768,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     ...(objectives.length ? objectives.map(item => "- " + item) : ["- Follow the objectives and on-screen prompts in the game."]),
     "",
     "## Save, pause and accessibility",
-    "- Play Station can autosave supported 2D/3D browser-prototype progress to private NYX Project Files when signed in and online; standalone offline exports do not sync cloud progress.",
+    "- Play Station can autosave verified 2D/3D browser-game progress to private NYX Project Files when signed in and online; standalone offline exports do not sync cloud progress.",
     "- Pause, subtitles, remappable controls and other accessibility features depend on the features confirmed in the delivered build.",
     "- Do not assume online, cloud-save or cross-platform progression unless the release notes confirm they were tested.",
     "",

@@ -469,8 +469,12 @@ test("NYX structured planning recovers from provider JSON-mode rejection and out
  assert.match(core,/options\.jsonMode \? \{ response_format: \{ type: "json_object" \} \} : \{\}/);
  assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(4096,/);
  assert.match(core,/maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true/);
- assert.match(core,/retrying without provider-enforced JSON mode/);
- assert.match(core,/jsonMode: false/);
+ assert.match(core,/function buildCompactPlannerRecoveryMessages/);
+ assert.match(core,/maxTokens: 4_096/);
+ assert.match(core,/jsonMode: true/);
+ assert.match(core,/callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core,/CANONICAL EXECUTOR CONTRACT/);
+ assert.match(core,/creatorInput\.content\.slice\(0, 8_000\)/);
  assert.match(core,/structured provider recovery exhausted/);
  assert.match(core,/Use only the 12 canonical NYX studios and their exact IDs/);
  assert.match(core,/function buildCompactStudioExecutorContract\(\)/);
@@ -692,8 +696,8 @@ test("Games reports every invalid or unsaved assigned operation as failed instea
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
   assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(games, /No project is available to save the generated game[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /Game production package could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /This game requires additional engine\/platform capabilities and a NYX project[\s\S]{0,220}onOperationFailed/);
 });
 
 test("Comedy and Audiobook accept complete assigned text when planner deliverable labels are inconsistent", async () => {
@@ -893,7 +897,8 @@ test("Studio execution surfaces normalized engine failure evidence instead of hi
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/normalizeStudioFailureEvidence\(/);
  assert.match(workspace,/error_message: failureEvidence\.message/);
- assert.match(workspace,/setError\(failureEvidence\.message/);
+ assert.match(workspace,/const failureMessage = failureEvidence\.message/);
+ assert.match(workspace,/setError\(failureMessage\)/);
 });
 
 test("Film operations are provided by the registered Film editor, not a deterministic fallback allowlist",()=>{

@@ -69,3 +69,53 @@ export function validateGame3DAssetReferences(sceneGraph={},manifest={}) {
  for(const node of sceneGraph.nodes||[]){const assetId=node.components?.mesh?.assetId;if(assetId&&!known.has(assetId))missing.push({nodeId:node.id,assetId});}
  return {valid:missing.length===0,missing};
 }
+
+
+const GLTF_COMPONENTS=Object.freeze({5120:{bytes:1,get:"getInt8",signed:true},5121:{bytes:1,get:"getUint8"},5122:{bytes:2,get:"getInt16",signed:true},5123:{bytes:2,get:"getUint16"},5125:{bytes:4,get:"getUint32"},5126:{bytes:4,get:"getFloat32"}});
+const GLTF_TYPE_WIDTH=Object.freeze({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT2:4,MAT3:9,MAT4:16});
+function readGLTFAccessor(json,buffers,index){
+ const accessor=json?.accessors?.[index],view=Number.isInteger(accessor?.bufferView)?json.bufferViews?.[accessor.bufferView]:null,component=GLTF_COMPONENTS[accessor?.componentType],width=GLTF_TYPE_WIDTH[accessor?.type],buffer=Number.isInteger(view?.buffer)?buffers?.[view.buffer]:null;
+ if(!accessor||!view||!component||!width||!buffer)throw new Error("GLTF_ACCESSOR_REFERENCE_INVALID");
+ const bytes=buffer instanceof ArrayBuffer?new Uint8Array(buffer):ArrayBuffer.isView(buffer)?new Uint8Array(buffer.buffer,buffer.byteOffset,buffer.byteLength):null;
+ if(!bytes)throw new Error("GLTF_BUFFER_INVALID");
+ const count=Math.max(0,Math.floor(Number(accessor.count)||0)),stride=Number(view.byteStride)||component.bytes*width,start=(Number(view.byteOffset)||0)+(Number(accessor.byteOffset)||0);
+ if(count>2000000||stride<component.bytes*width||stride%component.bytes!==0||start<0||start+(count?((count-1)*stride+component.bytes*width):0)>bytes.byteLength)throw new Error("GLTF_ACCESSOR_BOUNDS_INVALID");
+ const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),values=new Array(count);
+ for(let row=0;row<count;row++){const parts=[];for(let col=0;col<width;col++){const offset=start+row*stride+col*component.bytes;let value=component.bytes===1?data[component.get](offset):data[component.get](offset,true);if(accessor.normalized&&component.signed)value=Math.max(-1,value/(componentTypeMax(accessor.componentType)));else if(accessor.normalized&&!component.signed)value=value/componentTypeMax(accessor.componentType);parts.push(value);}values[row]=width===1?parts[0]:parts;}
+ return values;
+}
+function componentTypeMax(type){return ({5120:127,5121:255,5122:32767,5123:65535,5125:4294967295})[type]||1;}
+function triangulateGLTFIndices(indices,mode){
+ const out=[];if(mode===4){for(let i=0;i+2<indices.length;i+=3)out.push(indices[i],indices[i+1],indices[i+2]);}
+ else if(mode===5){for(let i=0;i+2<indices.length;i++)if(i%2===0)out.push(indices[i],indices[i+1],indices[i+2]);else out.push(indices[i+1],indices[i],indices[i+2]);}
+ else if(mode===6){for(let i=1;i+1<indices.length;i++)out.push(indices[0],indices[i],indices[i+1]);}
+ else throw new Error("GLTF_PRIMITIVE_MODE_UNSUPPORTED");
+ return out;
+}
+/**
+ * Decode glTF 2.0 triangle primitives into renderer-neutral indexed mesh data.
+ * Buffers are supplied by the caller after URI/GLB buffer resolution; no remote
+ * resource is fetched and no executable content is evaluated.
+ */
+export function decodeGame3DGLTFMeshes(json={},buffers=[]){
+ if(String(json?.asset?.version||"").split(".")[0]!=="2")return {ok:false,meshes:[],errors:["GLTF_2_REQUIRED"]};
+ const meshes=[],errors=[];
+ (Array.isArray(json.meshes)?json.meshes:[]).forEach((mesh,meshIndex)=>{
+  (Array.isArray(mesh?.primitives)?mesh.primitives:[]).forEach((primitive,primitiveIndex)=>{
+   try{
+    const positionIndex=primitive.attributes?.POSITION;
+    if(!Number.isInteger(positionIndex))throw new Error("GLTF_POSITION_ATTRIBUTE_REQUIRED");
+    const positions=readGLTFAccessor(json,buffers,positionIndex);
+    if(!positions.length||!Array.isArray(positions[0])||positions[0].length!==3)throw new Error("GLTF_POSITION_ACCESSOR_INVALID");
+    const normals=Number.isInteger(primitive.attributes?.NORMAL)?readGLTFAccessor(json,buffers,primitive.attributes.NORMAL):[];
+    if(normals.length&&normals.length!==positions.length)throw new Error("GLTF_NORMAL_COUNT_MISMATCH");
+    const rawIndices=Number.isInteger(primitive.indices)?readGLTFAccessor(json,buffers,primitive.indices):positions.map((_,index)=>index);
+    const indices=triangulateGLTFIndices(rawIndices,Number.isInteger(primitive.mode)?primitive.mode:4);
+    if(!indices.length||indices.some(index=>!Number.isInteger(index)||index<0||index>=positions.length))throw new Error("GLTF_TRIANGLE_INDEX_INVALID");
+    const material=json.materials?.[primitive.material]||{},pbr=material.pbrMetallicRoughness||{};
+    meshes.push({id:"mesh-"+meshIndex+"-primitive-"+primitiveIndex,name:clean(mesh.name||"Mesh "+meshIndex,160),positions,normals,indices,material:{name:clean(material.name||"Material",120),baseColorFactor:Array.isArray(pbr.baseColorFactor)?pbr.baseColorFactor.slice(0,4):[1,1,1,1],metallicFactor:Number.isFinite(pbr.metallicFactor)?pbr.metallicFactor:1,roughnessFactor:Number.isFinite(pbr.roughnessFactor)?pbr.roughnessFactor:1,baseColorTextureIndex:Number.isInteger(pbr.baseColorTexture?.index)?pbr.baseColorTexture.index:null,normalTextureIndex:Number.isInteger(material.normalTexture?.index)?material.normalTexture.index:null,emissiveFactor:Array.isArray(material.emissiveFactor)?material.emissiveFactor.slice(0,3):[0,0,0]},source:{meshIndex,primitiveIndex,mode:Number.isInteger(primitive.mode)?primitive.mode:4,attributes:Object.keys(primitive.attributes||{})}});
+   }catch(error){errors.push({meshIndex,primitiveIndex,reason:String(error?.message||"GLTF_PRIMITIVE_DECODE_FAILED")});}
+  });
+ });
+ return {ok:meshes.length>0&&errors.length===0,meshes,errors,meshCount:meshes.length};
+}

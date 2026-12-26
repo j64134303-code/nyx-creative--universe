@@ -32,7 +32,7 @@ export function createGame3DProfile(input={}) {
   targetFrameRate:[30,60,90,120,144].includes(Number(input.targetFrameRate))?Number(input.targetFrameRate):60,
   shadows:input.shadows!==false, ambientOcclusion:input.ambientOcclusion===true,
   postProcessing:input.postProcessing!==false, physics:input.physics!==false,
-  navigation:input.navigation!==false, worldStreaming:input.worldStreaming===true,
+  navigation:input.navigation!==false, worldStreaming:input.worldStreaming!==false&&(input.worldStreaming===true||["open-world","persistent","sandbox","simulation"].includes(input.worldType)),
   features
  };
 }

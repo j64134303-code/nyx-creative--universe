@@ -46,10 +46,15 @@ test("game engine exports a playable standalone HTML5 canvas game", async () => 
 test("game engine includes core and specialist playable browser modes", () => {
   for(const id of ["collect","runner","topdown","platformer","shooter","survival","racing","puzzle","tower-defense","stealth","tactical","rhythm","management","board","fighting"]) assert.ok(GAME_MODES.some(item=>item.id===id));
   for(const mode of GAME_MODES){
+    if(mode.id==="custom"){
+      assert.throws(()=>createGameHtml({mode:mode.id}),/must declare their dedicated genre engine/);
+      continue;
+    }
     const html=createGameHtml({mode:mode.id});
     assert.match(html,/<!doctype html>/i,mode.id+" must export standalone HTML");
     assert.match(html,/<script>/,mode.id+" must include playable game logic");
     assert.match(html,/<button\b/,mode.id+" must expose player controls");
+    assert.match(html,/NYX_GAME_ENGINES/,mode.id+" must attach its dedicated genre engine");
   }
 });
 
@@ -65,7 +70,7 @@ test("unsupported game modes are blocked instead of silently becoming a differen
   assert.equal(resolved.supported, false);
   assert.match(resolved.reason, /matching engine adapter/i);
   assert.throws(() => createGameHtml({ mode: "open-world-rpg" }), /No built-in 2D gameplay engine is connected/);
-  assert.match(createGameHtml({ mode: "custom" }), /Instruction-driven 2D game/);
+  assert.throws(() => createGameHtml({ mode: "custom" }), /must declare their dedicated genre engine/);
   assert.match(createGameHtml(), /"mode":"collect"/);
 });
 
@@ -182,13 +187,16 @@ test("2D game prototype exposes safe local controls and remote multiplayer avata
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "2D multiplayer game script must parse");
 });
 
-test("Game Studio exposes a selectable 3D world mode and routes previews through WebGL", async () => {
+test("Game Studio infers 3D from the creator brief and routes finished builds through WebGL", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /nyx-game-dimension/);
-  assert.match(workspace, /option value="3d">3D \/ WebGL/);
-  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):createGameHtml\(options\)/);
-  assert.match(workspace, /requires3D:dimension==="3d"/);
-  assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
+  const engine3d = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+  const genreRuntime = await readFile(new URL("../src/studios/GameGenreEngineRuntime.js", import.meta.url), "utf8");
+  assert.doesNotMatch(workspace, /nyx-game-dimension/);
+  assert.match(workspace, /const is3D=Boolean\(projectSpec\.requires3D/);
+  assert.match(workspace, /createGame3DHtml\(buildOptions\)/);
+  assert.match(workspace, /creatorDirected:true/);
+  assert.match(engine3d, /buildGameGenreRuntimeScript/);
+  assert.match(genreRuntime, /NYX_GAME_ENGINE_QA_RESULT/);
 });
 
 test("3D scene builder validates and edits reusable world objects", () => {
@@ -330,6 +338,8 @@ test("2D and 3D standalone games emit resumable progress and accept restored sna
   }
   assert.match(twoD, /dimension:"2d"/);
   assert.match(threeD, /dimension:'3d'/);
+  assert.match(threeD, /runtime\.load\(\{schemaVersion:1,state:\{\.\.\.restoredState,player:\{\.\.\.restoredState\.player,x,z\}\}\}\)/,
+    "3D save restoration must teleport to the exact saved coordinates, not use movement capped at 10 units");
 });
 
 test("Play Station saves progress to the private project asset and restores it on launch", async () => {
@@ -425,7 +435,8 @@ test("Game Studio publishing targets and monetization selections feed the saved 
   const spec = createGameProjectSpec({ title: "Cross Platform Quest", targetPlatforms: ["browser", "android", "windows"], monetization: ["premium purchase", "optional purchases"] });
   const plan = buildGamePublishingPlan(spec);
   assert.match(workspace, /nyx-game-publish-platforms/);
-  assert.match(workspace, /targetPlatforms,monetization/);
+  assert.match(workspace, /saveGameSupportFiles\(\{projectId,spec:pendingGameBuild\.spec/);
+  assert.match(workspace, /buildGamePublishingPlan\(spec\)/);
   assert.match(plan, /itch\.io/);
   assert.match(plan, /Google Play/);
   assert.match(plan, /Steam/);
@@ -465,20 +476,22 @@ test("tower-defense placement uses the actual pointer event and management mode 
   assert.match(management, /player\.coins\+=player\.crops\*3/);
 });
 
-test("creator-directed horror, police and unknown experimental genres use the creator's scene rather than genre presets",()=>{
+test("creator-directed supported genres use their dedicated engine while unknown genres fail closed",()=>{
  const scenarios=[
   {mode:"horror",title:"The Flooded Ward",brief:"Explore a flooded hospital ward, hide from the thing in the corridor, find the pump key and escape through the service hatch.",design:{world:"Flooded hospital ward",entities:[{id:"creature",name:"The corridor creature",kind:"enemy",x:610,y:180},{id:"key",name:"Pump room key",kind:"item",x:280,y:250},{id:"hatch",name:"Service hatch",kind:"goal",x:850,y:440}],objectives:["Find the pump room key","Escape through the service hatch"]}},
-  {mode:"police-procedural",title:"Last Call",brief:"Investigate a missing-person case in a coastal town, question the ferry worker and inspect the abandoned pier.",design:{world:"Coastal police investigation",entities:[{id:"worker",name:"Ferry worker",kind:"npc",x:420,y:220},{id:"evidence",name:"Abandoned pier evidence",kind:"item",x:760,y:390}],objectives:["Question the ferry worker","Inspect the pier evidence"]}},
-  {mode:"experimental-dream",title:"Glass Memory",brief:"Explore a shifting glass maze and activate the memory gates.",design:{world:"Shifting glass maze",entities:[{id:"gate",name:"Memory gate",kind:"switch",x:700,y:300}],objectives:["Activate the memory gate"]}}
+  {mode:"police-procedural",title:"Last Call",brief:"Investigate a missing-person case in a coastal town, question the ferry worker and inspect the abandoned pier.",design:{world:"Coastal police investigation",entities:[{id:"worker",name:"Ferry worker",kind:"npc",x:420,y:220},{id:"evidence",name:"Abandoned pier evidence",kind:"item",x:760,y:390}],objectives:["Question the ferry worker","Inspect the pier evidence"]}}
  ];
  for(const scenario of scenarios){
   const html=createGameHtml({...scenario,gameDesign:scenario.design,creatorDirected:true});
   assert.ok(html.includes(scenario.design.world),scenario.design.world+" must define the world");
+  assert.match(html,/NYX_GAME_ENGINES/);
+  assert.match(html,/nyx:game-action/);
   for(const entity of scenario.design.entities)assert.ok(html.includes(entity.name),entity.name+" must be present");
   for(const objective of scenario.design.objectives)assert.ok(html.includes(objective),objective+" must be present");
-  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
-  assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
+  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+  for(const script of scripts)assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
  }
+ assert.throws(()=>createGameHtml({mode:"experimental-dream",title:"Glass Memory",brief:"Explore a shifting glass maze.",creatorDirected:true}),/No dedicated NYX genre engine/);
 });
 
 test("3D terrain renderer keeps GPU cache separate from immutable generated world chunks", () => {

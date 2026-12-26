@@ -7,6 +7,14 @@
  */
 export const MAX_SAFE_AUTOMATIC_RETRIES = 1;
 
+/** Terminal production gates must stop semantic replanning; replanning cannot implement missing engine infrastructure. */
+export function shouldRunStudioSemanticReplan(queue = {}, adaptivePlan = {}) {
+  return queue.stopSemanticReplan !== true &&
+    adaptivePlan.terminalProductionGateFailure !== true &&
+    adaptivePlan.requiresSemanticPlanner === true;
+}
+
+
 function operationKey(operation) {
   return String(operation?.studioId || "") + ":" + String(operation?.operation || "");
 }
@@ -315,11 +323,20 @@ export function buildStudioAdaptivePlan(queue = {}) {
     (Array.isArray(operation?.dependsOn) ? operation.dependsOn : []).every(dependencySatisfied)
   );
   const blocked = pending.filter(operation => !ready.includes(operation));
+  const terminalProductionGateFailure = queue.stopSemanticReplan === true ||
+    failed.some(operation =>
+      ["game_engine_not_ready", "game_project_required", "game_platform_not_supported"].includes(
+        String(operation?.ledgerState?.error_code || "")
+      )
+    );
   let strategy = "continue_approved_work";
   let reason = "Only already-approved, unfinished operations are eligible to continue.";
   if (active.length) {
     strategy = "wait_for_active_operations";
     reason = "An operation is already dispatched; reconcile its result before scheduling dependent work.";
+  } else if (terminalProductionGateFailure) {
+    strategy = "stop_at_production_gate";
+    reason = "A required engine or platform capability is not production-ready. Semantic replanning cannot implement missing engine systems, so preserve the exact blocker and stop this run without another planner request.";
   } else if (failed.length || reconciliationRequired || (blocked.length && !ready.length)) {
     strategy = "request_semantic_replan";
     reason = reconciliationRequired
@@ -333,7 +350,7 @@ export function buildStudioAdaptivePlan(queue = {}) {
     reason = "The original creator request is missing, so NYX must recover it before replanning.";
   }
   return {
-    schemaVersion: 1, strategy, reason, originalBrief: brief,
+    schemaVersion: 1, strategy, reason, originalBrief: brief, terminalProductionGateFailure,
     productionRunId: review.productionRunId,
     verifiedStageIds: [...verified],
     activeOperations: active.map(keyOf),

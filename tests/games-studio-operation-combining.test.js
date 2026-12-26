@@ -69,9 +69,12 @@ test("combined Game Studio creation waits for its requested manual playtest befo
   assert.match(workspace, /completionOperation:op\.operation/);
   assert.match(workspace, /operation:manualTestSession\.completionOperation\|\|"test_game"/);
   assert.match(workspace, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation\|\|"test_game"/);
-  assert.match(workspace, /required manual playtest/);
-  assert.match(workspace, /loadSavedGameHtml\(prototypeAsset\)/);
-  assert.match(workspace, /loadSavedGameHtml\(asset\)/);
+  assert.match(workspace, /full playthrough/);
+  assert.match(workspace, /setPendingGameBuild\(/);
+  assert.match(workspace, /browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace, /await saveGameSupportFiles/);
+  assert.match(workspace, /finishedGame:true/);
+  assert.doesNotMatch(workspace, /loadSavedGameHtml\(prototypeAsset\)/);
 });
 
 
@@ -119,7 +122,7 @@ test("planner dependencies reject malformed references with a precise diagnostic
 });
 
 
-test("novel combined 2D genres use the creator-directed browser runtime instead of failing for a missing genre adapter", async () => {
+test("novel combined 2D genres preserve their brief but block generic starter substitution", async () => {
   const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
   const spec = createGameProjectSpec({
     title: "Signal in the Fog",
@@ -130,9 +133,9 @@ test("novel combined 2D genres use the creator-directed browser runtime instead 
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.gameMode, "custom");
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
-  assert.deepEqual(assessment.adapterRequirements, []);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
+  assert.ok(assessment.genreProductionBlockers.length > 0);
 });
 
 test("every new create_game operation requires a manual playtest even when the planner omits test_game", async () => {
@@ -147,7 +150,7 @@ test("every new create_game operation requires a manual playtest even when the p
 
 test("Game Creation preserves explicit titles and the original chat brief through project initialization", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /execution(?:\?\.|\.)workerAssignment\?\.originalBrief/);
+  assert.match(workspace, /resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
   assert.match(workspace, /p\.projectTitle/);
   assert.match(workspace, /called\|titled/);
   assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);

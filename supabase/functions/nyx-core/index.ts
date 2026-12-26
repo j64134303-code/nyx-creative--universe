@@ -1,7 +1,11 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
-import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
+import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
+import { applyGameEngineContractVersion } from "./game-contract-routing.js";
+// Only direct Game Creation requests use this offline work-order route; the game executor and every production gate remain authoritative.
+import { buildRegisteredGameCreationFallback } from "./game-creation-fallback.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -4435,7 +4439,7 @@ async function callNYXProvider(
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
     },
-    REQUEST_TIMEOUT_MS,
+    provider === "openrouter" ? 55_000 : REQUEST_TIMEOUT_MS,
     true
   );
 
@@ -4597,6 +4601,57 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   }
   return compacted.filter(message => message.content.length > 0);
 }
+function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NYXProviderMessage[] {
+  // Keep the canonical executor registry, the exact creator request, and the
+  // newest explicit repair/recovery instruction. Previously this compactor
+  // retained only the original creator message, silently discarding the
+  // structured-repair prompt before OpenRouter received it.
+  const executorContract = [...messages].reverse().find(message =>
+    message.role === "system" && /REGISTERED|EXECUTOR|studio/i.test(message.content)
+  );
+  const creatorInput = [...messages].reverse().find(message =>
+    message.role === "user" && /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
+  ) ?? [...messages].reverse().find(message => message.role === "user");
+  if (!creatorInput) return messages.slice(-2);
+
+  const repairInstruction = [...messages].reverse().find(message =>
+    message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
+  );
+  const previousMalformedOutput = repairInstruction
+    ? [...messages].reverse().find(message => message.role === "assistant")
+    : undefined;
+
+  const schema = [
+    "You are recovering a NYX production work order. Return exactly one valid JSON object and no markdown.",
+    "Required top-level fields: response, summary, deliverables, sources, followUpQuestion, productionStatus, memoryUpdate, projectCanon, executionPlan.",
+    "executionPlan must contain mode, leadStudio, supportingStudios, preserveExistingAssets, researchRequired, operations, clarification.",
+    "Each operation must contain studioId, operation, parameters (object), and dependsOn (array).",
+    "Use only studios and operations in the registered executor contract below. Do not invent capabilities or claim work is complete.",
+    "Preserve the creator request and all constraints exactly. Include every requested outcome in executable operations or state the precise unsupported capability.",
+    "If no safe registered operation applies, return an empty operations array and explain the blocker."
+  ].join("\n");
+
+  return [
+    {
+      role: "system",
+      content: schema + (executorContract
+        ? "\n\nCANONICAL EXECUTOR CONTRACT:\n" + executorContract.content.slice(-7_000)
+        : "")
+    },
+    {
+      role: "user",
+      content: creatorInput.content.slice(0, 8_000)
+    },
+    ...(previousMalformedOutput ? [{
+      role: "assistant" as const,
+      content: previousMalformedOutput.content.slice(0, 4_000)
+    }] : []),
+    ...(repairInstruction ? [{
+      role: "user" as const,
+      content: repairInstruction.content.slice(0, 4_000)
+    }] : [])
+  ];
+}
 async function runNYXIntelligence(
   messages: NYXProviderMessage[],
   options: NYXProviderCallOptions = {}
@@ -4604,6 +4659,7 @@ async function runNYXIntelligence(
   const boundedOptions: NYXProviderCallOptions = {
     maxInputChars: options.maxInputChars ?? 7_000,
     maxTokens: options.maxTokens ?? 500,
+    timeoutMs: options.timeoutMs ?? 55_000,
     jsonMode: options.jsonMode === true
   };
 
@@ -4625,20 +4681,24 @@ async function runNYXIntelligence(
     throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
   }
 
-  // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
-  // 4,096-token budget and a compact, provider-neutral recovery request.
+  // A free fallback may need a larger completion budget for the full
+  // registered executor envelope. The previous 1,200-token cap caused valid
+  // plans to end with finish_reason="length" and be rejected as HTTP 422.
+  // Keep the input compact, but allow the provider's supported 4,096-token
+  // ceiling so the JSON work order can close and pass schema validation.
+  const recoveryMessages = buildCompactPlannerRecoveryMessages(messages);
   const recoveryOptions: NYXProviderCallOptions = {
-    // Keep fallback within the smaller output ceilings of free OpenRouter models,
-    // and leave TPM headroom for Groq rather than requesting a 4k-token answer.
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
-    maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
-    jsonMode: false
+    maxInputChars: 9_000,
+    maxTokens: 4_096,
+    jsonMode: true
   };
 
   let groqFailure: unknown = null;
   if (GROQ_API_KEY) {
     try {
-      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
+      const groqResult = await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
+      assertStructuredPlannerEnvelope(groqResult.content);
+      return groqResult;
     } catch (error) {
       groqFailure = error;
       console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
@@ -4651,7 +4711,9 @@ async function runNYXIntelligence(
       // response_format parameter. Never retry a timeout or a hard size error.
       if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
         try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          assertStructuredPlannerEnvelope(groqRecoveryResult.content);
+          return groqRecoveryResult;
         } catch (retryError) {
           groqFailure = retryError;
           console.warn("NYX structured Groq recovery failed.", {
@@ -4664,7 +4726,9 @@ async function runNYXIntelligence(
 
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
+      const openRouterResult = await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
+      assertStructuredPlannerEnvelope(openRouterResult.content);
+      return openRouterResult;
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
@@ -4822,8 +4886,47 @@ Support narration, character dialogue, voice direction,
 emotional delivery, accents, pacing and voice consistency.
 
 GAME CREATION:
-Support game concepts, mechanics, characters, world building,
-level design, narrative and development planning.
+GAME ENGINE CONTRACT VERSION: ${GAME_ENGINE_CONTRACT_VERSION}. Every Games operation must carry this exact gameEngineContractVersion and satisfy the shared Games production contract.
+Support complete playable game production, not only concepts or prototypes.
+Treat each requested genre and subgenre as its own production discipline.
+For every requested genre, preserve its distinct player fantasy, core loop,
+mechanics, state model, controls, progression, world design, character/NPC
+behaviour, audio language, UI, accessibility and failure/win conditions.
+For hybrid games, implement and verify every requested genre system together;
+never collapse a hybrid into one generic mode.
+
+NO DEFAULT GAME TEMPLATE — HARD RULE:
+Never substitute a generic starter, template, reskin, placeholder scene or
+prototype for the requested game. Do not reuse a generic collect/avoid/jump
+loop, generic world, generic enemy set or generic HUD unless those are genuinely
+part of the creator's requested genre and are implemented as designed.
+A genre name or a written design profile is not an implemented game engine.
+If a dedicated genre runtime, required assets, AI, physics, progression, audio,
+save/restore, controls or target-platform adapter is missing, report that exact
+blocker and do not mark the game playable or finished.
+
+CORE/STUDIO PARITY:
+The Game Creation studio and NYX CORE must share the same versioned production
+contract. Every engine, genre, asset-pipeline or gameplay upgrade must update
+the core planner/executor contract, validation and regression tests in the same
+change. CORE must pass the full original creator brief, all requested genres,
+hybrid constraints, mechanics, controls, target devices and quality criteria to
+the assigned workers without lossy summaries or generic substitutions.
+
+CANONICAL SHARED CONTRACT:
+The exact versioned requirements below are shared with the Game Creation studio.
+Follow the version, required workstreams, required evidence and rejection
+conditions. Do not weaken or override them in a planner response:
+${JSON.stringify(GAME_CREATION_PRODUCTION_REQUIREMENTS)}
+
+FINISHED-GAME ACCEPTANCE:
+A game is complete only after a real generated build passes generation,
+asset integrity, runtime boot, Android-sized touch controls, desktop controls,
+genre-specific mechanics, AI/physics, objectives, progression, win and loss
+states, pause/restart, save/close/reopen/resume, audio, performance and
+end-to-end live gameplay checks. A source test or rendered preview alone is
+not a playable-game pass. Failed or incomplete builds must not be saved or
+reported as finished.
 
 MARKETING:
 Support brand strategy, campaigns, content planning,
@@ -5653,7 +5756,7 @@ function buildStructuredOutputInstructions(
     "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
     "- For Audiobook operations, use narrate_chapter or assemble_audiobook for connected chapter narration and saved-WAV assembly; use create_document for a complete audiobook-ready script, narration text or pronunciation guide that the Audiobook workspace saves as a Project File. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
     "- For Voice operations, use generate_voice, direct_performance or create_document. Provide the actual performance script, voice choice and delivery direction; client rendering is available through the connected narration engine. Do not claim voice cloning or identity replication unless an authorized service explicitly supports it.",
-    "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable HTML5 2D game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing; do not claim automated gameplay assertions. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
+    "- For Game Development operations, use create_game for a new playable game, create_level for an additional level in an existing game, implement_mechanics for changes to an existing game, and test_game for the saved build verification workflow; test_game opens the latest saved playable game for creator-led manual testing, and automated gameplay assertions must be separately evidenced. The Game Creation workspace has distinct creator-directed browser 2D and WebGL 3D generation paths; preserve the creator’s requested dimension, camera, genre, platform and scope in the operation parameters. For a 3D, first-person, third-person or open-world request, set requires3D=true, dimension=3d, enginePreference=webgl-3d, targetPlatforms=[browser], and include the complete original brief, camera, world scale, scene requirements, asset roles, mechanics and quality gates. For large/open/persistent worlds, preserve requested world regions, chunk/streaming needs, traversal, interiors, biomes, weather, crowds, world persistence and device budgets; never shrink a large-world brief to a single small arena. For creator-described living worlds, explicitly plan a worldPopulation contract with a distinct controllable mainCharacter identity plus separate people and animal populations: set grounded counts, species/roles, habitats, daily routines, activities, movement, interaction and reactions appropriate to the requested setting and genre. Background residents and wildlife must never be mistaken for or overwrite the main playable character. Support creator-described prehistoric creatures (including dinosaurs and species such as T-rex, raptors and triceratops), monsters, dragons and other fantasy beings, as well as exotic wildlife (such as elephants, giraffes, zebras, big cats, rhinos, hippos, primates, crocodiles and birds). Preserve exact requested species and assign a dedicated compatible model asset and animation set to each instantiated species; do not render a dinosaur or monster as a generic dog/deer shape. Build mystical forests and other fantasy biomes with scene-specific terrain, ancient trees, vegetation layers, fog, lighting, weather, ruins, water, magical environmental effects and believable scale; realistic towns, wilderness and interiors need coherent geometry, materials, props, lighting and spatial layout. Characters and creatures must visibly move with locomotion and appropriate actions, react to the player and environment, and use distinct identities, rigs and animation clips. Populate cities, villages, farms, schools, stations, forests, safaris and other inhabited habitats when the brief calls for life; respect deliberately deserted, abandoned or uninhabited settings. Require explicit role-to-asset bindings: mainCharacter.assetId for the controllable hero, a different people.assetId for residents, and animals.assetIds keyed by every species actually instantiated. Each required model must resolve to a loaded mesh with usable idle and movement/action animation clips; use additional activity clips where the genre needs them. Keep hero, resident and animal identities/assets distinct. Do not count a procedural primitive, missing model, unanimated mesh or metadata-only glTF skin as a finished character. If a role/species lacks a compatible animated runtime asset, preserve the blocker in build readiness and report the missing role rather than silently substituting a primitive. For online, co-op, team, competitive, live-session or persistent shared-world requests, explicitly preserve multiplayer=true and all requested player counts, teams, roles, party/lobby/matchmaking, shared objectives, authoritative state, synchronization, reconnect, moderation, anti-cheat, spectator/live-event and load-test requirements in the creator brief and worker parameters. Never silently downgrade online play to local co-op or an offline prototype. If the server, transport, matchmaking, security or capacity adapter is not deployed and verified, report that exact blocker and do not claim live online play. For horror and survival-horror requests, preserve the creator's specific threat design and require a threat director with perception, patrol, search, pursuit and ambush states; separate player and enemy attack cooldowns; real health and damage transitions; working hide, evade and combat actions; and any requested key-gated exit and survival endings. Carry these mechanics into the game brief, runtime adapter, action/input mapping, save state and live-play verification; do not count a visual guard or a locked-door label as working gameplay. Never downgrade an explicit 3D request to a 2D starter. For 2D browser requests, use the 2D path. A generated file or scene is not a finished professional game: require the saved build, real gameplay verification, genre-specific acceptance checks and device performance checks before completion. Use create_document only for requested written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it.",
     "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
     "- For Character Studio operations, use generate_character and create_character_bible. Keep approved character identity and canon consistent across all studios.",
     "- Audio Production owns standalone sound effects, environmental soundscapes, foley, ambience, layered audio, recording cleanup and mixing end to end. A sound-effect or soundscape request is Audio-only: do not add Research, Music, Voice or any other studio unless the creator explicitly asks for a separate deliverable requiring that studio. Use create_sound_effect for new sound-design requests and mix_audio only for combining exact saved source asset IDs. The Audio workspace itself searches, imports, decodes, mixes and saves licensed original recordings; do not assign search_audio to Audio Production (search_audio belongs to Research & Discovery). Put every requested sound layer, mood, exclusions, segment timings and duration in create_sound_effect parameters. Never use procedural oscillator/noise synthesis as a substitute for real-world recordings or acoustic instrument performances. If a suitable licensed recording cannot be sourced, report the exact layer and error; never reuse an old project recording. For complete songs and arrangements, route composition to Music Studio only when the creator requests a separate song or arrangement. Preserve attribution and use exact saved asset IDs; never claim a mix until the WAV is saved.",
@@ -6055,7 +6158,7 @@ function buildCompactStudioExecutorContract(): string {
     ),
     "- Music Studio owns complete original music creation: songs, instrumentals, beats, melodies, chord progressions, arrangements, genre-specific rhythm sections and instrument parts. Use create_beat; set parameters.arrangement=true for a full instrumental arrangement and preserve the requested genre, tempo, instrumentation, structure and exclusions. The local engine currently renders procedural parts to WAV/stems; do not claim sampled/live performances or vocal singing unless a connected voice/audio provider actually supplies them.",
     "- Storytelling & Voice narration requires the connected speech provider and may fail; never claim a WAV until saved.",
-    "- Game Creation's HTML5 engine creates a playable HTML file; testing is creator-led preview, not automated gameplay assertions.",
+    "- Game Creation supports creator-directed browser 2D and WebGL 3D generation paths. Preserve explicit dimension and never describe the 3D path as a 2D-only HTML5 starter. Large/open-world requests must carry the spatial chunk-streaming, world-region, LOD, memory, save-boundary and recovery requirements to the engine. Online/team/live requests must carry the online-live-services contract, including authoritative state, lobbies/matchmaking, team rules, state replication, latency/reconnect, moderation/security and concurrency evidence. Offline single-player games must not be forced to require online services. Do not claim a feature is live unless its adapter is deployed and verified. The workspace performs build validation and requires a creator playthrough for completion; automated regression checks are separate and must not be claimed unless actually run. A generated starter, prototype or scene is not a professional finished game.",
     "- Character Studio's generate_character operation creates a real image reference through the connected image service.",
     "- Audio Production is the shared recorded-sound design department for every request, not only when the creator says “real”. Default to authentic recordings for all real-world sources (animals, people, nature, ambience, Foley and instruments). Search Openverse for direct playable files, accept only verified CC0, Public Domain, CC BY or CC BY-SA sources suitable for commercial reuse and modification, preserve attribution and source pages, import originals into the active project, decode and mix the exact saved source IDs, then save a playable WAV with provenance. Preserve requested species, instrument, scene mood, timing, layering, levels and exclusions. Never use oscillator/noise synthesis as a substitute for animals, laughter, wind, weather, footsteps or acoustic instruments. If no suitable licensed recording can be found, report the limitation and stop. Do not offer or generate a synthetic substitute unless the creator explicitly requests synthetic sound. Use mix_audio only with exact saved source asset IDs. Short cues and layered sound design belong to Audio; full songs and arrangements belong to Music.",
     "- Animation Studio's local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
@@ -6068,6 +6171,17 @@ function buildCompactStudioExecutorContract(): string {
   ].join("\n");
 }
 
+function buildDeterministicGameCreationFallback(
+  context: RequestContext,
+  orchestration: Orchestration
+): NYXStructuredOutput | null {
+  return buildRegisteredGameCreationFallback({
+    context,
+    orchestration,
+    productionContractVersion: PRODUCTION_CONTRACT_VERSION,
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION
+  }) as NYXStructuredOutput | null;
+}
 function buildDeterministicAudioFallback(
   context: RequestContext,
   semanticIntent: NYXExecutionPlan["mode"]
@@ -6112,6 +6226,39 @@ async function generateNYXStructuredResponse(
   provider: AIProvider;
   model: string;
 }> {
+  // Short, explicitly no-action fixed-reply requests do not need the full
+  // multi-studio work-order planner. Still ask a live provider, but use a tiny
+  // plain-chat prompt and wrap its answer in a validated empty conversation
+  // envelope. This avoids spending planner tokens on readiness/acknowledgement
+  // checks and never starts project or studio work.
+  if (isExplicitNoActionFixedReply(context.message)) {
+    const direct = await runNYXIntelligence([
+      { role: "system", content: "You are NYX. The user explicitly requests a short text-only reply and forbids all project creation, saving, execution and studio operations. Reply with the requested words only. Do not propose or start work." },
+      { role: "user", content: context.message }
+    ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false });
+    const parsed = createNoActionConversationEnvelope({
+      response: direct.content,
+      leadStudio: context.studio.id,
+      contractVersion: PRODUCTION_CONTRACT_VERSION
+    }) as NYXStructuredOutput;
+    assertStructuredPlannerEnvelope(JSON.stringify(parsed));
+    return { parsed, provider: direct.provider, model: direct.model };
+  }
+
+  // An explicit request sent from Game Creation already has an unambiguous
+  // lead studio and registered executor. Route it locally before contacting
+  // quota-limited AI providers; the executor still owns all generation,
+  // asset checks, gameplay QA and save/completion gates.
+  const offlineGameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+  if (offlineGameFallback) {
+    assertStructuredPlannerEnvelope(JSON.stringify(offlineGameFallback));
+    return {
+      parsed: offlineGameFallback,
+      provider: "local",
+      model: "registered-game-creation-fallback"
+    };
+  }
+
   // Always ask the configured AI planner for the creator's actual intent.
   // The deterministic registry-backed plan remains a last-resort recovery
   // below, after Groq/OpenRouter have both been attempted.
@@ -6168,12 +6315,27 @@ async function generateNYXStructuredResponse(
   // for a full structured plan; the old 7k limit discarded the executor map.
   let result: NYXProviderResult;
   let parsed: NYXStructuredOutput;
+  let deterministicGameFallbackUsed = false;
   try {
     result = await runNYXIntelligence(
       messages,
       { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
     );
   } catch (providerError) {
+    const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+    if (gameFallback) {
+      parsed = gameFallback;
+      deterministicGameFallbackUsed = true;
+      result = {
+        content: JSON.stringify(gameFallback),
+        provider: "local",
+        model: "registered-game-creation-fallback"
+      };
+      console.warn("NYX AI providers unavailable; routing the explicit game request through the registered Game Studio executor.", {
+        studio: context.studio.id,
+        requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+      });
+    } else {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
     const safeFailure = rawFailure
       .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
@@ -6189,8 +6351,10 @@ async function generateNYXStructuredResponse(
       (safeFailure || "The configured providers did not return a response.") +
       " No studio work was started."
     );
+    }
   }
 
+  if (!deterministicGameFallbackUsed) {
   try {
     assertStructuredPlannerEnvelope(result.content);
     parsed = parseNYXOutput(result.content);
@@ -6256,23 +6420,37 @@ async function generateNYXStructuredResponse(
       assertStructuredPlannerEnvelope(result.content);
       parsed = parseNYXOutput(result.content);
     } catch (repairError) {
-      const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
-      const safeFailure = rawFailure
-        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
-        .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
-        .slice(0, 300);
-      console.error("NYX structured-output repair failed", {
-        leadStudio: context.studio.id,
-        failure: safeFailure
-      });
-      throw new Error(
-        "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
-        (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
-      );
+      const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+      if (gameFallback) {
+        parsed = gameFallback;
+        result = {
+          content: JSON.stringify(gameFallback),
+          provider: "local",
+          model: "registered-game-creation-fallback"
+        };
+        console.warn("NYX structured repair unavailable; routing the explicit game request through the registered Game Studio executor.", {
+          studio: context.studio.id,
+          requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+        });
+      } else {
+        const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
+        const safeFailure = rawFailure
+          .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+          .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
+          .slice(0, 300);
+        console.error("NYX structured-output repair failed", {
+          leadStudio: context.studio.id,
+          failure: safeFailure
+        });
+        throw new Error(
+          "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
+          (safeFailure || "No valid structured plan was returned.") +
+          " No studio work was started."
+        );
+      }
     }
   }
-
+  }
   // Recover planner-format failures before returning an empty work order.
   // A roster or prose-only answer is not executable: ask the same provider
   // pipeline to convert its own answer into the exact executor contract.
@@ -6346,6 +6524,22 @@ async function generateNYXStructuredResponse(
     }
   }
 
+  // If the planner returns a valid but empty conversational envelope for an
+  // unmistakable direct game-creation command, use the same registry-checked
+  // Game Studio fallback as malformed-plan recovery. Capability questions,
+  // quoted examples and concept-only requests are excluded by the fallback.
+  if (parsed.executionPlan.operations.length === 0) {
+    const gameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+    if (gameFallback) {
+      parsed = gameFallback;
+      result = { ...result, content: JSON.stringify(gameFallback) };
+      deterministicGameFallbackUsed = true;
+      console.warn("NYX planner returned no Game Creation operation for an explicit playable-game request; registered Game Studio fallback applied.", {
+        requires3D: gameFallback.executionPlan.operations[0]?.parameters?.requires3D === true
+      });
+    }
+  }
+
   // Never strand an explicit Audio Production request because the AI returned
   // a roster/prose answer instead of the executable work-order JSON.
   if (
@@ -6365,6 +6559,9 @@ async function generateNYXStructuredResponse(
   // The selected tone must reach the registered audio engine as a concrete
   // parameter even when the planner omits it or the latest turn is a brief confirmation.
   parsed = applyAudioCreativeIntent(context, parsed);
+  // CORE supplies the canonical version to every Games operation when absent
+  // and rejects stale planner versions before any studio worker can start.
+  parsed = applyGameEngineContractVersion(parsed, GAME_ENGINE_CONTRACT_VERSION);
 
   const hasContentDeliverable = (pattern: RegExp, minimumCharacters = 41) => parsed.deliverables.some(item =>
     isPlainObject(item) &&
