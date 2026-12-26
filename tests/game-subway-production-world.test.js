@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createProceduralSubwayEnvironment, createProceduralHumanCharacter } from "../src/studios/Game3DProceduralAssetGenerator.js";
+import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 function collectNames(root) {
   const names = [];
@@ -41,4 +42,20 @@ test("procedural horror doll is a rigged animated character asset with distinct 
   assert.ok(names.includes("Doll stitched mouth"));
   assert.ok(names.includes("Doll red glass eye"));
   assert.ok(names.includes("Human head"));
+});
+
+test("subway game runtime moves the doll as a stalking encounter and persists its location", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    instructions: "Escape the abandoned subway station.",
+    runtimeAssets: { version: 1, assets: [{ id: "nyx-doll-human.glb", meshes: [] }] },
+    scene: { objects: [{ id: "doll", type: "model", name: "Cursed porcelain doll", assetId: "nyx-doll-human.glb", x: -8, y: 0, z: -8, scaleX: 1, scaleY: 1, scaleZ: 1, interactive: true }] }
+  });
+  assert.match(html, /dollSceneObject=subwayMode\?C\.scene\.objects\.find/);
+  assert.match(html, /frame%540===0&&dollDistance>7/);
+  assert.match(html, /doll:dollSceneObject\?\{x:dollSceneObject\.x,z:dollSceneObject\.z\}:null/);
+  assert.match(html, /p\.subway\.doll&&dollSceneObject/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "stalking doll runtime script must parse");
 });
