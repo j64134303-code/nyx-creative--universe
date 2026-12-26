@@ -5,6 +5,25 @@ import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studi
 import { GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../supabase/functions/_shared/nyx-production-contract.js";
 import { readFile } from "node:fs/promises";
 
+
+test("negative genre examples in the creator brief are not inferred as required engines", () => {
+  const brief = "Create Subway Escape: Night Shift as a third-person 3D horror survival game. Do not substitute another title, genre, setting, generic adventure, puzzle-only demo, plan, or design document.";
+  const systems = resolveGameGenreSystems({ brief });
+  assert.deepEqual(systems.genres, ["horror", "survival"]);
+  assert.equal(systems.profiles.some(profile => profile.genre === "puzzle"), false);
+  const spec = createGameProjectSpec({ title: "Subway Escape: Night Shift", brief, targetPlatforms: ["browser"] });
+  assert.deepEqual(spec.genres, ["horror", "survival"]);
+  assert.deepEqual(spec.genreSystems.genres, ["horror", "survival"]);
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.modeSupported, true);
+  assert.equal(assessment.genreProductionBlockers.some(blocker => blocker.includes("puzzle")), false);
+});
+
+test("negative genre mention does not suppress a separately contrasted positive genre", () => {
+  const systems = resolveGameGenreSystems({ brief: "I do not want a puzzle game, but I do want a horror game." });
+  assert.deepEqual(systems.genres, ["horror"]);
+});
+
 test("unknown and newly added genres never receive a generic gameplay template", () => {
   const systems = resolveGameGenreSystems({ genres: ["experimental-fictional-sport"] });
   assert.deepEqual(systems.unsupportedGenres, ["experimental-fictional-sport"]);
