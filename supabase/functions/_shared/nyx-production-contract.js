@@ -7,7 +7,10 @@
  * Capability declarations describe the current built-in engines honestly;
  * they are not claims that unsupported premium/3D/live services exist.
  */
-export const PRODUCTION_CONTRACT_VERSION = 3;
+export const PRODUCTION_CONTRACT_VERSION = 4;
+
+// Versioned contract shared by NYX CORE, Game Creation, workers and QA.
+export const GAME_ENGINE_CONTRACT_VERSION = 1;
 
 // The only request planner/orchestrator used by the production application.
 // Studio-specific actions are worker capabilities on this same authenticated API.
@@ -18,7 +21,7 @@ export const NYX_STUDIO_PRODUCTION_CONTRACTS = Object.freeze({
   music: { name: "Music", deliverables: ["audio", "document", "project"], formats: ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac", "application/json", "text/plain", "text/markdown"], qualityGates: ["audio_decodable", "duration_verified", "stems_manifested"] },
   books: { name: "Books & Writing", deliverables: ["document", "image", "project"], formats: ["application/pdf", "application/epub+zip", "text/markdown", "text/plain", "application/json", "image/png"], qualityGates: ["manuscript_nonempty", "chapter_order_valid", "export_reopened"] },
   voice: { name: "Storytelling & Voice", deliverables: ["audio", "document", "project"], formats: ["audio/wav", "audio/mpeg", "text/plain", "text/markdown", "application/json"], qualityGates: ["script_present", "audio_decodable", "duration_verified"] },
-  games: { name: "Game Creation", deliverables: ["game", "document", "image", "audio", "project"], formats: ["text/html", "application/zip", "application/json", "image/png", "audio/wav"], qualityGates: ["game_html_structure_verified", "canvas_loop_present", "input_handlers_present", "desktop_browser_playtest", "requested_mechanics_verified", "mobile_browser_playtest_when_requested"] },
+  games: { name: "Game Creation", deliverables: ["game", "document", "image", "audio", "project"], formats: ["text/html", "application/zip", "application/json", "image/png", "audio/wav"], qualityGates: ["game_engine_contract_version_match", "no_default_template_substitution", "genre_specific_loop_verified", "game_html_structure_verified", "asset_integrity_verified", "runtime_boot_verified", "input_handlers_present", "requested_mechanics_verified", "win_loss_states_verified", "runtime_save_restore_verified", "audio_accessibility_verified", "performance_budget_verified", "desktop_browser_playtest", "mobile_browser_playtest_when_requested"] },
   marketing: { name: "Marketing", deliverables: ["campaign", "document", "image", "video", "project"], formats: ["application/pdf", "text/markdown", "text/plain", "application/json", "image/png", "video/mp4"], qualityGates: ["campaign_metadata_present", "objective_and_audience_present", "content_calendar_present", "cta_present"] },
   characters: { name: "Character Studio", deliverables: ["image", "document", "project"], formats: ["image/png", "image/jpeg", "image/webp", "application/json", "text/plain", "text/markdown"], qualityGates: ["image_decodable", "identity_metadata_present", "canon_manifest_saved"] },
   audio: { name: "Audio Production", deliverables: ["audio", "project"], formats: ["audio/wav", "audio/mpeg", "audio/ogg", "application/json"], qualityGates: ["source_tracks_resolved", "wav_mix_structure_verified", "mix_duration_verified"] },
