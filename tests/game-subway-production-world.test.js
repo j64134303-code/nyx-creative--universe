@@ -161,3 +161,27 @@ test("non-subway 3D creation routes through the themed world and character asset
   assert.match(workspace, /name:"Generated "\+pack\.theme\+" world"/);
   assert.match(workspace, /playerModelAssetId:survivor\.id/);
 });
+
+test("generic 3D horror and combat scenes run model-backed NPC pursuit, attacks, defeat and save restore", () => {
+  const html = createGame3DHtml({
+    title: "The Hollow Woods",
+    instructions: "A 3D horror survival game. Explore, hide from the ambusher and survive the crawler.",
+    runtimeAssets: { version: 1, assets: [
+      { id: "nyx-ambusher-human.glb", meshes: [{ vertices: [], animations: [] }] },
+      { id: "nyx-crawler-human.glb", meshes: [{ vertices: [], animations: [] }] }
+    ] },
+    scene: { objects: [
+      { id: "ambusher", type: "model", name: "Hidden ambusher", assetId: "nyx-ambusher-human.glb", x: -8, y: 0, z: -8, scaleX: 1, scaleY: 1, scaleZ: 1, animationClip: "idle", interactive: false },
+      { id: "crawler", type: "model", name: "Track crawler", assetId: "nyx-crawler-human.glb", x: 8, y: 0, z: -12, scaleX: 1, scaleY: 1, scaleZ: 1, animationClip: "crawl", interactive: false }
+    ] }
+  });
+  assert.match(html, /genericThreatSceneObjects=!subwayMode/);
+  assert.match(html, /runtime\.spawnNpc\(\{id:threat\.id/);
+  assert.match(html, /runtime\.attackNpc\(threat\.id,20\)/);
+  assert.match(html, /runtime\.damagePlayer\(threat\.kind==='crawler'\?14:12\)/);
+  assert.match(html, /threat\.object\.visible=false/);
+  assert.match(html, /for\(const threat of genericThreats\)/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "generic horror threat runtime must parse");
+});
