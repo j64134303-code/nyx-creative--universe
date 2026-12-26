@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { GAME_GENRE_CATALOG, resolveGameGenreSystems } from "../src/studios/GameGenreSystems.js";
+import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
+import { readFile } from "node:fs/promises";
+
+test("unknown and newly added genres never receive a generic gameplay template", () => {
+  const systems = resolveGameGenreSystems({ genres: ["experimental-fictional-sport"] });
+  assert.deepEqual(systems.unsupportedGenres, ["experimental-fictional-sport"]);
+  assert.equal(systems.templateFallbackAllowed, false);
+  assert.equal(systems.productionReady, false);
+  assert.deepEqual(systems.profiles[0].loop, []);
+  assert.deepEqual(systems.profiles[0].mechanics, []);
+  assert.equal(systems.profiles[0].profileStatus, "unsupported");
+});
+
+test("every catalog genre is explicitly profiled or marked unsupported, never silently templated", () => {
+  for (const genre of GAME_GENRE_CATALOG) {
+    const systems = resolveGameGenreSystems({ genres: [genre] });
+    assert.equal(systems.profiles.length, 1, genre + " must have one explicit profile record");
+    assert.equal(systems.templateFallbackAllowed, false, genre + " must not permit template fallback");
+    if (systems.profiles[0].profileStatus === "unsupported") {
+      assert.ok(systems.unsupportedGenres.includes(systems.profiles[0].genre));
+      assert.deepEqual(systems.profiles[0].loop, []);
+    } else {
+      assert.equal(systems.profiles[0].profileStatus, "defined");
+      assert.ok(systems.profiles[0].loop.length >= 3, genre + " needs its own gameplay loop");
+      assert.ok(systems.profiles[0].mechanics.length >= 3, genre + " needs its own mechanics");
+    }
+    assert.equal(systems.profiles[0].productionReady, false, "a design profile alone is not a production engine");
+    assert.equal(systems.productionReady, false);
+  }
+});
+
+test("recognized genres remain blocked from professional completion until dedicated runtimes are verified", () => {
+  for (const genre of ["horror", "survival", "racing", "puzzle", "stealth", "role-playing"]) {
+    const spec = createGameProjectSpec({ title: "Genre acceptance test", genre, platforms: ["browser"] });
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(assessment.genreProductionReady, false, genre + " must not inherit a professional-ready status");
+    assert.equal(assessment.professionalReady, false, genre + " must not pass on a written profile alone");
+    assert.equal(assessment.templateFallbackAllowed, false);
+    assert.ok(assessment.genreProductionBlockers.some(item => item.includes(genre)));
+  }
+});
+
+test("Game Creation blocks before generating or saving a default starter/prototype", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
+  const starter = workspace.indexOf("const prototypeHtml=", gate);
+  const save = workspace.indexOf("saveGameSupportFiles(", gate);
+  assert.ok(gate >= 0, "the production gate must exist");
+  assert.ok(starter > gate, "the gate must run before any starter HTML is generated");
+  assert.ok(save > gate, "the gate must run before any incomplete output is saved");
+  assert.match(workspace.slice(gate, starter), /No default template or prototype will be substituted/);
+});
+
+test("NYX CORE carries the same no-template and full end-to-end acceptance rules", async () => {
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /NO DEFAULT GAME TEMPLATE — HARD RULE/);
+  assert.match(core, /CORE\/STUDIO PARITY/);
+  assert.match(core, /FINISHED-GAME ACCEPTANCE/);
+  assert.match(core, /never substitute a generic starter, template, reskin, placeholder scene or prototype/i);
+  assert.match(core, /Android-sized touch controls/);
+  assert.match(core, /save\/close\/reopen\/resume/);
+});
