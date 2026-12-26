@@ -317,7 +317,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:ambusher.id,name:"Tunnel ambusher",x:-27,y:0,z:-15,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"idle",solid:false,interactive:false});
      buildScene=addGameSceneObject(buildScene,"model",{assetId:crawler.id,name:"Track crawler",x:27,y:0,z:-20,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"crawl",solid:false,interactive:false});
-     buildOptions={...next,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
+     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
      setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" procedural subway assets compiled · human survivor and guard skeletons and animation clips included.");
