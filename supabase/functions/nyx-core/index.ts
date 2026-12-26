@@ -6230,9 +6230,9 @@ function completeExplicitAllStudioExecutionPlan(
 
 function isExplicitNoActionFixedReply(message: string): boolean {
   const text = String(message || "").trim();
-  const asksForFixedReply = /\\b(?:reply|respond|answer)\\s+(?:with\\s+)?(?:exactly\\s+)?(?:ready|ok|hello|hi)\\b/i.test(text);
-  const explicitlyForbidsWork = /\\b(?:do not|don't|never)\\b.{0,120}\\b(?:create|execute|save|start)\\b/i.test(text) &&
-    /\\b(?:project|studio operation|studio work|deliverable)\\b/i.test(text);
+  const asksForFixedReply = /\b(?:reply|respond|answer)\s+(?:with\s+)?(?:exactly\s+)?(?:ready|ok|hello|hi)\b/i.test(text);
+  const explicitlyForbidsWork = /\b(?:do not|don't|never)\b.{0,120}\b(?:create|execute|save|start)\b/i.test(text) &&
+    /\b(?:project|studio operation|studio work|deliverable)\b/i.test(text);
   return asksForFixedReply && explicitlyForbidsWork && text.length <= 500;
 }
 
