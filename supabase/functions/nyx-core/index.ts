@@ -6228,6 +6228,14 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
+function isExplicitNoActionFixedReply(message: string): boolean {
+  const text = String(message || "").trim();
+  const asksForFixedReply = /\\b(?:reply|respond|answer)\\s+(?:with\\s+)?(?:exactly\\s+)?(?:ready|ok|hello|hi)\\b/i.test(text);
+  const explicitlyForbidsWork = /\\b(?:do not|don't|never)\\b.{0,120}\\b(?:create|execute|save|start)\\b/i.test(text) &&
+    /\\b(?:project|studio operation|studio work|deliverable)\\b/i.test(text);
+  return asksForFixedReply && explicitlyForbidsWork && text.length <= 500;
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6239,6 +6247,39 @@ async function generateNYXStructuredResponse(
   provider: AIProvider;
   model: string;
 }> {
+  // Short, explicitly no-action fixed-reply requests do not need the full
+  // multi-studio work-order planner. Still ask a live provider, but use a tiny
+  // plain-chat prompt and wrap its answer in a validated empty conversation
+  // envelope. This avoids spending planner tokens on readiness/acknowledgement
+  // checks and never starts project or studio work.
+  if (isExplicitNoActionFixedReply(context.message)) {
+    const direct = await runNYXIntelligence([
+      { role: "system", content: "You are NYX. The user explicitly requests a short text-only reply and forbids all project creation, saving, execution and studio operations. Reply with the requested words only. Do not propose or start work." },
+      { role: "user", content: context.message }
+    ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false });
+    const parsed: NYXStructuredOutput = {
+      response: String(direct.content || "").trim() || "READY",
+      summary: "No-action conversational reply.",
+      deliverables: [],
+      sources: [],
+      followUpQuestion: null,
+      productionStatus: "planning",
+      memoryUpdate: null,
+      projectCanon: null,
+      executionPlan: {
+        mode: "conversation",
+        leadStudio: context.studio.id,
+        supportingStudios: [],
+        preserveExistingAssets: true,
+        researchRequired: false,
+        operations: [],
+        clarification: null
+      }
+    };
+    assertStructuredPlannerEnvelope(JSON.stringify(parsed));
+    return { parsed, provider: direct.provider, model: direct.model };
+  }
+
   // Always ask the configured AI planner for the creator's actual intent.
   // The deterministic registry-backed plan remains a last-resort recovery
   // below, after Groq/OpenRouter have both been attempted.
