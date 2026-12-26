@@ -450,14 +450,14 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
 
 /** Restore module-local helper names that bundlers rewrite inside serialized function source. */
 export function addSerializedRuntimeHelperAliases(source) {
-  const declared = new Set([...String(source).matchAll(/\\b(?:const|let|var|function|class)\\s+([A-Za-z_$][\\w$]*)/g)].map(match => match[1]));
+  const declared = new Set([...String(source).matchAll(/\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
   const aliases = new Map();
-  for (const match of String(source).matchAll(/\\b([A-Za-z_$][\\w$]*)\\$(\\d+)\\b/g)) {
+  for (const match of String(source).matchAll(/\b([A-Za-z_$][\w$]*)\$(\d+)\b/g)) {
     const alias = match[0], base = match[1];
     if (declared.has(base) && !declared.has(alias)) aliases.set(alias, base);
   }
   return aliases.size
-    ? String(source) + "\\n" + [...aliases].map(([alias, base]) => "const " + alias + " = " + base + ";").join("\\n")
+    ? String(source) + "\n" + [...aliases].map(([alias, base]) => "const " + alias + " = " + base + ";").join("\n")
     : String(source);
 }
 
@@ -476,6 +476,6 @@ export function buildGameRuntimeScript() {
     "const inferGameRuntimeSystems = " + inferGameRuntimeSystems.toString() + ";",
     "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
-  ].join("\\n");
+  ].join("\n");
   return addSerializedRuntimeHelperAliases(source);
 }
