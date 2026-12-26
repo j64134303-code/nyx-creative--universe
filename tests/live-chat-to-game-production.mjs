@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
+import { GAME_ENGINE_CONTRACT_VERSION, PRODUCTION_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
 
 
 const SUPABASE_URL = "https://wjlhqrzaihtsuhuyqcau.supabase.co";
@@ -231,6 +232,10 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
     assert.equal(coreResponses.length, 1, "A terminal Game Production readiness blocker must not trigger a duplicate semantic planner request.");
     assert.ok(coreResponses.every(item => item.status >= 200 && item.status < 300), "NYX Core returned a failed HTTP response.");
+    const livePlan = coreResponses[0].body?.executionPlan;
+    assert.equal(livePlan?.contractVersion, PRODUCTION_CONTRACT_VERSION, "The deployed NYX CORE is stale: its production contract does not match the source branch. Deploy the matching CORE and shared contract before running the Game Production handoff.");
+    const liveGameOperation = (livePlan?.operations || []).find(operation => operation.studioId === "games");
+    assert.equal(liveGameOperation?.parameters?.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION, "The deployed NYX CORE is routing a stale game-engine contract. Deploy the matching CORE and shared contract before Game Studio execution.");
 
     console.log("NYX_LIVE_CREATOR_REPLY_DIAGNOSTICS", JSON.stringify({
       reply: String(reply || "").slice(-3500),
