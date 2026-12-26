@@ -208,7 +208,8 @@ test("explicit original 2D browser briefs still require a dedicated production e
  assert.match(workspace,/explicitBrowser2DRequest/);
  assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
- assert.match(workspace,/browser2DStarterAvailable/);
+ const architecture = await readFile(new URL("../src/studios/GameCreationArchitecture.js", import.meta.url), "utf8");
+ assert.match(architecture,/browser2DStarterAvailable: false/);
  assert.match(workspace,/professionalReady/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
 });
@@ -259,8 +260,8 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief/);
  assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
  assert.match(workspace, /if\(explicitBriefTitle\)next\.title=explicitBriefTitle/);
- assert.match(workspace, /rather than assigning an invented default title/);
-  assert.doesNotMatch(workspace, /setTitle\("My NYX Game"\)/);
+ assert.match(workspace, /rather than inventing a default title/);
+  assert.doesNotMatch(workspace, /My NYX Game/);
 });
 
 test("Game Studio receives the single NYX execution, builds the creator brief, saves the exact run's playable game and gates completion on playtest", async () => {
