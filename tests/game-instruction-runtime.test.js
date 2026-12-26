@@ -6,7 +6,7 @@ import { normalizeInstructionGameDesign } from "../src/studios/GameInstructionRu
 import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
 
 // These fixtures explicitly choose the adventure engine unless a scenario supplies a more specific genre.
-const createCreatorGame = options => createCreatorGame({...options,creatorDirected:true,genres:options.genres||["adventure"]});
+const createCreatorGame = options => createGameHtml({...options,creatorDirected:true,genres:options.genres||["adventure"]});
 
 const scenarios=[
  {title:"Night Shift Hospital",brief:"Explore an abandoned hospital, avoid the night guard, collect patient files and unlock the emergency exit.",design:{world:"Abandoned hospital",entities:[{id:"guard",name:"Night guard",kind:"enemy",x:600,y:180},{id:"file",name:"Patient files",kind:"item",x:280,y:250},{id:"exit",name:"Emergency exit",kind:"goal",x:870,y:450}],objectives:["Collect patient files","Reach emergency exit"],mechanics:["stealth","hide","interact"]}},
