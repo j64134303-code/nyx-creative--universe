@@ -55,12 +55,13 @@ test("Game Creation rejects stale or missing NYX CORE engine contract versions b
 test("Game Creation blocks before generating or saving a default starter/prototype", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
-  const starter = workspace.indexOf("const prototypeHtml=", gate);
-  const save = workspace.indexOf("saveGameSupportFiles(", gate);
+  const finishedBuild = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate", gate);
+  const save = workspace.indexOf("await saveGameSupportFiles", gate);
   assert.ok(gate >= 0, "the production gate must exist");
-  assert.ok(starter > gate, "the gate must run before any starter HTML is generated");
-  assert.ok(save > gate, "the gate must run before any incomplete output is saved");
-  assert.match(workspace.slice(gate, starter), /No default template or prototype will be substituted/);
+  assert.ok(finishedBuild > gate, "the gate must run before any finished game HTML is generated");
+  assert.ok(save > gate, "the gate must run before any output is saved");
+  assert.match(workspace.slice(gate, finishedBuild), /No default template or prototype will be substituted/);
+  assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
 
 test("NYX CORE and Game Studio use the same versioned production contract", async () => {
