@@ -17,22 +17,27 @@ const samples = [
   ["horror", "Create a psychological horror game with unreliable memories and a creature stalking the player."]
 ];
 
-test("Level 1 natural-language genre requests resolve to their playable 2D engines", () => {
+test("Level 1 natural-language genre requests resolve to dedicated engines without starter release claims", () => {
   for (const [expectedMode, brief] of samples) {
     const spec = createGameProjectSpec({ title: "Genre matrix", brief, targetPlatforms: ["browser"] });
     assert.equal(spec.gameMode, expectedMode, brief);
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.professionalReady, false, brief);
-    assert.equal(assessment.templateFallbackAllowed, false, brief);
+    assert.equal(assessment.browser2DStarterAvailable,false,brief);
+    assert.equal(assessment.requiresEngineAdapter,true,brief);
+    assert.equal(assessment.professionalReady,false,brief);
+    assert.equal(assessment.templateFallbackAllowed,false,brief);
+    assert.ok(spec.genreSystems.profiles[0].runtimeAdapterId,brief+" must select a real engine adapter");
     assert.ok(assessment.genreProductionBlockers.length > 0, brief);
   }
 });
 
 test("every registered Level 1 browser 2D mode produces a standalone parseable game", () => {
   for (const { id } of GAME_MODES) {
+    if(id==="custom"){assert.throws(()=>createGameHtml({title:"Level 1 custom",mode:id}),/dedicated genre engine/);continue;}
     const html = createGameHtml({ title: "Level 1 " + id, mode: id, instructions: "Play and complete the game." });
     assert.match(html, /<html lang="en">/i, id + " must be a standalone HTML document");
     assert.match(html, /<button/i, id + " must expose playable controls");
+    assert.match(html,/NYX_GAME_ENGINES/,id+" must attach a genre engine");
     if (id !== "investigation") {
       assert.match(html, /NYX_GAME_PROGRESS/, id + " must emit progress");
       assert.match(html, /NYX_GAME_RESTORE_PROGRESS/, id + " must restore progress");
@@ -56,7 +61,7 @@ test("specialist 2D modes produce distinct gameplay builds", () => {
 });
 
 
-test("Level 1 recognizes horror, police, serial-killer and experimental subgenres without falsely claiming a finished engine", () => {
+test("Level 1 routes supported police, serial-killer and time-loop genres and blocks unknown experiments", () => {
   const cases = [
     ["police-procedural", "Create a cop game about patrols, evidence and solving crimes."],
     ["police-simulation", "Create a police department management simulation."],
@@ -72,8 +77,17 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
-    assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i, genre + " must identify its missing gameplay adapter");
+    assert.equal(assessment.requiresEngineAdapter,true,genre+" must not be mislabeled as a finished built-in engine");
+    assert.equal(assessment.professionalReady,false,genre+" still needs full production certification");
+    const profile=spec.genreSystems.profiles.find(item=>item.genre===genre);
+    if(profile?.profileStatus==="defined"){
+      assert.ok(profile.runtimeAdapterId,genre+" must use a dedicated engine family");
+      assert.equal(profile.productionReady,false);
+    }else{
+      assert.equal(profile?.runtimeAdapterId,null);
+      assert.deepEqual(profile?.loop,[]);
+      assert.ok(spec.genreSystems.unsupportedGenres.includes(genre));
+    }
   }
 });
 
@@ -91,14 +105,11 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     const spec = createGameProjectSpec({ title: "Expanded universe", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized");
     const assessment = assessGameBuildRequirements(spec);
-    if (genre === "escape-room") {
-      assert.equal(spec.gameMode, "escape-room");
-      assert.equal(assessment.professionalReady, false, "a genre profile alone is not a production-ready game engine");
-      assert.equal(assessment.templateFallbackAllowed, false);
-    } else {
-      assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
-      assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
-    }
+    const profile=spec.genreSystems.profiles.find(item=>item.genre===genre);
+    assert.equal(assessment.professionalReady,false,genre+" is not yet a certified professional game");
+    assert.equal(assessment.templateFallbackAllowed,false);
+    assert.ok(profile?.runtimeAdapterId,genre+" must route to a dedicated engine");
+    assert.equal(profile.productionReady,false);
   }
 });
 
