@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createProceduralSubwayEnvironment, createProceduralSubwayTrain, createProceduralHumanCharacter } from "../src/studios/Game3DProceduralAssetGenerator.js";
@@ -81,4 +82,9 @@ test("3D engine fails closed on missing production models instead of drawing pla
   assert.match(html, /human-player-model/);
   assert.match(html, /Required 3D model unavailable/);
   assert.doesNotMatch(html, /drawBox\(pv,o\.x,o\.y\+o\.scaleY\*\.5,o\.z,o\.scaleX,o\.scaleY,o\.scaleZ,\[\.9,\.18,\.48,1\]\)/);
+});
+
+test("NYX production workspace keeps the stalking doll in the world instead of collecting it as loot", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /name:"Cursed porcelain doll"[^\n]*interactive:false/);
 });
