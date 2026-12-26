@@ -83,3 +83,11 @@ test("3D remote player snapshots interpolate toward authoritative server positio
   assert.match(html, /p\.x\+\=\(p\.targetX-p\.x\)\*\.28/);
   assert.match(html, /p\.z\+\=\(p\.targetZ-p\.z\)\*\.28/);
 });
+
+test("3D generated worlds use spatial chunk streaming with bounded resident terrain",()=>{
+  const html=createGame3DHtml({title:"Expansive Frontier"});
+  assert.match(html,/window\.__NYX_WORLD_STREAMER=\(\(\)=>/);
+  assert.match(html,/const streamedWorld=window\.__NYX_WORLD_STREAMER\.update\(player\.x,player\.z\)/);
+  assert.match(html,/for\(const chunk of streamedWorld\.activeChunks\)drawTerrainChunk\(pv,chunk\.x,chunk\.z,chunk\.lodStep\)/);
+  assert.match(html,/unloadRadius=5,maxChunks=49/);
+});
