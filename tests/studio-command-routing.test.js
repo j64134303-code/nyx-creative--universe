@@ -696,7 +696,7 @@ test("Games reports every invalid or unsaved assigned operation as failed instea
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
   assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /Game production package could not be saved[\s\S]{0,180}onOperationFailed/);
   assert.match(games, /No project is available to save the generated game[\s\S]{0,180}onOperationFailed/);
 });
 
