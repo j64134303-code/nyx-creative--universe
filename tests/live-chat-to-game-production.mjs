@@ -290,6 +290,9 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.evaluate(payload => {
       document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
     }, lockedExitProgress);
+    // Wait until the runtime has applied the restored inventory and status
+    // before sending interaction; otherwise the keypress can race the restore.
+    await waitForGameStatus(frame, page, /Brass key: missing.*Exit: locked/, 5000);
     await frame.locator("#world").evaluate(canvas => canvas.focus());
     await interact();
     await waitForGameStatus(frame, page, /Emergency exit locked/);
@@ -315,6 +318,8 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.evaluate(payload => {
       document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
     }, exitProgress);
+    // Confirm the key and locked exit state are active before unlocking.
+    await waitForGameStatus(frame, page, /Brass key: found.*Exit: locked/, 5000);
     await frame.locator("#world").evaluate(canvas => canvas.focus());
     await interact();
     await waitForGameStatus(frame, page, /You escaped the abandoned station\./);
