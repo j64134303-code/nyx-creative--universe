@@ -11,7 +11,7 @@ const clean=(value,max=160)=>String(value??"").replace(/[\u0000-\u001f<>]/g," ")
 const clone=value=>JSON.parse(JSON.stringify(value));
 
 const FAMILY_BY_GENRE=Object.freeze({
- platformer:"platformer", runner:"platformer", board:"board", tactical:"tactics", "police-procedural":"investigation", "2d-platformer":"platformer", "action-platformer":"platformer",
+ platformer:"platformer", runner:"platformer", collect:"puzzle", topdown:"rpg", board:"board", tactical:"tactics", "police-procedural":"investigation", "2d-platformer":"platformer", "action-platformer":"platformer",
  horror:"horror", "survival-horror":"horror", "psychological-horror":"horror", "slasher-horror":"horror", "paranormal-horror":"horror", "cosmic-horror":"horror", "found-footage-horror":"horror", "analog-horror":"horror", "asymmetric-horror":"horror",
  survival:"survival", "alien-survival":"survival", "extinct-animal-world":"survival",
  shooter:"shooter", "first-person-shooter":"shooter", "third-person-shooter":"shooter", "top-down-shooter":"shooter",
