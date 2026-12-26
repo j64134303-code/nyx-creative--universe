@@ -4,7 +4,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegist
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 import { applyGameEngineContractVersion } from "./game-contract-routing.js";
-// Explicit Game Creation requests can form a registered work order without a live model; the executor and all production gates remain authoritative.
+// Only direct Game Creation requests use this offline work-order route; the game executor and every production gate remain authoritative.
 import { buildRegisteredGameCreationFallback } from "./game-creation-fallback.js";
 
 /* =========================================================
