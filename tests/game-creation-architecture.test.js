@@ -488,7 +488,7 @@ test("Android plus desktop-browser third-person 3D requests route to the browser
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(assessment.browser3DStarterAvailable,true);
   assert.equal(assessment.requiresEngineAdapter,true);
-  assert.ok(assessment.adapterRequirements.some(item=>item.includes("production 3D asset")));
+  assert.ok(assessment.adapterRequirements.some(item=>item.includes("production 3D engine")));
 });
 test("explicit native Android packaging remains gated when no browser target is requested", () => {
   assert.deepEqual(resolveGameTargetPlatforms({brief:"Build a native Android 3D game APK.",plannerTargets:["Android APK"]}),["Android APK"]);
