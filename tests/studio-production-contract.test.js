@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { getStudioProductionContract, inferDeliverableType, validateStudioArtifact, NYX_STUDIO_PRODUCTION_CONTRACTS, PRODUCTION_CONTRACT_VERSION } from "../src/studios/StudioProductionContract.js";
 
 test("production contract covers all twelve NYX studios", () => {
-  assert.equal(PRODUCTION_CONTRACT_VERSION, 3);
+  assert.equal(PRODUCTION_CONTRACT_VERSION, 4);
   assert.equal(Object.keys(NYX_STUDIO_PRODUCTION_CONTRACTS).length, 12);
   for (const id of ["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"]) {
     const contract = getStudioProductionContract(id);
