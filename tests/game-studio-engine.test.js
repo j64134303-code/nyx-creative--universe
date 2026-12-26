@@ -467,20 +467,22 @@ test("tower-defense placement uses the actual pointer event and management mode 
   assert.match(management, /player\.coins\+=player\.crops\*3/);
 });
 
-test("creator-directed horror, police and unknown experimental genres use the creator's scene rather than genre presets",()=>{
+test("creator-directed supported genres use their dedicated engine while unknown genres fail closed",()=>{
  const scenarios=[
   {mode:"horror",title:"The Flooded Ward",brief:"Explore a flooded hospital ward, hide from the thing in the corridor, find the pump key and escape through the service hatch.",design:{world:"Flooded hospital ward",entities:[{id:"creature",name:"The corridor creature",kind:"enemy",x:610,y:180},{id:"key",name:"Pump room key",kind:"item",x:280,y:250},{id:"hatch",name:"Service hatch",kind:"goal",x:850,y:440}],objectives:["Find the pump room key","Escape through the service hatch"]}},
-  {mode:"police-procedural",title:"Last Call",brief:"Investigate a missing-person case in a coastal town, question the ferry worker and inspect the abandoned pier.",design:{world:"Coastal police investigation",entities:[{id:"worker",name:"Ferry worker",kind:"npc",x:420,y:220},{id:"evidence",name:"Abandoned pier evidence",kind:"item",x:760,y:390}],objectives:["Question the ferry worker","Inspect the pier evidence"]}},
-  {mode:"experimental-dream",title:"Glass Memory",brief:"Explore a shifting glass maze and activate the memory gates.",design:{world:"Shifting glass maze",entities:[{id:"gate",name:"Memory gate",kind:"switch",x:700,y:300}],objectives:["Activate the memory gate"]}}
+  {mode:"police-procedural",title:"Last Call",brief:"Investigate a missing-person case in a coastal town, question the ferry worker and inspect the abandoned pier.",design:{world:"Coastal police investigation",entities:[{id:"worker",name:"Ferry worker",kind:"npc",x:420,y:220},{id:"evidence",name:"Abandoned pier evidence",kind:"item",x:760,y:390}],objectives:["Question the ferry worker","Inspect the pier evidence"]}}
  ];
  for(const scenario of scenarios){
   const html=createGameHtml({...scenario,gameDesign:scenario.design,creatorDirected:true});
   assert.ok(html.includes(scenario.design.world),scenario.design.world+" must define the world");
+  assert.match(html,/NYX_GAME_ENGINES/);
+  assert.match(html,/nyx:game-action/);
   for(const entity of scenario.design.entities)assert.ok(html.includes(entity.name),entity.name+" must be present");
   for(const objective of scenario.design.objectives)assert.ok(html.includes(objective),objective+" must be present");
-  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
-  assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
+  const scripts=[...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match=>match[1]);
+  for(const script of scripts)assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
  }
+ assert.throws(()=>createGameHtml({mode:"experimental-dream",title:"Glass Memory",brief:"Explore a shifting glass maze.",creatorDirected:true}),/No dedicated NYX genre engine/);
 });
 
 test("3D terrain renderer keeps GPU cache separate from immutable generated world chunks", () => {
