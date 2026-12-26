@@ -336,6 +336,12 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
      if(!environment||!survivor)throw new Error("The generated world asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
      buildScene=addGameSceneObject(createGameSceneBlueprint({biome:pack.theme,lighting:"cinematic",gravity:9.81,objects:[]}),"model",{assetId:environment.id,name:"Generated "+pack.theme+" world",x:0,y:0,z:0,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
+     const enemyAssets=pack.assets.filter(item=>/ambusher|crawler|doll|guard/i.test(item.filename));
+     for(const [index,enemy] of enemyAssets.entries()){
+      const role=(enemy.filename.match(/nyx-([a-z]+)-human/i)||[])[1]||"guard";
+      const position=role==="ambusher"?{x:-16,z:-16}:role==="crawler"?{x:16,z:-24}:role==="doll"?{x:0,z:-30}:{x:18,z:-10};
+      buildScene=addGameSceneObject(buildScene,"model",{assetId:enemy.id,name:role==="doll"?"Stalking doll":role==="crawler"?"Track crawler":role==="ambusher"?"Hidden ambusher":"Hostile guard",x:position.x,y:0,z:position.z,scaleX:1,scaleY:1,scaleZ:1,animationClip:role==="crawler"?"crawl":"idle",solid:false,interactive:false});
+     }
      buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
      buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
