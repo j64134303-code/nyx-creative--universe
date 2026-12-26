@@ -166,6 +166,11 @@ test("generic 3D horror and combat scenes run model-backed NPC pursuit, attacks,
   const html = createGame3DHtml({
     title: "The Hollow Woods",
     instructions: "A 3D horror survival game. Explore, hide from the ambusher and survive the crawler.",
+    genres: ["horror", "survival"],
+    gameMode: "custom",
+    genreSystems: { genres: ["horror", "survival"], requiredMechanics: ["stalking AI", "resource scarcity"], inputActions: ["hide", "attack"], combinedLoop: ["explore", "evade", "survive"] },
+    coreMechanics: ["hide", "survive"],
+    features: ["save progress", "multiple threats"],
     runtimeAssets: { version: 1, assets: [
       { id: "nyx-ambusher-human.glb", meshes: [{ vertices: [], animations: [] }] },
       { id: "nyx-crawler-human.glb", meshes: [{ vertices: [], animations: [] }] }
@@ -175,6 +180,9 @@ test("generic 3D horror and combat scenes run model-backed NPC pursuit, attacks,
       { id: "crawler", type: "model", name: "Track crawler", assetId: "nyx-crawler-human.glb", x: 8, y: 0, z: -12, scaleX: 1, scaleY: 1, scaleZ: 1, animationClip: "crawl", interactive: false }
     ] }
   });
+  assert.match(html, /"genres":\["horror","survival"\]/);
+  assert.match(html, /"requiredMechanics":\["stalking AI","resource scarcity"\]/);
+  assert.match(html, /"coreMechanics":\["hide","survive"\]/);
   assert.match(html, /genericThreatSceneObjects=!subwayMode/);
   assert.match(html, /runtime\.spawnNpc\(\{id:threat\.id/);
   assert.match(html, /runtime\.attackNpc\(threat\.id,20\)/);
