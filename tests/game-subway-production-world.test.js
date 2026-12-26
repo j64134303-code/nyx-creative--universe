@@ -88,3 +88,43 @@ test("NYX production workspace keeps the stalking doll in the world instead of c
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /name:"Cursed porcelain doll"[^\n]*interactive:false/);
 });
+
+test("NYX creates two distinct rigged ambush enemies with attack-ready animations", () => {
+  const ambusher = createProceduralHumanCharacter({ role: "ambusher" });
+  const crawler = createProceduralHumanCharacter({ role: "crawler" });
+  assert.equal(ambusher.userData.nyxRigStatus, "rigged");
+  assert.equal(ambusher.userData.nyxRole, "ambusher");
+  assert.equal(crawler.userData.nyxRigStatus, "rigged");
+  assert.equal(crawler.userData.nyxRole, "crawler");
+  assert.ok(ambusher.userData.nyxMeshCount > 15);
+  assert.ok(crawler.userData.animations.some(clip => clip.name === "crawl"));
+});
+
+test("NYX subway brief produces two independent enemies rather than one scripted guard", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /kind:"human-character",role:"ambusher"/);
+  assert.match(workspace, /kind:"human-character",role:"crawler"/);
+  assert.match(workspace, /name:"Tunnel ambusher"/);
+  assert.match(workspace, /name:"Track crawler"/);
+});
+
+test("3D subway runtime activates, attacks, fights and saves multiple ambush threats", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    instructions: "A horror survival game in an abandoned subway.",
+    runtimeAssets: { version: 1, assets: [] },
+    scene: { objects: [
+      { id: "guard", type: "model", name: "Human night guard", assetId: "guard.glb", x: 10, y: 0, z: 2, scaleX: 1, scaleY: 1, scaleZ: 1 },
+      { id: "ambusher", type: "model", name: "Tunnel ambusher", assetId: "ambusher.glb", x: -27, y: 0, z: -15, scaleX: 1, scaleY: 1, scaleZ: 1 },
+      { id: "crawler", type: "model", name: "Track crawler", assetId: "crawler.glb", x: 27, y: 0, z: -20, scaleX: 1, scaleY: 1, scaleZ: 1 }
+    ] }
+  });
+  assert.match(html, /subwayThreats=ambusherSceneObjects\.map/);
+  assert.match(html, /distance<13\|\|subwayKey\.collected/);
+  assert.match(html, /runtime\.damagePlayer\(threat\.kind==='crawler'\?14:12\)/);
+  assert.match(html, /threats:subwayThreats\.map/);
+  assert.match(html, /Array\.isArray\(p\.subway\.threats\)/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "ambush runtime script must parse");
+});
