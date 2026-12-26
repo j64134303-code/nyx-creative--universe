@@ -586,12 +586,14 @@ test("every catalog genre is either backed by its own defined profile or explici
     const profile = systems.profiles[0];
     if (profile.profileStatus === "unsupported") {
       assert.deepEqual(profile.loop, [], genre + " must not inherit another genre's gameplay loop");
+      assert.equal(profile.runtimeAdapterId, null);
       assert.ok(validateGameGenreProductionContract(systems).errors.some(error => error.includes("genre-profile-unsupported")));
     } else {
       for (const field of ["loop", "mechanics", "state", "inputs", "needs"]) {
         assert.ok(profile[field]?.length, genre + " requires a complete " + field + " contract");
       }
-      assert.equal(profile.productionReady, false, "a design profile is not a verified runtime");
+      assert.ok(profile.runtimeAdapterId, genre + " must connect to a real genre engine adapter");
+      assert.equal(profile.productionReady, false, "a connected engine foundation is not a verified professional runtime");
     }
   }
 });
