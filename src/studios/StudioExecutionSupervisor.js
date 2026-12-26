@@ -315,11 +315,12 @@ export function buildStudioAdaptivePlan(queue = {}) {
     (Array.isArray(operation?.dependsOn) ? operation.dependsOn : []).every(dependencySatisfied)
   );
   const blocked = pending.filter(operation => !ready.includes(operation));
-  const terminalProductionGateFailure = failed.some(operation =>
-    ["game_engine_not_ready", "game_project_required", "game_platform_not_supported"].includes(
-      String(operation?.ledgerState?.error_code || "")
-    )
-  );
+  const terminalProductionGateFailure = queue.stopSemanticReplan === true ||
+    failed.some(operation =>
+      ["game_engine_not_ready", "game_project_required", "game_platform_not_supported"].includes(
+        String(operation?.ledgerState?.error_code || "")
+      )
+    );
   let strategy = "continue_approved_work";
   let reason = "Only already-approved, unfinished operations are eligible to continue.";
   if (active.length) {
