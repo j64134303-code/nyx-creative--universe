@@ -182,6 +182,9 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(workspaceText, /Manual playtest/i, "The saved game must be opened for the required playtest.");
     const frame = page.frameLocator(".nyx-game-preview");
     await frame.locator("canvas#world").waitFor({ state: "visible", timeout: 30000 });
+    const runtimeAssetReadiness = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.contentWindow.__NYX_GAME_ASSET_READINESS || null);
+    assert.equal(runtimeAssetReadiness?.ready, true, "The generated 3D scene did not load every required GLB model: " + JSON.stringify(runtimeAssetReadiness));
+    assert.deepEqual(runtimeAssetReadiness?.missing || [], [], "The playable runtime is missing one or more generated 3D assets.");
     const gameText = await frame.locator("body").innerText();
     assert.match(gameText, /Subway Escape: Night Shift/i, "NYX substituted the requested title.");
     assert.match(gameText, /WASD|arrow keys/i, "Desktop movement guidance is missing.");
