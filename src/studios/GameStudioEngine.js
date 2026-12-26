@@ -2,6 +2,7 @@ import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGam
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
 import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
 import { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
+import { resolveGameGenreEngine, buildGameGenreRuntimeScript } from "./GameGenreEngineRuntime.js";
 export { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
@@ -27,7 +28,43 @@ export function resolveGameEngineMode(mode = "collect") {
   return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
 }
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId=""}={}){
+function attachGenreEngineRuntime(html,genres,brief){
+ const selected=[...new Set((Array.isArray(genres)?genres:[]).filter(Boolean))];
+ if(!selected.length)return html;
+ const descriptors=selected.map(resolveGameGenreEngine);
+ const unsupported=descriptors.find(item=>!item.supported);
+ if(unsupported)throw new Error(unsupported.reason);
+ const primary=descriptors[0];
+ const family=primary.family;
+ const scriptConfig=JSON.stringify({family}).replace(/</g,"\\u003c");
+ const bridge=`<script>(()=>{const C=${scriptConfig};const send=(action,payload={})=>window.dispatchEvent(new CustomEvent("nyx:game-action",{detail:{action,payload}}));const keyMap={
+ platformer:{"ArrowLeft":"move-left","a":"move-left","ArrowRight":"move-right","d":"move-right"," ":"jump","ArrowUp":"jump","w":"jump","e":"collect"},
+ horror:{"ArrowLeft":"move","a":"move","ArrowRight":"move","d":"move","Shift":"sprint","q":"hide","e":"inspect","f":"use-item"},
+ survival:{"ArrowLeft":"move","a":"move","ArrowRight":"move","d":"move","e":"gather","c":"craft","f":"eat","r":"rest"},
+ shooter:{"ArrowLeft":"move","a":"move","ArrowRight":"move","d":"move"," ":"fire","x":"fire","r":"reload","e":"take-cover"},
+ racing:{"ArrowLeft":"steer-left","a":"steer-left","ArrowRight":"steer-right","d":"steer-right","ArrowUp":"accelerate","w":"accelerate","ArrowDown":"brake","s":"brake","Shift":"boost"," ":"checkpoint"},
+ sports:{"ArrowLeft":"move","a":"move","ArrowRight":"move","d":"move","e":"pass"," ":"shoot","x":"tackle"},
+ puzzle:{"e":"submit","z":"undo"," ":"select"},
+ strategy:{"e":"end-turn","g":"gather","b":"build"},
+ tactics:{"e":"end-turn","f":"attack"," ":"use-ability"},
+ "tower-defense":{"e":"place-tower","u":"upgrade-tower"," ":"start-wave"},
+ stealth:{"ArrowLeft":"move","a":"move","ArrowRight":"move","d":"move","Shift":"crouch","q":"hide","e":"interact"," ":"extract"},
+ rhythm:{" ":"hit","Enter":"hit","ArrowUp":"hold","ArrowDown":"release"},
+ management:{"b":"build","h":"harvest","t":"trade","r":"research"},
+ board:{" ":"place","Enter":"place"},
+ fighting:{"j":"light-attack","k":"heavy-attack","l":"block","Shift":"dodge"},
+ investigation:{"e":"inspect","f":"link-evidence","g":"question","Enter":"accuse"},
+ "escape-room":{"e":"inspect","f":"collect","r":"rotate","Enter":"unlock"},
+ rpg:{"e":"interact","x":"attack","q":"accept-quest","i":"equip"},
+ narrative:{"1":"choose","2":"choose","3":"choose","4":"choose","Enter":"choose"},
+ party:{"1":"vote","2":"answer","3":"draw","Enter":"submit"},
+ flight:{"ArrowUp":"pitch","ArrowDown":"pitch","ArrowLeft":"roll","ArrowRight":"roll","q":"yaw","e":"yaw","w":"throttle","s":"brake","l":"land"}
+};const map=keyMap[C.family]||{};window.addEventListener("keydown",event=>{const action=map[event.key]||map[event.key.toLowerCase()];if(!action)return;const payload={};if(C.family==="horror"||C.family==="survival"||C.family==="shooter"||C.family==="stealth"||C.family==="rpg")payload.dx=(event.key==="ArrowLeft"||event.key.toLowerCase()==="a")?-1:1;if(C.family==="flight"&&(event.key==="ArrowUp"||event.key==="ArrowDown"))payload.value=event.key==="ArrowUp"?-1:1;if(C.family==="flight"&&(event.key==="ArrowLeft"||event.key==="ArrowRight"))payload.value=event.key==="ArrowLeft"?-1:1;if(C.family==="narrative")payload.choice="choice-"+event.key;if(C.family==="board")payload.cell=0;send(action,payload);});document.querySelectorAll("[data-key]").forEach(button=>button.addEventListener("pointerdown",()=>{const key=button.dataset.key;const action=key==="TouchLeft"?map["ArrowLeft"]||map.a:key==="TouchRight"?map["ArrowRight"]||map.d:key==="TouchUp"?map[" "]||map.ArrowUp:key==="TouchDown"?map.ArrowDown||map.s:null;if(action)send(action,{dx:key==="TouchLeft"?-1:key==="TouchRight"?1:0});}));document.getElementById("action")?.addEventListener("click",()=>send(C.family==="rhythm"?"hit":C.family==="horror"?"inspect":C.family==="escape-room"?"inspect":C.family==="investigation"?"inspect":"interact"));document.getElementById("attack")?.addEventListener("click",()=>send(C.family==="fighting"?"light-attack":C.family==="shooter"?"fire":"attack"));window.addEventListener("nyx:game-engine-state",event=>{const node=document.getElementById("nyx-engine-state");if(node){const state=event.detail?.states?.[0];node.textContent=state?"Engine: "+state.family+" · "+state.status+" · "+state.score+" pts":"Engine state updated";}});window.addEventListener("nyx:game-engine-error",event=>{const node=document.getElementById("nyx-engine-state");if(node)node.textContent="Engine error: "+event.detail.message;});const main=document.querySelector("main");if(main&&!document.getElementById("nyx-engine-state")){const node=document.createElement("div");node.id="nyx-engine-state";node.setAttribute("role","status");node.textContent="Genre engine initializing…";main.appendChild(node);}})();</script>`;
+ const runtime=buildGameGenreRuntimeScript({genres:selected,brief,seed:1});
+ return html.replace("</body>",runtime+bridge+"</body>");
+}
+
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false,gameInstanceId="",genres=[],genreSystems={}}={}){
   const creatorBrief = String(brief || instructions || "");
   const gameTitle = String(title || "").toLowerCase();
   const briefText = creatorBrief.toLowerCase();
@@ -41,13 +78,21 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title: genericGameTitle && briefGameTitle ? briefGameTitle : title, gameInstanceId });
   // Creator-directed builds use the instruction runtime for every 2D genre.
   // Genre labels describe the design intent; they must not select a preset scene.
-  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
+  if (creatorDirected) {
+    const requestedGenres=genres.length?genres:(genreSystems.genres||[]);
+    if(!requestedGenres.length)throw new Error("Creator-directed games must declare a dedicated genre engine. No default template is available.");
+    const html=createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign:{...gameDesign,genreEngineAdapters:requestedGenres.map(genre=>resolveGameGenreEngine(genre))}, levelCampaign, gameInstanceId });
+    return attachGenreEngineRuntime(html,requestedGenres,brief||instructions);
+  }
   const resolvedMode = resolveGameEngineMode(mode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions:playerInstructions, playerColor, levelCampaign });
-  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions:playerInstructions, localPlayers });
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) {
+    const html=createSpecializedGameHtml({ title, mode, instructions:playerInstructions, localPlayers });
+    return attachGenreEngineRuntime(html,genres.length?genres:[mode],brief||instructions);
+  }
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode,
