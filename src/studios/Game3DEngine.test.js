@@ -120,3 +120,24 @@ test("generated ambient population script remains valid JavaScript", () => {
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script));
 });
+
+test("creator-selected hero, resident and animal models stay distinct in a populated 3D world", () => {
+  const html = createGame3DHtml({
+    title: "Living Safari Reserve",
+    instructions: "A reserve with rangers, visitors, dogs and wildlife.",
+    scene: { worldPopulation: {
+      mainCharacter: { assetId: "hero-human.glb" },
+      people: { count: 2, assetId: "resident-human.glb" },
+      animals: { count: 1, species: ["dog"], assetIds: { dog: "dog.glb" } }
+    } },
+    runtimeAssets: { version: 1, assets: [
+      { id: "hero-human.glb", meshes: [] },
+      { id: "resident-human.glb", meshes: [] },
+      { id: "dog.glb", meshes: [] }
+    ] }
+  });
+  assert.match(html, /"playerModelAssetId":"hero-human\.glb"/);
+  assert.match(html, /"assetId":"resident-human\.glb"/);
+  assert.match(html, /"assetId":"dog\.glb"/);
+  assert.match(html, /runtimeAssets\.has\(a\.assetId\)/);
+});
