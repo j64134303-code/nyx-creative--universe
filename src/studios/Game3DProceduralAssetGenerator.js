@@ -185,13 +185,15 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
   const root = new THREE.Group();
   const guard = role === "guard";
   const doll = role === "doll";
-  root.name = doll ? "Subway Cursed Porcelain Doll - Rigged Character" : guard ? "Subway Night Guard - Rigged Human Character" : "Subway Survivor - Rigged Human Character";
-  const skin = makeMaterial(doll ? "#d8cbb8" : guard ? "#9a684e" : "#ad795b");
-  const coat = makeMaterial(doll ? "#71302d" : guard ? "#343b3a" : "#51443c");
-  const shirt = makeMaterial(doll ? "#d5c7b0" : guard ? "#b7b2a3" : "#6c7770");
-  const trousers = makeMaterial(doll ? "#4a2527" : "#292b2c"), boots = makeMaterial("#171a1b", .55, .2);
-  const hair = makeMaterial(doll ? "#211916" : guard ? "#24201d" : "#302720");
-  const eye = makeMaterial(doll ? "#761d19" : "#171513", .25), fabric = makeMaterial(doll ? "#8b3630" : "#777066");
+  const ambusher = role === "ambusher";
+  const crawler = role === "crawler";
+  root.name = doll ? "Subway Cursed Porcelain Doll - Rigged Character" : guard ? "Subway Night Guard - Rigged Human Character" : ambusher ? "Subway Tunnel Ambusher - Rigged Human Character" : crawler ? "Subway Track Crawler - Rigged Human Character" : "Subway Survivor - Rigged Human Character";
+  const skin = makeMaterial(doll ? "#d8cbb8" : crawler ? "#aaa39a" : ambusher ? "#75675b" : guard ? "#9a684e" : "#ad795b");
+  const coat = makeMaterial(doll ? "#71302d" : crawler ? "#242727" : ambusher ? "#343b32" : guard ? "#343b3a" : "#51443c");
+  const shirt = makeMaterial(doll ? "#d5c7b0" : crawler ? "#514b46" : ambusher ? "#65634f" : guard ? "#b7b2a3" : "#6c7770");
+  const trousers = makeMaterial(doll ? "#4a2527" : crawler ? "#292523" : "#292b2c"), boots = makeMaterial("#171a1b", .55, .2);
+  const hair = makeMaterial(doll ? "#211916" : crawler ? "#171717" : guard ? "#24201d" : "#302720");
+  const eye = makeMaterial(doll ? "#761d19" : crawler ? "#c2b18b" : ambusher ? "#8b281f" : "#171513", .25), fabric = makeMaterial(doll ? "#8b3630" : "#777066");
 
   const bones = {};
   const makeBone = (id, parent, position) => {
@@ -263,6 +265,16 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
     addMesh(head, "Doll hair bow", new THREE.BoxGeometry(.34, .1, .12), coat, [0, .36, -.06]);
     addMesh(head, "Doll stitched mouth", new THREE.BoxGeometry(.11, .018, .018), hair, [0, .055, .2]);
     for (const side of [-1, 1]) addMesh(head, "Doll red glass eye", new THREE.SphereGeometry(.027, 8, 8), eye, [side * .078, .14, .19]);
+  } else if (ambusher) {
+    addMesh(spine, "Ambusher torn hood", new THREE.SphereGeometry(.28, 12, 10), coat, [0, .47, -.02]);
+    addMesh(head, "Ambusher scarred cheek", new THREE.BoxGeometry(.12, .045, .025), fabric, [.12, .06, .2]);
+    for (const side of [-1, 1]) addMesh(head, "Ambusher bloodshot eye", new THREE.SphereGeometry(.03, 8, 8), eye, [side * .078, .14, .19]);
+    addMesh(spine, "Ambusher ripped strap", new THREE.BoxGeometry(.08, .8, .07), fabric, [-.2, -.02, .24], [0, 0, -.24]);
+  } else if (crawler) {
+    addMesh(head, "Crawler cracked mask", new THREE.SphereGeometry(.23, 12, 10), fabric, [0, .14, .025]);
+    addMesh(head, "Crawler broken jaw", new THREE.BoxGeometry(.19, .07, .1), skin, [0, -.02, .16]);
+    for (const side of [-1, 1]) addMesh(head, "Crawler pale eye", new THREE.SphereGeometry(.032, 8, 8), eye, [side * .078, .14, .2]);
+    for (const side of [-1, 1]) addMesh(bones[side < 0 ? "LeftHand" : "RightHand"], "Crawler claw", new THREE.ConeGeometry(.045, .24, 7), boots, [0, -.12, .08], [Math.PI / 2, 0, 0]);
   } else {
     addMesh(spine, "Shoulder bag", new THREE.BoxGeometry(.28, .34, .16), fabric, [-.3, -.08, -.18], [0, 0, -.12]);
   }
@@ -291,12 +303,13 @@ export function createProceduralHumanCharacter({ role = "survivor" } = {}) {
     track("LeftUpperLeg", [.55, 0, -.55, 0, .55], [0, .18, .36, .54, .72]),
     track("RightUpperLeg", [-.55, 0, .55, 0, -.55], [0, .18, .36, .54, .72])
   ]);
+  const crawl = new THREE.AnimationClip("crawl", 1.1, [track("Spine", [0, -.18, -.34, -.18, 0], [0, .275, .55, .825, 1.1]), track("Head", [0, .12, .2, .12, 0], [0, .275, .55, .825, 1.1])]);
   root.userData.nyxAssetKind = "human-character";
   root.userData.nyxGenerated = true;
-  root.userData.nyxRole = doll ? "doll" : guard ? "guard" : "survivor";
+  root.userData.nyxRole = doll ? "doll" : guard ? "guard" : ambusher ? "ambusher" : crawler ? "crawler" : "survivor";
   root.userData.nyxRigStatus = "rigged";
   root.userData.nyxMeshCount = (() => { let count = 0; root.traverse(object => { if (object.isMesh) count++; }); return count; })();
-  root.userData.animations = [idle, walk, run];
+  root.userData.animations = [idle, walk, run, ...(crawler ? [crawl] : [])];
   return root;
 }
 function yellowMaterial() { return makeMaterial("#c4a45b", .4, .25); }
