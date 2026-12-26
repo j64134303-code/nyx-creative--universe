@@ -57,13 +57,15 @@ test("3D renderer computes face normals and applies directional lighting to boxe
 
 test("3D horror and survival controls dispatch genre actions from keyboard and touch buttons", () => {
   const html=createGame3DHtml({genres:["horror","survival"],instructions:"Escape the abandoned subway, hide from the guard, collect the brass key and use the service baton."});
-  assert.match(html,/const genreRuntime=buildGameGenreRuntimeScript\(\{genres,brief:scene\?\.brief\|\|instructions,seed:1\}\)/);
+  assert.match(html,/window\.NYX_GAME_ENGINE/);
+  assert.match(html,/nyx:game-action/);
   assert.match(html,/case "horror"/);
   assert.match(html,/button\.addEventListener\("pointerdown"/);
   assert.match(html,/send\("move",\{dx:0,dz:-1\}\)/);
   assert.match(html,/send\("move",\{dx:0,dz:1\}\)/);
   assert.match(html,/dispatchKey\("f"\)/);
-  assert.match(html,/touchControls:\["TouchUp","TouchDown","TouchLeft","TouchRight"\]/);
+  assert.match(html,/wiredTouchKeys=new Set\(\)/);
+  assert.match(html,/touchControls:\["TouchUp","TouchDown","TouchLeft","TouchRight"\]\.every\(key=>wiredTouchKeys\.has\(key\)\)/);
   const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
   for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
