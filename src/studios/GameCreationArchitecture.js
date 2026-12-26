@@ -437,6 +437,9 @@ export function createGameProjectSpec(input = {}) {
   const capabilities = inferGameCapabilities(brief, input);
   const runtimeSystems = inferGameRuntimeSystems({ brief, title: input.title, coreMechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), genres: inferredGenres, capabilities, multiplayer: input.multiplayer });
   const genreSystems = resolveGameGenreSystems({ genres: inferredGenres, brief, mechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), gameMode: input.gameMode || input.mode });
+  if (input.gameEngineContractVersion != null && Number(input.gameEngineContractVersion) !== genreSystems.version) {
+    throw new Error("NYX CORE and Game Creation engine contract versions do not match. Refusing to build with a stale planner/executor contract.");
+  }
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
@@ -479,6 +482,7 @@ export function createGameProjectSpec(input = {}) {
   if (!levelCampaignValidation.valid) throw new Error("Invalid level campaign: " + levelCampaignValidation.errors.join(", "));
   return {
     schemaVersion: 1,
+    gameEngineContractVersion: genreSystems.version,
     title: clean(input.title || "Untitled NYX Game", 140),
     brief,
     genres: inferredGenres,
