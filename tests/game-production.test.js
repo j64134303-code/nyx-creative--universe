@@ -93,24 +93,25 @@ test("Game Studio playtests reopen only the playable artifact from the same prod
  assert.match(branch, /will not test a different game's file/);
 });
 
-test("chat-generated game artifacts are validated before the Games Studio saves them", async () => {
- const { readFile } = await import("node:fs/promises");
- const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /async function verifyGeneratedGame\(/);
- assert.match(workspace, /inspectStudioArtifactFile\(new File\(\[source\],name/);
- assert.match(workspace, /qualityStatus:checked\.evidence\.status/);
- assert.match(workspace, /Playable game prototype passed NYX file checks/);
- assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
- assert.match(workspace, /deliverableType:isAdaptation\?"playable-html5-adaptation-prototype":\(is3D\?"playable-html5-3d-prototype":"playable-html5-2d-prototype"\)/);
- const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
- const html = createGameHtml({ title: "Coin Quest", mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
- const file = new File([html], "Coin-Quest.html", { type: "text/html;charset=utf-8" });
- const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
- const checked = await inspectStudioArtifactFile(file, "games", { deliverableType: "playable-html5-game" });
- assert.equal(checked.valid, true, checked.errors?.join(", "));
- assert.equal(checked.evidence.gameType, "canvas");
+test("chat-generated game artifacts pass integrity and live engine QA before being saved as finished", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace,/async function verifyGeneratedGame\(/);
+  assert.match(workspace,/inspectStudioArtifactFile\(new File\(\[source\],name/);
+  assert.match(workspace,/checked\.evidence\.status!=="verified"/);
+  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace,/qualityStatus:"verified"/);
+  assert.match(workspace,/finishedGame:true/);
+  assert.match(workspace,/prototypeOnly:false/);
+  assert.match(workspace,/browserQa:browserQaEvidence/);
+  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
+  const html = createGameHtml({title:"Coin Quest",mode:"platformer",instructions:"Move, jump, collect coins and reach the finish."});
+  const file = new File([html],"Coin-Quest.html",{type:"text/html;charset=utf-8"});
+  const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
+  const checked = await inspectStudioArtifactFile(file,"games",{deliverableType:"playable-html5-game"});
+  assert.equal(checked.valid,true,checked.errors?.join(", "));
+  assert.equal(checked.evidence.gameType,"canvas");
 });
-
 
 test("Coin Quest cannot be generated from a starter engine before professional gates pass", async () => {
   const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
@@ -269,14 +270,14 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
  assert.match(game, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
- assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)[\s\S]{0,220}&&!buildAssessment\.requiresEngineAdapter/);
- assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:next\.mode==="custom"/);
+ assert.match(game, /creatorDirected:true/);
+ assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
  assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
- assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
+ assert.match(game, /verifyGeneratedGame\(finishedGameHtml/);
  assert.match(game, /productionRunId:execution\.productionRunId/);
- assert.match(game, /await confirmStudioAssetHandoff\(onProjectSaved,prototypeAsset,execution\.id\)/);
- assert.match(game, /setPreviewHtml\(requiresManualPlaytest\?await loadSavedGameHtml\(prototypeAsset\):prototypeHtml\)/);
- assert.match(game, /if\(prototypeAsset&&requiresManualPlaytest\)/);
+ assert.match(game, /await confirmStudioAssetHandoff\(onProjectSaved,asset,manualTestSession\.executionId\)/);
+ assert.match(game, /setPreviewHtml\(finishedGameHtml\)/);
+ assert.match(game, /setPendingGameBuild\(/);
  assert.match(game, /creator-attested-manual-playthrough/);
  assert.match(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation/);
  assert.match(game, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation/);
