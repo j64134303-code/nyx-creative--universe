@@ -49,8 +49,8 @@ test("runtime bootstrap is generated and syntactically valid for every registere
     assert.equal(typeof source, "string", family);
     assert.ok(source.length > 100, family);
     assert.match(source, /^<script>/, family);
-    assert.match(source, /<\\/script>$/, family);
-    const executable = source.replace(/^<script>/, "").replace(/<\\/script>$/, "");
+    assert.match(source, /<\/script>$/, family);
+    const executable = source.replace(/^<script>/, "").replace(/<\/script>$/, "");
     assert.doesNotThrow(() => new Function(executable), family);
   }
 });
