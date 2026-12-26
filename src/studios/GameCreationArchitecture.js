@@ -261,16 +261,16 @@ export function inferGameCapabilities(brief = "", input = {}) {
 }
 
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
-  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
-  { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
-  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
-  { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
-  { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
-  { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
-  { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
-  { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
-  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
-  { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
+  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", productionReady: false, capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
+  { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", productionReady: false, capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
+  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", productionReady: false, capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
+  { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", productionReady: false, capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
+  { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", productionReady: false, capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
+  { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", productionReady: false, capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
+  { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
+  { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", productionReady: false, capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
+  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", productionReady: false, capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
+  { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", productionReady: false, capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
 ]);
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
@@ -287,12 +287,13 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
     ...adapter,
     required: true,
-    ready: adapter.availability === "connected"
+    ready: adapter.availability === "connected",
+    productionReady: adapter.productionReady === true
   }));
 }
 
 export const GAME_PRODUCTION_WORKSTREAMS = Object.freeze([
-  { id: "world-environment", label: "World and environment creation", adapterIds: ["webgl-3d-engine"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "lighting, visibility and occlusion review", "mobile and desktop frame-time and memory budgets"] },
+  { id: "world-environment", label: "World and environment creation", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "lighting, visibility and occlusion review", "mobile and desktop frame-time and memory budgets"] },
   { id: "characters-animation", label: "Characters and animation", adapterIds: ["character-and-animation"], acceptanceCriteria: ["approved character identity and asset provenance", "validated skeleton and animation clips", "locomotion, interaction and combat animation review", "facial and dialogue performance where requested"] },
   { id: "ai-physics", label: "AI, physics and simulation", adapterIds: ["physics-and-vehicles", "npc-ai-simulation"], acceptanceCriteria: ["collision and movement regression coverage", "NPC perception, navigation and state transitions", "genre-relevant physics, vehicles or destruction", "deterministic save and restore of simulation state"] },
   { id: "genre-gameplay", label: "Genre-specific gameplay systems", adapterIds: ["custom-gameplay-systems"], acceptanceCriteria: ["genre-specific core loop implemented rather than reskinned", "all requested mechanics have working inputs and feedback", "difficulty, progression and win/loss conditions verified", "edge cases and exploit paths tested"] },
