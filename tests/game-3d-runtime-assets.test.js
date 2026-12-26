@@ -69,7 +69,8 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   assert.match(html, /o\.type==='model'/);
   assert.match(html, /prepareRuntimeAssets/);
   assert.match(html, /function drawTerrainChunk/);
-  assert.match(html, /lodStep=distance<=1\?1:distance<=2\?2:4/);
+  assert.match(html, /const streamedWorld=window\.__NYX_WORLD_STREAMER\.update\(player\.x,player\.z\)/);
+  assert.match(html, /for\(const chunk of streamedWorld\.activeChunks\)drawTerrainChunk\(pv,chunk\.x,chunk\.z,chunk\.lodStep\)/);
 });
 
 
