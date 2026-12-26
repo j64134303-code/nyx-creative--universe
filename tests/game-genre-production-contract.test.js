@@ -59,7 +59,7 @@ test("NYX CORE carries the same no-template and full end-to-end acceptance rules
   assert.match(core, /NO DEFAULT GAME TEMPLATE — HARD RULE/);
   assert.match(core, /CORE\/STUDIO PARITY/);
   assert.match(core, /FINISHED-GAME ACCEPTANCE/);
-  assert.match(core, /never substitute a generic starter, template, reskin, placeholder scene or\\s+prototype/i);
+  assert.match(core, /never substitute a generic starter, template, reskin, placeholder scene or\s+prototype/i);
   assert.match(core, /Android-sized touch controls/);
   assert.match(core, /save\/close\/reopen\/resume/);
 });
