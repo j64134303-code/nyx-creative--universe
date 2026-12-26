@@ -7,6 +7,14 @@
  */
 export const MAX_SAFE_AUTOMATIC_RETRIES = 1;
 
+/** Terminal production gates must stop semantic replanning; replanning cannot implement missing engine infrastructure. */
+export function shouldRunStudioSemanticReplan(queue = {}, adaptivePlan = {}) {
+  return queue.stopSemanticReplan !== true &&
+    adaptivePlan.terminalProductionGateFailure !== true &&
+    adaptivePlan.requiresSemanticPlanner === true;
+}
+
+
 function operationKey(operation) {
   return String(operation?.studioId || "") + ":" + String(operation?.operation || "");
 }
