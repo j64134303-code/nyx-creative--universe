@@ -268,10 +268,11 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.keyboard.up("f");
     await waitForGameStatus(frame, page, /Guard: down/, 8000);
 
+    assert.ok(savedProgress.subway.exit && Number.isFinite(savedProgress.subway.exit.x) && Number.isFinite(savedProgress.subway.exit.z), "The generated emergency-exit coordinates were not saved.");
     const lockedExitProgress = {
       ...combatProgress,
       ended: false,
-      player: { ...combatProgress.player, x: 12, z: 2 },
+      player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
       subway: {
         ...combatProgress.subway,
         keyCollected: false,
@@ -289,7 +290,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     const exitProgress = {
       ...combatProgress,
       ended: false,
-      player: { ...combatProgress.player, x: 12, z: 2 },
+      player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
       subway: {
         ...combatProgress.subway,
         keyCollected: true,
