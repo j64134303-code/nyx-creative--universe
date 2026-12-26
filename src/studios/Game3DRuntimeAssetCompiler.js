@@ -33,6 +33,20 @@ function materialColor(mesh) {
   return "#b8a0d8";
 }
 
+function materialSurface(mesh) {
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const color = material?.color?.isColor ? "#" + material.color.getHexString() : "#b8a0d8";
+  const emissive = material?.emissive?.isColor ? "#" + material.emissive.getHexString() : "#000000";
+  const finiteClamp = (value, fallback) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(1, Number(value))) : fallback;
+  return {
+    baseColor: color,
+    roughness: finiteClamp(material?.roughness, 0.82),
+    metalness: finiteClamp(material?.metalness, 0),
+    emissive,
+    emissiveIntensity: Math.max(0, Math.min(8, Number(material?.emissiveIntensity) || 0))
+  };
+}
+
 function meshVertexCount(mesh) {
   const position = mesh.geometry?.getAttribute?.("position");
   if (!position) return 0;
@@ -331,6 +345,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             name: clean(mesh.name || "Mesh " + (index + 1), 120),
             vertexCount: vertices.length / 3,
             color: materialColor(mesh),
+            surface: materialSurface(mesh),
             vertices: encodeFloat32(vertices),
             animations: []
           };
@@ -423,7 +438,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap);
         });
-        if (hasTextures) warnings.push(filename + ": texture maps are simplified to material base colours in the standalone runtime; the editor preview retains the full materials.");
+        if (hasTextures) warnings.push(filename + ": texture maps are not embedded in the standalone renderer; UV/material texture fidelity is not verified.");
       } catch (error) {
         errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
       }
