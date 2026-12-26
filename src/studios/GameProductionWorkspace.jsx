@@ -289,19 +289,12 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const reason="NYX has not generated or saved a game because the requested genre(s) do not yet have verified production-ready engines across all required workstreams. No default template or prototype will be substituted. Remaining gates: "+(blockers.length?blockers.join("; "):"genre runtime and full production verification")+".";
    setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:true});return;
   }
-  // Simple original 2D platformers are supported by NYX Canvas 2D. Keep them out
-  // of the adapter-only branch when a broad/incomplete plan adds unrelated tags.
-  const simpleBrowserPlatformer=explicitPlatformer&&projectSpec.targetPlatforms.length===1&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test([creatorBrief,projectSpec.camera,projectSpec.worldScale].join(" "))&&!["massive","planetary","persistent"].includes(projectSpec.worldScale);
-  if(simpleBrowserPlatformer){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="browser-prototype-path-available";}
-  // Any original browser-first 2D genre can receive an honest creator-directed vertical-slice prototype. Keep specialist adapters listed and the result prototype-only until their full mechanics are implemented and tested.
-  // The original creator's explicit 2D browser brief outranks planner-added
-  // genre/mode tags. Those tags may be unfamiliar (for example, horror), but
-  // the instruction-driven runtime is the supported path for creator-defined
-  // single-player 2D games. Do not let an inferred 3D/custom blocker downgrade it.
-  const creatorDirected2DBrowser=(explicitBrowser2DRequest||crossDeviceBrowserRequest)&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&!buildAssessment.requiresEngineAdapter;
-  if(creatorDirected2DBrowser){buildAssessment.browser3DStarterAvailable=false;buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
-  const isAdaptation=buildAssessment.browserAdaptationStarterAvailable&&!creatorDirected2DBrowser;
-  const isBrowserGameCandidate=(simpleBrowserPlatformer||creatorDirected2DBrowser)&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
+  // No browser starter or instruction-driven prototype may bypass the production gate.
+  // These flags stay false until the dedicated final-build pipeline is certified.
+  const simpleBrowserPlatformer=false;
+  const creatorDirected2DBrowser=false;
+  const isAdaptation=false;
+  const isBrowserGameCandidate=false;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"custom";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);setLocalPlayerCount(String(next.localPlayers));
