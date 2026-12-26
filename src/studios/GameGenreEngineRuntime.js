@@ -120,7 +120,7 @@ export function resolveGameGenreEngine(genre){
  const family=FAMILY_BY_GENRE[key]||null,adapter=family?adapterFor(family):null;
  return adapter?{supported:true,genre:key,family,adapterId:adapter.id,actions:[...adapter.actions],mechanics:[...adapter.mechanics]}:{supported:false,genre:key,family:null,adapterId:null,actions:[],mechanics:[],reason:"No dedicated NYX genre engine is connected. Generation must stop rather than substitute a template."};
 }
-export function listGameGenreEngines(){return Object.entries(ADAPTERS).map(([family,adapter])=>({family,...clone(adapter)}));}
+export function listGameGenreEngines(){return Object.entries(ADAPTERS).map(([family,adapter])=>({family,genres:Object.entries(FAMILY_BY_GENRE).filter(([,mappedFamily])=>mappedFamily===family).map(([genre])=>genre),...clone(adapter)}));}
 
 function applyAction(s,action,payload={}){
  const a=clean(action,60).toLowerCase(),p=s.player,w=s.world,m=s.mode;
