@@ -570,6 +570,10 @@ test("online team and live multiplayer requests require a real server-authoritat
     assert.ok(online.acceptanceCriteria.some(item => item.toLowerCase().includes(requirement)), requirement);
   }
   assert.equal(assessment.professionalReady, false);
+  const largeWorld = resolveGameEnginePlan(spec, assessment).find(adapter => adapter.id === "large-world-streaming");
+  assert.ok(largeWorld, "open-world 3D requests need a dedicated streaming adapter");
+  assert.equal(largeWorld.ready, false);
+  assert.equal(largeWorld.productionReady, false);
 });
 
 test("a connected 2D genre starter is not mistaken for a professional horror or survival engine", () => {
