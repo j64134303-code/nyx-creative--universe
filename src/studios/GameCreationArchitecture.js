@@ -291,6 +291,55 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   }));
 }
 
+export const GAME_PRODUCTION_WORKSTREAMS = Object.freeze([
+  { id: "world-environment", label: "World and environment creation", adapterIds: ["webgl-3d-engine"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "lighting, visibility and occlusion review", "mobile and desktop frame-time and memory budgets"] },
+  { id: "characters-animation", label: "Characters and animation", adapterIds: ["character-and-animation"], acceptanceCriteria: ["approved character identity and asset provenance", "validated skeleton and animation clips", "locomotion, interaction and combat animation review", "facial and dialogue performance where requested"] },
+  { id: "ai-physics", label: "AI, physics and simulation", adapterIds: ["physics-and-vehicles", "npc-ai-simulation"], acceptanceCriteria: ["collision and movement regression coverage", "NPC perception, navigation and state transitions", "genre-relevant physics, vehicles or destruction", "deterministic save and restore of simulation state"] },
+  { id: "genre-gameplay", label: "Genre-specific gameplay systems", adapterIds: ["custom-gameplay-systems"], acceptanceCriteria: ["genre-specific core loop implemented rather than reskinned", "all requested mechanics have working inputs and feedback", "difficulty, progression and win/loss conditions verified", "edge cases and exploit paths tested"] },
+  { id: "audio-cinematics", label: "Audio, dialogue and cinematics", adapterIds: ["cinematic-audio-pipeline"], acceptanceCriteria: ["scene-appropriate music and sound effects", "dialogue timing, captions and accessibility checks", "spatial or adaptive audio where required", "cutscene and gameplay transitions reviewed"] },
+  { id: "production-qa", label: "Production, release and quality assurance", adapterIds: [], acceptanceCriteria: ["complete beginning-to-end playthrough", "Android touch and desktop input verification", "save, resume, restart and recovery verification", "performance, accessibility and regression checks", "no unresolved critical defects or placeholder content"] }
+]);
+
+/**
+ * Translate the creator's requirements into six shared production workstreams.
+ * "Connected" means an adapter can be called; it does not mean its output is
+ * professional-ready. Release readiness requires implementation and evidence.
+ */
+export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
+  const evaluated = assessment || assessGameBuildRequirements(spec);
+  const capabilities = evaluated.detectedCapabilities || spec.capabilities || {};
+  const enginePlan = resolveGameEnginePlan(spec, evaluated);
+  const required = {
+    "world-environment": true,
+    "characters-animation": Boolean(capabilities.threeDimensional || capabilities.combat || capabilities.narrative),
+    "ai-physics": Boolean(capabilities.combat || capabilities.vehicles || capabilities.simulation || capabilities.openWorld),
+    "genre-gameplay": true,
+    "audio-cinematics": Boolean(capabilities.narrative || capabilities.rhythm || spec.genreSystems?.specialistAdapters?.length),
+    "production-qa": true
+  };
+  return GAME_PRODUCTION_WORKSTREAMS.map(workstream => {
+    const needed = required[workstream.id] === true;
+    const adapters = enginePlan.filter(adapter => workstream.adapterIds.includes(adapter.id));
+    const missingAdapters = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
+    const implementationGap = needed && (
+      (workstream.id === "world-environment" && capabilities.threeDimensional) ||
+      (workstream.id === "genre-gameplay" && evaluated.requiresEngineAdapter) ||
+      (workstream.id === "production-qa")
+    );
+    const status = !needed ? "not-required" :
+      (missingAdapters.length || implementationGap ? "implementation-required" : "awaiting-verification");
+    return {
+      id: workstream.id,
+      label: workstream.label,
+      required: needed,
+      status,
+      adapters: adapters.map(adapter => ({ id: adapter.id, ready: adapter.ready, productionReady: adapter.productionReady === true })),
+      missingAdapters,
+      acceptanceCriteria: [...workstream.acceptanceCriteria]
+    };
+  });
+}
+
 export const GAME_EXPERIENCE_TYPES = Object.freeze([
   "traditional-game", "cinematic-interactive-world", "fictional-universe-adaptation",
   "interactive-movie", "interactive-series", "song-driven-experience",
@@ -500,7 +549,7 @@ export function assessGameBuildRequirements(spec = {}) {
   if (spec.sourceUniverse && !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus)) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
-  return {
+  const assessment = {
     modeSupported,
     browser2DStarterAvailable: targets.includes("browser") && !requires3D && (modeSupported || spec.gameMode === "custom"),
     browser3DStarterAvailable,
@@ -514,6 +563,13 @@ export function assessGameBuildRequirements(spec = {}) {
       ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
       : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
   };
+  assessment.productionWorkstreams = buildGameProductionWorkstreams(spec, assessment);
+  assessment.professionalReady = assessment.productionWorkstreams.every(item => !item.required || item.status === "verified");
+  assessment.productionReadiness = assessment.professionalReady ? "verified" :
+    assessment.productionWorkstreams.some(item => item.required && item.status === "implementation-required")
+      ? "implementation-required"
+      : "awaiting-verification";
+  return assessment;
 }
 
 export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
@@ -577,6 +633,15 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "- Engine adapters required: " + (assessment.requiresEngineAdapter ? "yes" : "no"),
     ...(assessment.browser3DStarterAvailable ? ["- A playable WebGL 3D exploration prototype can be generated now; this is a vertical slice, not a finished open-world or full 3D game."] : []),
     ...(assessment.adapterRequirements || []).map(item => "- Adapter requirement: " + item),
+    "",
+    "## Six shared production workstreams",
+    ...((assessment.productionWorkstreams || buildGameProductionWorkstreams(spec, assessment)).map(item =>
+      "- " + item.label + ": " + (item.required ? item.status : "not required") +
+      (item.missingAdapters.length ? " — missing production adapters: " + item.missingAdapters.join(", ") : "") +
+      ". Acceptance: " + item.acceptanceCriteria.join("; ")
+    )),
+    "- Professional release readiness: " + (assessment.professionalReady ? "verified" : "not certified") +
+      ". A connected starter renderer or a generated scene is not evidence of professional completion.",
     "",
     "## Delivery gates",
     "1. Confirm the interpreted game loop and convert it into an implementation specification.",
