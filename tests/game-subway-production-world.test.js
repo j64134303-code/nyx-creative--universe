@@ -135,7 +135,7 @@ test("3D subway runtime activates, attacks, fights and saves multiple ambush thr
 });
 
 test("generic 3D world generator builds deterministic themed terrain and traversal landmarks", () => {
-  for (const theme of ["forest", "desert", "snow", "urban", "fantasy", "scifi"]) {
+  for (const theme of ["forest", "desert", "snow", "urban", "fantasy", "horror", "scifi"]) {
     const first = createProceduralGameWorldEnvironment({ theme, seed: "same-world-seed", worldType: "level-based" });
     const second = createProceduralGameWorldEnvironment({ theme, seed: "same-world-seed", worldType: "level-based" });
     const names = collectNames(first);
