@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines } from "../src/studios/GameGenreEngineRuntime.js";
+import { GAME_GENRE_CATALOG } from "../src/studios/GameGenreSystems.js";
+
+test("every catalog genre has an explicit engine family or is deliberately blocked without a template", () => {
+  const missing=[];
+  for(const genre of GAME_GENRE_CATALOG){const engine=resolveGameGenreEngine(genre);if(!engine.supported)missing.push(genre);}
+  assert.deepEqual(missing,["experimental"]);
+  assert.ok(listGameGenreEngines().length>=18);
+});
+
+test("genre engine descriptors provide distinct gameplay loops, state and action contracts", () => {
+  for(const genre of GAME_GENRE_CATALOG.filter(value=>value!=="experimental")){
+    const profile=describeGameGenreEngine(genre);
+    assert.equal(profile.supported,true,genre);
+    assert.ok(profile.adapterId,genre+" must resolve a real engine");
+    assert.ok(profile.actions.length,genre+" needs concrete player actions");
+    assert.ok(profile.mechanics.length,genre+" needs genre mechanics");
+    assert.ok(profile.loop.length,genre+" needs a gameplay loop");
+    assert.ok(profile.state.length,genre+" needs a state model");
+  }
+});
+
+test("horror engine manages hiding, clues, scarce items, threat and safe zones", () => {
+  const game=createGameGenreSession({genre:"horror",brief:"Explore a haunted station and escape."});
+  assert.equal(game.dispatch("inspect",{clue:"brass key"}).ok,true);
+  assert.equal(game.snapshot().world.clues.includes("brass key"),true);
+  assert.equal(game.dispatch("use-item",{item:"medicine"}).reason,"item-not-in-inventory");
+  game.dispatch("hide");
+  const before=game.snapshot().world.threat;
+  game.tick(1);
+  assert.ok(game.snapshot().world.threat<before+1);
+  game.dispatch("enter-safe-zone");
+  assert.equal(game.snapshot().world.threat,0);
+});
+
+test("platformer engine enforces grounded jump and level objectives", () => {
+  const game=createGameGenreSession({genre:"platformer"});
+  assert.equal(game.dispatch("jump").ok,true);
+  assert.equal(game.dispatch("jump").reason,"not-grounded");
+  game.dispatch("collect",{item:"key"});
+  assert.equal(game.dispatch("reach-exit").ok,true);
+  assert.equal(game.snapshot().status,"won");
+});
+
+test("racing, sports, rhythm and combat engines execute their distinct mechanics", () => {
+  const race=createGameGenreSession({genre:"racing"});race.dispatch("accelerate");assert.ok(race.snapshot().mode.speed>0);assert.equal(race.dispatch("checkpoint").ok,true);
+  const sport=createGameGenreSession({genre:"sports"});assert.equal(sport.dispatch("shoot",{accuracy:.9}).ok,true);assert.equal(sport.snapshot().mode.homeScore,1);
+  const rhythm=createGameGenreSession({genre:"rhythm"});rhythm.dispatch("hit",{timingError:.01,window:.1});assert.equal(rhythm.snapshot().mode.combo,1);
+  const fight=createGameGenreSession({genre:"fighting"});fight.dispatch("heavy-attack");assert.equal(fight.snapshot().mode.enemyHealth,80);
+});
+
+test("investigation and escape-room engines require evidence and puzzle dependencies", () => {
+  const caseFile=createGameGenreSession({genre:"detective"});assert.equal(caseFile.dispatch("accuse").reason,"evidence-incomplete");
+  for(const clue of ["shoe print","torn letter","watch"])caseFile.dispatch("inspect",{clue});
+  caseFile.dispatch("test-hypothesis",{valid:true});assert.equal(caseFile.dispatch("accuse").ok,true);
+  const room=createGameGenreSession({genre:"escape-room",initialMode:{code:"0427"}});
+  room.dispatch("collect",{item:"brass key"});assert.equal(room.dispatch("enter-code",{code:"0000"}).reason,"incorrect-code");
+  room.dispatch("enter-code",{code:"0427"});assert.equal(room.dispatch("unlock").ok,true);
+});
+
+test("resource and tactical engines enforce costs, turns and valid state transitions", () => {
+  const survival=createGameGenreSession({genre:"survival"});assert.equal(survival.dispatch("craft",{recipe:"shelter"}).reason,"recipe-requirements-not-met");
+  survival.dispatch("gather",{item:"wood"});assert.equal(survival.dispatch("craft",{recipe:"shelter"}).ok,true);
+  const tactics=createGameGenreSession({genre:"tactical"});assert.equal(tactics.dispatch("move-unit",{x:2,y:3}).reason,"select-unit-first");
+  tactics.dispatch("select-unit",{unit:"scout"});assert.equal(tactics.dispatch("move-unit",{x:2,y:3}).ok,true);
+});
+
+test("unknown genres fail closed and cannot inherit a default engine", () => {
+  const unknown=resolveGameGenreEngine("underwater-dream-politics");
+  assert.equal(unknown.supported,false);
+  assert.throws(()=>createGameGenreSession({genre:"underwater-dream-politics"}),/No dedicated NYX genre engine/);
+});
+
+test("genre engine state survives save and restore without changing adapter identity", () => {
+  const game=createGameGenreSession({genre:"horror"});game.dispatch("inspect",{clue:"map"});
+  const snapshot=game.serialize(),restored=createGameGenreSession({genre:"horror"});
+  restored.restore(snapshot);
+  assert.deepEqual(restored.snapshot(),game.snapshot());
+  assert.throws(()=>createGameGenreSession({genre:"racing"}).restore(snapshot),/incompatible/);
+});
