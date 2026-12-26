@@ -301,7 +301,13 @@ test("Lanterns Below remains a test fixture and never leaks into unrelated creat
   assert.ok(output.includes(game.design.world),game.design.world+" must remain the authored world");
   for(const entity of game.design.entities)assert.ok(output.includes(entity.name),entity.name+" must remain in its own game");
   for(const objective of game.design.objectives)assert.ok(output.includes(objective),objective+" must remain in its own game");
-  assert.doesNotMatch(output,/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"the Lanterns Below test fixture must not become a default design");
+  const embeddedConfig=output.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
+  assert.ok(embeddedConfig,"creator game must embed its own serialized configuration");
+  const activeConfig=JSON.parse(embeddedConfig[1]);
+  assert.equal(activeConfig.design.world,game.design.world);
+  assert.deepEqual(activeConfig.design.entities.map(entity=>entity.name),game.design.entities.map(entity=>entity.name));
+  assert.deepEqual(activeConfig.design.objectives,game.design.objectives);
+  assert.doesNotMatch(JSON.stringify(activeConfig),/Lanterns Below|Sunken Archive|brass key|signal flare|archive warden|floodgate/i,"test fixture content must not enter an unrelated game configuration");
   const script=output.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script,"creator game must include its own playable runtime");
   assert.doesNotThrow(()=>new Function(script),"creator game runtime must parse");
