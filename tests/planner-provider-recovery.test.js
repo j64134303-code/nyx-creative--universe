@@ -232,14 +232,12 @@ test("free-provider planner recovery keeps the original brief and registered exe
  assert.match(core, /No studio operations were started/);
 });
 
-test("explicit playable Game Studio requests route to the registered game executor when both AI providers are unavailable", async () => {
+test("explicit playable Game Studio requests route locally before provider calls when AI providers are unavailable", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
- const start = core.indexOf("function buildDeterministicGameCreationFallback");
- const end = core.indexOf("function buildDeterministicAudioFallback", start);
- const fallback = core.slice(start, end);
- assert.ok(start >= 0 && end > start, "registered Game Studio fallback must exist");
- assert.match(fallback, /context\.studio\.id === "games"/);
- assert.match(fallback, /orchestration\.selectedStudios\.includes\("games"\)/);
+ const fallback = await read("../supabase/functions/nyx-core/game-creation-fallback.js");
+ assert.match(core, /buildRegisteredGameCreationFallback/);
+ assert.match(fallback, /studioId === "games"/);
+ assert.match(fallback, /orchestration\\.selectedStudios\\.includes\\("games"\\)/);
  assert.match(fallback, /operation: "create_game"/);
  assert.match(fallback, /brief: message/);
  assert.match(fallback, /requires3D/);
@@ -247,13 +245,16 @@ test("explicit playable Game Studio requests route to the registered game execut
  assert.match(fallback, /The game is not complete until its build and required playtests pass/);
  assert.match(fallback, /conceptOnly/);
  assert.match(fallback, /explicitlyNativeTarget/);
- assert.match(fallback, /if \(explicitlyNativeTarget && !requestsBrowser\) return null/);
+ assert.match(fallback, /if \\(explicitlyNativeTarget && !requestsBrowser\\) return null/);
  const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
  const plannerEnd = core.indexOf("function buildNYXResponseData", plannerStart);
  const planner = core.slice(plannerStart, plannerEnd);
- assert.match(planner, /buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ const localRouteIndex = planner.indexOf("const offlineGameFallback");
+ const providerCallIndex = planner.indexOf("result = await runNYXIntelligence", localRouteIndex);
+ assert.ok(localRouteIndex >= 0 && providerCallIndex > localRouteIndex, "explicit game routing must run before provider-dependent planning");
+ assert.match(planner, /buildDeterministicGameCreationFallback\\(context, orchestration\\)/);
  assert.match(planner, /provider: "local"/);
  assert.match(planner, /model: "registered-game-creation-fallback"/);
- assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ assert.match(planner, /catch \\(repairError\\)[\\s\\S]*?buildDeterministicGameCreationFallback\\(context, orchestration\\)/);
  assert.match(planner, /structured repair unavailable; routing the explicit game request/);
-});
+});;
