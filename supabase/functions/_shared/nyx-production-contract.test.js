@@ -22,6 +22,8 @@ test("living worlds require distinct character and creature asset verification",
   assert.ok(checks.includes("worldPopulationAssets"));
   const empty=getRequiredGameVerificationChecks("Create an abandoned empty station with no people or animals.");
   assert.ok(!empty.includes("worldPopulationAssets"));
+  const emptyWithoutAnimalOnly=getRequiredGameVerificationChecks("Create an empty abandoned station with no animals.");
+  assert.ok(!emptyWithoutAnimalOnly.includes("worldPopulationAssets"));
 });
 
 test("large open worlds require chunk streaming and recovery evidence",()=>{
