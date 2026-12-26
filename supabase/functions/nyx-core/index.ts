@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6229,14 +6230,6 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
-function isExplicitNoActionFixedReply(message: string): boolean {
-  const text = String(message || "").trim();
-  const asksForFixedReply = /\b(?:reply|respond|answer)\s+(?:with\s+)?(?:exactly\s+)?(?:ready|ok|hello|hi)\b/i.test(text);
-  const explicitlyForbidsWork = /\b(?:do not|don't|never)\b.{0,120}\b(?:create|execute|save|start)\b/i.test(text) &&
-    /\b(?:project|studio operation|studio work|deliverable)\b/i.test(text);
-  return asksForFixedReply && explicitlyForbidsWork && text.length <= 500;
-}
-
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6258,25 +6251,10 @@ async function generateNYXStructuredResponse(
       { role: "system", content: "You are NYX. The user explicitly requests a short text-only reply and forbids all project creation, saving, execution and studio operations. Reply with the requested words only. Do not propose or start work." },
       { role: "user", content: context.message }
     ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false });
-    const parsed: NYXStructuredOutput = {
-      response: String(direct.content || "").trim() || "READY",
-      summary: "No-action conversational reply.",
-      deliverables: [],
-      sources: [],
-      followUpQuestion: null,
-      productionStatus: "planning",
-      memoryUpdate: null,
-      projectCanon: null,
-      executionPlan: {
-        mode: "conversation",
-        leadStudio: context.studio.id,
-        supportingStudios: [],
-        preserveExistingAssets: true,
-        researchRequired: false,
-        operations: [],
-        clarification: null
-      }
-    };
+    const parsed = createNoActionConversationEnvelope({
+      response: direct.content,
+      leadStudio: context.studio.id
+    }) as NYXStructuredOutput;
     assertStructuredPlannerEnvelope(JSON.stringify(parsed));
     return { parsed, provider: direct.provider, model: direct.model };
   }
