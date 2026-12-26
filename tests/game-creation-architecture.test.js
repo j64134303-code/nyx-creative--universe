@@ -524,3 +524,17 @@ test("six shared production workstreams block professional certification until i
   assert.match(buildGameProductionPlan(spec, assessment), /Professional release readiness: not certified/);
   assert.match(buildGameProductionPlan(spec, assessment), /complete beginning-to-end playthrough/i);
 });
+
+test("a connected 2D genre starter is not mistaken for a professional horror or survival engine", () => {
+  const spec = createGameProjectSpec({
+    title: "Night Watch",
+    brief: "Create a 2D browser horror survival game with stalking threats, scarcity, clue logic and multiple endings.",
+    genres: ["horror", "survival"],
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const genreWorkstream = assessment.productionWorkstreams.find(item => item.id === "genre-gameplay");
+  assert.equal(genreWorkstream.status, "implementation-required");
+  assert.ok(genreWorkstream.genreRequirements.specialistAdapters.length > 0);
+  assert.equal(assessment.professionalReady, false);
+});
