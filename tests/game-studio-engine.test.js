@@ -190,12 +190,13 @@ test("2D game prototype exposes safe local controls and remote multiplayer avata
 test("Game Studio infers 3D from the creator brief and routes finished builds through WebGL", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const engine3d = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+  const genreRuntime = await readFile(new URL("../src/studios/GameGenreEngineRuntime.js", import.meta.url), "utf8");
   assert.doesNotMatch(workspace, /nyx-game-dimension/);
   assert.match(workspace, /const is3D=Boolean\(projectSpec\.requires3D/);
   assert.match(workspace, /createGame3DHtml\(buildOptions\)/);
   assert.match(workspace, /creatorDirected:true/);
   assert.match(engine3d, /buildGameGenreRuntimeScript/);
-  assert.match(engine3d, /NYX_GAME_ENGINE_QA_RESULT/);
+  assert.match(genreRuntime, /NYX_GAME_ENGINE_QA_RESULT/);
 });
 
 test("3D scene builder validates and edits reusable world objects", () => {
