@@ -44,6 +44,13 @@ test("recognized genres remain blocked from professional completion until dedica
   }
 });
 
+test("Game Creation rejects stale or missing NYX CORE engine contract versions before building", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(workspace, /Number\(p\.gameEngineContractVersion\)!==GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(workspace, /No game or prototype was generated or saved/);
+});
+
 test("Game Creation blocks before generating or saving a default starter/prototype", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
