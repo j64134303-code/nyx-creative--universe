@@ -140,6 +140,39 @@ export function createProceduralSubwayEnvironment() {
     const x = -13 + i * 1.48;
     box(root, "Wall grime panel " + i, [.72, .85, .025], grime, [x, 1.8, -3.77]);
   }
+  // Distinct horror dressing: damaged signage, hanging cable bundles, oil and water,
+  // scattered debris, abandoned luggage and emergency warning details.
+  const oil = new THREE.MeshStandardMaterial({ color: "#171b1b", roughness: .12, metalness: .3 });
+  const stain = makeMaterial("#432c27", .9, .02);
+  const paper = makeMaterial("#6c6251", .95, .02);
+  const warning = makeMaterial("#8e241b", .65, .1);
+  for (let i = 0; i < 14; i++) {
+    const x = -12.2 + i * 1.82;
+    cylinder(root, "Oil puddle " + i, .42 + (i % 3) * .12, .42 + (i % 3) * .12, .018, oil, [x, .018, (i % 2 ? 2.9 : -1.05)], 12);
+    box(root, "Broken tile debris " + i, [.18 + (i % 3) * .08, .045, .12], rust, [x + .32, .045, (i % 2 ? 2.25 : -1.45)], [0, (i * 29) % 80, 0]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = -10 + i * 3.1;
+    cylinder(root, "Hanging electrical cable " + i, .025, .018, 1.15 + (i % 3) * .3, grime, [x, 4.05, -3.15 + (i % 2) * .28], 7);
+    box(root, "Cable junction box " + i, [.22, .18, .16], rust, [x, 4.68, -3.15 + (i % 2) * .28]);
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = -11 + i * 5.1;
+    box(root, "Torn station poster backing " + i, [1.25, 1.45, .035], paper, [x, 2.45, -3.72], [0, 0, (i % 2 ? -.04 : .04)]);
+    box(root, "Poster ripped dark section " + i, [.72, .48, .025], grime, [x - .12, 2.65, -3.68]);
+    box(root, "Old emergency warning " + i, [.72, .42, .045], warning, [x + .72, 3.45, -3.7]);
+  }
+  box(root, "Abandoned suitcase body", [.82, .58, .42], rust, [6.8, .64, 2.85], [0, .2, -.08]);
+  box(root, "Suitcase handle", [.38, .08, .08], steel, [6.8, .98, 2.85]);
+  box(root, "Broken bench back", [2.05, .62, .12], rust, [3.6, 1.04, 3.38], [.12, 0, 0]);
+  for (let i = 0; i < 6; i++) {
+    const x = 15 + i * 3.15;
+    box(root, "Tunnel warning chevron " + i, [.42, .52, .035], yellow, [x, 2.4, -5.64], [0, 0, i % 2 ? -.12 : .12]);
+    if (i % 2 === 0) cylinder(root, "Tunnel leaking water stain " + i, .22, .22, .012, stain, [x + .7, .025, .95], 10);
+  }
+  box(root, "Emergency alarm housing", [.48, .42, .28], steel, [-4.5, 3.8, -3.52]);
+  box(root, "Emergency alarm red lens", [.3, .22, .08], red, [-4.5, 3.82, -3.34]);
+  box(root, "Broken ceiling panel", [2.2, .12, 1.15], rust, [8.2, 4.95, -.8], [.08, 0, .12]);
   root.userData.nyxAssetKind = "subway-environment";
   root.userData.nyxGenerated = true;
   root.userData.nyxMeshCount = root.children.filter(child => child.isMesh).length;
