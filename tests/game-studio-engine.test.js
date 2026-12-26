@@ -46,10 +46,15 @@ test("game engine exports a playable standalone HTML5 canvas game", async () => 
 test("game engine includes core and specialist playable browser modes", () => {
   for(const id of ["collect","runner","topdown","platformer","shooter","survival","racing","puzzle","tower-defense","stealth","tactical","rhythm","management","board","fighting"]) assert.ok(GAME_MODES.some(item=>item.id===id));
   for(const mode of GAME_MODES){
+    if(mode.id==="custom"){
+      assert.throws(()=>createGameHtml({mode:mode.id}),/must declare their dedicated genre engine/);
+      continue;
+    }
     const html=createGameHtml({mode:mode.id});
     assert.match(html,/<!doctype html>/i,mode.id+" must export standalone HTML");
     assert.match(html,/<script>/,mode.id+" must include playable game logic");
     assert.match(html,/<button\b/,mode.id+" must expose player controls");
+    assert.match(html,/NYX_GAME_ENGINES/,mode.id+" must attach its dedicated genre engine");
   }
 });
 
