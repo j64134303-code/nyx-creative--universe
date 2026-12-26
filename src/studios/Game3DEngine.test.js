@@ -55,6 +55,19 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
 
+test("3D horror and survival controls dispatch genre actions from keyboard and touch buttons", () => {
+  const html=createGame3DHtml({genres:["horror","survival"],instructions:"Escape the abandoned subway, hide from the guard, collect the brass key and use the service baton."});
+  assert.match(html,/const genreRuntime=buildGameGenreRuntimeScript\(\{genres,brief:scene\?\.brief\|\|instructions,seed:1\}\)/);
+  assert.match(html,/case "horror"/);
+  assert.match(html,/button\.addEventListener\("pointerdown"/);
+  assert.match(html,/send\("move",\{dx:0,dz:-1\}\)/);
+  assert.match(html,/send\("move",\{dx:0,dz:1\}\)/);
+  assert.match(html,/dispatchKey\("f"\)/);
+  assert.match(html,/touchControls:\["TouchUp","TouchDown","TouchLeft","TouchRight"\]/);
+  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+  for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D online player one can relay gamepad movement and jump while keeping local player keymaps isolated", () => {
   const html = createGame3DHtml({ localPlayers: 4 });
   assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
