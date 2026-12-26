@@ -579,7 +579,7 @@ test("NYX CORE and Game Creation share one explicit versioned production contrac
   assert.equal(systems.templateFallbackAllowed, false);
   const validation = validateGameGenreProductionContract(systems);
   assert.equal(validation.valid, false, "profiles alone must never certify an engine without verified runtime adapters");
-  assert.ok(validation.errors.some(error => error.includes("genre-runtime-adapter-unverified")));
+  assert.ok(validation.errors.some(error => error.includes("genre-runtime-not-production-ready")));
 });
 
 test("every catalog genre is either backed by its own defined profile or explicitly blocked without a template", () => {
