@@ -223,6 +223,7 @@ export function createProceduralGameWorldEnvironment({ theme = "forest", seed = 
     snow: { ground: "#c5d0d4", soil: "#687781", stone: "#87949b", trunk: "#554b46", foliage: "#405b58", accent: "#e6edf0" },
     urban: { ground: "#565b5e", soil: "#292e32", stone: "#777d80", trunk: "#4a4038", foliage: "#485a4a", accent: "#d4a45e" },
     fantasy: { ground: "#455344", soil: "#3e3931", stone: "#77766f", trunk: "#564538", foliage: "#365b46", accent: "#9c83bc" },
+    horror: { ground: "#343633", soil: "#242522", stone: "#625f57", trunk: "#40352f", foliage: "#343c34", accent: "#963d32" },
     scifi: { ground: "#303a45", soil: "#1d2631", stone: "#697c8c", trunk: "#34414d", foliage: "#3f7377", accent: "#4eb4c1" }
   };
   const palette = palettes[normalizedTheme] || palettes.forest;
@@ -265,6 +266,31 @@ export function createProceduralGameWorldEnvironment({ theme = "forest", seed = 
       for (let floor = 0; floor < Math.min(5, Math.floor(height / 3)); floor++) {
         box(root, "Building window " + i + "-" + floor, [.055, .42, .42], accent, [x - side * (width / 2 + .035), 1.5 + floor * 2.2, z]);
       }
+    }
+  } else if (normalizedTheme === "horror") {
+    const rust = makeMaterial("#573b32", .88), warning = makeMaterial("#a33c2f", .35, .15);
+    for (let i = 0; i < 24; i++) {
+      const x = (random() - .5) * 60, z = (random() - .5) * 60;
+      if (Math.abs(x) < 4 && Math.abs(z) < 28) continue;
+      const height = 2.4 + random() * 4.2;
+      cylinder(root, "Dead tree trunk " + i, .12, .24, height, trunk, [x, height / 2, z], 7);
+      for (let branch = 0; branch < 3; branch++) {
+        box(root, "Dead tree branch " + i + "-" + branch, [.09, .08, 1.1 + random() * .8], trunk, [x + (random() - .5), height * (.45 + random() * .35), z + (random() - .5)], [random() * .8, random() * 2, random() * .8]);
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      const x = (random() - .5) * 54, z = (random() - .5) * 54;
+      if (Math.abs(x) < 5 && Math.abs(z) < 25) continue;
+      if (i % 3 === 0) {
+        box(root, "Ruined concrete wall " + i, [1.8 + random() * 2.5, 1.2 + random() * 2.4, .28], stone, [x, 1, z], [0, random() * .25, random() * .18]);
+      } else if (i % 3 === 1) {
+        box(root, "Weathered grave marker " + i, [.62, 1.15 + random() * .6, .18], stone, [x, .65, z]);
+      } else {
+        addMesh(root, "Rusty debris " + i, new THREE.DodecahedronGeometry(.35 + random() * .8, 0), rust, [x, .35, z]);
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      cylinder(root, "Emergency warning beacon " + i, .08, .08, .65, warning, [(i - 2.5) * 7, 2.2, -22 + (i % 2) * 9], 8);
     }
   } else if (normalizedTheme === "desert") {
     for (let i = 0; i < 42; i++) {
