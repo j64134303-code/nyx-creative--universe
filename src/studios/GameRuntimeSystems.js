@@ -452,7 +452,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
 export function addSerializedRuntimeHelperAliases(source) {
   const declared = new Set([...String(source).matchAll(/\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
   const aliases = new Map();
-  for (const match of String(source).matchAll(/\b([A-Za-z_$][\w$]*)\$(\d+)\b/g)) {
+  for (const match of String(source).matchAll(/\b([A-Za-z_$][\w$]*)\$([A-Za-z0-9_]+)\b/g)) {
     const alias = match[0], base = match[1];
     if (declared.has(base) && !declared.has(alias)) aliases.set(alias, base);
   }
