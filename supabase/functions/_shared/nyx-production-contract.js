@@ -225,6 +225,9 @@ export function getRequiredGameVerificationChecks(brief = "") {
   if (/\b(?:open.?world|massive world|large world|persistent world|seamless world)\b/.test(text)) {
     checks.add("worldStreaming");
   }
+  if (/\b(?:people|persons|personnel|crowd|crowds|villagers|civilians|residents|farmers|workers|animals|wildlife|dinosaurs?|monsters?|dragons?|creatures|beasts|inhabited|living world|busy city|populated world)\b/.test(text)) {
+    checks.add("worldPopulationAssets");
+  }
   if (/\b(?:online|multiplayer|co.?op|cooperative|team game|team play|live session|shared world)\b/.test(text)) {
     for (const check of [
       "onlineSessionLifecycle",
@@ -255,6 +258,13 @@ export function validateGameCompletionEvidence(asset, brief = "") {
   if (metadata.qualityStatus !== "verified") errors.push("game_quality_not_verified");
   if (metadata.handoffReady !== true || metadata.artifactValidation?.valid !== true) errors.push("game_artifact_not_handoff_verified");
   if (gameplay.passed !== true) errors.push("gameplay_verification_not_passed");
+  if (requiredChecks.includes("worldPopulationAssets")) {
+    const readiness = metadata.worldPopulationAssetReadiness && typeof metadata.worldPopulationAssetReadiness === "object"
+      ? metadata.worldPopulationAssetReadiness : {};
+    if (readiness.ready !== true || (Array.isArray(readiness.blockers) && readiness.blockers.length > 0)) {
+      errors.push("world_population_assets_not_ready");
+    }
+  }
   for (const check of requiredChecks) {
     if (gameplay[check] !== true) errors.push("missing_gameplay_check:" + check);
   }
