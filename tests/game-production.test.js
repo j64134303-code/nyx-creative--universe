@@ -62,9 +62,9 @@ test("Subway 3D runtime compilation and procedural generation are bundled reliab
 test("Game Creation never saves a prototype and only saves a finished build after live QA and manual playthrough", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
  const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
- assert.ok(gate>=0&&start>gate,"production gate must run before the engine branch");
+ const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
+ assert.ok(gate>=0&&build>gate,"production gate must run before any finished game HTML is generated");
  assert.match(workspace,/const finishedGameHtml=applyGameMaturityGate/);
  assert.match(workspace,/setPendingGameBuild\(/);
  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
@@ -76,8 +76,8 @@ test("Game Creation never saves a prototype and only saves a finished build afte
 test("simple browser requests cannot bypass production gates or create starter prototypes", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace,/const simpleBrowserPlatformer=false/);
- assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.doesNotMatch(workspace,/simpleBrowserPlatformer/);
+ assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
  assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
  assert.doesNotMatch(workspace,/browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/prototypeOnly:true/);
