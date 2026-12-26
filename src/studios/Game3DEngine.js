@@ -54,7 +54,7 @@ export function createGame3DHtml({
     renderBudget: createGame3DRenderBudget({ tier: threeDProfile.quality === "ultra" ? "ultra" : threeDProfile.quality === "high" ? "high" : threeDProfile.quality === "mobile" ? "low" : "mid", mobile: threeDProfile.quality === "mobile" })
   };
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
-  return [
+  const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + config.title + "</title>",
     "<style>*{box-sizing:border-box}body{margin:0;background:#090711;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:16px}main{width:min(100%,900px);text-align:center}h1{margin:0 0 6px;font-size:clamp(22px,5vw,36px)}p{color:#bcaacb;margin:0 0 12px}canvas{display:block;width:100%;aspect-ratio:16/9;background:#101522;border:1px solid #63477a;border-radius:14px;touch-action:none}#status{font-weight:700;margin:10px}button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}button:active{background:#65408b}</style></head><body><main>",
