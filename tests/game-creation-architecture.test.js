@@ -472,7 +472,7 @@ test("3D browser starter is never mistaken for a production-ready 3D pipeline", 
   assert.equal(assessment.browser3DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.equal(assessment.status, "playable-3d-prototype-plus-adapters-required");
-  assert.ok(assessment.adapterRequirements.some(item => item.includes("real imported environment assets")));
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("authored/imported environment assets")));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
   assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
