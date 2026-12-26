@@ -333,12 +333,13 @@ test("source-title-only protected adaptations still hold commercial publishing",
   assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
 });
 
-test("3D prototype player guide explains the actual starter quest and health hazards", () => {
+test("3D player guide describes authored objectives and health hazards without a starter quest", () => {
   const spec = createGameProjectSpec({ brief: "A third-person 3D adventure with exploration and hostile creatures." });
   const guide = buildGamePlayerGuide(spec);
-  assert.match(guide, /Collect glowing objectives/);
-  assert.match(guide, /red hazards/);
-  assert.match(guide, /first three objectives/);
+  assert.match(guide, /Explore the world and complete the authored objectives/);
+  assert.match(guide, /hazards and hostile entities/);
+  assert.match(guide, /chapter objectives/);
+  assert.doesNotMatch(guide, /starter quest/);
 });
 
 test("every game plan includes the connected modular gameplay runtime", () => {
@@ -492,7 +493,8 @@ test("3D engine foundation is never mistaken for a production-ready 3D pipeline"
   assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
   const blueprint = buildGameProductionPlan(spec, assessment);
-  assert.match(blueprint, /not a finished open-world or full 3D game/);
+  assert.match(blueprint, /not certified for finished-game release/);
+  assert.match(blueprint, /Do not substitute a prototype or starter/);
   assert.match(blueprint, /production 3D engine and high-fidelity asset pipeline/);
 });
 
@@ -646,7 +648,7 @@ test("Game Creation rejects stale NYX CORE game-engine contracts before generati
 });
 
 
-test("original, hybrid and newly invented game concepts receive creator-defined contracts instead of genre rejection", () => {
+test("unknown hybrid concepts preserve the creator brief but block without a dedicated engine", () => {
   const brief = "A cooperative dream-cartographer game where players fold cities into musical maps, negotiate with weather spirits, and change yesterday's geography.";
   const systems = resolveGameGenreSystems({
     genres: ["dream-cartography", "cooperative-exploration"],
@@ -654,14 +656,12 @@ test("original, hybrid and newly invented game concepts receive creator-defined 
     mechanics: ["foldable geography", "musical navigation", "weather-spirit negotiation"]
   });
   assert.deepEqual(systems.genres, ["dream-cartography", "cooperative-exploration"]);
-  assert.deepEqual(systems.unsupportedGenres, []);
+  assert.deepEqual(systems.unsupportedGenres, ["dream-cartography", "cooperative-exploration"]);
   assert.equal(systems.templateFallbackAllowed, false);
-  assert.ok(systems.profiles.every(profile => profile.profileStatus === "creator-defined"));
+  assert.ok(systems.profiles.every(profile => profile.profileStatus === "unsupported"));
   assert.ok(systems.profiles.every(profile => profile.creatorBrief === brief));
-  assert.ok(systems.profiles.every(profile => profile.mechanics.includes("foldable geography")));
-  assert.ok(systems.profiles.every(profile => profile.loop.length && profile.state.length && profile.inputs.length));
+  assert.ok(systems.profiles.every(profile => profile.loop.length === 0 && profile.runtimeAdapterId === null));
   const validation = validateGameGenreProductionContract(systems);
-  assert.equal(validation.valid, false, "creator-defined design contracts still need real verified runtime adapters");
-  assert.ok(validation.errors.some(error => error.includes("genre-runtime-not-production-ready")));
-  assert.ok(validation.errors.some(error => error.includes("genre-runtime-adapter-unverified")));
+  assert.equal(validation.valid, false, "unknown genre ideas need their own runtime adapter before production");
+  assert.ok(validation.errors.some(error => error.includes("genre-profile-unsupported")));
 });
