@@ -70,7 +70,7 @@ test("unsupported game modes are blocked instead of silently becoming a differen
   assert.equal(resolved.supported, false);
   assert.match(resolved.reason, /matching engine adapter/i);
   assert.throws(() => createGameHtml({ mode: "open-world-rpg" }), /No built-in 2D gameplay engine is connected/);
-  assert.match(createGameHtml({ mode: "custom" }), /Instruction-driven 2D game/);
+  assert.throws(() => createGameHtml({ mode: "custom" }), /must declare their dedicated genre engine/);
   assert.match(createGameHtml(), /"mode":"collect"/);
 });
 
@@ -484,7 +484,7 @@ test("creator-directed supported genres use their dedicated engine while unknown
   assert.match(html,/nyx:game-action/);
   for(const entity of scenario.design.entities)assert.ok(html.includes(entity.name),entity.name+" must be present");
   for(const objective of scenario.design.objectives)assert.ok(html.includes(objective),objective+" must be present");
-  const scripts=[...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match=>match[1]);
+  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
   for(const script of scripts)assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
  }
  assert.throws(()=>createGameHtml({mode:"experimental-dream",title:"Glass Memory",brief:"Explore a shifting glass maze.",creatorDirected:true}),/No dedicated NYX genre engine/);
