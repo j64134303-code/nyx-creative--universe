@@ -8,23 +8,15 @@ import {
   resolveGameGenreEngine
 } from "../src/studios/GameGenreEngineRuntime.js";
 
-const GENRE_BY_FAMILY = Object.freeze({
-  platformer: "platformer", horror: "horror", survival: "survival", shooter: "shooter",
-  racing: "racing", sports: "sports", puzzle: "puzzle", strategy: "strategy",
-  tactics: "tactical", "tower-defense": "tower-defense", stealth: "stealth",
-  rhythm: "rhythm", management: "management", board: "board-game",
-  fighting: "fighting", investigation: "detective", "escape-room": "escape-room",
-  rpg: "role-playing", narrative: "visual-novel", party: "party", flight: "flight"
-});
-
 const registeredEngines = () => listGameGenreEngines().map(engine => ({
-  ...engine, genre: GENRE_BY_FAMILY[engine.family]
+  ...engine,
+  genre: engine.genres[0]
 }));
 
 test("every registered genre adapter passes its deterministic gameplay acceptance path", () => {
   const engines = registeredEngines();
   assert.ok(engines.length > 0, "at least one genre engine must be registered");
-  assert.ok(engines.every(engine => engine.genre), "every runtime family must have a canonical genre route");
+  assert.ok(engines.every(engine => engine.genre), "every runtime family must expose a canonical genre route");
   const failures = engines.map(({ family, genre }) => ({
     family, result: runGameGenreEngineAcceptance(genre, `Acceptance scenario for ${family}`, 73)
   })).filter(({ result }) => !result.passed);
