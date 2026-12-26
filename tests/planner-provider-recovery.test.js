@@ -237,7 +237,7 @@ test("explicit playable Game Studio requests route locally before provider calls
  const fallback = await read("../supabase/functions/nyx-core/game-creation-fallback.js");
  assert.match(core, /buildRegisteredGameCreationFallback/);
  assert.match(fallback, /studioId === "games"/);
- assert.match(fallback, /orchestration\.selectedStudios\.includes\("games"\)/);
+ assert.match(fallback, /selectedStudios\.includes\("games"\)/);
  assert.match(fallback, /operation: "create_game"/);
  assert.match(fallback, /brief: message/);
  assert.match(fallback, /requires3D/);
