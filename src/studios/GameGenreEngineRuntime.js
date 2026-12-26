@@ -200,10 +200,45 @@ export function buildGameGenreRuntimeScript({genre,genres=[],brief="",seed=1,ini
   `const resolveGameGenreEngine=${resolveGameGenreEngine.toString()};`,
   `const hasBoardLine=${hasBoardLine.toString()};`,
   `const applyAction=${applyAction.toString()};`,
-  `const createGameGenreSession=${createGameGenreSession.toString()};`
+  `const createGameGenreSession=${createGameGenreSession.toString()};`,
+  `const runGameGenreEngineAcceptance=${runGameGenreEngineAcceptance.toString()};`
  ];
  const config=JSON.stringify({genres:requestedGenres,brief,seed,initialMode}).replace(/</g,"\\u003c");
- return `<script>(()=>{try{${declarations.join("\n")}const C=${config};const engines=C.genres.map(genre=>createGameGenreSession({genre,brief:C.brief,seed:C.seed,initialMode:C.initialMode}));window.NYX_GAME_ENGINES=engines;window.NYX_GAME_ENGINE=engines[0];window.dispatchEvent(new CustomEvent("nyx:game-engine-ready",{detail:{adapters:engines.map(engine=>engine.adapter)}}));window.addEventListener("nyx:game-action",event=>{const results=engines.map(engine=>engine.dispatch(event.detail?.action,event.detail?.payload||{}));window.dispatchEvent(new CustomEvent("nyx:game-engine-state",{detail:{results,states:engines.map(engine=>engine.snapshot())}}));});let last=0;const frame=time=>{if(time-last>=16){for(const engine of engines)engine.tick(Math.min(.05,(time-last)/1000||1/60));last=time;}if(engines.some(engine=>engine.snapshot().status==="running"))requestAnimationFrame(frame);};requestAnimationFrame(frame);}catch(error){window.dispatchEvent(new CustomEvent("nyx:game-engine-error",{detail:{message:error?.message||String(error)}}));}})();</script>`;
+ return `<script>(()=>{try{${declarations.join("\n")}const C=${config};const engines=C.genres.map(genre=>createGameGenreSession({genre,brief:C.brief,seed:C.seed,initialMode:C.initialMode}));window.NYX_GAME_ENGINES=engines;window.NYX_GAME_ENGINE=engines[0];const adapterQa=engines.map(engine=>engine.runAcceptanceSuite());const viewportQa={viewportMeta:Boolean(document.querySelector('meta[name="viewport"]')),canvas:Boolean(document.querySelector("canvas")),touchTargets:[...document.querySelectorAll("button")].every(button=>button.getBoundingClientRect().height>=40)};const qaPassed=adapterQa.every(result=>result.passed)&&viewportQa.viewportMeta&&viewportQa.canvas;window.parent.postMessage({type:"NYX_GAME_ENGINE_QA_RESULT",payload:{version:1,status:qaPassed?"passed":"failed",passed:qaPassed,runtimeBooted:true,adapterQa,viewportQa,completedAt:new Date().toISOString()}},"*");window.dispatchEvent(new CustomEvent("nyx:game-engine-ready",{detail:{adapters:engines.map(engine=>engine.adapter),qaPassed}}));window.addEventListener("nyx:game-action",event=>{const results=engines.map(engine=>engine.dispatch(event.detail?.action,event.detail?.payload||{}));window.dispatchEvent(new CustomEvent("nyx:game-engine-state",{detail:{results,states:engines.map(engine=>engine.snapshot())}}));});let last=0;const frame=time=>{if(time-last>=16){for(const engine of engines)engine.tick(Math.min(.05,(time-last)/1000||1/60));last=time;}if(engines.some(engine=>engine.snapshot().status==="running"))requestAnimationFrame(frame);};requestAnimationFrame(frame);}catch(error){window.dispatchEvent(new CustomEvent("nyx:game-engine-error",{detail:{message:error?.message||String(error)}}));}})();</script>`;
+}
+
+export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
+ const resolved=resolveGameGenreEngine(genre);if(!resolved.supported)return {genre,passed:false,checks:[{id:"adapter",passed:false,reason:resolved.reason}]};
+ const initialMode=resolved.family==="escape-room"?{code:"0427"}:["strategy","tactics"].includes(resolved.family)?{turnLimit:1}:{};
+ const game=createGameGenreSession({genre,brief,seed,initialMode});
+ const checks=[];
+ const check=(id,condition)=>checks.push({id,passed:Boolean(condition)});
+ const act=(action,payload)=>game.dispatch(action,payload);
+ switch(resolved.family){
+ case "platformer":act("jump");act("collect",{item:"coin"});act("reach-exit");check("jump-collect-exit",game.snapshot().status==="won");break;
+ case "horror":act("inspect",{clue:"acceptance-clue"});act("hide");act("enter-safe-zone");check("clue-hide-safe-zone",game.snapshot().world.clues.includes("acceptance-clue")&&game.snapshot().world.threat===0);break;
+ case "survival":act("gather",{item:"wood"});act("craft",{recipe:"shelter"});act("rest");check("gather-craft-rest",game.snapshot().mode.shelter===true&&game.snapshot().player.health>0);break;
+ case "shooter":for(let i=0;i<5;i++)act("fire");check("ammo-combat-win",game.snapshot().status==="won"&&game.snapshot().player.ammo===7);break;
+ case "racing":for(let i=0;i<3;i++)act("checkpoint");check("race-checkpoints-finish",game.snapshot().status==="won");break;
+ case "sports":act("shoot",{accuracy:.95});check("sports-scoring",game.snapshot().mode.homeScore===1);break;
+ case "puzzle":act("submit",{solved:true});check("puzzle-solution",game.snapshot().status==="won");break;
+ case "strategy":act("gather",{amount:30});act("build");act("end-turn");check("strategy-economy-turn",game.snapshot().status==="won"&&game.snapshot().mode.build===1);break;
+ case "tactics":act("select-unit",{unit:"scout"});act("move-unit",{x:2,y:3});act("end-turn");check("tactical-movement-turn",game.snapshot().status==="won"&&game.snapshot().mode.units.scout.x===2);break;
+ case "tower-defense":act("place-tower",{x:20,y:40});act("start-wave");check("tower-placement-wave",game.snapshot().mode.towers.length===1&&game.snapshot().mode.wave===1);break;
+ case "stealth":act("extract");check("stealth-extraction",game.snapshot().status==="won");break;
+ case "rhythm":act("hit",{timingError:.01,window:.1});act("hit",{timingError:.02,window:.1});check("rhythm-timing-combo",game.snapshot().mode.combo===2&&game.snapshot().mode.accuracy===1);break;
+ case "management":act("build",{cost:20});act("harvest",{amount:15});check("management-economy",game.snapshot().mode.buildings===1&&game.snapshot().world.resources===95);break;
+ case "board":for(const cell of [0,3,1,4,2])act("place",{cell});check("board-rules-victory",game.snapshot().status==="won");break;
+ case "fighting":for(let i=0;i<5;i++)act("heavy-attack");check("fighting-round-win",game.snapshot().status==="won");break;
+ case "investigation":for(const clue of ["one","two","three"])act("inspect",{clue});act("test-hypothesis",{valid:true});act("accuse");check("evidence-deduction-case",game.snapshot().status==="won");break;
+ case "escape-room":act("enter-code",{code:"0427"});act("unlock");check("puzzle-lock-escape",game.snapshot().status==="won");break;
+ case "rpg":act("accept-quest",{quest:"first-quest"});act("complete-quest",{quest:"first-quest"});check("quest-progression",game.snapshot().world.flags["objective:quest:first-quest"]===true);break;
+ case "narrative":act("choose",{choice:"save-the-town",ending:"town-saved"});check("branching-ending",game.snapshot().status==="won");break;
+ case "party":act("answer",{correct:true,points:10});check("party-round-scoring",game.snapshot().score===10);break;
+ case "flight":act("land");check("flight-safe-landing",game.snapshot().status==="won");break;
+ default:check("known-adapter",false);
+ }
+ return {genre:resolved.genre,family:resolved.family,adapterId:resolved.adapterId,passed:checks.length>0&&checks.every(item=>item.passed),checks,finalState:game.snapshot()};
 }
 
 export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}){
@@ -221,6 +256,7 @@ export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}
  let disposed=false;
  return {
   adapter:resolved,
+  runAcceptanceSuite(){return runGameGenreEngineAcceptance(resolved.genre,state.brief,state.seed);},
   dispatch(action,payload={}){if(disposed)return {ok:false,reason:"session-disposed"};const before=clone(state);const isUndo=String(action).toLowerCase()==="undo";const result=applyAction(state,action,payload);if(result.ok&&!isUndo){state.history.push(before);if(state.history.length>50)state.history.shift();}return result;},
   tick(delta=1/60){if(disposed||state.status!=="running")return this.snapshot();const dt=clamp(delta,0,0.25);state.tick++;state.elapsed+=dt;
    if(state.family==="horror"){state.world.threat=clamp(state.world.threat+(state.mode.hidden?-0.025:state.mode.threatRate||0.08),0,100);state.mode.fear=clamp(finite(state.mode.fear)+state.world.threat*dt*0.02,0,100);if(state.world.threat>=100){state.player.health=Math.max(0,state.player.health-5);if(state.player.health===0)finish(state,"lost","threat-caught-player");}}
