@@ -9,7 +9,7 @@ function collectNames(root) {
   return names;
 }
 
-test("procedural subway production world contains connected station, ticket hall, lift, tunnels, train and service route", () => {
+test("procedural subway production world contains connected station, ticket hall, lift, tunnels and service route", () => {
   const world = createProceduralSubwayEnvironment();
   const names = collectNames(world);
   for (const required of [
