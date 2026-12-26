@@ -1,7 +1,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
-import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 
 /* =========================================================
@@ -4909,6 +4909,12 @@ the core planner/executor contract, validation and regression tests in the same
 change. CORE must pass the full original creator brief, all requested genres,
 hybrid constraints, mechanics, controls, target devices and quality criteria to
 the assigned workers without lossy summaries or generic substitutions.
+
+CANONICAL SHARED CONTRACT:
+The exact versioned requirements below are shared with the Game Creation studio.
+Follow the version, required workstreams, required evidence and rejection
+conditions. Do not weaken or override them in a planner response:
+${JSON.stringify(GAME_CREATION_PRODUCTION_REQUIREMENTS)}
 
 FINISHED-GAME ACCEPTANCE:
 A game is complete only after a real generated build passes generation,
