@@ -54,6 +54,12 @@ export function createGameWorldStreamer(options={}) {
       const d=Math.max(Math.abs(chunk.x-center.x),Math.abs(chunk.z-center.z));
       if(d>config.unloadRadius){chunks.delete(key);unloaded.push({...chunk,status:"unloaded"});}
     }
+    if(chunks.size>config.maxActiveChunks){
+      const farthest=[...chunks.values()].sort((a,b)=>b.distance-a.distance||b.lastSeenRevision-a.lastSeenRevision);
+      for(const chunk of farthest.slice(0,chunks.size-config.maxActiveChunks)){
+        chunks.delete(chunk.key);unloaded.push({...chunk,status:"unloaded"});
+      }
+    }
     revision++;
     const activeChunks=[...chunks.values()].sort((a,b)=>a.distance-b.distance||a.z-b.z||a.x-b.x).map(chunk=>Object.freeze({...chunk}));
     return Object.freeze({
