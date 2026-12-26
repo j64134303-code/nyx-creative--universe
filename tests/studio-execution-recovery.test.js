@@ -872,9 +872,10 @@ test("Game Creation refuses prototype finalization and enforces CORE parity befo
   assert.match(gameWorkspace, /if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
   assert.match(gameWorkspace, /No default template or prototype will be substituted/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
-  assert.match(workspace, /finishedGame: false/);
-  assert.match(workspace, /prototypeOnly: true/);
-  assert.match(workspace, /browserQa: \{\s*status: "pending"/);
+  assert.match(workspace, /const browserQaPassed = Boolean/);
+  assert.match(workspace, /prototypeOnly: !browserQaPassed/);
+  assert.match(workspace, /finishedGame: browserQaPassed/);
+  assert.match(workspace, /status: browserQaPassed \? "passed" : "pending"/);
   assert.match(workspace, /game_browser_qa_pending/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
 });
