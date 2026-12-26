@@ -45,9 +45,13 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
  if(!selected.length)selected.push("custom");
  // Unknown, niche, hybrid and newly invented genres are retained as first-class profiles.
  // They receive an adaptable creator-defined loop instead of being discarded.
- const profiles=selected.map(genre=>GAME_GENRE_SYSTEMS[genre]
-   ? ({genre,...GAME_GENRE_SYSTEMS[genre]})
-   : ({genre,loop:["interpret the creator's rules","generate the genre-specific player loop","play, evaluate and adapt","progress through creator-defined goals"],mechanics:["creator-defined rules","genre-specific objectives","custom progression","adaptive challenge"],state:["custom game state","player progress","world or match state"],inputs:["creator-defined player actions"],needs:["custom-gameplay-systems"]}));
+ const profiles=selected.map(genre=>{
+  const profile=GAME_GENRE_SYSTEMS[genre];
+  return profile
+   ? ({genre,...profile,profileStatus:"defined",productionReady:false,runtimeAdapterId:null})
+   : ({genre,profileStatus:"unsupported",productionReady:false,runtimeAdapterId:null,loop:[],mechanics:[],state:[],inputs:[],needs:["dedicated-genre-engine-required"]});
+ });
  const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
- return {version:1,genres:selected,profiles,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:selected.some(genre=>!GAME_GENRE_SYSTEMS[genre])||selected.includes("custom")||selected.includes("experimental")};
+ const unsupportedGenres=profiles.filter(profile=>profile.profileStatus==="unsupported").map(profile=>profile.genre);
+ return {version:2,genres:selected,profiles,unsupportedGenres,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,templateFallbackAllowed:false,productionReady:profiles.length>0&&profiles.every(profile=>profile.productionReady===true&&Boolean(profile.runtimeAdapterId))};
 }
