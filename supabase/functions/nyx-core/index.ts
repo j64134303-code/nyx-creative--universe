@@ -4691,7 +4691,9 @@ async function runNYXIntelligence(
   let groqFailure: unknown = null;
   if (GROQ_API_KEY) {
     try {
-      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
+      const groqResult = await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
+      assertStructuredPlannerEnvelope(groqResult.content);
+      return groqResult;
     } catch (error) {
       groqFailure = error;
       console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
@@ -4704,7 +4706,9 @@ async function runNYXIntelligence(
       // response_format parameter. Never retry a timeout or a hard size error.
       if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
         try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          assertStructuredPlannerEnvelope(groqRecoveryResult.content);
+          return groqRecoveryResult;
         } catch (retryError) {
           groqFailure = retryError;
           console.warn("NYX structured Groq recovery failed.", {
@@ -4717,7 +4721,9 @@ async function runNYXIntelligence(
 
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
-      return await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
+      const openRouterResult = await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
+      assertStructuredPlannerEnvelope(openRouterResult.content);
+      return openRouterResult;
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
