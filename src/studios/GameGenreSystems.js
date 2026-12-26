@@ -46,14 +46,26 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
  if(!selected.length)selected.push("custom");
  // Unknown, niche, hybrid and newly invented genres are retained as first-class profiles.
  // They receive an adaptable creator-defined loop instead of being discarded.
+ const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
+ const creatorIntent=String(brief||"").trim();
  const profiles=selected.map(genre=>{
   const profile=GAME_GENRE_SYSTEMS[genre];
-  return profile
-   ? ({genre,...profile,profileStatus:"defined",productionReady:false,runtimeAdapterId:null})
-   : ({genre,profileStatus:"unsupported",productionReady:false,runtimeAdapterId:null,loop:[],mechanics:[],state:[],inputs:[],needs:["dedicated-genre-engine-required"]});
+  if(profile) return {genre,...profile,profileStatus:"defined",productionReady:false,runtimeAdapterId:null};
+  // Unknown, hybrid, niche and invented concepts get their own creator-authored
+  // contract. This is not a genre template: preserve the brief and requested
+  // mechanics, and keep the runtime unverified until a compatible adapter exists.
+  const authored=creatorDefinedMechanics.length?creatorDefinedMechanics:["derive-player-actions-from-creator-brief","derive-world-rules-from-creator-brief","derive-progression-and-outcomes-from-creator-brief"];
+  return {
+   genre,profileStatus:"creator-defined",productionReady:false,runtimeAdapterId:null,
+   creatorBrief:creatorIntent,
+   loop:["interpret creator intent","derive the game's unique player actions and rules","play through the creator-defined challenge","resolve consequences and progression"],
+   mechanics:authored,
+   state:["creator-defined world state","player and entity state","objective and progression state","consequence and save state"],
+   inputs:["creator-defined primary actions","contextual interaction","pause and accessibility controls"],
+   needs:["creator-defined-runtime-adapter-required","world-and-entity-simulation","input-and-state-persistence"]
+  };
  });
- const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
- const unsupportedGenres=profiles.filter(profile=>profile.profileStatus==="unsupported").map(profile=>profile.genre);
+ const unsupportedGenres=[];
  return {version:GAME_ENGINE_CONTRACT_VERSION,genres:selected,profiles,unsupportedGenres,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:unsupportedGenres.length>0||selected.includes("custom")||selected.includes("experimental"),templateFallbackAllowed:false,productionReady:profiles.length>0&&profiles.every(profile=>profile.productionReady===true&&Boolean(profile.runtimeAdapterId))};
 }
 
@@ -78,7 +90,7 @@ export function validateGameGenreProductionContract(genreSystems = {}) {
    errors.push("missing-genre-profile:" + genre);
    continue;
   }
-  if (profile.profileStatus !== "defined") errors.push("genre-profile-unsupported:" + genre);
+  if (!["defined", "creator-defined"].includes(profile.profileStatus)) errors.push("genre-profile-unsupported:" + genre);
   for (const field of ["loop", "mechanics", "state", "inputs", "needs"]) {
    if (!Array.isArray(profile[field]) || profile[field].length === 0) errors.push("genre-profile-missing-" + field + ":" + genre);
   }
