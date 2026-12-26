@@ -4655,6 +4655,7 @@ async function runNYXIntelligence(
   const boundedOptions: NYXProviderCallOptions = {
     maxInputChars: options.maxInputChars ?? 7_000,
     maxTokens: options.maxTokens ?? 500,
+    timeoutMs: options.timeoutMs ?? 55_000,
     jsonMode: options.jsonMode === true
   };
 
