@@ -43,6 +43,10 @@ export function buildDeterministicGameCreationOperation(message = "", {
   const named = brief.match(/^\s*(?:please\s+)?(?:create|build|make|develop)\s+(.{2,100}?)\s+(?:as|into|with|including)\b/i);
   const called = brief.match(/\b(?:called|named|titled)\s+["“']?([^"”'.,!?]{2,100})/i);
   const title = String(named?.[1] || called?.[1] || "").trim().replace(/[.\s]+$/, "");
+  const genreTerms = ["horror","survival","adventure","puzzle","racing","sports","strategy","platformer","shooter","stealth","simulation","role-playing","rhythm","educational","casual"];
+  const genres = genreTerms.filter(genre => new RegExp("\\b" + genre + "\\b", "i").test(brief));
+  const primaryGenre = genres[0] || "custom";
+  const controls = "On-screen Move Left, Move Right, Jump and Interact buttons. Tap Interact or press Space/Enter; desktop movement also supports WASD.";
   return {
     studioId: "games",
     operation: "create_game",
@@ -52,8 +56,11 @@ export function buildDeterministicGameCreationOperation(message = "", {
       gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
       prompt: brief,
       originalBrief: brief,
-      gameMode: "custom",
-      mode: "custom",
+      genre: primaryGenre,
+      genres: genres.length ? genres : ["custom"],
+      gameMode: primaryGenre,
+      mode: primaryGenre,
+      controls,
       controlScheme: "touch-and-keyboard",
       targetPlatforms: ["browser"],
       requires3D: /\b3d\b/i.test(brief) && !/\b2d\b/i.test(brief),
