@@ -210,6 +210,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     const reply = await waitForAssistant(page, before, 90 * 1000, { pendingRequests, recentNetworkEvents });
     assert.doesNotMatch(reply, /NYX CORE request failed:|no connected studio executor/i, "NYX Core rejected the creation request.");
     assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
+    assert.equal(coreResponses.length, 1, "A terminal Game Production readiness blocker must not trigger a duplicate semantic planner request.");
     assert.ok(coreResponses.every(item => item.status >= 200 && item.status < 300), "NYX Core returned a failed HTTP response.");
 
     console.log("NYX_LIVE_CREATOR_REPLY_DIAGNOSTICS", JSON.stringify({
