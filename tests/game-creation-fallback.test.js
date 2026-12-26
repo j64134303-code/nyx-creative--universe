@@ -37,6 +37,17 @@ test("explicit Game Creation requests route locally with the original brief and 
   assert.doesNotMatch(result.response, /finished|completed|saved/i);
 });
 
+test("polite natural-language requests still route as explicit creation commands", () => {
+  const message = "Could you create Subway Escape: Night Shift as a playable 3D horror game for desktop and Android browsers?";
+  const result = buildRegisteredGameCreationFallback({
+    context: { studio: { id: "games" }, message, universalMode: false },
+    orchestration: { leadStudio: "games", selectedStudios: ["games"] }
+  });
+  assert.ok(result);
+  assert.equal(result.executionPlan.operations[0].parameters.title, "Subway Escape: Night Shift");
+  assert.equal(result.executionPlan.operations[0].parameters.brief, message);
+});
+
 test("universal chat only uses the local fallback when Games is the selected lead", () => {
   const context = { studio: { id: "film" }, message: subwayBrief, universalMode: true };
   assert.ok(buildRegisteredGameCreationFallback({
