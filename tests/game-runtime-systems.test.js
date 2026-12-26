@@ -191,7 +191,7 @@ test("explicit feature requests activate specialist runtime systems even when th
 test("standalone runtime exports alias bundler-renamed module helpers before gameplay starts", () => {
   const source = "const clamp = value => value; const finite = value => value; function runtime() { return clamp$5(finite$12(3)); }";
   const bundled = addSerializedRuntimeHelperAliases(source);
-  assert.match(bundled, /const clamp\\$5 = clamp;/);
-  assert.match(bundled, /const finite\\$12 = finite;/);
+  assert.match(bundled, /const clamp\$5 = clamp;/);
+  assert.match(bundled, /const finite\$12 = finite;/);
   assert.match(buildGameRuntimeScript(), /const createGameRuntime =/);
 });
