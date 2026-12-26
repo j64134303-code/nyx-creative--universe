@@ -291,97 +291,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const reason="NYX has not generated or saved a game because the requested genre(s) do not yet have verified production-ready engines across all required workstreams. No default template or prototype will be substituted. Remaining gates: "+(blockers.length?blockers.join("; "):"genre runtime and full production verification")+".";
    setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:false});return;
   }
-  // No browser starter or instruction-driven prototype may bypass the production gate.
-  // These flags stay false until the dedicated final-build pipeline is certified.
-  const simpleBrowserPlatformer=false;
-  const creatorDirected2DBrowser=false;
+  // Production requests are routed only to their selected genre and dimension engines.
   const isAdaptation=false;
-  const isBrowserGameCandidate=false;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"custom";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);setLocalPlayerCount(String(next.localPlayers));
-  if(buildAssessment.requiresEngineAdapter){
+  {
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint and checking required 3D assets…");
-   const is3D=buildAssessment.browser3DStarterAvailable;setDimension(is3D?"3d":"2d");
-   (async()=>{
-    let buildAssets=threeDAssets,buildRuntimeAssets=threeDRuntimeAssets,buildScene=scene,buildSpec=projectSpec;
-    let buildOptions={...next,brief:creatorBrief,scene,threeDProfile,runtimeAssets:threeDRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
-    const subwayRequest=is3D&&/\b(subway|metro|underground station|train station|railway station)\b/i.test(creatorBrief);
-    if(subwayRequest){
-     setStatus("NYX is generating the subway environment, survivor and guard models, then compiling their GLB assets and animations…");
-     const pack=await createSubwayEscapeProceduralAssetPack();
-     buildAssets=[...threeDAssets.filter(item=>!pack.assets.some(generated=>generated.id===item.id)),...pack.assets];
-     buildRuntimeAssets=pack.runtimeBundle;
-     const environment=pack.assets.find(item=>/subway-station-environment/i.test(item.filename));
-     const train=pack.assets.find(item=>/subway-train/i.test(item.filename));
-     const guard=pack.assets.find(item=>/guard-human/i.test(item.filename));
-     const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
-     const doll=pack.assets.find(item=>/doll-human/i.test(item.filename));
-     const ambusher=pack.assets.find(item=>/ambusher-human/i.test(item.filename));
-     const crawler=pack.assets.find(item=>/crawler-human/i.test(item.filename));
-     if(!environment||!train||!guard||!survivor||!doll||!ambusher||!crawler)throw new Error("The subway asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
-     const environmentWorldScale=Number(environment.worldScale)||14;
-     buildScene=addGameSceneObject(scene,"model",{assetId:environment.id,name:"Abandoned subway station",x:0,y:0,z:0,scaleX:environmentWorldScale,scaleY:environmentWorldScale,scaleZ:environmentWorldScale,solid:false,interactive:false});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:train.id,name:"Moving subway train",x:18,y:0,z:-2.1,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:guard.id,name:"Human night guard",x:10,y:0,z:2,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:true});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:doll.id,name:"Cursed porcelain doll",x:-8,y:0,z:-8,scaleX:1.15,scaleY:1.15,scaleZ:1.15,animationClip:"idle",solid:false,interactive:false});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:ambusher.id,name:"Tunnel ambusher",x:-27,y:0,z:-15,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"idle",solid:false,interactive:false});
-     buildScene=addGameSceneObject(buildScene,"model",{assetId:crawler.id,name:"Track crawler",x:27,y:0,z:-20,scaleX:1.05,scaleY:1.05,scaleZ:1.05,animationClip:"crawl",solid:false,interactive:false});
-     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
-     buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
-     setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
-     setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" procedural subway assets compiled · human survivor and guard skeletons and animation clips included.");
-     setThreeDAssetStatus("NYX generated and inspected the subway environment, survivor and guard GLB assets.");
-    } else if(is3D) {
-     setStatus("NYX is generating a themed 3D world and rigged player character, then compiling both assets for standalone play…");
-     const pack=await createProceduralGame3DWorldAssetPack(buildSpec);
-     buildAssets=[...threeDAssets.filter(item=>!pack.assets.some(generated=>generated.id===item.id)),...pack.assets];
-     buildRuntimeAssets=pack.runtimeBundle;
-     const environment=pack.assets.find(item=>/world-environment/i.test(item.filename));
-     const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
-     if(!environment||!survivor)throw new Error("The generated world asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
-     buildScene=addGameSceneObject(createGameSceneBlueprint({biome:pack.theme,lighting:"cinematic",gravity:9.81,objects:[]}),"model",{assetId:environment.id,name:"Generated "+pack.theme+" world",x:0,y:0,z:0,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
-     const enemyAssets=pack.assets.filter(item=>/ambusher|crawler|doll|guard/i.test(item.filename));
-     for(const [index,enemy] of enemyAssets.entries()){
-      const role=(enemy.filename.match(/nyx-([a-z]+)-human/i)||[])[1]||"guard";
-      const position=role==="ambusher"?{x:-16,z:-16}:role==="crawler"?{x:16,z:-24}:role==="doll"?{x:0,z:-30}:{x:18,z:-10};
-      buildScene=addGameSceneObject(buildScene,"model",{assetId:enemy.id,name:role==="doll"?"Stalking doll":role==="crawler"?"Track crawler":role==="ambusher"?"Hidden ambusher":"Hostile guard",x:position.x,y:0,z:position.z,scaleX:1,scaleY:1,scaleZ:1,animationClip:role==="crawler"?"crawl":"idle",solid:false,interactive:false});
-     }
-     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
-     buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
-     setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
-     setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" generated world and character assets compiled · "+buildRuntimeAssets.warnings.length+" warning(s).");
-     setThreeDAssetStatus("NYX generated and inspected a "+pack.theme+" world and rigged human player character.");
-    }
-    const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],sceneRatings:projectSpec.maturity.scenes,startSceneId:p.startSceneId||p.startScene||""};
-    const finishedGameHtml=applyGameMaturityGate(isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(buildOptions):createGameHtml({...next,brief:creatorBrief,gameDesign:next.gameDesign,levelCampaign,creatorDirected:true,genres:buildSpec.genres,genreSystems:buildSpec.genreSystems,gameInstanceId:p.existingGameInstanceId||execution.id||projectId})),{...projectSpec.maturity,title:next.title});
-    if(!finishedGameHtml)throw new Error("The dedicated game engine returned no playable build. Nothing was saved.");
-    const gameFileName=fileName(next.title)+".html";
-    const checked=await verifyGeneratedGame(finishedGameHtml,gameFileName,{deliverableType:"playable-html5-game"});
-    if(checked.evidence.status!=="verified")throw new Error("Generated game failed its build integrity checks. Nothing was saved. "+(checked.evidence.checks||[]).filter(item=>item.status!=="passed").map(item=>item.name||item.id||"failed check").join(", "));
-    setPreviewHtml(finishedGameHtml);setPreview(true);setManualTestNotes("");setBrowserQaEvidence(null);
-    setPendingGameBuild({file:checked.file,fileName:gameFileName,spec:buildSpec,assessment:buildAssessment,execution,assetFiles:buildAssets,runtimeAssetBundle:buildRuntimeAssets,metadata:{deliverableType:"playable-html5-game",qualityStatus:"verified",qualityChecks:checked.evidence.checks,qualityEvidence:checked.evidence.evidence,selfRepairReport:checked.evidence.selfRepair,ageRating:projectSpec.maturity.ageRating,matureContent:projectSpec.maturity.mature,contentDescriptors:projectSpec.maturity.contentDescriptors,engine:isAdaptation?"NYX Branching Adaptation Engine":(is3D?"NYX WebGL 3D Engine":"NYX Genre Engine"),standalone:true,prototypeOnly:false,finishedGame:true,gameDimension:is3D?"3d":"2d",rightsReviewRequired:Boolean(projectSpec.adaptation?.rightsReviewRequired),gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,gameInstanceId:p.existingGameInstanceId||execution.id||projectId,studioOperation:op.operation,supersedesAssetIds:Array.isArray(p.existingPrototypeAssetIds)?p.existingPrototypeAssetIds:[],recoveryMode:p.recoveryMode||null}});
-    setManualTestSession({executionId:execution.id,assetId:null,fileName:gameFileName,openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:getCreatorManualGameplayChecks(creatorBrief)});
-    setStatus("The production build passed file-integrity checks. Its live genre-engine acceptance suite is running in the game window; the build stays unsaved until browser QA and your full playthrough both pass.");
-    return;
-   })().catch(err=>{const reason=err.message||"Game production package could not be saved.";setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}).finally(()=>setBusy(false));
-   return;
-  }
-  const is3D=buildAssessment.browser3DStarterAvailable;setDimension(is3D?"3d":"2d");
-  const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
-  const generated=applyGameMaturityGate(isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml({...next,scene,threeDProfile,runtimeAssets:threeDRuntimeAssets}):createGameHtml({...next,brief:creatorBrief,gameDesign:next.gameDesign,levelCampaign,creatorDirected:next.mode==="custom",gameInstanceId:execution.id||projectId})),{...projectSpec.maturity,title:next.title});setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
-  if(projectId){setBusy(true);const gameFileName=fileName(next.title)+(isAdaptation?"-adaptation-prototype.html":(is3D?"-3d-prototype.html":"-2d-prototype.html"));
-   (async()=>{const checked=await verifyGeneratedGame(generated,gameFileName,{deliverableType:isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-2d-prototype")});return Promise.all([
-    saveProjectAsset({projectId,studioId:"games",file:checked.file,assetType:"document",metadata:{deliverableType:isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-2d-prototype"),qualityStatus:checked.evidence.status,qualityChecks:checked.evidence.checks,qualityEvidence:checked.evidence.evidence,selfRepairReport:checked.evidence.selfRepair,gameMode:next.mode,localPlayerCount:next.localPlayers,difficulty:next.difficulty,engine:isAdaptation?"NYX Branching Adaptation Engine":(is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D"),standalone:true,prototypeOnly:true,finishedGame:false,rightsReviewRequired:Boolean(projectSpec.adaptation?.rightsReviewRequired),createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation,supersedesAssetIds:Array.isArray(p.existingPrototypeAssetIds)?p.existingPrototypeAssetIds:[],recoveryMode:p.recoveryMode||null}}),
-    saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved,assetFiles:threeDAssets,runtimeAssetBundle:threeDRuntimeAssets})
-   ]);})()
-    .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);if(requiresManualPlaytest){setPreviewHtml(await loadSavedGameHtml(asset));setPreview(true);setManualTestNotes("");setManualTestSession({executionId:execution.id,assetId:asset.id,fileName:asset.file_name||gameFileName,openedAt:new Date().toISOString(),completionOperation:op.operation});setStatus("The saved game is ready for its required manual playtest. Play from beginning to end and confirm only if it passes.");return;}setStatus("Playable game prototype passed NYX file checks and was saved with its player guide and publishing plan. It is not marked finished; gameplay and save/resume still require verification.");onOperationCompleted?.({studioId:"games",operation:op.operation,executionId:execution.id,deliverableType:isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-2d-prototype"),finishedGame:false,prototypeOnly:false});})
-    .catch(err=>{const reason=err.message||"Game generated but could not be saved. One or more supporting game files may also need to be checked.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
-    .finally(()=>setBusy(false));
-  }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
- },[execution,projectId,onProjectSaved,onOperationCompleted]);
- const save=async()=>{setError("");setStatus("");if(!maturityInput.sceneRatingsValid){setError("Scene-level ratings must be a valid JSON array before saving.");return;}if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const spec=createGameProjectSpec({title,brief:instructions,levelCampaign,requires3D:dimension==="3d",localPlayerCount:Number(localPlayerCount)||1,sceneBlueprint:dimension==="3d"?scene:null,threeDProfile,assetManifest:threeDAssetManifest,skeletons:characterRigs,ageRating,adultGame:ageRating==="18+",contentDescriptors:maturityInput.contentDescriptors,scenes:maturityInput.scenes,targetPlatforms,monetization});const assessment=assessGameBuildRequirements(spec);if(!assessment.professionalReady||assessment.templateFallbackAllowed!==false){setError("NYX will not save a default template or prototype as your game. Every requested genre and production workstream must have a verified production-ready runtime first.");setBusy(false);return;}const is3D=assessment.browser3DStarterAvailable;if(!is3D&&!assessment.browser2DStarterAvailable){setError("No verified production-ready game runtime is available for this request.");setBusy(false);return;}const generated=applyGameMaturityGate(is3D?createGame3DHtml(options):createGameHtml(options),{...maturityInput,title});const file=new File([generated],name+(is3D?"-3d-prototype.html":".html"),{type:"text/html;charset=utf-8"});const [asset]=await Promise.all([saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:is3D?"playable-html5-3d-prototype":"playable-html5-game",ageRating:spec.maturity.ageRating,matureContent:spec.maturity.mature,contentDescriptors:spec.maturity.contentDescriptors,gameMode:mode,localPlayerCount:Number(localPlayerCount)||1,difficulty,engine:is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D",standalone:true,prototypeOnly:is3D||assessment.requiresEngineAdapter,rightsReviewRequired:Boolean(spec.adaptation?.rightsReviewRequired),gameSpecVersion:spec.schemaVersion,targetPlatforms:spec.targetPlatforms}}),saveGameSupportFiles({projectId,spec,assessment,onProjectSaved,assetFiles:threeDAssets,runtimeAssetBundle:threeDRuntimeAssets})]);await confirmStudioAssetHandoff(onProjectSaved,asset);setStatus("Playable game prototype, player instructions and publishing plan saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game and its supporting guides.");}finally{setBusy(false);}};
+   },[execution,projectId,onProjectSaved,onOperationCompleted]);
+ const save=async()=>{if(!pendingGameBuild||browserQaEvidence?.passed!==true){setError("A game can only be saved after its live genre-engine browser QA and complete playthrough pass.");return;}setError("Use the full playthrough confirmation to save this verified finished game.");};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">
  <style>{`
  .nyx-game-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}
