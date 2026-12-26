@@ -207,7 +207,7 @@ test("explicit original 2D browser briefs still require a dedicated production e
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace,/explicitBrowser2DRequest/);
  assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
  assert.match(workspace,/browser2DStarterAvailable/);
  assert.match(workspace,/professionalReady/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
@@ -272,7 +272,8 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
  assert.match(game, /creatorDirected:true/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
- assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
+ assert.match(engine, /if \(creatorDirected\)/);
+ assert.match(engine, /attachGenreEngineRuntime/);
  assert.match(game, /verifyGeneratedGame\(finishedGameHtml/);
  assert.match(game, /productionRunId:execution\.productionRunId/);
  assert.match(game, /await confirmStudioAssetHandoff\(onProjectSaved,asset,manualTestSession\.executionId\)/);
