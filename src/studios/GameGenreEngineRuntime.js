@@ -174,6 +174,36 @@ function applyAction(s,action,payload={}){
 }
 function hasBoardLine(board,mark){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];return lines.some(line=>line.every(i=>board[i]===mark));}
 
+/**
+ * Emit a self-contained browser script for the selected dedicated adapter.
+ * The generated page owns a separate authoritative genre state machine; it
+ * never chooses a substitute adapter at runtime.
+ */
+export function buildGameGenreRuntimeScript({genre,brief="",seed=1,initialMode={}}={}){
+ const resolved=resolveGameGenreEngine(genre);
+ if(!resolved.supported)throw new Error(resolved.reason);
+ const declarations=[
+  `const clamp=${clamp.toString()};`,
+  `const finite=${finite.toString()};`,
+  `const clean=${clean.toString()};`,
+  `const clone=${clone.toString()};`,
+  `const FAMILY_BY_GENRE=${JSON.stringify(FAMILY_BY_GENRE)};`,
+  `const ADAPTERS=${JSON.stringify(ADAPTERS)};`,
+  `const createInitialState=${createInitialState.toString()};`,
+  `const emit=${emit.toString()};`,
+  `const inventoryAdd=${inventoryAdd.toString()};`,
+  `const objective=${objective.toString()};`,
+  `const finish=${finish.toString()};`,
+  `const adapterFor=${adapterFor.toString()};`,
+  `const resolveGameGenreEngine=${resolveGameGenreEngine.toString()};`,
+  `const hasBoardLine=${hasBoardLine.toString()};`,
+  `const applyAction=${applyAction.toString()};`,
+  `const createGameGenreSession=${createGameGenreSession.toString()};`
+ ];
+ const config=JSON.stringify({genre,brief,seed,initialMode}).replace(/</g,"\\u003c");
+ return `<script>(()=>{try{${declarations.join("\\n")}const C=${config};const engine=createGameGenreSession(C);window.NYX_GAME_ENGINE=engine;window.dispatchEvent(new CustomEvent("nyx:game-engine-ready",{detail:{adapter:engine.adapter}}));window.addEventListener("nyx:game-action",event=>{const result=engine.dispatch(event.detail?.action,event.detail?.payload||{});window.dispatchEvent(new CustomEvent("nyx:game-engine-state",{detail:{result,state:engine.snapshot()}}));});let last=0;const frame=time=>{if(time-last>=16){engine.tick(Math.min(.05,(time-last)/1000||1/60));last=time;}if(!engine.snapshot().status||engine.snapshot().status==="running")requestAnimationFrame(frame);};requestAnimationFrame(frame);}catch(error){window.dispatchEvent(new CustomEvent("nyx:game-engine-error",{detail:{message:error?.message||String(error)}}));}})();</script>`;
+}
+
 export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}){
  const resolved=resolveGameGenreEngine(genre);if(!resolved.supported)throw new Error(resolved.reason);
  const state=createInitialState(resolved.family,brief,seed);state.mode={...clone(initialMode)};
