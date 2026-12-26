@@ -9,7 +9,7 @@ import {
 test("shared CORE contract includes online live services without weakening offline games",()=>{
   assert.equal(GAME_ENGINE_CONTRACT_VERSION,3);
   assert.equal(GAME_CREATION_PRODUCTION_REQUIREMENTS.templateFallbackAllowed,false);
-  assert.ok(GAME_CREATION_PRODUCTION_REQUIREMENTS.requiredWorkstreams.includes("online-live-services"));
+  assert.ok(GAME_CREATION_PRODUCTION_REQUIREMENTS.conditionalWorkstreams.includes("online-live-services"));
   assert.ok(GAME_CREATION_PRODUCTION_REQUIREMENTS.requiredEvidence.includes("online-authoritative-session-and-state-sync-when-requested"));
   const offline=getRequiredGameVerificationChecks("Create a single-player offline 3D puzzle game.");
   assert.ok(!offline.includes("onlineSessionLifecycle"));
