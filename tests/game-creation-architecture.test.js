@@ -538,3 +538,17 @@ test("a connected 2D genre starter is not mistaken for a professional horror or 
   assert.ok(genreWorkstream.genreRequirements.specialistAdapters.length > 0);
   assert.equal(assessment.professionalReady, false);
 });
+
+test("even supported 2D genres remain uncertified until the shared runtime reaches production quality", () => {
+  const spec = createGameProjectSpec({
+    title: "Clockwork Garden",
+    brief: "Create a 2D browser puzzle adventure with switch logic, moving platforms and level progression.",
+    genres: ["puzzle", "adventure"],
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const genreWorkstream = assessment.productionWorkstreams.find(item => item.id === "genre-gameplay");
+  assert.equal(genreWorkstream.status, "implementation-required");
+  assert.ok(genreWorkstream.adaptersRequiringUpgrade.includes("NYX browser 2D engine"));
+  assert.equal(assessment.professionalReady, false);
+});
