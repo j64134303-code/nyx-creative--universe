@@ -330,6 +330,10 @@ test("2D and 3D standalone games emit resumable progress and accept restored sna
   }
   assert.match(twoD, /dimension:"2d"/);
   assert.match(threeD, /dimension:'3d'/);
+  assert.match(threeD, /runtime\.load\(\{schemaVersion:1,state:\{\.\.\.restoredState,player:\{\.\.\.restoredState\.player,x,z\}\}\}\)/,
+    "3D save restoration must teleport to the exact saved coordinates, not use movement capped at 10 units");
+  assert.doesNotMatch(threeD, /runtime\.movePlayer\(x-player\.x,z-player\.z\)/,
+    "3D save restoration must not silently clamp long-distance position restores");
 });
 
 test("Play Station saves progress to the private project asset and restores it on launch", async () => {
