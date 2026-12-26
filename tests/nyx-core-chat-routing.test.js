@@ -13,6 +13,7 @@ test("only explicit fixed replies that forbid project and studio work use the no
 test("no-action envelope carries a provider reply but never schedules studio work or deliverables", () => {
   const envelope = createNoActionConversationEnvelope({ response: "READY", leadStudio: "games" });
   assert.equal(envelope.response, "READY");
+  assert.equal(envelope.executionPlan.contractVersion, 3);
   assert.equal(envelope.executionPlan.mode, "conversation");
   assert.equal(envelope.executionPlan.leadStudio, "games");
   assert.deepEqual(envelope.executionPlan.operations, []);
