@@ -522,7 +522,7 @@ test("a complete cross-device Signal in the Fog brief bypasses unnecessary platf
   assert.equal(operation?.parameters?.title, "Signal in the Fog");
   assert.deepEqual(operation?.parameters?.targetPlatforms, ["browser"]);
   assert.equal(operation?.parameters?.genre, "adventure");
-  assert.deepEqual(operation?.parameters?.genres, ["adventure"]);
+  assert.deepEqual(operation?.parameters?.genres, ["adventure", "puzzle"]);
   assert.match(operation?.parameters?.controls, /on-screen Move Left, Move Right, Jump and Interact buttons/i);
   assert.match(operation?.parameters?.controls, /Tap Interact.*Space\/Enter/i);
   assert.equal(operation?.parameters?.controlScheme, "touch-and-keyboard");
@@ -578,7 +578,8 @@ test("deterministic game intake preserves the actual genre brief and carries the
   assert.ok(operation);
   assert.equal(operation.parameters.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION);
   assert.equal(operation.parameters.brief, brief);
-  assert.equal(Object.hasOwn(operation.parameters, "genre"), false);
-  assert.equal(Object.hasOwn(operation.parameters, "controls"), false);
+  assert.equal(operation.parameters.genre, "horror");
+  assert.deepEqual(operation.parameters.genres, ["horror"]);
+  assert.match(operation.parameters.controls, /on-screen Move Left, Move Right, Jump and Interact buttons/i);
   assert.equal(operation.parameters.controlScheme, "touch-and-keyboard");
 });
