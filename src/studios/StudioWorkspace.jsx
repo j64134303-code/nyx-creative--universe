@@ -1136,6 +1136,13 @@ export default function StudioWorkspace({
         dispatchNextStudioOperation();
         return;
       }
+      const browserQaEvidence = result.browserQaEvidence || result.manualPlaytestEvidence?.browserQaEvidence || null;
+      const browserQaPassed = Boolean(browserQaEvidence?.status === "passed" && browserQaEvidence?.passed === true &&
+        browserQaEvidence?.runtimeBooted === true && Array.isArray(browserQaEvidence?.adapterQa) &&
+        browserQaEvidence.adapterQa.length > 0 && browserQaEvidence.adapterQa.every(item => item.passed === true) &&
+        browserQaEvidence?.viewportQa?.viewportMeta === true && browserQaEvidence?.viewportQa?.canvas === true &&
+        browserQaEvidence?.viewportQa?.touchTargets === true &&
+        browserQaEvidence?.inputBridge?.keyboard === true && browserQaEvidence?.inputBridge?.touchControls === true);
       if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
           result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
         const requiredChecks = getRequiredGameVerificationChecks(
@@ -1162,7 +1169,7 @@ export default function StudioWorkspace({
         const gameplayVerification = {
           version: 2,
           method: "creator-attested-manual-playthrough",
-          passed: false,
+          passed: browserQaPassed,
           creatorAttested: true,
           requiredChecks,
           creatorConfirmedChecks: [...attestedChecks],
@@ -1171,17 +1178,18 @@ export default function StudioWorkspace({
         const finalizedMetadata = {
           ...(verifiedExistingArtifact.metadata || {}),
           deliverableType: "playable-html5-game",
-          prototypeOnly: true,
-          finishedGame: false,
-          qualityStatus: "needs_review",
-          handoffReady: false,
+          prototypeOnly: !browserQaPassed,
+          finishedGame: browserQaPassed,
+          qualityStatus: browserQaPassed ? "verified" : "needs_review",
+          handoffReady: browserQaPassed,
           manualPlaytestEvidence: {
             ...result.manualPlaytestEvidence,
             method: "creator-attested-manual-playthrough"
           },
           gameplayVerification,
           browserQa: {
-            status: "pending",
+            status: browserQaPassed ? "passed" : "pending",
+            evidence: browserQaEvidence,
             requiredChecks: requiredChecks.filter(check => ["desktopBrowser", "androidBrowser"].includes(check))
           }
         };
@@ -1212,13 +1220,13 @@ export default function StudioWorkspace({
         queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
         setProjectAssets(current => [finalizedAssetWithUrl, ...(current || []).filter(asset => asset.id !== finalizedAssetWithUrl.id)]);
       }
-      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true) {
+      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true && !browserQaPassed) {
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "dispatched",
           asset_ids: [verifiedExistingArtifact.id],
           handoff_ready: false,
           error_code: "game_browser_qa_pending",
-          error_message: "Creator manual playthrough was recorded. NYX desktop/mobile browser QA is still required; this game remains a prototype.",
+          error_message: "Creator manual playthrough was recorded, but live browser QA has not passed. The game is not finished or handoff-ready.",
           details: {
             ...(ledgerOperation?.ledgerState?.details || {}),
             workerReport,
@@ -1227,7 +1235,7 @@ export default function StudioWorkspace({
           },
           finished_at: null
         });
-        setError("Manual playthrough recorded. This is still a prototype—not a finished game—until NYX runs and passes the required browser QA.");
+        setError("Manual playthrough recorded, but live browser QA has not passed. NYX will not mark or hand off this game as finished.");
         setStudioExecution(null);
         dispatchNextStudioOperation();
         return;
