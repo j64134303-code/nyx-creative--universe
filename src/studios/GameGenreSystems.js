@@ -82,7 +82,7 @@ export function validateGameGenreProductionContract(genreSystems = {}) {
    errors.push("missing-genre-profile:" + genre);
    continue;
   }
-  if (!["defined", "creator-defined"].includes(profile.profileStatus)) errors.push("genre-profile-unsupported:" + genre);
+  if (profile.profileStatus !== "defined") errors.push("genre-profile-unsupported:" + genre);
   for (const field of ["loop", "mechanics", "state", "inputs", "needs"]) {
    if (!Array.isArray(profile[field]) || profile[field].length === 0) errors.push("genre-profile-missing-" + field + ":" + genre);
   }
