@@ -1,6 +1,7 @@
 import { buildGameRuntimeScript } from "./GameRuntimeSystems.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 import { createGameSceneBlueprint } from "./GameSceneBuilder.js";
+import { buildGameGenreRuntimeScript } from "./GameGenreEngineRuntime.js";
 import { createGame3DProfile, createGame3DRenderBudget, createGame3DSceneGraph } from "./Game3DSystems.js";
 
 
@@ -109,6 +110,10 @@ export function createGame3DHtml({
     "})();",
     "</script></body></html>"
   ].join("\n");
+  if(!Array.isArray(genres)||!genres.length)return html;
+  const genreRuntime=buildGameGenreRuntimeScript({genres,brief:scene?.brief||instructions,seed:1});
+  const inputBridge=`<script>(()=>{const family=(window.NYX_GAME_ENGINE?.adapter?.family)||"rpg";const maps={horror:{"w":"move","a":"move","d":"move","Shift":"sprint","q":"hide","e":"inspect"},survival:{"w":"move","a":"move","d":"move","e":"gather","c":"craft"},shooter:{"w":"move","a":"move","d":"move"," ":"fire","r":"reload"},racing:{"w":"accelerate","s":"brake","a":"steer-left","d":"steer-right","Shift":"boost"},stealth:{"w":"move","a":"move","d":"move","Shift":"crouch","q":"hide","e":"interact"},rpg:{"w":"move","a":"move","d":"move","e":"interact","x":"attack"}};const send=(action,payload={})=>window.dispatchEvent(new CustomEvent("nyx:game-action",{detail:{action,payload}}));const map=maps[family]||maps.rpg;window.addEventListener("keydown",event=>{const action=map[event.key]||map[event.key.toLowerCase()];if(action)send(action,{dx:event.key.toLowerCase()==="a"?-1:1});});window.NYX_GAME_INPUT_BRIDGE_READY=true;window.NYX_GAME_INPUT_QA={keyboard:true,touchControls:document.querySelectorAll("[data-key]").length>0};})();</script>`;
+  return html.replace("</body>",genreRuntime+inputBridge+"</body>");
 }
 
 export function buildGame3DFile(options) {
