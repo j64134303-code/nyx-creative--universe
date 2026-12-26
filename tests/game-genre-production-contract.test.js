@@ -27,8 +27,9 @@ test("every catalog genre is explicitly profiled or marked unsupported, never si
       assert.equal(systems.profiles[0].profileStatus, "defined");
       assert.ok(systems.profiles[0].loop.length >= 3, genre + " needs its own gameplay loop");
       assert.ok(systems.profiles[0].mechanics.length >= 3, genre + " needs its own mechanics");
+      assert.ok(systems.profiles[0].runtimeAdapterId, genre + " must connect to a dedicated engine adapter");
     }
-    assert.equal(systems.profiles[0].productionReady, false, "a design profile alone is not a production engine");
+    assert.equal(systems.profiles[0].productionReady, false, "a connected engine foundation alone is not a professional-ready game");
     assert.equal(systems.productionReady, false);
   }
 });
