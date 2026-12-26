@@ -51,7 +51,7 @@ test("horror engine runs guard pursuit, baton combat, key-gated exit and saveabl
   assert.equal(game.dispatch("attack").reason,"service-baton-required");
   assert.equal(game.dispatch("unlock-exit").reason,"brass-key-required");
   game.dispatch("collect-baton");
-  for(let hit=0;hit<4;hit++){assert.equal(game.dispatch("attack",{damage:25}).ok,true);if(hit<3)game.tick(1);}
+  for(let hit=0;hit<4;hit++){assert.equal(game.dispatch("attack",{damage:25}).ok,true);if(hit<3)for(let wait=0;wait<2;wait++)game.tick(0.25);}
   assert.equal(game.snapshot().mode.enemy.health,0);
   assert.equal(game.snapshot().world.flags["objective:guard-defeated"],true);
   game.dispatch("collect-key");
