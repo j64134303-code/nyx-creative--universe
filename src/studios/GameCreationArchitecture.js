@@ -1,7 +1,7 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
-import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
+import { resolveGameGenreSystems, validateGameGenreProductionContract, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
@@ -586,14 +586,12 @@ export function assessGameBuildRequirements(spec = {}) {
       : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
   };
   assessment.productionWorkstreams = buildGameProductionWorkstreams(spec, assessment);
-  assessment.genreProductionReady = spec.genreSystems?.templateFallbackAllowed === false &&
-    spec.genreSystems?.productionReady === true &&
-    Array.isArray(spec.genreSystems?.profiles) && spec.genreSystems.profiles.length === genres.length &&
-    spec.genreSystems.profiles.every(profile => profile.productionReady === true && Boolean(profile.runtimeAdapterId));
-  assessment.genreProductionBlockers = [
-    ...(spec.genreSystems?.unsupportedGenres || []).map(genre => "No dedicated gameplay profile exists for " + genre),
-    ...((spec.genreSystems?.profiles || []).filter(profile => profile.productionReady !== true || !profile.runtimeAdapterId).map(profile => "Dedicated production runtime is not verified for " + profile.genre))
-  ];
+  assessment.genreContractValidation = validateGameGenreProductionContract(spec.genreSystems || {});
+  assessment.genreProductionReady = assessment.genreContractValidation.valid &&
+    spec.genreSystems?.productionReady === true;
+  assessment.genreProductionBlockers = assessment.genreContractValidation.errors.map(error =>
+    "Game genre contract: " + error.replace(/-/g, " ")
+  );
   assessment.templateFallbackAllowed = false;
   assessment.professionalReady = assessment.genreProductionReady &&
     assessment.productionWorkstreams.every(item => !item.required || item.status === "verified");
