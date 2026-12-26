@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GAME_GENRE_CATALOG, resolveGameGenreSystems } from "../src/studios/GameGenreSystems.js";
 import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
+import { GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../supabase/functions/_shared/nyx-production-contract.js";
 import { readFile } from "node:fs/promises";
 
 test("unknown and newly added genres never receive a generic gameplay template", () => {
@@ -52,6 +53,18 @@ test("Game Creation blocks before generating or saving a default starter/prototy
   assert.ok(starter > gate, "the gate must run before any starter HTML is generated");
   assert.ok(save > gate, "the gate must run before any incomplete output is saved");
   assert.match(workspace.slice(gate, starter), /No default template or prototype will be substituted/);
+});
+
+test("NYX CORE and Game Studio use the same versioned production contract", async () => {
+  const spec = createGameProjectSpec({ title: "Subway Escape", genres: ["horror", "survival"], platforms: ["browser"] });
+  assert.equal(spec.genreSystems.version, GAME_ENGINE_CONTRACT_VERSION);
+  assert.equal(GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS.version);
+  assert.equal(spec.genreSystems.templateFallbackAllowed, false);
+  assert.equal(spec.genreSystems.productionReady, false);
+  assert.equal(GAME_CREATION_PRODUCTION_REQUIREMENTS.templateFallbackAllowed, false);
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /GAME_CREATION_PRODUCTION_REQUIREMENTS/);
+  assert.match(core, /JSON\.stringify\(GAME_CREATION_PRODUCTION_REQUIREMENTS\)/);
 });
 
 test("NYX CORE carries the same no-template and full end-to-end acceptance rules", async () => {
