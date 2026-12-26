@@ -1,6 +1,7 @@
 const clamp=(value,min,max,fallback=min)=>Math.max(min,Math.min(max,Number.isFinite(Number(value))?Number(value):fallback));
 const list=(value,fallback)=>Array.isArray(value)?value.map(item=>String(item).trim()).filter(Boolean):fallback;
 const COLORS=["#d49a68","#8d5d48","#e0b38c","#b97855","#e3c4a1","#78513d"];
+const SKIN_COLORS=["#f1c7a2","#d49b72","#a96f50","#80513d","#e0b28c","#68412f"];
 const ACTIVITIES=["walking","talking","working","shopping","resting","watching","playing","patrolling","gathering"];
 const SPECIES=["dog","cat","bird","deer","rabbit","horse","cow","goat","wolf","fox"];
 export function normalizeGameWorldPopulation(input={},brief="") {
@@ -25,7 +26,7 @@ export function createGameWorldPopulation(input={},seed="nyx-world") {
  const config=normalizeGameWorldPopulation(input,seed),hash=String(seed).split("").reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
  let state=hash||7;
  const random=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
- const actors=[],add=(kind,index)=>{const animal=kind==="animal",species=animal?config.animals.species[index%config.animals.species.length]:"human",role=animal?species:config.people.roles[index%config.people.roles.length],activity=animal?config.animals.behaviours[index%config.animals.behaviours.length]:config.people.activities[index%config.people.activities.length];const x=(random()-.5)*config.simulationRadius*1.6,z=(random()-.5)*config.simulationRadius*1.6,assetId=animal?String(config.animals.assetIds?.[species]||"").slice(0,180):config.people.assetId;actors.push({id:(animal?"wildlife-":"resident-")+String(index+1).padStart(3,"0"),kind,role,species,activity,assetId,x,z,heading:random()*Math.PI*2,speed:animal?.012+random()*.018:.006+random()*.012,phase:random()*Math.PI*2,homeX:x,homeZ:z,color:animal?"#8b9b76":COLORS[Math.floor(random()*COLORS.length)],scale:.82+random()*.42,mainCharacter:false});};
+ const actors=[],add=(kind,index)=>{const animal=kind==="animal",species=animal?config.animals.species[index%config.animals.species.length]:"human",role=animal?species:config.people.roles[index%config.people.roles.length],activity=animal?config.animals.behaviours[index%config.animals.behaviours.length]:config.people.activities[index%config.people.activities.length];const x=(random()-.5)*config.simulationRadius*1.6,z=(random()-.5)*config.simulationRadius*1.6,assetId=animal?String(config.animals.assetIds?.[species]||"").slice(0,180):config.people.assetId;actors.push({id:(animal?"wildlife-":"resident-")+String(index+1).padStart(3,"0"),kind,role,species,activity,assetId,x,z,heading:random()*Math.PI*2,speed:animal?.012+random()*.018:.006+random()*.012,phase:random()*Math.PI*2,homeX:x,homeZ:z,color:animal?"#8b9b76":COLORS[Math.floor(random()*COLORS.length)],skinColor:animal?"#8b9b76":SKIN_COLORS[Math.floor(random()*SKIN_COLORS.length)],scale:.82+random()*.42,mainCharacter:false});};
  if(config.enabled&&config.people.enabled)for(let i=0;i<Math.min(config.people.count,config.maxActiveActors);i++)add("person",i);
  if(config.enabled&&config.animals.enabled)for(let i=0;i<Math.min(config.animals.count,Math.max(0,config.maxActiveActors-actors.length));i++)add("animal",i);
  return {config,actors};
