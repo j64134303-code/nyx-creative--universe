@@ -116,7 +116,7 @@ function finish(state,status,reason){if(state.status!=="running")return;state.st
 function adapterFor(family){return ADAPTERS[family]||null;}
 
 export function resolveGameGenreEngine(genre){
- const key=clean(genre,80).toLowerCase().replace(/\\s+/g,"-");
+ const key=clean(genre,80).toLowerCase().replace(/\s+/g,"-");
  const family=FAMILY_BY_GENRE[key]||null,adapter=family?adapterFor(family):null;
  return adapter?{supported:true,genre:key,family,adapterId:adapter.id,actions:[...adapter.actions],mechanics:[...adapter.mechanics]}:{supported:false,genre:key,family:null,adapterId:null,actions:[],mechanics:[],reason:"No dedicated NYX genre engine is connected. Generation must stop rather than substitute a template."};
 }
