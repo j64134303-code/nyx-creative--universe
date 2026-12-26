@@ -123,22 +123,6 @@ export function createProceduralSubwayEnvironment() {
       box(root, "Tunnel cable tray " + i, [2.1, .12, .18], steel, [x, 4.3, -5.35]);
     }
   }
-  // Parked underground train: carriage shell, lit windows, doors, bogies and wheels.
-  const train = makeMaterial("#454d4d", .48, .62);
-  const trainGlass = new THREE.MeshStandardMaterial({ color: "#9aada9", emissive: "#344744", emissiveIntensity: .22, roughness: .2, metalness: .28 });
-  box(root, "Abandoned train carriage body", [10.2, 2.65, 2.55], train, [25, 1.65, -2.1]);
-  box(root, "Train roof", [10.4, .22, 2.65], steel, [25, 3.08, -2.1]);
-  for (let i = 0; i < 6; i++) {
-    const x = 20.7 + i * 1.72;
-    box(root, "Train passenger window " + i, [1.05, .78, .045], trainGlass, [x, 2.05, -.795]);
-  }
-  for (const x of [22.3, 27.7]) {
-    box(root, "Train sliding door " + x, [.92, 2.05, .055], steel, [x, 1.65, -.775]);
-    box(root, "Train door glass " + x, [.55, 1.1, .04], glass, [x, 1.95, -.73]);
-  }
-  for (const x of [21.5, 28.5]) for (const z of [-2.9, -1.3]) {
-    cylinder(root, "Train wheel", .38, .38, .18, steel, [x, .48, z], 16);
-  }
   // West service corridor and locked staff rooms create a second connected route.
   box(root, "West service corridor floor", [8, .25, 4], darkConcrete, [-31, -.2, -2.2]);
   box(root, "West service corridor ceiling", [8, .22, 4], darkConcrete, [-31, 3.4, -2.2]);
@@ -157,6 +141,37 @@ export function createProceduralSubwayEnvironment() {
     box(root, "Wall grime panel " + i, [.72, .85, .025], grime, [x, 1.8, -3.77]);
   }
   root.userData.nyxAssetKind = "subway-environment";
+  root.userData.nyxGenerated = true;
+  root.userData.nyxMeshCount = root.children.filter(child => child.isMesh).length;
+  return root;
+}
+
+/**
+ * Separate train asset so the game runtime can animate arrivals and departures.
+ */
+export function createProceduralSubwayTrain() {
+  const root = new THREE.Group();
+  root.name = "NYX Subway Train - Animated Carriage";
+  const train = makeMaterial("#454d4d", .48, .62);
+  const steel = makeMaterial("#343a3c", .38, .78);
+  const rubber = makeMaterial("#171a1b", .65, .08);
+  const glass = new THREE.MeshStandardMaterial({ color: "#9aada9", emissive: "#344744", emissiveIntensity: .32, roughness: .2, metalness: .28 });
+  box(root, "Abandoned train carriage body", [10.2, 2.65, 2.55], train, [0, 1.65, 0]);
+  box(root, "Train roof", [10.4, .22, 2.65], steel, [0, 3.08, 0]);
+  box(root, "Train undercarriage", [8.8, .42, 2.1], rubber, [0, .48, 0]);
+  for (let i = 0; i < 6; i++) {
+    const x = -4.3 + i * 1.72;
+    box(root, "Train passenger window " + i, [1.05, .78, .045], glass, [x, 2.05, 1.305]);
+  }
+  for (const x of [-2.7, 2.7]) {
+    box(root, "Train sliding door " + x, [.92, 2.05, .055], steel, [x, 1.65, 1.32]);
+    box(root, "Train door glass " + x, [.55, 1.1, .04], glass, [x, 1.95, 1.36]);
+  }
+  for (const x of [-3.5, 3.5]) for (const z of [-1.05, 1.05]) {
+    cylinder(root, "Train wheel", .38, .38, .18, rubber, [x, .48, z], 16);
+  }
+  box(root, "Train front headlamp", [.42, .22, .08], makeMaterial("#d6d0a1", .25), [5.12, 1.55, .72]);
+  root.userData.nyxAssetKind = "subway-train";
   root.userData.nyxGenerated = true;
   root.userData.nyxMeshCount = root.children.filter(child => child.isMesh).length;
   return root;
@@ -322,11 +337,13 @@ export async function exportProceduralGame3DAsset({ kind = "subway-environment",
   scene.name = "NYX Procedural Asset Export";
   const asset = kind === "human-character"
     ? createProceduralHumanCharacter({ role })
-    : createProceduralSubwayEnvironment();
+    : kind === "subway-train"
+      ? createProceduralSubwayTrain()
+      : createProceduralSubwayEnvironment();
   const runtimeAsset = mergeForStandaloneRuntime(asset);
   scene.add(runtimeAsset);
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(scene, { binary: true, onlyVisible: true, trs: false, animations: asset.userData.animations || [] });
   if (!(result instanceof ArrayBuffer) || result.byteLength < 24) throw new Error("PROCEDURAL_GLTF_EXPORT_INVALID");
-  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : "nyx-subway-station-environment.glb", kind, role, worldScale: kind === "subway-environment" ? 14 : 1, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
+  return { bytes: result, filename: kind === "human-character" ? `nyx-${role}-human.glb` : kind === "subway-train" ? "nyx-subway-train.glb" : "nyx-subway-station-environment.glb", kind, role, worldScale: kind === "subway-environment" ? 14 : 1, meshCount: runtimeAsset.userData.nyxMeshCount, sourceMeshCount: asset.userData.nyxMeshCount, rigStatus: asset.userData.nyxRigStatus || "not-applicable", animationClipCount: (asset.userData.animations || []).length };
 }
