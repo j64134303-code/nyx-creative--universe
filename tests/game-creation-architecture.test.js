@@ -137,20 +137,24 @@ test("ordinary original 2D platformer requests do not get misrouted into the ada
   assert.equal(spec.experienceType, "traditional-game");
   assert.equal(spec.gameMode, "platformer");
   assert.equal(assessment.browserAdaptationStarterAvailable, false);
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
 });
 
 test("only actual built-in 2D modes are treated as playable browser starters", () => {
   const platformer = createGameProjectSpec({ genre: "platformer", platforms: ["browser"] });
   const platformerAssessment = assessGameBuildRequirements(platformer);
   assert.equal(platformer.gameMode, "platformer");
-  assert.equal(platformerAssessment.browser2DStarterAvailable, true);
+  assert.equal(platformerAssessment.professionalReady, false);
+  assert.equal(platformerAssessment.templateFallbackAllowed, false);
 
   const shooter = createGameProjectSpec({ genre: "racing", platforms: ["browser"] });
   const shooterAssessment = assessGameBuildRequirements(shooter);
-  assert.equal(shooterAssessment.browser2DStarterAvailable, true);
-  assert.equal(shooterAssessment.requiresEngineAdapter, false);
+  assert.equal(shooterAssessment.genreProductionReady, false);
+  assert.equal(shooterAssessment.professionalReady, false);
+  assert.equal(shooterAssessment.templateFallbackAllowed, false);
 });
 
 test("creator-directed horror and escape-room browser games do not request a missing custom adapter", () => {
@@ -163,9 +167,10 @@ test("creator-directed horror and escape-room browser games do not request a mis
   });
   const assessment = assessGameBuildRequirements(horror);
   assert.equal(horror.gameMode, "custom");
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
-  assert.deepEqual(assessment.adapterRequirements, []);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.genreProductionReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
+  assert.ok(assessment.genreProductionBlockers.some(item => item.includes("horror")));
   assert.ok(!resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems"));
 });
 
@@ -174,8 +179,9 @@ test("2D shooter and survival requests map to real built-in browser modes", () =
   const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
   assert.equal(shooter.gameMode, "shooter");
   assert.equal(survival.gameMode, "horror");
-  assert.equal(assessGameBuildRequirements(shooter).browser2DStarterAvailable, true);
-  assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(shooter).professionalReady, false);
+  assert.equal(assessGameBuildRequirements(survival).professionalReady, false);
+  assert.equal(assessGameBuildRequirements(shooter).templateFallbackAllowed, false);
   assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
   assert.match(buildGamePlayerGuide(shooter), /Tap Fire \/ Action to shoot/);
 });
@@ -250,8 +256,8 @@ test("GTA-style references infer an original open-world 3D game system set", () 
 test("multiplayer game concepts can get an offline 2D vertical slice without claiming online play", () => {
   const spec = createGameProjectSpec({ genre: "shooter", multiplayer: true, platforms: ["browser"] });
   const assessment = assessGameBuildRequirements(spec);
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
 });
 
@@ -393,10 +399,11 @@ test("unlisted and newly invented genres are never discarded or forced into a kn
   });
   assert.ok(spec.genres.includes("underwater-kingdom-politics"));
   assert.ok(spec.genres.includes("dream-cartography"));
-  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "underwater-kingdom-politics"));
-  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "dream-cartography"));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "underwater-kingdom-politics" && profile.profileStatus === "unsupported" && profile.loop.length === 0));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "dream-cartography" && profile.profileStatus === "unsupported" && profile.loop.length === 0));
   assert.ok(spec.genreSystems.extensible);
-  assert.ok(spec.genreSystems.specialistAdapters.includes("custom-gameplay-systems"));
+  assert.ok(spec.genreSystems.specialistAdapters.includes("dedicated-genre-engine-required"));
+  assert.equal(spec.genreSystems.templateFallbackAllowed, false);
   assert.equal(spec.gameMode, "custom");
 });
 
@@ -419,8 +426,9 @@ test("specialist genre requests select their matching playable browser vertical 
     const spec = createGameProjectSpec({ genre, platforms: ["browser"] });
     const assessment = assessGameBuildRequirements(spec);
     assert.equal(spec.gameMode, mode, genre + " should select " + mode);
-    assert.equal(assessment.browser2DStarterAvailable, true, genre + " should have a playable browser starter");
-    assert.equal(assessment.requiresEngineAdapter, false, genre + " should not be marked unsupported");
+    assert.equal(assessment.professionalReady, false, genre + " needs a verified production runtime");
+    assert.equal(assessment.templateFallbackAllowed, false, genre + " must not use a default template");
+    assert.ok(assessment.genreProductionBlockers.length > 0, genre + " must identify the production blocker");
   }
 });
 
@@ -451,13 +459,15 @@ test("ordinary thriller case-solving language routes to a playable investigation
   const assessment = assessGameBuildRequirements(spec);
   assert.ok(spec.genres.includes("thriller"));
   assert.equal(spec.gameMode, "investigation");
-  assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
+  assert.ok(assessment.genreProductionBlockers.some(item => item.includes("thriller")));
 });
 test("combined thriller and mystery genre labels route to investigation", () => {
   const spec = createGameProjectSpec({ genre: "Thriller / Mystery", platforms: ["browser"] });
   assert.equal(spec.gameMode, "investigation");
-  assert.equal(assessGameBuildRequirements(spec).browser2DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(spec).professionalReady, false);
+  assert.equal(assessGameBuildRequirements(spec).templateFallbackAllowed, false);
 });
 
 test("3D browser starter is never mistaken for a production-ready 3D pipeline", () => {
