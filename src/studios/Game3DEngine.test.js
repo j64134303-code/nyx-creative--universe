@@ -100,7 +100,7 @@ test("creator-described worlds include living people and wildlife with a separat
   });
   assert.match(html, /__NYX_CREATE_WORLD_POPULATION/);
   assert.match(html, /__NYX_MAIN_CHARACTER_ID/);
-  assert.match(html, /population\.update\(player\.x,player\.z\)/);
+  assert.match(html, /population\.update\(player\.x,player\.z,!paused&&!ended\)/);
   assert.match(html, /function drawAmbientActor\(pv,a\)/);
   assert.match(html, /a\.kind==='animal'/);
   assert.match(html, /drawPlayerCharacter\(pv,player\.x,player\.y,player\.z\)/);
