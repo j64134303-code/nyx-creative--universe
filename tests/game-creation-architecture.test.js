@@ -478,7 +478,7 @@ test("3D browser starter is never mistaken for a production-ready 3D pipeline", 
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.match(blueprint, /not a finished open-world or full 3D game/);
-  assert.match(blueprint, /production 3D asset and environment pipeline/);
+  assert.match(blueprint, /production 3D engine and high-fidelity asset pipeline/);
 });
 
 test("Android plus desktop-browser third-person 3D requests route to the browser WebGL build, not native packaging", () => {
