@@ -18,7 +18,12 @@ export function createGame3DHtml({
   threeDProfile = {},
   runtimeAssets = {},
   playerModelAssetId = "",
-  localPlayers = 1
+  localPlayers = 1,
+  genres = [],
+  gameMode = "custom",
+  genreSystems = {},
+  coreMechanics = [],
+  features = []
 } = {}) {
   const config = {
     title: cleanText(title) || "NYX 3D Adventure",
@@ -32,6 +37,18 @@ export function createGame3DHtml({
     runtimeAssets: runtimeAssets && Array.isArray(runtimeAssets.assets) ? runtimeAssets : { version: 1, assets: [] },
     playerModelAssetId: cleanText(playerModelAssetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240),
     localPlayers: normalizeGameLocalPlayerCount(localPlayers),
+    genres: Array.isArray(genres) ? genres.map(item => cleanText(item, 80)).filter(Boolean).slice(0, 12) : [],
+    gameMode: cleanText(gameMode, 80) || "custom",
+    genreSystems: genreSystems && typeof genreSystems === "object" ? {
+      genres: Array.isArray(genreSystems.genres) ? genreSystems.genres.map(item => cleanText(item, 80)).filter(Boolean).slice(0, 12) : [],
+      requiredMechanics: Array.isArray(genreSystems.requiredMechanics) ? genreSystems.requiredMechanics.map(item => cleanText(item, 180)).filter(Boolean).slice(0, 40) : [],
+      inputActions: Array.isArray(genreSystems.inputActions) ? genreSystems.inputActions.map(item => cleanText(item, 120)).filter(Boolean).slice(0, 32) : [],
+      combinedLoop: Array.isArray(genreSystems.combinedLoop) ? genreSystems.combinedLoop.map(item => cleanText(item, 180)).filter(Boolean).slice(0, 24) : [],
+      stateModel: Array.isArray(genreSystems.stateModel) ? genreSystems.stateModel.map(item => cleanText(item, 120)).filter(Boolean).slice(0, 32) : [],
+      specialistAdapters: Array.isArray(genreSystems.specialistAdapters) ? genreSystems.specialistAdapters.map(item => cleanText(item, 100)).filter(Boolean).slice(0, 24) : []
+    } : {},
+    coreMechanics: Array.isArray(coreMechanics) ? coreMechanics.map(item => cleanText(item, 180)).filter(Boolean).slice(0, 40) : [],
+    features: Array.isArray(features) ? features.map(item => cleanText(item, 180)).filter(Boolean).slice(0, 40) : [],
     localKeyMaps: GAME_LOCAL_KEYMAPS,
     renderBudget: createGame3DRenderBudget({ tier: threeDProfile.quality === "ultra" ? "ultra" : threeDProfile.quality === "high" ? "high" : threeDProfile.quality === "mobile" ? "low" : "mid", mobile: threeDProfile.quality === "mobile" })
   };
@@ -49,7 +66,7 @@ export function createGame3DHtml({
     "const C=" + json + ",canvas=document.getElementById('world'),status=document.getElementById('status'),gl=canvas.getContext('webgl',{antialias:true});let runtime=createGameRuntime({spec:{brief:C.instructions},seed:C.title,worldRadius:64}),physics3D;",
     "window.__NYX_GAME_RUNTIME_PHASE='config-loaded';",
     "if(!gl){status.textContent='WebGL is not available in this browser. Open this game on a browser with WebGL support.';return;}",
-    "const subwayMode=/subway escape|night shift/i.test(C.title+' '+C.instructions),guardSceneObject=subwayMode?C.scene.objects.find(o=>/guard/i.test((o.name||'')+' '+(o.assetId||''))):null,dollSceneObject=subwayMode?C.scene.objects.find(o=>/doll/i.test((o.name||'')+' '+(o.assetId||''))):null,trainSceneObject=subwayMode?C.scene.objects.find(o=>/train/i.test((o.name||'')+' '+(o.assetId||''))):null,ambusherSceneObjects=subwayMode?C.scene.objects.filter(o=>/ambusher|crawler/i.test((o.name||'')+' '+(o.assetId||''))):[],genericThreatSceneObjects=!subwayMode?C.scene.objects.filter(o=>/ambusher|crawler|doll|hostile|monster|enemy|guard/i.test((o.name||'')+' '+(o.assetId||''))):[];let genericThreats=[],subwayThreats=[],subwayGuard=null,subwayKey={x:-7,z:-9,collected:false},subwayBaton={x:-3,z:-4,collected:false},subwayExit={x:12,z:2,unlocked:false},subwayAudioContext=null,subwayMaster=null,genericAudioContext=null,genericAudioMaster=null,subwayHint='';",
+    "const subwayMode=/subway escape|night shift/i.test(C.title+' '+C.instructions),guardSceneObject=subwayMode?C.scene.objects.find(o=>/guard/i.test((o.name||'')+' '+(o.assetId||''))):null,dollSceneObject=subwayMode?C.scene.objects.find(o=>/doll/i.test((o.name||'')+' '+(o.assetId||''))):null,trainSceneObject=subwayMode?C.scene.objects.find(o=>/train/i.test((o.name||'')+' '+(o.assetId||''))):null,ambusherSceneObjects=subwayMode?C.scene.objects.filter(o=>/ambusher|crawler/i.test((o.name||'')+' '+(o.assetId||''))):[],genericThreatSceneObjects=!subwayMode?C.scene.objects.filter(o=>o.type==='model'&&/ambusher|crawler|doll|hostile|monster|enemy|guard/i.test((o.name||'')+' '+(o.assetId||''))):[];let genericThreats=[],subwayThreats=[],subwayGuard=null,subwayKey={x:-7,z:-9,collected:false},subwayBaton={x:-3,z:-4,collected:false},subwayExit={x:12,z:2,unlocked:false},subwayAudioContext=null,subwayMaster=null,genericAudioContext=null,genericAudioMaster=null,subwayHint='';",
     "const vertex='attribute vec3 aPosition;attribute vec3 aNormal;uniform mat4 uMVP;uniform mat4 uModel;varying vec3 vNormal;void main(){vNormal=normalize(mat3(uModel)*aNormal);gl_Position=uMVP*vec4(aPosition,1.0);}',fragment='precision mediump float;uniform vec4 uColor;varying vec3 vNormal;void main(){vec3 n=normalize(vNormal);vec3 lightDir=normalize(vec3(-0.42,0.86,0.31));float diffuse=max(dot(n,lightDir),0.0);float lighting=0.34+diffuse*0.66;gl_FragColor=vec4(uColor.rgb*lighting,uColor.a);}';",
     "function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}",
     "const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));gl.useProgram(program);",
