@@ -668,7 +668,7 @@ test("unknown hybrid concepts preserve the creator brief but block without a ded
 
 test("every catalog genre remains blocked from professional certification until its own runtime adapter is verified", () => {
   for (const genre of GAME_GENRE_CATALOG) {
-    const systems = resolveGameGenreSystems({ genres: [genre], brief: "A complete original game in the " + genre + " genre." });
+    const systems = resolveGameGenreSystems({ genres: [genre], brief: "A complete original game with creator-defined content." });
     const validation = validateGameGenreProductionContract(systems);
     assert.equal(systems.templateFallbackAllowed, false, genre + " must never use a default template");
     assert.equal(systems.productionReady, false, genre + " must not inherit another genre's production status");
