@@ -46,7 +46,11 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /attribute vec3 aNormal/);
   assert.match(html, /uniform mat4 uModel/);
   assert.match(html, /function buildFlatNormals\(vertices\)/);
-  assert.match(html, /diffuse=max\(dot\(n,lightDir\),0\.0\)/);
+  assert.match(html, /float ndl=max\\(dot\\(n,lightDir\\),0\\.0\\)/);
+  assert.match(html, /vec3 diffuse=uColor\\.rgb\\*\\(0\\.28\\+ndl\\*0\\.68\\)/);
+  assert.match(html, /float rough=clamp\\(uRoughness,0\\.04,1\\.0\\)/);
+  assert.match(html, /float spec=pow\\(max\\(dot\\(n,halfDir\\),0\\.0\\),exponent\\)/);
+  assert.match(html, /vec3 emissive=uEmissive\\*uEmissiveIntensity/);
   assert.match(html, /modelNormalBuffer/);
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
