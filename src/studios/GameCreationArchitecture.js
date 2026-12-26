@@ -268,7 +268,7 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", productionReady: false, capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
   { id: "character-and-animation", label: "Procedural character, rigging and animation foundation", availability: "connected", productionReady: false, capabilities: ["procedural-human-models", "skeletal-rigging", "idle-walk-run-crawl-clips"] },
   { id: "npc-ai-simulation", label: "NPC pursuit, combat and state-machine foundation", availability: "connected", productionReady: false, capabilities: ["npc-state-machines", "pursuit", "attack-cooldowns", "threat-state-save-restore"] },
-  { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
+  { id: "multiplayer-services", label: "Online multiplayer, live sessions and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "session-hosting", "room-and-party-management", "matchmaking-and-lobbies", "real-time-state-synchronization", "server-reconciliation", "latency-compensation", "reconnect-and-session-recovery", "cross-platform-parties", "team-and-squad-roles", "spectator-and-live-events", "persistent-worlds", "server-side-validation", "anti-cheat", "moderation-and-reporting", "load-and-soak-testing"] },
   { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", productionReady: false, capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
   { id: "cinematic-audio-pipeline", label: "Procedural spatial audio and soundscape foundation", availability: "connected", productionReady: false, capabilities: ["synthesized-ambient-audio", "positional-stingers", "spatial-panning"] },
   { id: "custom-gameplay-systems", label: "Selected browser genre gameplay adapters", availability: "connected", productionReady: false, capabilities: ["specialized-2d-genre-vertical-slices", "creator-directed-2d-games", "generic-3d-horror-threats"] }
@@ -294,12 +294,13 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
 }
 
 export const GAME_PRODUCTION_WORKSTREAMS = Object.freeze([
-  { id: "world-environment", label: "World and environment creation", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "lighting, visibility and occlusion review", "mobile and desktop frame-time and memory budgets"] },
+  { id: "world-environment", label: "World and environment creation", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine"], acceptanceCriteria: ["connected traversable spaces and level boundaries", "authored environment assets and consistent materials", "lighting, visibility and occlusion review", "large-world region streaming, world partitioning and seamless transition checks where requested", "mobile and desktop frame-time and memory budgets"] },
   { id: "characters-animation", label: "Characters and animation", adapterIds: ["character-and-animation"], acceptanceCriteria: ["approved character identity and asset provenance", "validated skeleton and animation clips", "locomotion, interaction and combat animation review", "facial and dialogue performance where requested"] },
   { id: "ai-physics", label: "AI, physics and simulation", adapterIds: ["physics-and-vehicles", "npc-ai-simulation"], acceptanceCriteria: ["collision and movement regression coverage", "NPC perception, navigation and state transitions", "genre-relevant physics, vehicles or destruction", "deterministic save and restore of simulation state"] },
   { id: "genre-gameplay", label: "Genre-specific gameplay systems", adapterIds: ["nyx-canvas-2d", "webgl-3d-engine", "custom-gameplay-systems"], acceptanceCriteria: ["genre-specific core loop implemented rather than reskinned", "all requested mechanics have working inputs and feedback", "difficulty, progression and win/loss conditions verified", "edge cases and exploit paths tested"] },
   { id: "audio-cinematics", label: "Audio, dialogue and cinematics", adapterIds: ["cinematic-audio-pipeline"], acceptanceCriteria: ["scene-appropriate music and sound effects", "dialogue timing, captions and accessibility checks", "spatial or adaptive audio where required", "cutscene and gameplay transitions reviewed"] },
-  { id: "production-qa", label: "Production, release and quality assurance", adapterIds: [], acceptanceCriteria: ["complete beginning-to-end playthrough", "Android touch and desktop input verification", "save, resume, restart and recovery verification", "performance, accessibility and regression checks", "no unresolved critical defects or placeholder content"] }
+  { id: "production-qa", label: "Production, release and quality assurance", adapterIds: [], acceptanceCriteria: ["complete beginning-to-end playthrough", "Android touch and desktop input verification", "save, resume, restart and recovery verification", "performance, accessibility and regression checks", "no unresolved critical defects or placeholder content"] },
+  { id: "online-live-services", label: "Online multiplayer, team play and live operations", adapterIds: ["multiplayer-services"], acceptanceCriteria: ["server-authoritative game state with validated player commands", "party, lobby, matchmaking, invite and session lifecycle flows", "co-op objectives, team roles, team scoring and competitive rules where requested", "real-time replication, latency handling, reconnect and host/server failure recovery", "cross-platform compatibility and privacy-safe player identity", "anti-cheat, abuse reporting, moderation and secure session access", "concurrent-player load, soak, disconnect and network impairment tests", "live event scheduling, spectator flow and persistent progression where requested"] }
 ]);
 
 /**
@@ -317,7 +318,8 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
     "ai-physics": Boolean(capabilities.combat || capabilities.vehicles || capabilities.simulation || capabilities.openWorld),
     "genre-gameplay": true,
     "audio-cinematics": true,
-    "production-qa": true
+    "production-qa": true,
+    "online-live-services": Boolean(capabilities.multiplayer || capabilities.persistence)
   };
   return GAME_PRODUCTION_WORKSTREAMS.map(workstream => {
     const needed = required[workstream.id] === true;
@@ -329,7 +331,8 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
       (workstream.id === "world-environment" && capabilities.threeDimensional) ||
       (workstream.id === "genre-gameplay" && (evaluated.requiresEngineAdapter || genreAdapterNeeds.length > 0)) ||
       (workstream.id === "audio-cinematics") ||
-      (workstream.id === "production-qa")
+      (workstream.id === "production-qa") ||
+      (workstream.id === "online-live-services" && (capabilities.multiplayer || capabilities.persistence))
     );
     const status = !needed ? "not-required" :
       (missingAdapters.length || adaptersRequiringUpgrade.length || implementationGap ? "implementation-required" : "awaiting-verification");
