@@ -23,21 +23,21 @@ export function buildRegisteredGameCreationFallback({
 
   const message = String(context.message || "").trim();
   const explicitCreationIntent =
-    /^(?:please\\s+)?(?:create|build|make|develop|prototype|generate)\\b/i.test(message) ||
-    /\\b(?:i want|i need|please)\\b.{0,100}\\b(?:create|build|make|develop|prototype|generate)\\b/i.test(message);
-  const explicitGameOutcome = /\\b(playable|video game|game)\\b/i.test(message);
-  const conceptOnly = /\\b(concept|blueprint|outline|design document|game plan)\\b/i.test(message) &&
-    !/\\b(playable|fully playable|finished game)\\b/i.test(message);
-  const capabilityQuestion = /^(?:can|could|would|will|do|does|is|are|how|what)\\b/i.test(message) ||
-    /\\b(?:are you able to|how do i)\\b/i.test(message);
+    /^(?:please\s+)?(?:create|build|make|develop|prototype|generate)\b/i.test(message) ||
+    /\b(?:i want|i need|please)\b.{0,100}\b(?:create|build|make|develop|prototype|generate)\b/i.test(message);
+  const explicitGameOutcome = /\b(playable|video game|game)\b/i.test(message);
+  const conceptOnly = /\b(concept|blueprint|outline|design document|game plan)\b/i.test(message) &&
+    !/\b(playable|fully playable|finished game)\b/i.test(message);
+  const capabilityQuestion = /^(?:can|could|would|will|do|does|is|are|how|what)\b/i.test(message) ||
+    /\b(?:are you able to|how do i)\b/i.test(message);
   if (!explicitCreationIntent || !explicitGameOutcome || conceptOnly || capabilityQuestion) return null;
 
-  const requires3D = /\\b(3d|third[- ]person|first[- ]person|open[- ]world)\\b/i.test(message);
-  const requestsBrowser = /\\b(browser|webgl|web browser|desktop browsers)\\b/i.test(message);
-  const explicitlyNativeTarget = /\\b(apk|native android|native ios|windows executable|desktop app|steam build)\\b/i.test(message);
+  const requires3D = /\b(3d|third[- ]person|first[- ]person|open[- ]world)\b/i.test(message);
+  const requestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(message);
+  const explicitlyNativeTarget = /\b(apk|native android|native ios|windows executable|desktop app|steam build)\b/i.test(message);
   if (explicitlyNativeTarget && !requestsBrowser) return null;
 
-  const titleMatch = message.match(/^(?:please\\s+)?(?:create|build|make|develop|prototype|generate)\\s+(.+?)\\s+as\\s+(?:a|an)\\b/i);
+  const titleMatch = message.match(/^(?:please\s+)?(?:create|build|make|develop|prototype|generate)\s+(.+?)\s+as\s+(?:a|an)\b/i);
   const title = titleMatch?.[1]?.replace(/[.!?]+$/, "").trim().slice(0, 140) || "Creator's Game";
   const targetPlatforms = ["browser"];
   return {
