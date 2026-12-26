@@ -90,6 +90,22 @@ test("project brief normalizes new concepts without requiring fixed genre keywor
   assert.ok(spec.creativeDomains.includes("worlds-and-levels"));
 });
 
+test("creator phrases for big wild live team games infer 3D open-world and online capabilities", () => {
+  const spec = createGameProjectSpec({
+    title: "Wild Worlds Live",
+    brief: "Build a big and wild 3D world with online team games, playing live with friends and persistent shared adventures.",
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.capabilities.threeDimensional, true);
+  assert.equal(spec.capabilities.openWorld, true);
+  assert.equal(spec.capabilities.multiplayer, true);
+  assert.equal(spec.capabilities.persistence, true);
+  assert.equal(spec.worldScale, "massive");
+  assert.equal(spec.threeDProfile.worldStreaming, true);
+  assert.equal(spec.multiplayer, true);
+});
+
 test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
   const spec = createGameProjectSpec({
     brief: "A massive 3D open-world multiplayer action game",
