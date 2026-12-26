@@ -8,13 +8,43 @@ import {
   resolveGameGenreEngine
 } from "../src/studios/GameGenreEngineRuntime.js";
 
-test("every registered genre adapter passes its deterministic gameplay acceptance path", () => {
-  const engines = listGameGenreEngines();
-  assert.ok(engines.length > 0, "at least one genre engine must be registered");
+const GENRE_BY_FAMILY = Object.freeze({
+  platformer: "platformer",
+  horror: "horror",
+  survival: "survival",
+  shooter: "shooter",
+  racing: "racing",
+  sports: "sports",
+  puzzle: "puzzle",
+  strategy: "strategy",
+  tactics: "tactical",
+  "tower-defense": "tower-defense",
+  stealth: "stealth",
+  rhythm: "rhythm",
+  management: "management",
+  board: "board-game",
+  fighting: "fighting",
+  investigation: "detective",
+  "escape-room": "escape-room",
+  rpg: "role-playing",
+  narrative: "visual-novel",
+  party: "party",
+  flight: "flight"
+});
 
-  const results = engines.map(({ family }) => ({
+const registeredEngines = () => listGameGenreEngines().map(engine => ({
+  ...engine,
+  genre: GENRE_BY_FAMILY[engine.family]
+}));
+
+test("every registered genre adapter passes its deterministic gameplay acceptance path", () => {
+  const engines = registeredEngines();
+  assert.ok(engines.length > 0, "at least one genre engine must be registered");
+  assert.ok(engines.every(engine => engine.genre), "every runtime family must have a canonical genre route");
+
+  const results = engines.map(({ family, genre }) => ({
     family,
-    result: runGameGenreEngineAcceptance(family, `Acceptance scenario for ${family}`, 73)
+    result: runGameGenreEngineAcceptance(genre, `Acceptance scenario for ${family}`, 73)
   }));
   const failures = results.filter(({ result }) => !result.passed);
 
@@ -29,16 +59,16 @@ test("every registered genre adapter passes its deterministic gameplay acceptanc
 });
 
 test("genre sessions preserve deterministic state through save and restore", () => {
-  for (const { family } of listGameGenreEngines()) {
+  for (const { family, genre } of registeredEngines()) {
     const session = createGameGenreSession({
-      genre: family,
+      genre,
       brief: `Save/restore acceptance for ${family}`,
       seed: 91
     });
     session.tick(1 / 30);
     const before = session.snapshot();
     const restored = createGameGenreSession({
-      genre: family,
+      genre,
       brief: before.brief,
       seed: before.seed
     });
@@ -55,9 +85,9 @@ test("unknown genres fail closed instead of inheriting a generic engine", () => 
 });
 
 test("runtime bootstrap is generated and syntactically valid for every registered adapter", () => {
-  for (const { family } of listGameGenreEngines()) {
+  for (const { family, genre } of registeredEngines()) {
     const source = buildGameGenreRuntimeScript({
-      genre: family,
+      genre,
       brief: `Runtime bootstrap acceptance for ${family}`,
       seed: 17
     });
