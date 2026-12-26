@@ -118,26 +118,20 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
 });
 
 
-test("Coin Quest is not called production-ready until a dedicated platformer engine is verified", async () => {
+test("Coin Quest cannot be generated from a starter engine before professional gates pass", async () => {
   const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
-  const brief = "Create Coin Quest, a fully playable 2D platformer for desktop and Android browsers. Include left and right movement, jumping, collectible coins, hazards, a finish flag, restart, touch controls, and save/resume progress.";
-  const spec = createGameProjectSpec({
-    title: "Coin Quest",
-    brief,
-    targetPlatforms: ["browser"],
-    gameMode: "platformer"
-  });
+  const { readFile } = await import("node:fs/promises");
+  const brief = "Create Coin Quest, a fully playable 2D platformer for desktop and Android browsers. Include movement, jumping, collectible coins, hazards, a finish flag, restart, touch controls, and save/resume progress.";
+  const spec = createGameProjectSpec({ title:"Coin Quest", brief, targetPlatforms:["browser"], gameMode:"platformer" });
   const assessment = assessGameBuildRequirements(spec);
-  assert.equal(spec.gameMode, "platformer");
-  assert.equal(assessment.browser2DStarterAvailable, false, JSON.stringify({ genres: spec.genres, mode: spec.gameMode, targets: spec.targetPlatforms, assessment }));
-  assert.equal(assessment.requiresEngineAdapter, true);
-  assert.equal(assessment.professionalReady, false);
-  assert.equal(assessment.templateFallbackAllowed, false);
-  const html = createGameHtml({ title: spec.title, mode: spec.gameMode, instructions: brief });
-  assert.match(html, /data-hold="left"/);
-  assert.match(html, /data-jump/);
-  assert.match(html, /NYX_GAME_PROGRESS/);
-  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.equal(spec.gameMode,"platformer");
+  assert.equal(assessment.browser2DStarterAvailable,false);
+  assert.equal(assessment.requiresEngineAdapter,true);
+  assert.equal(assessment.professionalReady,false);
+  assert.equal(assessment.templateFallbackAllowed,false);
+  const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+  assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(workspace,/No default template or prototype will be substituted/);
 });
 
 
@@ -191,21 +185,14 @@ test("explicit creator 2D browser brief still requires its dedicated production 
  assert.equal(assessment.templateFallbackAllowed, false);
 });
 
-test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
+test("creator-directed browser games cannot bypass the professional engine gate", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)[\s\S]{0,220}&&!buildAssessment\.requiresEngineAdapter/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
- assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
- assert.match(workspace, /creatorDirected:next\.mode==="custom"/);
- assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief\(execution,p,next\.instructions\)/);
- assert.match(workspace, /const explicitBrowser2DRequest=/);
- assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
- assert.match(workspace, /deliverableType:prototypeType/);
- assert.match(workspace, /Playable 2D browser prototype generated and saved/);
- assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
+ assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/No default template or prototype will be substituted/);
+ assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
+ assert.doesNotMatch(workspace,/buildAssessment\.requiresEngineAdapter=false/);
+ assert.match(workspace,/gameEngineContractVersion/);
 });
 test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
