@@ -88,7 +88,8 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
   if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
-  if (mode === "platformer") return createPlatformerHtml({ title, instructions:playerInstructions, playerColor, levelCampaign });
+  if (mode === "platformer") return attachGenreEngineRuntime(createPlatformerHtml({ title, instructions:playerInstructions, playerColor, levelCampaign }),genres.length?genres:["platformer"],brief||instructions);
+  if (mode === "custom") throw new Error("Custom games must declare their dedicated genre engine. No default template is available.");
   if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) {
     const html=createSpecializedGameHtml({ title, mode, instructions:playerInstructions, localPlayers });
     return attachGenreEngineRuntime(html,genres.length?genres:[mode],brief||instructions);
