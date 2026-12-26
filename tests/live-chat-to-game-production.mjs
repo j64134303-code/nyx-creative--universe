@@ -97,13 +97,18 @@ const waitForWorkspace = async (page, timeout = 6 * 60 * 1000) => {
     const frame = workspace?.querySelector("iframe.nyx-game-preview");
     const manual = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
     const body = document.body?.innerText || "";
+    const errorText = document.querySelector(".nyx-chat-error")?.textContent || "";
+    const productionGate = /NYX has not generated or saved a game because/i;
     return Boolean(workspace && frame && frame.srcdoc.length > 500 && manual) ||
-      /NYX CORE request failed:|no connected studio executor/i.test(body);
+      /NYX CORE request failed:|no connected studio executor/i.test(body) ||
+      productionGate.test(body) || productionGate.test(errorText);
   }, null, { timeout });
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
-  const gate = body.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0];
+  const gateText = (await page.locator(".nyx-chat-error").allTextContents()).join(" ");
+  const gate = gateText.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0] ||
+    body.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0];
   if (gate) throw new Error("Game Production stopped at its fail-closed engine readiness gate: " + gate);
   const mounted = await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count();
   assert.ok(mounted > 0, "NYX replied but did not mount the actual Game Production preview.");
