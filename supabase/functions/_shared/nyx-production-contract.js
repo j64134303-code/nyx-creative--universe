@@ -10,7 +10,7 @@
 export const PRODUCTION_CONTRACT_VERSION = 4;
 
 // Versioned contract shared by NYX CORE, Game Creation, workers and QA.
-export const GAME_ENGINE_CONTRACT_VERSION = 3;
+export const GAME_ENGINE_CONTRACT_VERSION = 4;
 
 export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
   version: GAME_ENGINE_CONTRACT_VERSION,
@@ -29,6 +29,7 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "creator-brief-preserved",
     "genre-specific-runtime-identity",
     "asset-integrity-and-provenance",
+    "distinct-main-character-and-population-models-and-animation-evidence-when-requested",
     "large-world-chunk-streaming-and-recovery-when-requested",
     "runtime-boot-and-no-critical-errors",
     "android-touch-controls",
