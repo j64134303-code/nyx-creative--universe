@@ -237,13 +237,15 @@ test("Subway Escape receives its own creator-directed horror level instead of a 
  assert.match(html, /localStorage\.setItem\(STORAGE_KEY/);
 });
 
-test("saved-game playtest lookup accepts the exact 2D prototype created by Subway Escape", async () => {
+test("saved-game playtest lookup accepts only a certified finished game from the exact production run", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  const start = workspace.indexOf('if(op.operation==="test_game"){');
  const branch = start >= 0 ? workspace.slice(start, start + 5000) : "";
  assert.ok(start >= 0 && branch.includes("Saved game reopened."), "saved-game playtest branch must exist and reopen the selected artifact");
- assert.ok(branch.includes('asset.metadata?.deliverableType==="playable-html5-2d-prototype"'), "2D prototype must be eligible for playtesting");
+ assert.ok(branch.includes('asset.metadata?.deliverableType==="playable-html5-game"'), "only the finished game artifact is eligible for retesting");
+  assert.ok(branch.includes('asset.metadata?.finishedGame===true'), "the saved game must carry finished-game certification");
+  assert.ok(branch.includes('asset.metadata?.prototypeOnly!==true'), "prototypes must never be eligible for retesting");
  assert.ok(branch.includes('String(asset.metadata?.productionRunId||"")===productionRunId'), "playtest must remain scoped to the same production run");
  assert.ok(branch.includes("will not test a different game's file"), "must reject another game's saved file");
 });
@@ -257,7 +259,8 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /const creatorBrief=resolveCreatorGameBrief/);
  assert.match(workspace, /const explicitBriefTitle=creatorBrief\.match/);
  assert.match(workspace, /if\(explicitBriefTitle\)next\.title=explicitBriefTitle/);
- assert.match(workspace, /briefTitle&&\(!p\.title[\s\S]{0,250}my nyx game/i);
+ assert.match(workspace, /rather than assigning an invented default title/);
+  assert.doesNotMatch(workspace, /setTitle\("My NYX Game"\)/);
 });
 
 test("Game Studio receives the single NYX execution, builds the creator brief, saves the exact run's playable game and gates completion on playtest", async () => {
@@ -291,7 +294,7 @@ test("phone-and-computer requests preserve browser targets but never bypass the 
  assert.match(workspace,/crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
  assert.match(workspace,/requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
  assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace,/const creatorDirected2DBrowser=false/);
+ assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
  assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
 });
 test("3D player uses a supplied human character model and blocks instead of showing a fake box person", async () => {
