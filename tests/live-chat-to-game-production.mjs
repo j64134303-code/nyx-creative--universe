@@ -66,7 +66,7 @@ const waitForAssistant = async (page, previousCount, timeout = 90 * 1000, diagno
     await page.waitForFunction((count) => {
       const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
       const body = document.body?.innerText || "";
-      const failed = /NYX CORE request failed:|no connected studio executor/i.test(body);
+      const failed = /NYX CORE request failed:|no connected studio executor|NYX has not generated or saved a game because/i.test(body);
       return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || failed;
     }, previousCount, { timeout });
   } catch (error) {
@@ -103,6 +103,8 @@ const waitForWorkspace = async (page, timeout = 6 * 60 * 1000) => {
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
+  const gate = body.match(/NYX has not generated or saved a game because[^\n]*/i)?.[0];
+  if (gate) throw new Error("Game Production stopped at its fail-closed engine readiness gate: " + gate);
   const mounted = await page.locator(".nyx-game-workspace iframe.nyx-game-preview").count();
   assert.ok(mounted > 0, "NYX replied but did not mount the actual Game Production preview.");
 };
