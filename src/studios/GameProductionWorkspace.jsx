@@ -78,6 +78,36 @@ async function createSubwayEscapeProceduralAssetPack() {
  return {assets,runtimeBundle};
 }
 
+function inferProceduralWorldTheme(brief="") {
+ const text=String(brief||"").toLowerCase();
+ if(/\\b(desert|dune|sandstorm|oasis|canyon)\\b/.test(text))return "desert";
+ if(/\\b(snow|ice|frozen|arctic|glacier|winter)\\b/.test(text))return "snow";
+ if(/\\b(city|urban|street|skyscraper|metropolis|modern town)\\b/.test(text))return "urban";
+ if(/\\b(space|sci.?fi|science fiction|alien planet|futuristic)\\b/.test(text))return "scifi";
+ if(/\\b(fantasy|magic|enchanted|wizard|mythical)\\b/.test(text))return "fantasy";
+ return "forest";
+}
+async function createProceduralGame3DWorldAssetPack(spec={}) {
+ const theme=inferProceduralWorldTheme(spec.brief||spec.title||"");
+ const definitions=[
+  {kind:"game-world-environment",theme,seed:String(spec.title||"nyx")+"|"+String(spec.brief||""),worldType:spec.worldScale||"level-based"},
+  {kind:"human-character",role:"survivor"}
+ ];
+ const assets=[];
+ for(const definition of definitions){
+  const generated=await exportProceduralGame3DAsset(definition);
+  const file=new File([generated.bytes],generated.filename,{type:"model/gltf-binary"});
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const inspection=inspectGame3DAsset({filename:file.name,mimeType:file.type,bytes});
+  if(!inspection.ok)throw new Error(file.name+" failed GLB inspection: "+inspection.reason);
+  if(definition.kind==="human-character"&&(!inspection.features.skeletal||!inspection.features.animated))throw new Error(file.name+" is missing its exported character skeleton or animation clips.");
+  assets.push({id:file.name,filename:file.name,file,inspection,license:"creator-owned",generated:true,source:"nyx-procedural-generator",rigStatus:generated.rigStatus,animationClipCount:generated.animationClipCount||0,theme:generated.theme||theme});
+ }
+ const runtimeBundle=await compileGame3DRuntimeAssets(assets,{rigs:[]});
+ if(!runtimeBundle.ready||runtimeBundle.assetCount!==assets.length)throw new Error("Generated 3D world assets did not compile for standalone play: "+(runtimeBundle.errors||[]).map(item=>item.reason).join("; "));
+ return {theme,assets,runtimeBundle};
+}
+
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const multiplayerRef=useRef(null),gameFrameRef=useRef(null),pressedKeysRef=useRef(new Set());
@@ -292,6 +322,20 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
      setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" procedural subway assets compiled · human survivor and guard skeletons and animation clips included.");
      setThreeDAssetStatus("NYX generated and inspected the subway environment, survivor and guard GLB assets.");
+    } else if(is3D) {
+     setStatus("NYX is generating a themed 3D world and rigged player character, then compiling both assets for standalone play…");
+     const pack=await createProceduralGame3DWorldAssetPack(buildSpec);
+     buildAssets=[...threeDAssets.filter(item=>!pack.assets.some(generated=>generated.id===item.id)),...pack.assets];
+     buildRuntimeAssets=pack.runtimeBundle;
+     const environment=pack.assets.find(item=>/world-environment/i.test(item.filename));
+     const survivor=pack.assets.find(item=>/survivor-human/i.test(item.filename));
+     if(!environment||!survivor)throw new Error("The generated world asset pack is incomplete; NYX stopped before creating a misleading playable handoff.");
+     buildScene=addGameSceneObject(createGameSceneBlueprint({biome:pack.theme,lighting:"cinematic",gravity:9.81,objects:[]}),"model",{assetId:environment.id,name:"Generated "+pack.theme+" world",x:0,y:0,z:0,scaleX:1,scaleY:1,scaleZ:1,solid:false,interactive:false});
+     buildOptions={...next,instructions:creatorBrief,playerModelAssetId:survivor.id,scene:buildScene,threeDProfile,runtimeAssets:buildRuntimeAssets};
+     buildSpec=createGameProjectSpec({...projectSpec,sceneBlueprint:buildScene,assetManifest:createGame3DAssetManifest(buildAssets),skeletons:buildAssets.filter(item=>item.inspection?.skeletons?.length).flatMap(item=>item.inspection.skeletons)});
+     setThreeDAssets(buildAssets);setThreeDRuntimeAssets(buildRuntimeAssets);setScene(buildScene);
+     setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" generated world and character assets compiled · "+buildRuntimeAssets.warnings.length+" warning(s).");
+     setThreeDAssetStatus("NYX generated and inspected a "+pack.theme+" world and rigged human player character.");
     }
     const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],sceneRatings:projectSpec.maturity.scenes,startSceneId:p.startSceneId||p.startScene||""};
     const prototypeHtml=applyGameMaturityGate(isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(buildOptions):(buildAssessment.browser2DStarterAvailable?createGameHtml({...next,brief:creatorBrief,gameDesign:next.gameDesign,levelCampaign,creatorDirected:next.mode==="custom",gameInstanceId:p.existingGameInstanceId||execution.id||projectId}):"")),{...projectSpec.maturity,title:next.title});
