@@ -322,9 +322,10 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
     const needed = required[workstream.id] === true;
     const adapters = enginePlan.filter(adapter => workstream.adapterIds.includes(adapter.id));
     const missingAdapters = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
+    const genreAdapterNeeds = stringList(spec.genreSystems?.specialistAdapters);
     const implementationGap = needed && (
       (workstream.id === "world-environment" && capabilities.threeDimensional) ||
-      (workstream.id === "genre-gameplay" && evaluated.requiresEngineAdapter) ||
+      (workstream.id === "genre-gameplay" && (evaluated.requiresEngineAdapter || genreAdapterNeeds.length > 0)) ||
       (workstream.id === "production-qa")
     );
     const status = !needed ? "not-required" :
@@ -351,7 +352,8 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
         mechanics: stringList(spec.genreSystems?.requiredMechanics),
         inputActions: stringList(spec.genreSystems?.inputActions),
         gameplayLoop: stringList(spec.genreSystems?.combinedLoop),
-        stateModel: stringList(spec.genreSystems?.stateModel)
+        stateModel: stringList(spec.genreSystems?.stateModel),
+        specialistAdapters: genreAdapterNeeds
       } : null
     };
   });
