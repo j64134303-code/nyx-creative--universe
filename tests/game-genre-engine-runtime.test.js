@@ -80,7 +80,7 @@ test("browser runtime bundle includes the selected dedicated engine and hybrid a
   assert.match(html,/NYX_GAME_ENGINES/);
   assert.match(html,/createGameGenreSession/);
   assert.match(html,/nyx:game-action/);
-  const script=html.match(/<script>([\\s\\S]*)<\\/script>/)?.[1];
+  const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
   assert.ok(script);
   assert.doesNotThrow(()=>new Function(script),"generated engine runtime must parse before the game is built");
   assert.throws(()=>buildGameGenreRuntimeScript({genre:"unknown-fiction"}),/No dedicated NYX genre engine/);
