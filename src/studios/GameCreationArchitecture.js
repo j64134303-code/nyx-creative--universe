@@ -245,16 +245,16 @@ export function inferGameCapabilities(brief = "", input = {}) {
   const source = [brief, ...(Array.isArray(input.mechanics) ? input.mechanics : [input.mechanics || ""]), ...(Array.isArray(input.features) ? input.features : [input.features || ""])].join(" ");
   const has = pattern => pattern.test(source);
   const inferred = {
-    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|gta|grand theft auto|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
-    openWorld: has(/\b(gta|grand theft auto|open.?world|massive world|large world|free.?roam|seamless world)\b/i),
-    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together|with friends|play together)\b/i),
+    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|gta|grand theft auto|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world|big world|big and wild|huge and wild)\b/i),
+    openWorld: has(/\b(gta|grand theft auto|open.?world|massive world|large world|big world|big and wild|huge and wild|free.?roam|seamless world)\b/i),
+    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|online game|team games?|team play|live games?|live session|playing live|players together|with friends|play together)\b/i),
     combat: has(/\b(gta|grand theft auto|combat|fight|battle|shooter|weapon|enemy|boss|gang)\b/i),
     vehicles: has(/\b(gta|grand theft auto|vehicle|cars?|trucks?|motorbikes?|aircraft|spaceships?|boats?|driving|racing)\b/i),
     narrative: has(/\b(story|series|movie|film|episode|character choice|branching|dialogue)\b/i),
     simulation: has(/\b(simulat|economy|ecosystem|management|city.?build|farming|physics)\b/i),
     rhythm: has(/\b(music|song|rhythm|dance|beat)\b/i),
     userGeneratedContent: has(/\b(player.?created|build anything|custom.?levels|user.?generated|modding)\b/i),
-    persistence: has(/\b(persistent|save progress|online world|live world|shared world)\b/i)
+    persistence: has(/\b(persistent|save progress|online world|live world|shared world|live session|playing live)\b/i)
   };
   // Preserve explicit structured capabilities supplied by creators or planners.
   const declared = input.capabilities && typeof input.capabilities === "object" ? input.capabilities : {};
@@ -455,7 +455,7 @@ export function createGameProjectSpec(input = {}) {
   const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
     ? "planetary"
-    : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
+    : /\b(massive|vast|huge|big and wild|huge and wild|seamless open world|large world|big world)\b/i.test(brief)
       ? "massive"
       : /\b(persistent|always.?on world|permanent online world)\b/i.test(brief)
         ? "persistent"
