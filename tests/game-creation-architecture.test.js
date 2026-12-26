@@ -639,3 +639,24 @@ test("Game Creation rejects stale NYX CORE game-engine contracts before generati
   });
   assert.equal(current.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION);
 });
+
+
+test("original, hybrid and newly invented game concepts receive creator-defined contracts instead of genre rejection", () => {
+  const brief = "A cooperative dream-cartographer game where players fold cities into musical maps, negotiate with weather spirits, and change yesterday's geography.";
+  const systems = resolveGameGenreSystems({
+    genres: ["dream-cartography", "cooperative-exploration"],
+    brief,
+    mechanics: ["foldable geography", "musical navigation", "weather-spirit negotiation"]
+  });
+  assert.deepEqual(systems.genres, ["dream-cartography", "cooperative-exploration"]);
+  assert.deepEqual(systems.unsupportedGenres, []);
+  assert.equal(systems.templateFallbackAllowed, false);
+  assert.ok(systems.profiles.every(profile => profile.profileStatus === "creator-defined"));
+  assert.ok(systems.profiles.every(profile => profile.creatorBrief === brief));
+  assert.ok(systems.profiles.every(profile => profile.mechanics.includes("foldable geography")));
+  assert.ok(systems.profiles.every(profile => profile.loop.length && profile.state.length && profile.inputs.length));
+  const validation = validateGameGenreProductionContract(systems);
+  assert.equal(validation.valid, false, "creator-defined design contracts still need real verified runtime adapters");
+  assert.ok(validation.errors.some(error => error.includes("genre-runtime-not-production-ready")));
+  assert.ok(validation.errors.some(error => error.includes("genre-runtime-adapter-unverified")));
+});
