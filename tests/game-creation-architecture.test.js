@@ -623,7 +623,7 @@ test("even supported 2D genres remain uncertified until the shared runtime reach
 
 
 test("NYX CORE and Game Creation share one explicit versioned production contract", () => {
-  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 3);
+  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 4);
   assert.equal(PRODUCTION_CONTRACT_VERSION, 4);
   const systems = resolveGameGenreSystems({ genres: ["horror", "survival"] });
   assert.equal(systems.version, GAME_ENGINE_CONTRACT_VERSION);
