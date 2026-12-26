@@ -245,14 +245,14 @@ function isNegatedGenreMention(brief, pattern) {
       brief.lastIndexOf("!", index - 1),
       brief.lastIndexOf("?", index - 1),
       brief.lastIndexOf(";", index - 1),
-      brief.lastIndexOf("\\n", index - 1)
+      brief.lastIndexOf("\n", index - 1)
     );
     const prefix = brief.slice(boundary + 1, index);
-    const negation = [...prefix.matchAll(/\\b(?:do not|don't|never|avoid|without)\\b/gi)].pop();
+    const negation = [...prefix.matchAll(/\b(?:do not|don't|never|avoid|without)\b/gi)].pop();
     if (!negation) return false;
     const remainder = prefix.slice((negation.index ?? 0) + negation[0].length);
     // A contrast starts a new positive intent: "not a puzzle, but a horror game".
-    return !/\\b(?:but|however|instead|rather)\\b/i.test(remainder);
+    return !/\b(?:but|however|instead|rather)\b/i.test(remainder);
   });
 }
 
