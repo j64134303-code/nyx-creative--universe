@@ -321,7 +321,8 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
   return GAME_PRODUCTION_WORKSTREAMS.map(workstream => {
     const needed = required[workstream.id] === true;
     const adapters = enginePlan.filter(adapter => workstream.adapterIds.includes(adapter.id));
-    const missingAdapters = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
+    const missingAdapters = adapters.filter(adapter => adapter.ready !== true).map(adapter => adapter.label);
+    const adaptersRequiringUpgrade = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
     const genreAdapterNeeds = stringList(spec.genreSystems?.specialistAdapters);
     const implementationGap = needed && (
       (workstream.id === "world-environment" && capabilities.threeDimensional) ||
@@ -330,7 +331,7 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
       (workstream.id === "production-qa")
     );
     const status = !needed ? "not-required" :
-      (missingAdapters.length || implementationGap ? "implementation-required" : "awaiting-verification");
+      (missingAdapters.length || adaptersRequiringUpgrade.length || implementationGap ? "implementation-required" : "awaiting-verification");
     return {
       id: workstream.id,
       label: workstream.label,
@@ -338,6 +339,7 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
       status,
       adapters: adapters.map(adapter => ({ id: adapter.id, ready: adapter.ready, productionReady: adapter.productionReady === true })),
       missingAdapters,
+      adaptersRequiringUpgrade,
       acceptanceCriteria: [
         ...workstream.acceptanceCriteria,
         ...(workstream.id === "genre-gameplay"
@@ -657,7 +659,8 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "## Six shared production workstreams",
     ...((assessment.productionWorkstreams || buildGameProductionWorkstreams(spec, assessment)).map(item =>
       "- " + item.label + ": " + (item.required ? item.status : "not required") +
-      (item.missingAdapters.length ? " — missing production adapters: " + item.missingAdapters.join(", ") : "") +
+      (item.missingAdapters.length ? " — missing adapters: " + item.missingAdapters.join(", ") : "") +
+      (item.adaptersRequiringUpgrade.length ? " — production upgrades required: " + item.adaptersRequiringUpgrade.join(", ") : "") +
       ". Acceptance: " + item.acceptanceCriteria.join("; ")
     )),
     "- Professional release readiness: " + (assessment.professionalReady ? "verified" : "not certified") +
