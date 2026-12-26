@@ -22,9 +22,9 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "ai-physics",
     "genre-gameplay",
     "audio-cinematics",
-    "production-qa",
-    "online-live-services"
+    "production-qa"
   ],
+  conditionalWorkstreams: ["online-live-services", "large-world-streaming"],
   requiredEvidence: [
     "creator-brief-preserved",
     "genre-specific-runtime-identity",
