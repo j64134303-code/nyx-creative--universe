@@ -8,6 +8,20 @@ import {
 import { GAME_GENRE_CATALOG, resolveGameGenreSystems, validateGameGenreProductionContract } from "../src/studios/GameGenreSystems.js";
 import { GAME_ENGINE_CONTRACT_VERSION, PRODUCTION_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
 
+test("negative genre examples do not become required game genres", () => {
+  const brief = "Create Subway Escape: Night Shift as a third-person 3D horror survival game for Android and desktop browsers. Find a brass key, use a service baton and escape the guard. Do not substitute another title, genre, setting, generic adventure, puzzle-only demo, plan, or design document.";
+  const spec = createGameProjectSpec({ title: "Subway Escape: Night Shift", brief, requires3D: true });
+  assert.ok(spec.genres.includes("horror"));
+  assert.ok(spec.genres.includes("survival"));
+  assert.ok(!spec.genres.includes("puzzle"), "an explicitly rejected puzzle demo must not add the puzzle engine as a genre requirement");
+});
+
+test("a contrast after a negated genre still detects the creator's positive genre", () => {
+  const spec = createGameProjectSpec({ brief: "I do not want a puzzle game, but I do want a horror game." });
+  assert.ok(spec.genres.includes("horror"));
+  assert.ok(!spec.genres.includes("puzzle"));
+});
+
 test("actual worker assignment creatorIntent is the authoritative game brief", () => {
   const original = "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game. Build Level 1 in an abandoned underground subway station with a brass key, service baton, hostile guard and locked emergency exit. Include combat, health, touch controls and save/resume.";
   const resolved = resolveCreatorGameBrief({
