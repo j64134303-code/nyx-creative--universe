@@ -180,6 +180,9 @@ test("generic 3D horror and combat scenes run model-backed NPC pursuit, attacks,
   assert.match(html, /runtime\.attackNpc\(threat\.id,20\)/);
   assert.match(html, /runtime\.damagePlayer\(threat\.kind==='crawler'\?14:12\)/);
   assert.match(html, /threat\.object\.visible=false/);
+  assert.match(html, /function ensureGenericGameAudio/);
+  assert.match(html, /playGenericGameSfx\(threat\.kind==='doll'\?'stinger':'ambush'/);
+  assert.match(html, /window\.addEventListener\('pointerdown'/);
   assert.match(html, /for\(const threat of genericThreats\)/);
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
