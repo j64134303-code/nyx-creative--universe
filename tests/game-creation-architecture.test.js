@@ -493,7 +493,7 @@ test("3D engine foundation is never mistaken for a production-ready 3D pipeline"
   assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
   const blueprint = buildGameProductionPlan(spec, assessment);
-  assert.match(blueprint, /not certified for finished-game release/);
+  assert.match(blueprint, /Professional release readiness: not certified/);
   assert.match(blueprint, /Do not substitute a prototype or starter/);
   assert.match(blueprint, /production 3D engine and high-fidelity asset pipeline/);
 });
