@@ -104,8 +104,8 @@ test("creator-described worlds include living people and wildlife with a separat
   assert.match(html, /function drawAmbientActor\(pv,a\)/);
   assert.match(html, /a\.kind==='animal'/);
   assert.match(html, /drawPlayerCharacter\(pv,player\.x,player\.y,player\.z\)/);
-  assert.match(html, /"peopleCount":18/);
-  assert.match(html, /"animalCount":9/);
+  assert.match(html, /"count":18/);
+  assert.match(html, /"count":9/);
 });
 
 test("creator can request an abandoned unpopulated world without forced civilian crowds", () => {
