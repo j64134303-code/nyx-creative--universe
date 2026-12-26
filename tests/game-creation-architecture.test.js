@@ -511,7 +511,7 @@ test("explicit native Android packaging remains gated when no browser target is 
   assert.deepEqual(resolveGameTargetPlatforms({brief:"Build a native Android 3D game APK.",plannerTargets:["Android APK"]}),["Android APK"]);
 });
 
-test("six shared production workstreams block professional certification until implementation and playthrough evidence exist", () => {
+test("seven shared production workstreams block certification until implementation and live evidence exist", () => {
   const spec = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
     brief: "Create a third-person 3D horror survival game with a human survivor, intelligent enemies, combat, a large abandoned subway, atmospheric sound and saved progress.",
@@ -528,7 +528,8 @@ test("six shared production workstreams block professional certification until i
     "ai-physics",
     "genre-gameplay",
     "audio-cinematics",
-    "production-qa"
+    "production-qa",
+    "online-live-services"
   ]);
   assert.ok(workstreams.every(item => item.required));
   assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
@@ -540,6 +541,35 @@ test("six shared production workstreams block professional certification until i
   assert.equal(assessment.productionReadiness, "implementation-required");
   assert.match(buildGameProductionPlan(spec, assessment), /Professional release readiness: not certified/);
   assert.match(buildGameProductionPlan(spec, assessment), /complete beginning-to-end playthrough/i);
+});
+
+
+test("online team and live multiplayer requests require a real server-authoritative services workstream", () => {
+  const spec = createGameProjectSpec({
+    title: "Wild Frontier Online",
+    brief: "Create a huge 3D open-world survival adventure with online co-op teams, competitive matches, live events, persistent shared progress and cross-platform play.",
+    genres: ["open-world", "survival", "cooperative", "multiplayer-social"],
+    requires3D: true,
+    multiplayer: true,
+    targetPlatforms: ["browser", "android", "desktop"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  const network = plan.find(adapter => adapter.id === "multiplayer-services");
+  assert.ok(network, "online requests must resolve the multiplayer services adapter");
+  assert.equal(network.ready, false, "no online backend is currently connected");
+  assert.equal(network.productionReady, false);
+  assert.ok(network.capabilities.includes("real-time-state-synchronization"));
+  assert.ok(network.capabilities.includes("reconnect-and-session-recovery"));
+  assert.ok(network.capabilities.includes("anti-cheat"));
+  const workstreams = buildGameProductionWorkstreams(spec, assessment);
+  const online = workstreams.find(item => item.id === "online-live-services");
+  assert.ok(online?.required);
+  assert.equal(online.status, "implementation-required");
+  for (const requirement of ["server-authoritative", "matchmaking", "team roles", "reconnect", "anti-cheat", "load"]) {
+    assert.ok(online.acceptanceCriteria.some(item => item.toLowerCase().includes(requirement)), requirement);
+  }
+  assert.equal(assessment.professionalReady, false);
 });
 
 test("a connected 2D genre starter is not mistaken for a professional horror or survival engine", () => {
