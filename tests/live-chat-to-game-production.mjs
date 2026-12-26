@@ -157,6 +157,23 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
     assert.ok(coreResponses.every(item => item.status >= 200 && item.status < 300), "NYX Core returned a failed HTTP response.");
 
+    console.log("NYX_LIVE_CREATOR_REPLY_DIAGNOSTICS", JSON.stringify({
+      reply: String(reply || "").slice(-3500),
+      coreResponses: coreResponses.map(item => ({
+        status: item.status,
+        success: item.body?.success ?? null,
+        error: item.body?.error ?? null,
+        provider: item.body?.provider ?? null,
+        model: item.body?.model ?? null,
+        productionStatus: item.body?.productionStatus ?? null,
+        operations: item.body?.executionPlan?.operations ?? item.body?.plan?.operations ?? null
+      })),
+      workspaceCount: await page.locator(".nyx-game-workspace").count(),
+      gameResultCount: await page.locator(".nyx-game-chat-result").count(),
+      assistantMessages: (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).slice(-4),
+      visiblePageTail: (await page.locator("body").innerText()).slice(-4500),
+      browserErrors: browserErrors.slice(-15)
+    }));
     await waitForWorkspace(page);
     const chatOnly = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
     assert.equal(chatOnly, true, "The game result should appear in the chat-first creator flow.");
