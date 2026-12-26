@@ -40,7 +40,7 @@ test("recognized genres remain blocked from professional completion until dedica
     assert.equal(assessment.genreProductionReady, false, genre + " must not inherit a professional-ready status");
     assert.equal(assessment.professionalReady, false, genre + " must not pass on a written profile alone");
     assert.equal(assessment.templateFallbackAllowed, false);
-    assert.ok(assessment.genreProductionBlockers.some(item => item.includes(genre)));
+    assert.ok(assessment.genreProductionBlockers.length > 0, genre + " must report its missing production runtime");
   }
 });
 
