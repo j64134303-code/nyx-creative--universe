@@ -315,7 +315,7 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
     "characters-animation": Boolean(capabilities.threeDimensional || capabilities.combat || capabilities.narrative),
     "ai-physics": Boolean(capabilities.combat || capabilities.vehicles || capabilities.simulation || capabilities.openWorld),
     "genre-gameplay": true,
-    "audio-cinematics": Boolean(capabilities.narrative || capabilities.rhythm || spec.genreSystems?.specialistAdapters?.length),
+    "audio-cinematics": true,
     "production-qa": true
   };
   return GAME_PRODUCTION_WORKSTREAMS.map(workstream => {
@@ -326,6 +326,7 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
     const implementationGap = needed && (
       (workstream.id === "world-environment" && capabilities.threeDimensional) ||
       (workstream.id === "genre-gameplay" && (evaluated.requiresEngineAdapter || genreAdapterNeeds.length > 0)) ||
+      (workstream.id === "audio-cinematics") ||
       (workstream.id === "production-qa")
     );
     const status = !needed ? "not-required" :
