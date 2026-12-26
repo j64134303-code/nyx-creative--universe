@@ -666,7 +666,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
       ". Acceptance: " + item.acceptanceCriteria.join("; ")
     )),
     "- Professional release readiness: " + (assessment.professionalReady ? "verified" : "not certified") +
-      ". A connected starter renderer or a generated scene is not evidence of professional completion.",
+      ". A connected engine foundation is not evidence of a finished professional game.",
     "",
     "## Delivery gates",
     "1. Confirm the interpreted game loop and convert it into an implementation specification.",
