@@ -4,6 +4,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegist
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 import { applyGameEngineContractVersion } from "./game-contract-routing.js";
+import { buildRegisteredGameCreationFallback } from "./game-creation-fallback.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6173,71 +6174,13 @@ function buildDeterministicGameCreationFallback(
   context: RequestContext,
   orchestration: Orchestration
 ): NYXStructuredOutput | null {
-  // This fallback only routes an unmistakable new playable-game request
-  // through the already registered Game Studio executor. It never creates
-  // assets itself or marks production as complete.
-  const gameStudioSelected = context.studio.id === "games" ||
-    (context.universalMode &&
-      orchestration.selectedStudios.includes("games") &&
-      orchestration.leadStudio === "games");
-  if (!gameStudioSelected) return null;
-
-  const message = String(context.message || "").trim();
-  const explicitCreationIntent =
-    /^(?:please\s+)?(?:create|build|make|develop|prototype|generate)\b/i.test(message) ||
-    /\b(?:i want|i need|please)\b.{0,100}\b(?:create|build|make|develop|prototype|generate)\b/i.test(message);
-  const explicitGameOutcome = /\b(playable|video game|game)\b/i.test(message);
-  const conceptOnly = /\b(concept|blueprint|outline|design document|game plan)\b/i.test(message) &&
-    !/\b(playable|fully playable|finished game)\b/i.test(message);
-  const capabilityQuestion = /\?|^(?:can|could|would|will|do|does|is|are|how|what)\b/i.test(message) ||
-    /\b(?:are you able to|can you|could you|how do i)\b/i.test(message);
-  if (!explicitCreationIntent || !explicitGameOutcome || conceptOnly || capabilityQuestion) return null;
-
-  const requires3D = /\b(3d|third[- ]person|first[- ]person|open[- ]world)\b/i.test(message);
-  const requestsBrowser = /\b(browser|webgl|web browser|desktop browsers)\b/i.test(message);
-  const explicitlyNativeTarget = /\b(apk|native android|native ios|windows executable|desktop app|steam build)\b/i.test(message);
-  if (explicitlyNativeTarget && !requestsBrowser) return null;
-  const targetPlatforms = ["browser"];
-  const fallback: NYXStructuredOutput = {
-    response: "NYX has accepted the game request and is routing it to the registered Game Studio builder. The game is not complete until its build and required playtests pass.",
-    summary: "Start Game Studio creation from the creator's original brief.",
-    deliverables: [],
-    sources: [],
-    followUpQuestion: null,
-    productionStatus: "preparing",
-    memoryUpdate: null,
-    projectCanon: null,
-    executionPlan: {
-      contractVersion: PRODUCTION_CONTRACT_VERSION,
-      mode: "create",
-      leadStudio: "games",
-      supportingStudios: [],
-      preserveExistingAssets: false,
-      researchRequired: false,
-      operations: [{
-        studioId: "games",
-        operation: "create_game",
-        parameters: {
-          title: "NYX Game",
-          gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
-          brief: message,
-          prompt: message,
-          instructions: message,
-          requires3D,
-          targetPlatforms,
-          platforms: targetPlatforms,
-          enginePreference: requires3D ? "webgl-3d" : "html5-2d",
-          dimension: requires3D ? "3d" : "2d",
-          gameDimension: requires3D ? "3d" : "2d"
-        },
-        dependsOn: []
-      }],
-      clarification: null
-    }
-  };
-  return fallback;
+  return buildRegisteredGameCreationFallback({
+    context,
+    orchestration,
+    productionContractVersion: PRODUCTION_CONTRACT_VERSION,
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION
+  }) as NYXStructuredOutput | null;
 }
-
 function buildDeterministicAudioFallback(
   context: RequestContext,
   semanticIntent: NYXExecutionPlan["mode"]
@@ -6299,6 +6242,20 @@ async function generateNYXStructuredResponse(
     }) as NYXStructuredOutput;
     assertStructuredPlannerEnvelope(JSON.stringify(parsed));
     return { parsed, provider: direct.provider, model: direct.model };
+  }
+
+  // An explicit request sent from Game Creation already has an unambiguous
+  // lead studio and registered executor. Route it locally before contacting
+  // quota-limited AI providers; the executor still owns all generation,
+  // asset checks, gameplay QA and save/completion gates.
+  const offlineGameFallback = buildDeterministicGameCreationFallback(context, orchestration);
+  if (offlineGameFallback) {
+    assertStructuredPlannerEnvelope(JSON.stringify(offlineGameFallback));
+    return {
+      parsed: offlineGameFallback,
+      provider: "local",
+      model: "registered-game-creation-fallback"
+    };
   }
 
   // Always ask the configured AI planner for the creator's actual intent.
