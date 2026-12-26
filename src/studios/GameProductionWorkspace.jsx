@@ -263,7 +263,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const creatorBrief=resolveCreatorGameBrief(execution,p,next.instructions);
   if(Number(p.gameEngineContractVersion)!==GAME_ENGINE_CONTRACT_VERSION){
    const reason="NYX CORE and Game Creation contract mismatch: this operation must carry gameEngineContractVersion "+GAME_ENGINE_CONTRACT_VERSION+". No game or prototype was generated or saved.";
-   setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,finishedGame:false,prototypeOnly:false});return;
+   setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_engine_not_ready",retryable:false,sideEffectsStarted:false,phase:"production_readiness_gate",finishedGame:false,prototypeOnly:false});return;
   }
   // When a recovery/replan operation has no title parameters, recover the
   // project title from the creator's saved brief rather than inventing a default title.
