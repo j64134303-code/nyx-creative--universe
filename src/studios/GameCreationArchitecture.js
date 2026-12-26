@@ -236,8 +236,33 @@ const GENRE_HINTS = Object.freeze([
   [/\b(movie|film|series|documentary|song|music video|imagination|imagined world|dream|podcast|novel|comic)\b/i, "creative-adaptation-and-imagination"]
 ]);
 
+function isNegatedGenreMention(brief, pattern) {
+  const matcher = new RegExp(pattern.source, pattern.flags.replace(/g/g, "") + "g");
+  return [...String(brief || "").matchAll(matcher)].some(match => {
+    const index = match.index ?? 0;
+    const boundary = Math.max(
+      brief.lastIndexOf(".", index - 1),
+      brief.lastIndexOf("!", index - 1),
+      brief.lastIndexOf("?", index - 1),
+      brief.lastIndexOf(";", index - 1),
+      brief.lastIndexOf("\\n", index - 1)
+    );
+    const prefix = brief.slice(boundary + 1, index);
+    const negation = [...prefix.matchAll(/\\b(?:do not|don't|never|avoid|without)\\b/gi)].pop();
+    if (!negation) return false;
+    const remainder = prefix.slice((negation.index ?? 0) + negation[0].length);
+    // A contrast starts a new positive intent: "not a puzzle, but a horror game".
+    return !/\\b(?:but|however|instead|rather)\\b/i.test(remainder);
+  });
+}
+
 function inferGenresFromBrief(brief) {
-  const matches = GENRE_HINTS.filter(([pattern]) => pattern.test(brief)).map(([, genre]) => genre);
+  // Negative examples and exclusions are not creator-selected genres. For
+  // example, "do not substitute a puzzle-only demo" must not add puzzle to
+  // a horror/survival game's required production engines.
+  const matches = GENRE_HINTS
+    .filter(([pattern]) => pattern.test(brief) && !isNegatedGenreMention(brief, pattern))
+    .map(([, genre]) => genre);
   return [...new Set(matches.length ? matches : ["custom"])];
 }
 
