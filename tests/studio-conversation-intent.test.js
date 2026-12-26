@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation, isNonExecutablePlannerFallback } from "../src/studios/StudioConversationIntent.js";
 
+import { GAME_ENGINE_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
+
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
 test("short acknowledgement resumes the existing creator brief", () => {
@@ -567,4 +569,15 @@ test("a normal provider-backed executable plan is not blocked", () => {
       operations: [{ studioId: "games", operation: "create_game", parameters: { originalBrief: brief } }]
     }
   }), false);
+});
+
+
+test("deterministic game intake preserves the actual genre brief and carries the shared engine contract without generic defaults", () => {
+  const operation = buildDeterministicGameCreationOperation(brief, { studioId: "games" });
+  assert.ok(operation);
+  assert.equal(operation.parameters.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION);
+  assert.equal(operation.parameters.brief, brief);
+  assert.equal(Object.hasOwn(operation.parameters, "genre"), false);
+  assert.equal(Object.hasOwn(operation.parameters, "controls"), false);
+  assert.equal(operation.parameters.controlScheme, "touch-and-keyboard");
 });
