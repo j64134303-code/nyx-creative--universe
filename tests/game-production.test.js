@@ -342,7 +342,7 @@ test("3D finished-game assets are saved only after engine QA and creator playthr
 test("Subway survival gameplay requires the service baton, preserves key and baton state, and provides collision and atmospheric audio", async () => {
  const { readFile } = await import("node:fs/promises");
  const engine = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
- assert.match(engine, /subwayBaton=\\{x:Number\\(subwayInteractables\\.baton\\?\\.x\\?\\?-3\\),z:Number\\(subwayInteractables\\.baton\\?\\.z\\?\\?-4\\),collected:false\\}/);
+ assert.match(engine, /subwayBaton=\{x:Number\(subwayInteractables\.baton\?\.x\?\?-3\),z:Number\(subwayInteractables\.baton\?\.z\?\?-4\),collected:false\}/);
  assert.match(engine, /if\(attack&&subwayBaton\.collected/);
  assert.match(engine, /batonCollected:subwayBaton\.collected/);
  assert.match(engine, /subwayBaton\.collected=p\.subway\.batonCollected===true/);
