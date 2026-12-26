@@ -33,8 +33,10 @@ test("OBJ uploads compile into embedded triangle meshes for standalone 3D games"
   assert.equal(bundle.assets[0].meshCount, 1);
   assert.equal(bundle.assets[0].vertexCount, 3);
   assert.equal(decodeFloat32(bundle.assets[0].meshes[0].vertices).length, 9);
+  // OBJLoader supplies a white MeshPhongMaterial by default. The compiler
+  // preserves that imported material instead of replacing it with NYX styling.
   assert.deepEqual(bundle.assets[0].meshes[0].surface, {
-    baseColor: "#b8a0d8", roughness: 0.82, metalness: 0, emissive: "#000000", emissiveIntensity: 0
+    baseColor: "#ffffff", roughness: 0.82, metalness: 0, emissive: "#000000", emissiveIntensity: 1
   });
   assert.deepEqual(bundle.errors, []);
   assert.equal(bundle.validation.valid, true);
