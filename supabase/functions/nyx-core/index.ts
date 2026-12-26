@@ -1,7 +1,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
-import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 
 /* =========================================================
@@ -4883,6 +4883,7 @@ Support narration, character dialogue, voice direction,
 emotional delivery, accents, pacing and voice consistency.
 
 GAME CREATION:
+GAME ENGINE CONTRACT VERSION: ${GAME_ENGINE_CONTRACT_VERSION}. Every Games operation must carry this exact gameEngineContractVersion and satisfy the shared Games production contract.
 Support complete playable game production, not only concepts or prototypes.
 Treat each requested genre and subgenre as its own production discipline.
 For every requested genre, preserve its distinct player fantasy, core loop,
@@ -6211,6 +6212,7 @@ function buildDeterministicGameCreationFallback(
         operation: "create_game",
         parameters: {
           title: "NYX Game",
+          gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
           brief: message,
           prompt: message,
           instructions: message,
