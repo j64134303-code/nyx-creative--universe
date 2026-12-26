@@ -171,7 +171,7 @@ test("creator-directed horror and escape-room browser games do not request a mis
   assert.equal(assessment.genreProductionReady, false);
   assert.equal(assessment.templateFallbackAllowed, false);
   assert.ok(assessment.genreProductionBlockers.some(item => item.includes("horror")));
-  assert.ok(!resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems"));
+  assert.ok(resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems" && adapter.ready === true && adapter.productionReady === false));
 });
 
 test("2D shooter and survival requests map to real built-in browser modes", () => {
