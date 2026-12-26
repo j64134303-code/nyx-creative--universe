@@ -45,7 +45,7 @@ export function validateGameWorldPopulationAssets(population={},runtimeAssets={}
  if(config.enabled!==false&&config.people?.enabled!==false&&Number(config.people?.count)>0)add("people",peopleId);
  if(config.enabled!==false&&config.animals?.enabled!==false&&Number(config.animals?.count)>0){
   const species=Array.isArray(config.animals.species)?config.animals.species:[];
-  for(const kind of species)add("animal:"+String(kind),animalIds[kind]||"");
+  for(const kind of species.slice(0,Math.max(1,Math.min(species.length,Number(config.animals.count)||0))))add("animal:"+String(kind),animalIds[kind]||"");
  }
  const blockers=[];
  for(const item of required){
