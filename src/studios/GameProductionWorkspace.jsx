@@ -82,6 +82,7 @@ function inferProceduralWorldTheme(brief="") {
  const text=String(brief||"").toLowerCase();
  if(/\b(desert|dune|sandstorm|oasis|canyon)\b/.test(text))return "desert";
  if(/\b(snow|ice|frozen|arctic|glacier|winter)\b/.test(text))return "snow";
+ if(/\b(horror|haunted|creepy|cursed|nightmare|abandoned|post-apocalyptic)\b/.test(text))return "horror";
  if(/\b(city|urban|street|skyscraper|metropolis|modern town)\b/.test(text))return "urban";
  if(/\b(space|sci.?fi|science fiction|alien planet|futuristic)\b/.test(text))return "scifi";
  if(/\b(fantasy|magic|enchanted|wizard|mythical)\b/.test(text))return "fantasy";
