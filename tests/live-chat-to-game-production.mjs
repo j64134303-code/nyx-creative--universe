@@ -273,6 +273,13 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       ...combatProgress,
       ended: false,
       player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
+      runtimeState: {
+        ...combatProgress.runtimeState,
+        state: {
+          ...combatProgress.runtimeState.state,
+          player: { ...combatProgress.runtimeState.state.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z }
+        }
+      },
       subway: {
         ...combatProgress.subway,
         keyCollected: false,
@@ -291,6 +298,13 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       ...combatProgress,
       ended: false,
       player: { ...combatProgress.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z },
+      runtimeState: {
+        ...combatProgress.runtimeState,
+        state: {
+          ...combatProgress.runtimeState.state,
+          player: { ...combatProgress.runtimeState.state.player, x: savedProgress.subway.exit.x, z: savedProgress.subway.exit.z }
+        }
+      },
       subway: {
         ...combatProgress.subway,
         keyCollected: true,
