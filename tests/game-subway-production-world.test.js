@@ -158,6 +158,6 @@ test("non-subway 3D creation routes through the themed world and character asset
   assert.match(workspace, /async function createProceduralGame3DWorldAssetPack/);
   assert.match(workspace, /kind:"game-world-environment"/);
   assert.match(workspace, /else if\(is3D\)/);
-  assert.match(workspace, /Generated \+pack\.theme\+" world"/);
+  assert.match(workspace, /name:"Generated "\+pack\.theme\+" world"/);
   assert.match(workspace, /playerModelAssetId:survivor\.id/);
 });
