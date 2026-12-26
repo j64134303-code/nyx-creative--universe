@@ -110,8 +110,8 @@ test("creator-described worlds include living people and wildlife with a separat
 
 test("creator can request an abandoned unpopulated world without forced civilian crowds", () => {
   const html = createGame3DHtml({ title: "Abandoned Deserted Outpost", instructions: "Explore an empty, uninhabited place with no people and no animals." });
-  assert.match(html, /"peopleCount":0/);
-  assert.match(html, /"animalCount":0/);
+  assert.match(html, /"people":\{"enabled":false,"count":0/);
+  assert.match(html, /"animals":\{"enabled":false,"count":0/);
 });
 
 test("generated ambient population script remains valid JavaScript", () => {
