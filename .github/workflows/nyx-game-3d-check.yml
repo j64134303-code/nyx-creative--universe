@@ -44,6 +44,9 @@ on:
       - ".github/workflows/nyx-game-3d-check.yml"
   pull_request:
     paths:
+      - "supabase/functions/_shared/nyx-production-contract.js"
+      - "supabase/functions/_shared/nyx-production-contract.test.js"
+      - "supabase/functions/nyx-core/index.ts"
       - "src/studios/GameWorldStreaming.js"
       - "src/studios/GameWorldStreaming.test.js"
       - "src/studios/Game3DEngine.test.js"
