@@ -665,3 +665,15 @@ test("unknown hybrid concepts preserve the creator brief but block without a ded
   assert.equal(validation.valid, false, "unknown genre ideas need their own runtime adapter before production");
   assert.ok(validation.errors.some(error => error.includes("genre-profile-unsupported")));
 });
+
+test("every catalog genre remains blocked from professional certification until its own runtime adapter is verified", () => {
+  for (const genre of GAME_GENRE_CATALOG) {
+    const systems = resolveGameGenreSystems({ genres: [genre], brief: "A complete original game in the " + genre + " genre." });
+    const validation = validateGameGenreProductionContract(systems);
+    assert.equal(systems.templateFallbackAllowed, false, genre + " must never use a default template");
+    assert.equal(systems.productionReady, false, genre + " must not inherit another genre's production status");
+    assert.equal(systems.profiles.length, 1, genre + " must retain its own genre profile");
+    assert.equal(systems.profiles[0].productionReady, false, genre + " must wait for a verified production adapter");
+    assert.equal(validation.valid, false, genre + " cannot pass production certification without complete runtime evidence");
+  }
+});
