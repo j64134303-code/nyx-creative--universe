@@ -54,8 +54,8 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
   const engine=describeGameGenreEngine(genre);
   if(declared&&engine.supported) return {genre,...declared,profileStatus:"defined",productionReady:false,runtimeAdapterId:engine.adapterId,engineActions:engine.actions,engineMechanics:engine.mechanics,engineFamily:engine.family};
   if(engine.supported) return {genre,profileStatus:"defined",productionReady:false,runtimeAdapterId:engine.adapterId,engineFamily:engine.family,loop:engine.loop,mechanics:engine.mechanics,state:engine.state,inputs:engine.actions,needs:engine.needs,creatorBrief:creatorIntent};
-  // Preserve unknown creator genres, but never invent a generic gameplay loop.
-  return {genre,profileStatus:"unsupported",productionReady:false,runtimeAdapterId:null,creatorBrief:creatorIntent,loop:[],mechanics:[],state:[],inputs:[],needs:["dedicated-genre-engine-required"],creatorDefinedMechanics};
+  // Unknown creator genres are preserved but have no invented loop or template.
+  return {genre,profileStatus:"unsupported",productionReady:false,runtimeAdapterId:null,creatorBrief:creatorIntent,loop:[],mechanics:[],state:[],inputs:[],needs:["dedicated-genre-engine-required"]};
  });
  const unsupportedGenres=profiles.filter(profile=>profile.profileStatus!=="defined").map(profile=>profile.genre);
  return {version:GAME_ENGINE_CONTRACT_VERSION,genres:selected,profiles,unsupportedGenres,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:unsupportedGenres.length>0||selected.includes("custom")||selected.includes("experimental"),templateFallbackAllowed:false,productionReady:profiles.length>0&&profiles.every(profile=>profile.productionReady===true&&Boolean(profile.runtimeAdapterId))};
