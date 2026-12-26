@@ -70,8 +70,11 @@ test("combined Game Studio creation waits for its requested manual playtest befo
   assert.match(workspace, /operation:manualTestSession\.completionOperation\|\|"test_game"/);
   assert.match(workspace, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation\|\|"test_game"/);
   assert.match(workspace, /required manual playtest/);
-  assert.match(workspace, /loadSavedGameHtml\(prototypeAsset\)/);
-  assert.match(workspace, /loadSavedGameHtml\(asset\)/);
+  assert.match(workspace, /setPendingGameBuild\(/);
+  assert.match(workspace, /browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace, /await saveGameSupportFiles/);
+  assert.match(workspace, /finishedGame:true/);
+  assert.doesNotMatch(workspace, /loadSavedGameHtml\(prototypeAsset\)/);
 });
 
 
