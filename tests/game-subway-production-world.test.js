@@ -24,7 +24,12 @@ test("procedural subway production world contains connected station, ticket hall
     "East tunnel rail",
     "Maintenance walkway",
     "West service corridor floor",
-    "Staff maintenance door"
+    "Staff maintenance door",
+    "Hanging electrical cable 0",
+    "Torn station poster backing 0",
+    "Abandoned suitcase body",
+    "Emergency alarm red lens",
+    "Broken ceiling panel"
   ]) assert.ok(names.includes(required), "missing subway production feature: " + required);
   assert.ok(world.userData.nyxMeshCount >= 100, "the station should be a substantial authored environment, not a handful of placeholder blocks");
 });
