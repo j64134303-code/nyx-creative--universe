@@ -75,7 +75,10 @@ const waitForAssistant = async (page, previousCount, timeout = 90 * 1000, diagno
       typingVisible: Boolean(document.querySelector(".nyx-chat-typing")),
       composerDisabled: Boolean(document.querySelector(".nyx-chat-composer button[type='submit']")?.disabled),
       gameWorkspaceCount: document.querySelectorAll(".nyx-game-workspace").length,
-      bodyTail: (document.body?.innerText || "").slice(-2200)
+      bodyTail: (document.body?.innerText || "").slice(-2200),
+      url: location.href,
+      readyState: document.readyState,
+      serviceWorkerController: Boolean(navigator.serviceWorker?.controller)
     })).catch(() => ({ evaluationFailed: true }));
     const pending = [...(diagnostics.pendingRequests || new Map()).entries()].map(([request, startedAt]) => ({
       method: request.method(),
@@ -149,9 +152,10 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   const recentNetworkEvents = [];
   page.on("request", request => {
     pendingRequests.set(request, Date.now());
-    recentNetworkEvents.push({ type: "request", method: request.method(), url: request.url() });
+    recentNetworkEvents.push({ type: "request", method: request.method(), url: request.url(), navigation: request.isNavigationRequest(), frameUrl: request.isNavigationRequest() ? request.frame().url() : null, redirectedFrom: request.redirectedFrom()?.url() || null });
     if (recentNetworkEvents.length > 80) recentNetworkEvents.shift();
   });
+  page.on("framenavigated", frame => { if (frame === page.mainFrame()) { recentNetworkEvents.push({ type: "main-frame-navigation", url: frame.url() }); if (recentNetworkEvents.length > 100) recentNetworkEvents.shift(); } });
   page.on("requestfinished", request => pendingRequests.delete(request));
   page.on("requestfailed", request => {
     pendingRequests.delete(request);
@@ -207,7 +211,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await composer.fill(brief);
     const before = await page.locator(".nyx-chat-message.assistant").count();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
-    const reply = await waitForAssistant(page, before, 90 * 1000, { pendingRequests, recentNetworkEvents });
+    const reply = await waitForAssistant(page, before, 90 * 1000, { pendingRequests, recentNetworkEvents, browserErrors });
     assert.doesNotMatch(reply, /NYX CORE request failed:|no connected studio executor/i, "NYX Core rejected the creation request.");
     assert.ok(coreResponses.length > 0, "The request never reached the real NYX Core Edge Function.");
     assert.equal(coreResponses.length, 1, "A terminal Game Production readiness blocker must not trigger a duplicate semantic planner request.");
