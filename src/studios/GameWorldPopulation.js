@@ -1,0 +1,36 @@
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(value))?Number(value):min));
+const list=(value,fallback)=>Array.isArray(value)?value.map(item=>String(item).trim()).filter(Boolean):fallback;
+const COLORS=["#d49a68","#8d5d48","#e0b38c","#b97855","#e3c4a1","#78513d"];
+const ACTIVITIES=["walking","talking","working","shopping","resting","watching","playing","patrolling","gathering"];
+const SPECIES=["dog","cat","bird","deer","rabbit","horse","cow","goat","wolf","fox"];
+export function normalizeGameWorldPopulation(input={},brief="") {
+ const text=String(brief||"").toLowerCase(),source=input&&typeof input==="object"?input:{};
+ const urban=/city|town|village|street|market|station|subway|school|hospital|airport|mall|neighbourhood|neighborhood|crowd|people/i.test(text);
+ const rural=/farm|village|countryside|savanna|safari|forest|jungle|wildlife|mountain|river|lake|ocean|island/i.test(text);
+ const deserted=/abandoned|deserted|empty|uninhabited|alone|no people|no animals/i.test(text);
+ const people=source.people&&typeof source.people==="object"?source.people:{};
+ const animals=source.animals&&typeof source.animals==="object"?source.animals:{};
+ const enabled=source.enabled!==false;
+ return {
+  version:1,enabled,
+  mainCharacter:{id:"nyx-main-player",role:"player",controllable:true,visuallyDistinct:true,assetId:String(source.mainCharacter?.assetId||"").slice(0,180)},
+  people:{enabled:people.enabled!==false&&!deserted,count:Math.floor(clamp(people.count,0,160,urban?24:rural?8:12)),roles:list(people.roles,["resident","worker","vendor","traveller","child","elder","guard"]),activities:list(people.activities,ACTIVITIES),uniqueAppearance:true,independentRoutines:true},
+  animals:{enabled:animals.enabled!==false&&!/no animals/i.test(text),count:Math.floor(clamp(animals.count,0,120,rural?14:/zoo|pet|animal|wildlife|safari|farm|forest|jungle/i.test(text)?10:0)),species:list(animals.species,rural?["deer","rabbit","bird","fox","horse","cow","goat"]:SPECIES),behaviours:list(animals.behaviours,["wander","graze","forage","rest","flee","follow"]),habitats:String(animals.habitats||"world-native").slice(0,80)},
+  activityDensity:["low","medium","high"].includes(source.activityDensity)?source.activityDensity:urban?"high":"medium",
+  simulationRadius:Math.floor(clamp(source.simulationRadius,12,120,42)),
+  maxActiveActors:Math.floor(clamp(source.maxActiveActors,8,220,72))
+ };
+}
+export function createGameWorldPopulation(input={},seed="nyx-world") {
+ const config=normalizeGameWorldPopulation(input,seed),hash=String(seed).split("").reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
+ let state=hash||7;
+ const random=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+ const actors=[],add=(kind,index)=>{const animal=kind==="animal",species=animal?config.animals.species[index%config.animals.species.length]:"human",role=animal?species:config.people.roles[index%config.people.roles.length],activity=animal?config.animals.behaviours[index%config.animals.behaviours.length]:config.people.activities[index%config.people.activities.length];actors.push({id:(animal?"wildlife-":"resident-")+String(index+1).padStart(3,"0"),kind,role,species,activity,x:(random()-.5)*config.simulationRadius*1.6,z:(random()-.5)*config.simulationRadius*1.6,heading:random()*Math.PI*2,speed:animal?.012+random()*.018:.006+random()*.012,phase:random()*Math.PI*2,homeX:0,homeZ:0,color:animal?"#8b9b76":COLORS[Math.floor(random()*COLORS.length)],scale:.82+random()*.42,mainCharacter:false});};
+ if(config.enabled&&config.people.enabled)for(let i=0;i<Math.min(config.people.count,config.maxActiveActors);i++)add("person",i);
+ if(config.enabled&&config.animals.enabled)for(let i=0;i<Math.min(config.animals.count,Math.max(0,config.maxActiveActors-actors.length));i++)add("animal",i);
+ return {config,actors};
+}
+/** Embedded browser-side population simulation. Main player is never part of the ambient actor collection. */
+export function buildGameWorldPopulationScript() {
+ return `window.__NYX_WORLD_POPULATION=(()=>{const C=window.__NYX_WORLD_POPULATION_CONFIG||{},people=Array.isArray(C.people)?C.people:[],animals=Array.isArray(C.animals)?C.animals:[],all=[...people,...animals].slice(0,Math.max(8,Number(C.maxActiveActors)||72));let tick=0;for(const actor of all){actor.homeX=Number(actor.x)||0;actor.homeZ=Number(actor.z)||0;actor.targetX=actor.homeX;actor.targetZ=actor.homeZ;actor.nextActivity=90+Math.floor(Math.random()*240);actor.walkPhase=Math.random()*6.28;}function update(px,pz){tick++;for(const a of all){const dx=a.targetX-a.x,dz=a.targetZ-a.z,d=Math.hypot(dx,dz);if(d<.5||tick%a.nextActivity===0){const radius=a.kind==='animal'?18:13;a.targetX=a.homeX+(Math.random()-.5)*radius*2;a.targetZ=a.homeZ+(Math.random()-.5)*radius*2;if(a.kind==='person'&&['working','shopping','resting','talking'].includes(a.activity))a.nextActivity=240+Math.floor(Math.random()*500);else a.nextActivity=100+Math.floor(Math.random()*220);if(a.kind==='person'&&a.activity==='walking')a.activity='talking';else if(a.kind==='person'&&a.activity==='talking')a.activity='walking';}if(d>.2){const step=Math.min(d,a.speed*1.5);a.x+=dx/d*step;a.z+=dz/d*step;a.heading=Math.atan2(dx,dz);a.walkPhase+=.12;}}return all.filter(a=>Math.hypot(a.x-px,a.z-pz)<(Number(C.simulationRadius)||42));}return Object.freeze({actors:all,update,get count(){return all.length;},get peopleCount(){return people.length;},get animalCount(){return animals.length;}});})();`;
+}
