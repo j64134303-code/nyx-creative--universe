@@ -7,7 +7,7 @@ export const GAME_3D_OBJECT_LIBRARY=Object.freeze(TYPES.map(type=>({type,label:t
 export function createGameSceneBlueprint(input={}){
  const biome=BIOMES.includes(input.biome)?input.biome:"plains";
  const objects=Array.isArray(input.objects)?input.objects:[];
- return normalizeGameSceneBlueprint({version:1,biome,lighting:input.lighting||"daylight",gravity:input.gravity??9.81,objects});
+ return normalizeGameSceneBlueprint({version:1,biome,lighting:input.lighting||"daylight",gravity:input.gravity??9.81,objects,...(input.worldLayout&&typeof input.worldLayout==="object"?{worldLayout:input.worldLayout}:{})});
 }
 export function normalizeGameSceneBlueprint(input={}){
  const biome=BIOMES.includes(input.biome)?input.biome:"plains";
