@@ -311,3 +311,14 @@ test("CORE uses the shared registered-operation mode resolver in preflight and p
  assert.match(core, /deriveRegisteredOperationMode\(operations\)/);
  assert.match(core, /deriveRegisteredOperationMode } from ".\/studio-operation-registry\.js"/);
 });
+
+test("compact planner recovery never mistakes its repair instruction for the creator brief", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
+ const end = core.indexOf("async function runNYXIntelligence", start);
+ const recovery = core.slice(start, end);
+ assert.match(recovery, /const repairInstruction = \[\.\.\.messages\]\.reverse\(\)\.find/);
+ assert.match(recovery, /message !== repairInstruction/);
+ assert.match(recovery, /creatorMessages\[creatorMessages\.length - 1\]/);
+ assert.doesNotMatch(recovery, /\?\? \[\.\.\.messages\]\.reverse\(\)\.find\(message => message\.role === "user"\)/);
+});
