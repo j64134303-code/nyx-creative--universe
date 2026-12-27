@@ -93,6 +93,15 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
 
+test("3D first-person camera is placed at the player and looks along camera yaw",()=>{
+ const html=createGame3DHtml({threeDProfile:{camera:"first-person"}});
+ assert.match(html,/eye=firstPerson\?\[player\.x,1\.58,player\.z\]/);
+ assert.match(html,/cameraTarget=firstPerson\?\[player\.x\+Math\.sin\(cameraYaw\)\*Math\.cos\(cameraPitch\),1\.58-Math\.sin\(cameraPitch\),player\.z\+Math\.cos\(cameraYaw\)\*Math\.cos\(cameraPitch\)\]/);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D renderer applies configurable distance fog for atmospheric scene depth",()=>{
  const html=createGame3DHtml({scene:{fogColor:"#101820",fogNear:18,fogFar:90}});
  assert.match(html,/uniform vec3 uFogColor/);
