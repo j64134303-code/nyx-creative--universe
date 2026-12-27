@@ -246,6 +246,7 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
   act("inspect",{clue:"acceptance-clue"});
   act("hide");game.tick(0.25);
   check("clue-hide-search-state",game.snapshot().world.clues.includes("acceptance-clue")&&game.snapshot().mode.enemy.state==="searching");
+  act("enter-safe-zone");check("safe-zone-threat-reset",game.snapshot().world.threat===0);
   let pursuitState=game.snapshot();pursuitState.mode.hidden=false;pursuitState.mode.enemy.x=2;pursuitState.mode.enemy.z=0;pursuitState.mode.enemy.state="pursuing";pursuitState.mode.enemy.alerted=true;pursuitState.mode.enemy.attackCooldown=0;pursuitState.mode.enemy.staggerTimer=0;game.restore(pursuitState);
   const healthBefore=game.snapshot().player.health;game.tick(0.25);
   check("enemy-pursuit-and-damage",game.snapshot().mode.enemy.distance<2&&game.snapshot().player.health<healthBefore);
@@ -258,7 +259,6 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
   check("key-gated-ending",unlocked.ok&&game.snapshot().status==="won"&&game.snapshot().mode.exitLocked===false);
   const saved=game.serialize();let fresh=createGameGenreSession({genre,brief,seed});fresh.restore(saved);
   check("versioned-horror-save-restore",fresh.snapshot().status==="won"&&fresh.snapshot().mode.hasExitKey===true&&fresh.snapshot().mode.hasBaton===true);
-  act("enter-safe-zone");check("safe-zone-threat-reset",game.snapshot().world.threat===0);
   break;
  }
  case "survival":
