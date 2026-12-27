@@ -246,6 +246,40 @@ test("retargeted runtime animation samples animated IK targets and solves the bo
   }
 });
 
+test("runtime compiler retargets custom clips onto imported bone identities and rest orientations", async () => {
+  const { createRetargetedAnimationClips } = await import("./Game3DRuntimeAssetCompiler.js");
+  const root = new THREE.Group();
+  const hips = new THREE.Bone(); hips.name = "ImportedHips";
+  const upper = new THREE.Bone(); upper.name = "ImportedUpperArm"; upper.position.x = 2;
+  upper.quaternion.set(0, 0, Math.SQRT1_2, Math.SQRT1_2);
+  const palm = new THREE.Bone(); palm.name = "ImportedPalm"; palm.position.x = 2;
+  hips.add(upper); upper.add(palm); root.add(hips); root.updateMatrixWorld(true);
+  const rig = {
+    id: "creator-rig",
+    meshBinding: { assetId: "retarget-character" },
+    bones: [
+      { id: "root", name: "CreatorRoot" },
+      { id: "arm", name: "CreatorArm", parentId: "root", rest: { translation: { x: 1, y: 0, z: 0 } } },
+      { id: "hand", name: "CreatorHand", parentId: "arm", rest: { translation: { x: 1, y: 0, z: 0 } } }
+    ],
+    retargetedClips: [{
+      id: "reach", duration: 1,
+      tracks: [{ boneId: "arm", property: "rotation", keys: [
+        { time: 0, value: { x: 0, y: 0, z: 0, w: 1 } },
+        { time: 1, value: { x: 0, y: 0, z: 0, w: 1 } }
+      ] }],
+      retargetOptions: { boneMap: { root: hips.uuid, arm: upper.uuid, hand: palm.uuid } }
+    }]
+  };
+  const warnings = [];
+  const clips = createRetargetedAnimationClips(root, "retarget-character", [rig], warnings);
+  assert.equal(warnings.length, 0, warnings.join("; "));
+  assert.equal(clips.length, 1);
+  const track = clips[0].tracks.find(item => item.name === upper.uuid + ".quaternion");
+  assert.ok(track);
+  assert.ok(Math.abs(track.values[2] - Math.SQRT1_2) < 1e-6);
+  assert.ok(Math.abs(track.values[3] - Math.SQRT1_2) < 1e-6);
+});
 test("retargeted IK clips compile solved chain rotations into playable animation tracks", async () => {
   const { createRetargetedAnimationClips } = await import("./Game3DRuntimeAssetCompiler.js");
   const root = new THREE.Group();
