@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GAME_GENRE_CATALOG, resolveGameGenreSystems } from "../src/studios/GameGenreSystems.js";
 import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
-import { GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../supabase/functions/_shared/nyx-production-contract.js";
+import { GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS, getRequiredGameVerificationChecks } from "../supabase/functions/_shared/nyx-production-contract.js";
 import { readFile } from "node:fs/promises";
 
 
@@ -109,4 +109,13 @@ test("NYX CORE carries the same no-template and full end-to-end acceptance rules
   assert.match(core, /never substitute a generic starter, template, reskin, placeholder scene or\s+prototype/i);
   assert.match(core, /Android-sized touch controls/);
   assert.match(core, /save\/close\/reopen\/resume/);
+});
+
+test("survival briefs require explicit resource, needs, shelter and threat verification", () => {
+  const checks = getRequiredGameVerificationChecks("Create a survival game with hunger, thirst, resource gathering, shelter, weather and day cycles.");
+  for (const required of ["survivalResourceLoop", "survivalNeedsAndDayCycle", "survivalShelterAndThreat"]) {
+    assert.ok(checks.includes(required), required + " must be mandatory for survival gameplay");
+  }
+  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 6);
+  assert.ok(GAME_CREATION_PRODUCTION_REQUIREMENTS.requiredEvidence.includes("survival-resource-gathering-and-consumption-when-requested"));
 });
