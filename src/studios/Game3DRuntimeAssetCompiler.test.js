@@ -277,7 +277,7 @@ test("retargeted IK clips compile solved chain rotations into playable animation
   assert.equal(warnings.length, 0, warnings.join("; "));
   assert.equal(clips.length, 1);
   const names = clips[0].tracks.map(track => track.name);
-  assert.ok(names.includes("Root.quaternion"));
-  assert.ok(names.includes("Elbow.quaternion"));
-  assert.ok(names.includes("Hand.quaternion"));
+  assert.ok(names.includes(rootBone.uuid + ".quaternion"));
+  assert.ok(names.includes(elbow.uuid + ".quaternion"));
+  assert.ok(names.includes(hand.uuid + ".quaternion"));
 });
