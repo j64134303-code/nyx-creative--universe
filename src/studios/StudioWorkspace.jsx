@@ -927,6 +927,26 @@ export default function StudioWorkspace({
       setError(message);
       return;
     }
+    // Mirror the successful atomic database claim into the in-memory queue.
+    // A second dispatcher wake-up can run immediately after mounting; if this
+    // snapshot still says "planned", the stale-run guard unmounts live work.
+    const claimedLedgerOperation = (queue.ledgerOperations || []).find(item =>
+      item?.ledgerExecutionId === sourceOperation.ledgerExecutionId
+    );
+    if (claimedLedgerOperation) {
+      claimedLedgerOperation.ledgerState = {
+        ...(claimedLedgerOperation.ledgerState || {}),
+        status: "dispatched",
+        started_at: claimStartedAt,
+        updated_at: claimStartedAt
+      };
+    }
+    sourceOperation.ledgerState = {
+      ...(sourceOperation.ledgerState || {}),
+      status: "dispatched",
+      started_at: claimStartedAt,
+      updated_at: claimStartedAt
+    };
     // Keep the in-memory recovery snapshot in sync with the successful atomic
     // database claim. A second dispatcher wake-up can run immediately after
     // mounting; if this snapshot still says "planned", the stale-run guard
