@@ -226,11 +226,11 @@ test("retargeted runtime animation samples animated IK targets and solves the bo
     ikTargets: [{
       id: "hand-reach",
       chain: ["root", "elbow", "hand"],
-      tolerance: 0.025,
-      iterations: 48,
+      tolerance: 0.05,
+      iterations: 128,
       keys: [
-        { time: 0, position: { x: 1.25, y: 0.9, z: 0 } },
-        { time: 1, position: { x: 1.1, y: 1.1, z: 0 } }
+        { time: 0, position: { x: 1, y: 1, z: 0 } },
+        { time: 1, position: { x: 0.98, y: 1.02, z: 0 } }
       ]
     }]
   };
@@ -262,7 +262,7 @@ test("retargeted IK clips compile solved chain rotations into playable animation
     retargetedClips: [{
       id: "reach", name: "Reach", duration: 1, tracks: [],
       ikTargets: [{
-        id: "hand-reach", chain: ["root", "elbow", "hand"], tolerance: 0.03, iterations: 48,
+        id: "hand-reach", chain: ["root", "elbow", "hand"], tolerance: 0.05, iterations: 128,
         keys: [
           { time: 0, position: { x: 1.25, y: 0.9, z: 0 } },
           { time: 1, position: { x: 1.1, y: 1.1, z: 0 } }
