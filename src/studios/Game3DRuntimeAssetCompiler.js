@@ -410,6 +410,19 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
         errors.push("RUNTIME_MESH_VERTEX_COUNT_INVALID:" + id + ":" + index);
       }
       if (encodedFloatBytes(mesh.vertices) !== expectedBytes) errors.push("RUNTIME_MESH_VERTEX_BUFFER_INVALID:" + id + ":" + index);
+      if (mesh.skinning != null) {
+        const skin = mesh.skinning;
+        const bones = Number(skin.boneCount);
+        const boneBytes = bones * 16 * Float32Array.BYTES_PER_ELEMENT;
+        if (!Number.isInteger(bones) || bones < 1 || bones > GAME_3D_GPU_SKIN_BONE_LIMIT ||
+          encodedFloatBytes(skin.vertices) !== expectedBytes ||
+          encodedFloatBytes(skin.normals) !== expectedBytes ||
+          encodedFloatBytes(skin.indices) !== vertexCount * 4 * Float32Array.BYTES_PER_ELEMENT ||
+          encodedFloatBytes(skin.weights) !== vertexCount * 4 * Float32Array.BYTES_PER_ELEMENT ||
+          encodedFloatBytes(skin.boneMatrices) !== boneBytes) {
+          errors.push("RUNTIME_MESH_GPU_SKIN_DATA_INVALID:" + id + ":" + index);
+        }
+      }
       const uvBytes = encodedFloatBytes(mesh.uv);
       const textureFields = ["baseColorTexture", "roughnessTexture", "metalnessTexture"];
       const hasAnyPbrTexture = textureFields.some(field => Boolean(mesh[field]));
@@ -424,6 +437,14 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
         }
         for (let frame = 0; frame < frames.length; frame++) {
           if (encodedFloatBytes(frames[frame]) !== expectedBytes) errors.push("RUNTIME_ANIMATION_FRAME_INVALID:" + id + ":" + index + ":" + frame);
+        }
+        if (clip.boneFrames != null) {
+          const boneCount = Number(mesh.skinning?.boneCount);
+          const expectedBoneBytes = boneCount * 16 * Float32Array.BYTES_PER_ELEMENT;
+          if (!mesh.skinning || !Array.isArray(clip.boneFrames) || clip.boneFrames.length !== frames.length ||
+            clip.boneFrames.some(frame => encodedFloatBytes(frame) !== expectedBoneBytes)) {
+            errors.push("RUNTIME_ANIMATION_BONE_FRAME_INVALID:" + id + ":" + index);
+          }
         }
         if (clip.normalFrames != null) {
           if (!Array.isArray(clip.normalFrames) || clip.normalFrames.length !== frames.length) {
@@ -602,7 +623,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           animated: records.some(mesh => mesh.animations.length > 0),
           meshes: records
         };
-        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + (mesh.roughnessTexture?.length || 0) + (mesh.metalnessTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0) + (animation.normalFrames || []).reduce((m, frame) => m + frame.length, 0), 0), 0);
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + (mesh.roughnessTexture?.length || 0) + (mesh.metalnessTexture?.length || 0) + (mesh.skinning ? mesh.skinning.vertices.length + mesh.skinning.normals.length + mesh.skinning.indices.length + mesh.skinning.weights.length + mesh.skinning.boneMatrices.length : 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0) + (animation.normalFrames || []).reduce((m, frame) => m + frame.length, 0) + (animation.boneFrames || []).reduce((m, frame) => m + frame.length, 0), 0), 0);
         estimatedBytes += Math.ceil(serializedSize * 0.75);
         if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
         output.push(asset);
