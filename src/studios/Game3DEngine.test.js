@@ -70,6 +70,21 @@ test("3D horror and survival controls dispatch genre actions from keyboard and t
   for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
 
+test("3D horror keyboard and touch controls expose key, baton, attack and exit actions", () => {
+  const html = createGame3DHtml({ genres: ["horror"], title: "Subway Escape: Night Shift" });
+  assert.match(html, /data-key="k">Collect key/);
+  assert.match(html, /data-key="b">Collect baton/);
+  assert.match(html, /data-key="f">Attack/);
+  assert.match(html, /data-key="u">Unlock exit/);
+  assert.match(html, /"k":"collect-key"/);
+  assert.match(html, /"b":"collect-baton"/);
+  assert.match(html, /"f":"attack"/);
+  assert.match(html, /"u":"unlock-exit"/);
+  assert.match(html, /else if\(actionFor\(key\)\)dispatchKey\(key\)/);
+  const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match => match[1]);
+  for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+});
+
 test("3D online player one can relay gamepad movement and jump while keeping local player keymaps isolated", () => {
   const html = createGame3DHtml({ localPlayers: 4 });
   assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
