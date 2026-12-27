@@ -181,3 +181,16 @@ test("3D runtime reports actual population asset readiness to the workspace QA g
   assert.match(html, /NYX_GAME_POPULATION_ASSET_READINESS/);
   assert.match(html, /window\.__NYX_GAME_POPULATION_ASSET_READINESS/);
 });
+
+
+test("3D game progress uses an isolated stable game identity and requests, saves and restores versioned browser storage", () => {
+  const html = createGame3DHtml({ title: "Subway Escape", gameInstanceId: "game-instance-42" });
+  assert.match(html, /"gameInstanceId":"game-instance-42"/);
+  assert.match(html, /const storageKey='nyx.game.progress.'\+C.gameInstanceId/);
+  assert.match(html, /NYX_GAME_STORAGE_LOAD/);
+  assert.match(html, /NYX_GAME_STORAGE_LOADED/);
+  assert.match(html, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(html, /saved\?\.gameInstanceId===C.gameInstanceId/);
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+});
