@@ -245,7 +245,7 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
   act("gather",{item:"food"});act("gather",{item:"water"});
   let needsState=game.snapshot();needsState.mode.hunger=20;needsState.mode.thirst=20;game.restore(needsState);
   const ate=act("eat").ok,drank=act("drink").ok;
-  check("survival-resource-loop",ate&&drank&&game.snapshot().mode.hunger===100&&game.snapshot().mode.thirst===100);
+  check("survivalResourceLoop",ate&&drank&&game.snapshot().mode.hunger===100&&game.snapshot().mode.thirst===100);
   let weatherState=game.snapshot();weatherState.world.weather="cold-snap";weatherState.mode.timeOfDay=23.9;weatherState.mode.shelter=false;game.restore(weatherState);
   const exposedHealth=game.snapshot().player.health;game.tick(0.25);const exposureDamage=game.snapshot().player.health<exposedHealth;
   let protectedState=game.snapshot();protectedState.mode.shelter=true;protectedState.mode.shelterIntegrity=100;protectedState.mode.timeOfDay=23.9;game.restore(protectedState);
@@ -253,9 +253,10 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
   const shelterProtected=game.snapshot().player.health===protectedHealth;
   let dayState=game.snapshot();dayState.mode.timeOfDay=23.99;game.restore(dayState);
   const startingDay=game.snapshot().world.day;for(let frame=0;frame<240;frame++)game.tick(0.25);
-  check("survival-needs-day-cycle-and-shelter",exposureDamage&&shelterProtected&&game.snapshot().world.day===startingDay+1);
+  const dayAdvanced=game.snapshot().world.day===startingDay+1;
+  check("survivalNeedsAndDayCycle",exposureDamage&&dayAdvanced);
   let defenseState=game.snapshot();defenseState.mode.threat=50;game.restore(defenseState);act("defend");const threatBefore=game.snapshot().mode.threat;game.tick(0.25);
-  check("survival-threat-defense",game.snapshot().mode.threat<threatBefore);
+  check("survivalShelterAndThreat",shelterProtected&&game.snapshot().mode.threat<threatBefore);
   break;
  case "shooter":for(let i=0;i<5;i++)act("fire");check("ammo-combat-win",game.snapshot().status==="won"&&game.snapshot().player.ammo===7);break;
  case "racing":for(let i=0;i<3;i++)act("checkpoint");check("race-checkpoints-finish",game.snapshot().status==="won");break;
