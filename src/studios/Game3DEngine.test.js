@@ -81,7 +81,7 @@ test("3D horror keyboard and touch controls expose key, baton, attack and exit a
   assert.match(html, /"f":"attack"/);
   assert.match(html, /"u":"unlock-exit"/);
   assert.match(html, /else if\(actionFor\(key\)\)dispatchKey\(key\)/);
-  const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match => match[1]);
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   for (const script of scripts) assert.doesNotThrow(() => new Function(script));
 });
 
