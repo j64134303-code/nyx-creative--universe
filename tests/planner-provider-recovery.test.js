@@ -263,7 +263,7 @@ test("Game Creation uses the live AI planner first and local registered work ord
  const groqRetry = core.slice(core.indexOf("if (canUseFallback(error)"), core.indexOf("if (OPENROUTER_API_KEY &&", core.indexOf("if (canUseFallback(error)")));
  assert.match(groqRetry, /\[413, 429, 422\]/);
 
- assert.match(core, /Groq attempt failed; retrying without provider-enforced JSON mode/);
+ assert.match(core, /Groq attempt failed; retrying with compact work-order recovery/);\n assert.match(core, /callNYXProviderWithDiagnostics\\("groq", recoveryMessages, recoveryOptions\\)/);\n assert.match(core, /TOKEN BUDGET/);\n assert.match(core, /fallbackFailure:/);\n assert.match(core, /groqFailure:/);
  assert.match(core, /timed out\|timeout\|abort/);
  assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
  assert.match(core, /No studio operations were started/);
