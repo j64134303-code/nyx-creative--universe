@@ -98,7 +98,7 @@ test("3D renderer binds a bounded GPU skeletal palette and falls back to baked a
   assert.match(html, /uniform mat4 uBones\[24\]/);
   assert.match(html, /mat4 getBone\(float i\)/);
   assert.match(html, /gl\.uniformMatrix4fv\(bonesLoc,false,palette\)/);
-  assert.match(html, /gpuSkinning=Boolean\(mesh\.skinning&&mesh\.skinning\.boneCount<=24\)/);
+  assert.match(html, /gpuSkinning=Boolean\\(mesh\\.skinning&&mesh\\.skinning\\.boneCount<=24&&/);
   assert.match(html, /clip\.boneFrames/);
   assert.match(html, /skinVertexBuffer/);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
