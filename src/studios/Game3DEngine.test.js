@@ -66,6 +66,14 @@ test("generated 3D inline runtime is syntactically valid JavaScript", () => {
   assert.doesNotThrow(() => new Function(script));
 });
 
+test("3D renderer enforces triangle budgets and reports per-frame triangle diagnostics",()=>{
+ const html=createGame3DHtml();
+ assert.match(html,/frameTriangles\+12>C\.renderBudget\.triangles/);
+ assert.match(html,/frameTriangles\+mesh\.vertexCount\/3>C\.renderBudget\.triangles/);
+ assert.match(html,/frameTriangles\+=mesh\.vertexCount\/3/);
+ assert.match(html,/window\.__NYX_GAME_RENDER_DIAGNOSTICS\.triangles=frameTriangles/);
+});
+
 test("3D scene primitives enable alpha blending without writing transparent depth",()=>{
  const html=createGame3DHtml();
  assert.match(html,/const transparent=Number\(color\[3\]\?\?1\)<\.999/);
