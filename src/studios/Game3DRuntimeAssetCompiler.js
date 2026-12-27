@@ -149,8 +149,16 @@ function extractGpuSkinningData(mesh, normalizationMatrix) {
 }
 
 function extractGpuBonePalette(mesh, normalizationMatrix) {
-  const data = extractGpuSkinningData(mesh, normalizationMatrix);
-  return data?.boneMatrices || null;
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
+  const meshTransform = normalizationMatrix.clone().multiply(mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
+  const matrices = [];
+  for (let boneIndex = 0; boneIndex < mesh.skeleton.bones.length; boneIndex++) {
+    const bone = mesh.skeleton.bones[boneIndex];
+    const inverse = mesh.skeleton.boneInverses[boneIndex];
+    if (!bone || !inverse) return null;
+    matrices.push(...meshTransform.clone().multiply(bone.matrixWorld).multiply(inverse).multiply(mesh.bindMatrix).elements);
+  }
+  return encodeFloat32(new Float32Array(matrices));
 }
 
 function extractMeshUVs(mesh, expectedVertexCount) {
