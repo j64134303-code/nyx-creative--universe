@@ -550,6 +550,10 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
         const skin = mesh.skinning;
         const bones = Number(skin.boneCount);
         const boneBytes = bones * 16 * Float32Array.BYTES_PER_ELEMENT;
+        if (skin.bones != null && (!Array.isArray(skin.bones) || skin.bones.length !== bones || skin.bones.some((bone, boneIndex) =>
+          !bone || !Number.isInteger(Number(bone.parentIndex)) || Number(bone.parentIndex) < -1 || Number(bone.parentIndex) >= bones ||
+          Number(bone.parentIndex) === boneIndex || !bone.bindPosition || !["x", "y", "z"].every(axis => Number.isFinite(Number(bone.bindPosition[axis])))
+        ))) errors.push("RUNTIME_MESH_GPU_SKIN_BONE_HIERARCHY_INVALID:" + id + ":" + index);
         if (!Number.isInteger(bones) || bones < 1 || bones > GAME_3D_GPU_SKIN_BONE_LIMIT ||
           encodedFloatBytes(skin.vertices) !== expectedBytes ||
           encodedFloatBytes(skin.normals) !== expectedBytes ||
