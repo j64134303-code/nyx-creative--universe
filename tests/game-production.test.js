@@ -127,7 +127,7 @@ test("Coin Quest cannot be generated from a starter engine before professional g
   assert.equal(assessment.templateFallbackAllowed,false);
   const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
   assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
-  assert.match(workspace,/No default template or prototype will be substituted/);
+  assert.match(workspace,/No default template or prototype was substituted/);
 });
 
 
@@ -185,7 +185,7 @@ test("creator-directed browser games cannot bypass the professional engine gate"
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
- assert.match(workspace,/No default template or prototype will be substituted/);
+ assert.match(workspace,/No default template or prototype was substituted/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/buildAssessment\.requiresEngineAdapter=false/);
  assert.match(workspace,/gameEngineContractVersion/);
