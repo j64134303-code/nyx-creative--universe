@@ -196,3 +196,20 @@ test("required human or creature runtime assets must contain baked animation fra
   assert.equal(result.valid, false);
   assert.ok(result.errors.includes("RUNTIME_ANIMATION_REQUIRED_BUT_MISSING:dinosaur"));
 });
+
+test("textured imports cannot be marked ready while standalone texture and UV preservation is unsupported", async () => {
+  const compiler = await readFile(new URL("../src/studios/Game3DRuntimeAssetCompiler.js", import.meta.url), "utf8");
+  assert.match(compiler, /TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER/);
+  assert.match(compiler, /material\?\.normalMap/);
+  assert.match(compiler, /material\?\.emissiveMap/);
+  assert.ok(compiler.indexOf("TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER") < compiler.indexOf("output.push(asset)"));
+  const bundle = {
+    ready: false,
+    errors: [{ id: "hero", filename: "hero.glb", reason: "TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER" }],
+    estimatedBytes: 36,
+    assets: []
+  };
+  const validation = validateCompiledGame3DRuntimeAssets(bundle);
+  assert.equal(validation.valid, false);
+  assert.ok(validation.errors.includes("RUNTIME_ASSET_COMPILATION_HAS_ERRORS"));
+});
