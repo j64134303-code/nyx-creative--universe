@@ -197,9 +197,9 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const encode = values => Buffer.from(new Float32Array(values).buffer).toString("base64");
   const vertices = encode([-.5,0,0, .5,0,0, 0,1,0]);
   const normals = encode([0,0,1, 0,0,1, 0,0,1]);
-  const palette = encode([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  const palette = encode(Array.from({ length: 32 * 16 }, (_, index) => index % 5 === 0 ? 1 : 0));
   const weights = encode([1,0,0,0, 1,0,0,0, 1,0,0,0]);
-  const indices = encode([0,0,0,0, 0,0,0,0, 0,0,0,0]);
+  const indices = encode([31,0,0,0, 31,0,0,0, 31,0,0,0]);
   const html = createGame3DHtml({
     title: "GPU Skinning Browser Verification",
     playerModelAssetId: "human-player-model",
@@ -209,7 +209,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
         vertexCount: 3,
         vertices,
         color: "#ffffff",
-        skinning: { boneCount: 1, vertices, normals, indices, weights, boneMatrices: palette },
+        skinning: { boneCount: 32, vertices, normals, indices, weights, boneMatrices: palette },
         animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }]
       }]
     }] }
@@ -230,7 +230,8 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
         status: document.querySelector("#status")?.textContent
       }));
       assert.equal(result.readiness?.ready, true, "skinned human asset must pass the runtime asset gate");
-      assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws");
+      assert.ok(result.skinning?.paletteCapacity >= 32, "the device palette must support this 32-bone test rig");
+      assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws for a rig above the former 24-bone ceiling");
       assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
       assert.deepEqual(result.skinning?.glErrors || [], [], "GPU skinning WebGL errors by stage: " + JSON.stringify(result.skinning?.glErrors || []));
       assert.equal(result.glError, 0, "GPU skinning must not leave a WebGL error");
