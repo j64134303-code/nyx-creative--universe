@@ -307,6 +307,27 @@ test("Game Studio asset and completion callbacks retain the durable ledger execu
 });
 
 
+test("a successful database claim is mirrored into the queue snapshot so the live workspace stays mounted", () => {
+  const queue = {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: "run-subway-operation-0",
+      ledgerState: { status: "planned" }
+    }]
+  };
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, queue), false);
+  queue.ledgerOperations[0].ledgerState = {
+    ...queue.ledgerOperations[0].ledgerState,
+    status: "dispatched"
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, queue), true);
+});
+
 test("explicit recovery releases a stale in-memory operation only when its ledger row is no longer dispatched", () => {
   const queue = {
     id: "run-subway",
