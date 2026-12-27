@@ -106,3 +106,24 @@ test("skeletal quaternion tracks use shortest-arc spherical interpolation",()=>{
  const reverse=sampleGame3DSkeletonClip(rig,{...clip,tracks:[{...clip.tracks[0],keys:[{time:0,value:{x:0,y:0,z:0,w:1}},{time:1,value:opposite}]}]},.5).pose.bones.head.rotation;
  assert.ok(Math.abs(reverse.z-midpoint.z)<1e-6);
 });
+
+test("skeletons support rigs beyond the former 1024-bone truncation without dropping hierarchy",()=>{
+ const bones=Array.from({length:1400},(_,i)=>({id:"bone-"+i,name:"Bone "+i,parentId:i?"bone-"+(i-1):null}));
+ const result=validateGame3DSkeleton({id:"large-rig",bones});
+ assert.equal(result.valid,true);
+ assert.equal(result.boneCount,1400);
+ assert.equal(result.rootBoneIds.length,1);
+ const matrices=computeGame3DSkinMatrices({id:"large-rig",bones});
+ assert.equal(matrices.matrices.length,1400);
+ assert.equal(matrices.ok,true);
+});
+test("skeleton pose blending combines translation, scale and quaternion rotation then applies constraints",()=>{
+ const base=createGame3DSkeleton(rig);
+ const a=createGame3DPose(base,{head:{translation:{x:0,y:1,z:0},rotation:{x:0,y:0,z:0,w:1},scale:{x:1,y:1,z:1}}});
+ const b=createGame3DPose(base,{head:{translation:{x:2,y:3,z:4},rotation:{x:0,y:0,z:1,w:0},scale:{x:3,y:3,z:3}}});
+ const blended=blendGame3DSkeletonPoses(base,[{pose:a,weight:1},{pose:b,weight:1}]);
+ assert.ok(Math.abs(blended.bones.head.translation.x-1)<1e-9);
+ assert.ok(Math.abs(blended.bones.head.translation.y-2)<1e-9);
+ assert.ok(Math.abs(blended.bones.head.scale.x-2)<1e-9);
+ assert.ok(Math.abs(Math.hypot(blended.bones.head.rotation.x,blended.bones.head.rotation.y,blended.bones.head.rotation.z,blended.bones.head.rotation.w)-1)<1e-9);
+});
