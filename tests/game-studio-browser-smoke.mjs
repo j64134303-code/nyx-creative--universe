@@ -198,6 +198,9 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const vertices = encode([-.5,0,0, .5,0,0, 0,1,0]);
   const normals = encode([0,0,1, 0,0,1, 0,0,1]);
   const palette = encode(Array.from({ length: 32 * 16 }, (_, index) => index % 5 === 0 ? 1 : 0));
+  const reachPaletteValues = Array.from({ length: 32 * 16 }, (_, index) => index % 5 === 0 ? 1 : 0);
+  for (let bone = 0; bone < 32; bone++) reachPaletteValues[bone * 16 + 12] = 0.1;
+  const reachPalette = encode(reachPaletteValues);
   const weights = encode([1,0,0,0, 1,0,0,0, 1,0,0,0]);
   const indices = encode([31,0,0,0, 31,0,0,0, 31,0,0,0]);
   const boneNames = Array.from({ length: 32 }, (_, index) => index === 0 ? "Root" : "Joint" + index);
@@ -209,7 +212,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const html = createGame3DHtml({
     title: "GPU Skinning Browser Verification",
     playerModelAssetId: "human-player-model",
-    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }, { id: "large-rig-character", type: "model", assetId: "large-rig-model", x: 3, y: 0, z: -5 }] },
+    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, animationLayers: [{ clipName: "idle", weight: 0.25 }, { clipName: "reach", weight: 0.75 }], ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }, { id: "large-rig-character", type: "model", assetId: "large-rig-model", x: 3, y: 0, z: -5 }] },
     runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 1024, assets: [{
       id: "human-player-model",
       meshes: [{
@@ -217,7 +220,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
         vertices,
         color: "#ffffff",
         skinning: { boneCount: 32, bones, vertices, normals, indices, weights, boneMatrices: palette },
-        animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }]
+        animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }, { name: "reach", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [reachPalette, reachPalette] }]
       }]
     }, {
       id: "large-rig-model",
@@ -239,7 +242,9 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
       await page.setContent(html, { waitUntil: "load" });
       await page.waitForTimeout(250);
-      const initialIKTarget = await page.evaluate(() => window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget);
+      const initialState = await page.evaluate(() => ({ ikTarget: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget, blendSample: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.animationBlendPaletteSample }));
+      await page.evaluate(() => window.postMessage({ type: "NYX_GAME_SET_ANIMATION_BLEND", objectId: "live-ik-character", layers: [{ clipName: "idle", weight: 0.5 }, { clipName: "reach", weight: 0.5 }] }, "*"));
+      await page.waitForTimeout(100);
       await page.keyboard.down("ArrowRight");
       await page.waitForTimeout(40);
       await page.keyboard.up("ArrowRight");
@@ -262,7 +267,11 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       }
       assert.ok(result.skinning?.runtimeIKSolves > 0, "the renderer must solve a live gameplay IK target every frame");
       assert.ok(result.skinning?.runtimeIKTargetSamples > 0, "the runtime must sample the moving gameplay target");
-      assert.ok(Math.abs((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialIKTarget?.x || 0)) > 0.01, "the IK target must follow player movement instead of remaining baked at its initial position");
+      assert.ok(Math.abs((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialState.ikTarget?.x || 0)) > 0.01, "the IK target must follow player movement instead of remaining baked at its initial position");
+      assert.ok(result.skinning?.animationBlendUploads > 0, "the renderer must blend multiple animation layers on live frames");
+      assert.ok(Math.abs((initialState.blendSample || 0) - 0.075) < 0.01, "the initial 25/75 animation crossfade must blend the bone palette");
+      assert.ok(Math.abs((result.skinning?.animationBlendPaletteSample || 0) - 0.05) < 0.01, "a live parent message must update animation crossfade weights without recompiling the game");
+      assert.deepEqual(result.skinning?.animationBlendWeights?.map(layer => layer.weight), [0.5, 0.5]);
       assert.equal(result.skinning?.runtimeIKFailures, 0, "the live IK target must converge in the browser fixture");
       assert.deepEqual(result.skinning?.glErrors || [], [], "GPU skinning WebGL errors by stage: " + JSON.stringify(result.skinning?.glErrors || []));
       assert.equal(result.glError, 0, "GPU skinning must not leave a WebGL error");
