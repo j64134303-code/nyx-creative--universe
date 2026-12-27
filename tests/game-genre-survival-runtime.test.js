@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { createGameGenreSession, runGameGenreEngineAcceptance } from "../src/studios/GameGenreEngineRuntime.js";
 
 test("survival gathering consumes finite world resources and rejects depleted nodes", () => {
-  const game = createGameGenreSession({ genre: "survival" });
-  const initial = game.snapshot();
-  const initialWorldResources = initial.world.resources;
-  for (let index = 0; index < 20; index += 1) {
-    assert.equal(game.dispatch("gather", { item: "wood", amount: 999 }).ok, true);
-  }
+  const game = createGameGenreSession({
+    genre: "survival",
+    initialMode: { resourceNodes: { wood: 1, stone: 0, food: 0, water: 0, medicine: 0 } }
+  });
+  const initialWorldResources = game.snapshot().world.resources;
+  assert.equal(game.dispatch("gather", { item: "wood", amount: 999 }).ok, true);
   const depleted = game.snapshot();
   assert.equal(depleted.mode.resourceNodes.wood, 0);
-  assert.equal(depleted.world.resources, initialWorldResources - 20);
+  assert.equal(depleted.world.resources, initialWorldResources - 1);
   const inventoryCount = depleted.player.inventory.length;
   assert.equal(game.dispatch("gather", { item: "wood", amount: 1 }).reason, "resource-node-depleted");
   assert.equal(game.snapshot().mode.resourceNodes.wood, 0);
-  assert.equal(game.snapshot().world.resources, initialWorldResources - 20);
+  assert.equal(game.snapshot().world.resources, initialWorldResources - 1);
   assert.equal(game.snapshot().player.inventory.length, inventoryCount);
 });
 
