@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { STUDIO_EXECUTION_ROUTES } from "../src/studios/StudioExecutionPipeline.js";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, deriveRegisteredOperationMode } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -285,4 +285,30 @@ test("planner repairs unsupported provider mode labels only from unambiguous reg
  assert.match(validator, /operations are ambiguous/);
  assert.match(validator, /operations do not establish a safe replacement/);
  assert.ok(validator.indexOf("unsupported work mode") > validator.indexOf("invalid dependencies"), "mode recovery must occur only after operation validation");
+});
+
+test("planner derives Game Creation mode after folding build, mechanics and playtest stages", () => {
+ const operations = [
+  { studioId: "games", operation: "create_game", parameters: { brief: "Subway Escape" }, dependsOn: [] },
+  { studioId: "games", operation: "implement_mechanics", parameters: { mechanics: ["guard", "key"] }, dependsOn: ["games:create_game"] },
+  { studioId: "games", operation: "test_game", parameters: { livePlaytest: true }, dependsOn: ["games:implement_mechanics"] }
+ ];
+ assert.equal(deriveRegisteredOperationMode(operations), "create");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "implement_mechanics", parameters: {}, dependsOn: [] }
+ ]), "edit");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "test_game", parameters: {}, dependsOn: [] }
+ ]), "edit");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "create_game", parameters: {}, dependsOn: [] },
+  { studioId: "characters", operation: "generate_character", parameters: {}, dependsOn: [] }
+ ]), "handoff");
+});
+
+test("CORE uses the shared registered-operation mode resolver in preflight and parsed output", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /deriveRegisteredOperationMode\(plan\.operations/);
+ assert.match(core, /deriveRegisteredOperationMode\(operations\)/);
+ assert.match(core, /deriveRegisteredOperationMode } from ".\/studio-operation-registry\.js"/);
 });
