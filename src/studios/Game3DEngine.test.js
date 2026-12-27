@@ -11,6 +11,25 @@ test("3D browser prototype renders deterministic biome tiles from the world gene
   assert.match(html, /for\(let z=cz-3;z<=cz\+3;z\+\+\)/);
 });
 
+test("3D runtime recovers from graphics-context resets using saved game progress",()=>{
+ const html=createGame3DHtml({title:"Context Recovery Test",gameInstanceId:"context-recovery"});
+ assert.match(html,/webglcontextlost/);
+ assert.match(html,/webglcontextrestored/);
+ assert.match(html,/window\.location\.reload\(\)/);
+ assert.match(html,/NYX_GAME_LAST_PROGRESS/);
+ assert.match(html,/NYX_GAME_RENDER_DIAGNOSTICS/);
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+ for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
+});
+
+test("3D runtime suspends active simulation while hidden and reports render diagnostics",()=>{
+ const html=createGame3DHtml({title:"Background Lifecycle Test"});
+ assert.match(html,/document\.addEventListener\('visibilitychange'/);
+ assert.match(html,/document\.hidden\|\|window\.__NYX_GAME_RENDER_DIAGNOSTICS\.contextLost/);
+ assert.match(html,/lastFrameMs=performance\.now\(\)-frameStarted/);
+ assert.match(html,/drawCalls=frameDrawCalls/);
+});
+
 test("3D standalone export keeps mobile controls and a clear WebGL fallback", () => {
   const html = createGame3DHtml();
   assert.match(html, /data-key="TouchUp"/);
