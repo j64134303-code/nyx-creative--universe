@@ -9,7 +9,7 @@ export function buildRegisteredGameCreationFallback({
   context = {},
   orchestration = {},
   productionContractVersion = 4,
-  gameEngineContractVersion = 4
+  gameEngineContractVersion = 6
 } = {}) {
   const studioId = String(context.studio?.id || "");
   const selectedStudios = Array.isArray(orchestration.selectedStudios)
