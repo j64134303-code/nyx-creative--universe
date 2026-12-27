@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "three";
 import { applyGame3DRigWeightsToMesh } from "./Game3DRuntimeAssetCompiler.js";
 
 test("painting selected vertices preserves imported skin weights on untouched vertices", () => {
@@ -73,6 +74,39 @@ test("runtime bundle validation checks optional precomputed animation normal fra
   const invalid = validateCompiledGame3DRuntimeAssets(bundle, { requireAnimatedAssetIds: ["animated-human"] });
   assert.equal(invalid.valid, false);
   assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:animated-human:0"));
+});
+
+test("GPU skin extraction expands indexed vertices, normalizes four influences, and emits finite bone matrices", async () => {
+  const { extractGpuSkinningData } = await import("./Game3DRuntimeAssetCompiler.js");
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0], 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
+  geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0,1,0,0, 0,1,0,0, 0,1,0,0], 4));
+  geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([.25,.75,0,0, .5,.5,0,0, 1,0,0,0], 4));
+  const rootBone = new THREE.Bone();
+  rootBone.name = "Root";
+  const childBone = new THREE.Bone();
+  childBone.name = "Child";
+  childBone.position.y = 1;
+  rootBone.add(childBone);
+  const skeleton = new THREE.Skeleton([rootBone, childBone]);
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+  mesh.add(rootBone);
+  mesh.bind(skeleton);
+  mesh.updateMatrixWorld(true);
+  skeleton.update();
+  const result = extractGpuSkinningData(mesh, new THREE.Matrix4());
+  assert.ok(result);
+  assert.equal(result.boneCount, 2);
+  const decode = value => new Float32Array(Uint8Array.from(atob(value), c => c.charCodeAt(0)).buffer);
+  assert.equal(decode(result.vertices).length, 9);
+  assert.equal(decode(result.normals).length, 9);
+  const weights = decode(result.weights);
+  assert.equal(weights.length, 12);
+  assert.ok(Math.abs(weights[0] + weights[1] - 1) < 1e-6);
+  assert.ok([...decode(result.boneMatrices)].every(Number.isFinite));
+  geometry.dispose();
+  mesh.material.dispose();
 });
 
 test("GPU skinning compiler exposes a bounded WebGL bone palette and stores per-vertex influences", async () => {
