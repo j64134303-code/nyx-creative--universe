@@ -10,7 +10,7 @@
 export const PRODUCTION_CONTRACT_VERSION = 4;
 
 // Versioned contract shared by NYX CORE, Game Creation, workers and QA.
-export const GAME_ENGINE_CONTRACT_VERSION = 6;
+export const GAME_ENGINE_CONTRACT_VERSION = 7;
 
 export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
   version: GAME_ENGINE_CONTRACT_VERSION,
@@ -45,6 +45,7 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "objectives-progression-win-and-loss",
     "pause-restart-and-recovery",
     "save-close-reopen-resume",
+    "unique-game-instance-identity-and-versioned-isolated-progress-storage",
     "audio-and-accessibility",
     "mobile-and-desktop-performance",
     "online-authoritative-session-and-state-sync-when-requested",
@@ -61,7 +62,9 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "missing-required-assets",
     "unverified-gameplay-state",
     "failed-live-playthrough",
-    "incomplete-save-and-resume"
+    "incomplete-save-and-resume",
+    "cross-game-progress-contamination",
+    "unrecoverable-or-invalid-save"
   ]
 });
 
