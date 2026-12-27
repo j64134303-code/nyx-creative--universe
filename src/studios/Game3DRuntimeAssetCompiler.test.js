@@ -234,14 +234,16 @@ test("retargeted runtime animation samples animated IK targets and solves the bo
       ]
     }]
   };
-  const result = sampleGame3DRigAnimationPose(rig, clip, 0.5);
-  assert.equal(result.ik.length, 1);
-  assert.equal(result.ik[0].ok, true);
-  assert.equal(result.ik[0].converged, true);
-  const hand = result.pose.bones.hand;
-  assert.ok(hand);
-  assert.ok(Number.isFinite(hand.rotation.x) && Number.isFinite(hand.rotation.y) &&
-    Number.isFinite(hand.rotation.z) && Number.isFinite(hand.rotation.w));
+  const samples = [0, 0.5, 1].map(time => sampleGame3DRigAnimationPose(rig, clip, time));
+  for (const result of samples) {
+    assert.equal(result.ik.length, 1);
+    assert.equal(result.ik[0].ok, true);
+    assert.equal(result.ik[0].converged, true, "IK target at sampled time must converge: " + JSON.stringify(result.ik[0]));
+    const hand = result.pose.bones.hand;
+    assert.ok(hand);
+    assert.ok(Number.isFinite(hand.rotation.x) && Number.isFinite(hand.rotation.y) &&
+      Number.isFinite(hand.rotation.z) && Number.isFinite(hand.rotation.w));
+  }
 });
 
 test("retargeted IK clips compile solved chain rotations into playable animation tracks", async () => {
