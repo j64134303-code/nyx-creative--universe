@@ -43,6 +43,49 @@ test("skeletal animation samples translation and rotation tracks",()=>{
  assert.equal(result.pose.bones.head.translation.y,1.5);
  assert.ok(Math.abs(result.pose.bones["left-arm"].rotation.z-Math.SQRT1_2)<1e-6);
 });
+test("retargeting uses hierarchy to disambiguate repeated bone names and accepts explicit maps",()=>{
+ const source={bones:[
+  {id:"root",name:"Root"},
+  {id:"left",name:"Arm",parentId:"root"},
+  {id:"left-hand",name:"Hand",parentId:"left"},
+  {id:"right",name:"Arm",parentId:"root"},
+  {id:"right-hand",name:"Hand",parentId:"right"}
+ ]};
+ const target={bones:[
+  {id:"hips",name:"Root"},
+  {id:"arm-r",name:"Arm",parentId:"hips"},
+  {id:"hand-r",name:"Hand",parentId:"arm-r"},
+  {id:"arm-l",name:"Arm",parentId:"hips"},
+  {id:"hand-l",name:"Hand",parentId:"arm-l"}
+ ]};
+ const result=retargetGame3DSkeletonClip(source,target,{tracks:[
+  {boneId:"left",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
+  {boneId:"right",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]}
+ ]},{boneMap:{left:"arm-l",right:"arm-r"}});
+ assert.equal(result.mapping.left,"arm-l");
+ assert.equal(result.mapping.right,"arm-r");
+ assert.equal(result.clip.tracks.length,2);
+});
+test("retargeting aligns source and target rest rotations and scales limb translation deltas",()=>{
+ const source={bones:[
+  {id:"root",name:"Root"},
+  {id:"arm",name:"Arm",parentId:"root",rest:{translation:{x:1,y:0,z:0},rotation:{x:0,y:0,z:0,w:1}}},
+  {id:"hand",name:"Hand",parentId:"arm",rest:{translation:{x:1,y:0,z:0}}}
+ ]};
+ const target={bones:[
+  {id:"hips",name:"Root"},
+  {id:"upper",name:"Arm",parentId:"hips",rest:{translation:{x:2,y:0,z:0},rotation:{x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2}}},
+  {id:"palm",name:"Hand",parentId:"upper",rest:{translation:{x:2,y:0,z:0}}}
+ ]};
+ const result=retargetGame3DSkeletonClip(source,target,{duration:1,tracks:[
+  {boneId:"arm",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
+  {boneId:"hand",property:"translation",keys:[{time:0,value:{x:2,y:0,z:0}}]}
+ ]});
+ const rotation=result.clip.tracks[0].keys[0].value;
+ assert.ok(Math.abs(rotation.z-Math.SQRT1_2)<1e-6);
+ assert.ok(Math.abs(rotation.w-Math.SQRT1_2)<1e-6);
+ assert.deepEqual(result.clip.tracks[1].keys[0].value,{x:4,y:0,z:0});
+});
 test("animation retargeting maps compatible bone names between different rigs",()=>{
  const target={id:"stylized",bones:[{id:"hips",name:"Root"},{id:"chest",name:"Spine",parentId:"hips"},{id:"face",name:"Head",parentId:"chest"}]};
  const clip={id:"walk",duration:1,tracks:[{boneId:"root",property:"translation",keys:[{time:0,value:{x:0,y:0,z:0}}]},{boneId:"left-arm",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]}]};
