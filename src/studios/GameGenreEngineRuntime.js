@@ -136,10 +136,13 @@ function applyAction(s,action,payload={}){
  case "survival":
   if(a==="move"){p.x+=finite(payload.dx,1);m.defending=false;}
   else if(a==="gather"){
-   const item=clean(payload.item||"wood",60),amount=clamp(finite(payload.amount,5),1,25);
-   if(w.resources<amount)return {ok:false,reason:"resource-node-depleted"};
-   w.resources-=amount;inventoryAdd(s,item);m.defending=false;
-   emit(s,"survival:resource-gathered",{item,amount,remaining:w.resources});
+   const item=clean(payload.item||"wood",60);
+   if(!Object.prototype.hasOwnProperty.call(m.resourceNodes||{},item))return {ok:false,reason:"resource-not-harvestable"};
+   const available=Math.max(0,finite(m.resourceNodes[item]));
+   if(available<1)return {ok:false,reason:"resource-node-depleted"};
+   m.resourceNodes[item]=available-1;w.resources=Math.max(0,finite(w.resources)-1);
+   inventoryAdd(s,item);m.defending=false;
+   emit(s,"survival:resource-gathered",{item,amount:1,remaining:m.resourceNodes[item]});
   }
   else if(a==="craft"){
    const recipe=clean(payload.recipe||"shelter",60);
@@ -286,7 +289,7 @@ export function createGameGenreSession({genre,brief="",seed=1,initialMode={}}={}
  const resolved=resolveGameGenreEngine(genre);if(!resolved.supported)throw new Error(resolved.reason);
  const state=createInitialState(resolved.family,brief,seed);state.mode={...clone(initialMode)};
  if(resolved.family==="horror"){state.mode.fear=0;state.mode.hidden=false;state.mode.sprinting=false;state.mode.threatRate=0.08;state.mode.playerAttackCooldown=0;state.mode.enemy={id:"primary-threat",health:100,x:18,z:0,distance:18,state:"patrol",patrolIndex:0,patrolRoute:[{x:18,z:0},{x:14,z:0},{x:14,z:8},{x:18,z:8}],patrolSpeed:1.15,pursuitSpeed:2.8,searchSpeed:1.65,attackCooldown:0,ambushTimer:0,ambushCooldown:0,staggerTimer:0,searchTimer:0,alerted:false,lastKnownPosition:{x:0,z:0}};state.mode.hasExitKey=false;state.mode.hasBaton=false;state.mode.exitLocked=true;state.mode.requiredClues=1;}
- if(resolved.family==="survival"){state.mode.hunger=100;state.mode.thirst=100;state.mode.shelter=false;state.mode.shelterIntegrity=0;state.mode.campfire=false;state.mode.temperature=20;state.mode.timeOfDay=8;state.mode.threat=0;state.mode.defending=false;state.mode.defenseTimer=0;}
+ if(resolved.family==="survival"){state.mode.hunger=100;state.mode.thirst=100;state.mode.shelter=false;state.mode.shelterIntegrity=0;state.mode.campfire=false;state.mode.temperature=20;state.mode.timeOfDay=8;state.mode.threat=0;state.mode.defending=false;state.mode.defenseTimer=0;state.mode.resourceNodes={wood:20,stone:12,food:10,water:10,medicine:3,...(initialMode.resourceNodes||{})};}
  if(resolved.family==="racing"){state.mode.speed=0;state.mode.boost=100;state.mode.lane=0;state.mode.checkpoints=0;}
  if(resolved.family==="sports"){state.mode.possession="team";state.mode.homeScore=0;state.mode.awayScore=0;}
  if(resolved.family==="rhythm"){state.mode.combo=0;state.mode.hits=0;state.mode.misses=0;state.mode.accuracy=0;}
