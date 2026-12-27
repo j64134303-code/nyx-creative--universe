@@ -85,6 +85,27 @@ test("3D scene primitives enable alpha blending without writing transparent dept
  assert.doesNotThrow(()=>new Function(script));
 });
 
+test("3D renderer binds a bounded GPU skeletal palette and falls back to baked animation frames", () => {
+  const html = createGame3DHtml({
+    runtimeAssets: { version: 1, assets: [{ id: "skinned", meshes: [{
+      vertexCount: 3, vertices: "AAAAAA==",
+      skinning: { boneCount: 2, vertices: "AAAAAA==", normals: "AAAAAA==", indices: "AAAAAA==", weights: "AAAAAA==", boneMatrices: "AAAAAA==" },
+      animations: [{ name: "walk", fps: 15, frames: ["AAAAAA==","AAAAAA=="], boneFrames: ["AAAAAA==","AAAAAA=="] }]
+    }] }] }
+  });
+  assert.match(html, /attribute vec4 aSkinIndex/);
+  assert.match(html, /attribute vec4 aSkinWeight/);
+  assert.match(html, /uniform mat4 uBones\[24\]/);
+  assert.match(html, /mat4 getBone\(float i\)/);
+  assert.match(html, /gl\.uniformMatrix4fv\(bonesLoc,false,palette\)/);
+  assert.match(html, /gpuSkinning=Boolean\(mesh\.skinning&&mesh\.skinning\.boneCount<=24\)/);
+  assert.match(html, /clip\.boneFrames/);
+  assert.match(html, /skinVertexBuffer/);
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(() => new Function(script));
+});
+
 test("3D renderer computes face normals and applies directional lighting to boxes and imported meshes", () => {
   const html = createGame3DHtml({
     runtimeAssets: { version: 1, assets: [{ id: "lit-model", meshes: [{ vertices: "AAAAAA==", vertexCount: 3, color: "#ffffff" }] }] }
