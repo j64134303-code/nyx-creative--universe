@@ -325,6 +325,6 @@ test("3D PBR renderer binds roughness and metalness texture maps on dedicated We
  assert.match(html,/gl\.activeTexture\(gl\.TEXTURE1\)/);
  assert.match(html,/gl\.activeTexture\(gl\.TEXTURE2\)/);
  assert.match(html,/updateTextureReadiness/);
- const scripts=[...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match=>match[1]);
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
  for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
