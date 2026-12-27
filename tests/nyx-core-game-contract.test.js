@@ -39,3 +39,11 @@ test("NYX CORE runs deterministic engine contract synchronization before worker 
   assert.match(core, /import \{ applyGameEngineContractVersion \} from "\.\/game-contract-routing\.js"/);
   assert.match(core, /parsed = applyGameEngineContractVersion\(parsed, GAME_ENGINE_CONTRACT_VERSION\)/);
 });
+
+test("CORE planner carries executable survival requirements into game operations", async () => {
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /resource-node depletion and bounded gathering/);
+  assert.match(core, /inventory-backed food and water consumption/);
+  assert.match(core, /persisted day\/night cycle/);
+  assert.match(core, /survival failure conditions/);
+});
