@@ -8,7 +8,7 @@ export function createPhysicsWorld3D(options={}) {
   const gravity={x:finite(options.gravityX,0),y:finite(options.gravityY,-9.81),z:finite(options.gravityZ,0)};
   const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/10);
   const maxSubsteps=clamp(Math.floor(finite(options.maxSubsteps,8)),1,16);
-  const bodies=new Map(),joints=new Map(); let accumulator=0,tick=0,lastContacts=[];
+  const bodies=new Map(),joints=new Map(),zones=new Map(); let accumulator=0,tick=0,lastContacts=[];
   const extents=b=>({x:b.width/2,y:b.height/2,z:b.depth/2});
   const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.width+b.width)/2&&Math.abs(a.y-b.y)<(a.height+b.height)/2&&Math.abs(a.z-b.z)<(a.depth+b.depth)/2;
   function addBody(spec={}) {
@@ -24,6 +24,13 @@ export function createPhysicsWorld3D(options={}) {
     };
     bodies.set(id,body);return {ok:true,body:advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
   }
+  function addZone(spec={}) {
+    const id=clean(spec.id);
+    if(!id||zones.has(id))return {ok:false,reason:"invalid-or-duplicate-zone-id"};
+    const zone={id,x:finite(spec.x),y:finite(spec.y),z:finite(spec.z),width:clamp(finite(spec.width,1),.01,100000),height:clamp(finite(spec.height,1),.01,100000),depth:clamp(finite(spec.depth,1),.01,100000),tag:clean(spec.tag||"trigger",48)};
+    zones.set(id,zone);return {ok:true,zone:{...zone}};
+  }
+  function removeZone(id){return zones.delete(clean(id));}
   function addJoint(spec={}) {
     const id=clean(spec.id),aId=clean(spec.a),bId=clean(spec.b);
     if(!id||joints.has(id)||aId===bId||!bodies.has(aId)||!bodies.has(bId))return {ok:false,reason:"invalid-joint-or-body"};
