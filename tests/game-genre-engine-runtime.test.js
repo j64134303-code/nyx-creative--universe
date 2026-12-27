@@ -2,6 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameGenreSession, resolveGameGenreEngine, describeGameGenreEngine, listGameGenreEngines, buildGameGenreRuntimeScript, runGameGenreEngineAcceptance } from "../src/studios/GameGenreEngineRuntime.js";
 import { GAME_GENRE_CATALOG } from "../src/studios/GameGenreSystems.js";
+import { resolveGameGenreSystems } from "../src/studios/GameGenreSystems.js";
+
+test("composite camera and dimension wording resolves into the intended hybrid genres", () => {
+  const resolved = resolveGameGenreSystems({
+    genres: ["third-person 3D horror survival"],
+    brief: "Create a third-person 3D horror survival game in an abandoned subway."
+  });
+  assert.deepEqual(resolved.genres, ["horror", "survival"]);
+  assert.deepEqual(resolved.unsupportedGenres, []);
+  assert.ok(resolved.profiles.every(profile => profile.profileStatus === "defined"));
+  assert.equal(resolved.templateFallbackAllowed, false);
+});
 
 test("every catalog genre has an explicit engine family or is deliberately blocked without a template", () => {
   const missing=[];
