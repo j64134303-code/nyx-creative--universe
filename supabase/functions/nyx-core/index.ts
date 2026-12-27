@@ -4441,7 +4441,7 @@ async function callNYXProvider(
       })
     },
     Math.max(5_000, Math.min(55_000, Math.floor(Number(options.timeoutMs) ||
-      (provider === "openrouter" ? 55_000 : REQUEST_TIMEOUT_MS))),
+      (provider === "openrouter" ? 55_000 : REQUEST_TIMEOUT_MS)))),
     true
   );
 
