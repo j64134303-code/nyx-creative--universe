@@ -346,7 +346,7 @@ export function sampleGame3DRigAnimationPose(rigInput = {}, clip = {}, time = 0)
   return { ...sampled, pose, ik };
 }
 
-function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
+export function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
   const clips = [];
   for (const rawRig of Array.isArray(rigs) ? rigs : []) {
     if (rawRig?.meshBinding?.assetId !== assetId || !Array.isArray(rawRig.retargetedClips)) continue;
