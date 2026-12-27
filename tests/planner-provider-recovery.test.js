@@ -317,8 +317,9 @@ test("compact planner recovery never mistakes its repair instruction for the cre
  const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
  const end = core.indexOf("async function runNYXIntelligence", start);
  const recovery = core.slice(start, end);
- assert.match(recovery, /const repairInstruction = \[\.\.\.messages\]\.reverse\(\)\.find/);
- assert.match(recovery, /message !== repairInstruction/);
+ assert.match(recovery, /const latestRepairInstruction = \\[\\.\\.\\.messages\\]\\.reverse\\(\\)\\.find/);
+ assert.match(recovery, /const repairInstruction = includePreviousAttempt \\? latestRepairInstruction/);
+ assert.match(recovery, /message !== latestRepairInstruction/);
  assert.match(recovery, /creatorMessages\[creatorMessages\.length - 1\]/);
  assert.doesNotMatch(recovery, /\?\? \[\.\.\.messages\]\.reverse\(\)\.find\(message => message\.role === "user"\)/);
 });
