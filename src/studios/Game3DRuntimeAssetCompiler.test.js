@@ -208,3 +208,38 @@ test("GPU skin extraction retains all joints in rigs larger than the former 24-b
   geometry.dispose();
   mesh.material.dispose();
 });
+
+test("retargeted runtime animation samples animated IK targets and solves the bone chain", async () => {
+  const { sampleGame3DRigAnimationPose } = await import("./Game3DRuntimeAssetCompiler.js");
+  const rig = {
+    id: "ik-human",
+    bones: [
+      { id: "root", name: "Root", rest: { translation: { x: 0, y: 0, z: 0 } } },
+      { id: "elbow", name: "Elbow", parentId: "root", rest: { translation: { x: 1, y: 0, z: 0 } } },
+      { id: "hand", name: "Hand", parentId: "elbow", rest: { translation: { x: 1, y: 0, z: 0 } } }
+    ]
+  };
+  const clip = {
+    id: "reach",
+    duration: 1,
+    tracks: [],
+    ikTargets: [{
+      id: "hand-reach",
+      chain: ["root", "elbow", "hand"],
+      tolerance: 0.025,
+      iterations: 48,
+      keys: [
+        { time: 0, position: { x: 1.25, y: 0.9, z: 0 } },
+        { time: 1, position: { x: 1.1, y: 1.1, z: 0 } }
+      ]
+    }]
+  };
+  const result = sampleGame3DRigAnimationPose(rig, clip, 0.5);
+  assert.equal(result.ik.length, 1);
+  assert.equal(result.ik[0].ok, true);
+  assert.equal(result.ik[0].converged, true);
+  const hand = result.pose.bones.hand;
+  assert.ok(hand);
+  assert.ok(Number.isFinite(hand.rotation.x) && Number.isFinite(hand.rotation.y) &&
+    Number.isFinite(hand.rotation.z) && Number.isFinite(hand.rotation.w));
+});
