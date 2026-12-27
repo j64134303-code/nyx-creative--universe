@@ -10,7 +10,7 @@ test("horror threat director patrols, detects sprinting player, and transitions 
   const initial = game.snapshot().mode.enemy;
   assert.equal(initial.state, "patrol");
   game.tick(0.2);
-  assert.notEqual(game.snapshot().mode.enemy.z, initial.z, "guard should follow its patrol route");
+  assert.ok(game.snapshot().mode.enemy.x < initial.x, "guard should patrol toward the player side of the station");
   game.dispatch("sprint", { dx: 11 });
   assert.equal(game.snapshot().mode.enemy.state, "ambushing");
   game.tick(0.2);
@@ -37,7 +37,8 @@ test("player baton attacks use their own cooldown and require melee range", () =
   assert.equal(game.dispatch("attack").ok, true);
   assert.equal(game.snapshot().mode.enemy.health, 75);
   assert.equal(game.dispatch("attack").reason, "attack-cooldown");
-  game.tick(0.5);
+  game.tick(0.25);
+  game.tick(0.25);
   assert.equal(game.snapshot().mode.playerAttackCooldown, 0);
 });
 
