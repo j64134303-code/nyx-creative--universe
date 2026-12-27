@@ -355,11 +355,18 @@ function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = [])
     for (const source of rig.retargetedClips) {
       const sourceTracks = Array.isArray(source.tracks) ? source.tracks : [];
       const trackKeys = new Set(sourceTracks.map(track => (track.boneId || track.target) + ":" + track.property));
+      const ikBoneIds = new Set((Array.isArray(source.ikTargets) ? source.ikTargets : []).flatMap(target => Array.isArray(target.chain) ? target.chain.map(String) : []));
       const duration = Math.max(0.0001, Math.min(12, Number(source.duration) || 1));
       const frameCount = Math.max(2, Math.min(30, Math.ceil(duration * 15) + 1));
       const fps = (frameCount - 1) / duration;
       const times = Array.from({ length: frameCount }, (_, index) => index / fps);
-      const sampled = times.map(time => sampleGame3DRigAnimationPose(rig, source, time).pose);
+      const samples = times.map(time => sampleGame3DRigAnimationPose(rig, source, time));
+      const failedIK = samples.flatMap((sample, frameIndex) => (sample.ik || []).filter(result => !result.ok || !result.converged).map(result => ({ frameIndex, ...result })));
+      if (failedIK.length) {
+        warnings.push((source.name || source.id || "Retargeted clip") + ": IK did not converge for every sampled frame (" + failedIK.slice(0, 4).map(result => result.id + "@" + result.frameIndex).join(", ") + ").");
+        continue;
+      }
+      const sampled = samples.map(sample => sample.pose);
       const tracks = [];
       for (const bone of rig.bones) {
         const node = root.getObjectByName(bone.name || bone.id);
@@ -368,7 +375,7 @@ function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = [])
           const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].translation; return [value.x, value.y, value.z]; });
           tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".position", times, values));
         }
-        if (trackKeys.has(bone.id + ":rotation")) {
+        if (trackKeys.has(bone.id + ":rotation") || ikBoneIds.has(bone.id)) {
           const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].rotation; return [value.x, value.y, value.z, value.w]; });
           tracks.push(new THREE.QuaternionKeyframeTrack((bone.name || bone.id) + ".quaternion", times, values));
         }
