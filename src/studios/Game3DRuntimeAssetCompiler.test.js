@@ -98,6 +98,10 @@ test("GPU skin extraction expands indexed vertices, normalizes four influences, 
   const result = extractGpuSkinningData(mesh, new THREE.Matrix4());
   assert.ok(result);
   assert.equal(result.boneCount, 2);
+  assert.equal(result.bones.length, 2);
+  assert.equal(result.bones[0].parentIndex, -1);
+  assert.equal(result.bones[1].parentIndex, 0);
+  assert.ok(["x", "y", "z"].every(axis => Number.isFinite(result.bones[1].bindPosition[axis])));
   const decode = value => new Float32Array(Uint8Array.from(atob(value), c => c.charCodeAt(0)).buffer);
   assert.equal(decode(result.vertices).length, 9);
   assert.equal(decode(result.normals).length, 9);
