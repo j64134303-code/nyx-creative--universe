@@ -144,8 +144,21 @@ export function extractGpuSkinningData(mesh, normalizationMatrix) {
     const matrix = meshTransform.clone().multiply(bone.matrixWorld).multiply(inverse).multiply(mesh.bindMatrix);
     matrices.push(...matrix.elements);
   }
+  const boneIndices = new Map(mesh.skeleton.bones.map((bone, index) => [bone, index]));
+  const bones = mesh.skeleton.bones.map((bone, index) => {
+    let parent = bone.parent;
+    while (parent && !boneIndices.has(parent)) parent = parent.parent;
+    const bindPosition = new THREE.Vector3().setFromMatrixPosition(mesh.bindMatrixInverse.clone().multiply(bone.matrixWorld));
+    return {
+      id: String(bone.uuid || bone.name || "bone-" + index),
+      name: clean(bone.name || "Bone " + index, 120),
+      parentIndex: parent ? boneIndices.get(parent) : -1,
+      bindPosition: { x: bindPosition.x, y: bindPosition.y, z: bindPosition.z }
+    };
+  });
   return {
     boneCount: mesh.skeleton.bones.length,
+    bones,
     vertices: encodeFloat32(positions),
     normals: encodeFloat32(normals),
     indices: encodeFloat32(indices),
