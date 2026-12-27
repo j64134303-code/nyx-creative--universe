@@ -4609,12 +4609,13 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
 
   const schema = [
     "You are recovering a NYX production work order. Return exactly one valid JSON object and no markdown.",
-    "Required top-level fields: response, summary, deliverables, sources, followUpQuestion, productionStatus, memoryUpdate, projectCanon, executionPlan.",
+    "Required top-level fields: response, summary, deliverables, sources, followUpQuestion, productionStatus, memoryUpdate, projectCanon, executionPlan. Include every field, even when its value is null or an empty array.",
     "executionPlan must contain mode, leadStudio, supportingStudios, preserveExistingAssets, researchRequired, operations, clarification.",
-    "Each operation must contain studioId, operation, parameters (object), and dependsOn (array).",
-    "Use only studios and operations in the registered executor contract below. Do not invent capabilities or claim work is complete.",
-    "Preserve the creator request and all constraints exactly. Include every requested outcome in executable operations or state the precise unsupported capability.",
-    "If no safe registered operation applies, return an empty operations array and explain the blocker."
+    "Each operation must contain studioId, operation, parameters (object), and dependsOn (array). Use only registered operation IDs from the executor contract.",
+    "TOKEN BUDGET: keep response and summary to one short sentence each (maximum 120 characters); deliverables and sources must be [] unless an actual artifact/source already exists; memoryUpdate, projectCanon, followUpQuestion and clarification must be null unless essential.",
+    "Keep the work order compact. Do not repeat the creator brief in response, summary, or multiple parameters. Put the complete creator brief in only the operation parameter field intended to carry it; retain all essential constraints and requested outcomes in concise structured parameters.",
+    "Do not generate the game, source code, asset descriptions, level walkthroughs, or production documentation inside this planner response. This response is only the executable work order for the registered studio.",
+    "Never claim work is complete. Do not invent capabilities. If no safe registered operation applies, return operations [] and state the precise blocker in response."
   ].join("\n");
 
   return [
@@ -4687,8 +4688,9 @@ async function runNYXIntelligence(
       return groqResult;
     } catch (error) {
       groqFailure = error;
-      console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
+      console.warn("NYX structured Groq attempt failed; retrying with compact work-order recovery.", {
         status: error instanceof NYXProviderError ? error.status : undefined,
+        failure: (error instanceof Error ? error.message : String(error)).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500),
         recoverable: canUseFallback(error)
       });
 
@@ -4697,13 +4699,14 @@ async function runNYXIntelligence(
       // response_format parameter. Never retry a timeout or a hard size error.
       if (canUseFallback(error) && !(error instanceof NYXProviderError && [413, 429, 422].includes(error.status ?? 0)) && !(error instanceof Error && /timed out|timeout|abort/i.test(error.message))) {
         try {
-          const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", recoveryMessages, recoveryOptions);
           assertStructuredPlannerEnvelope(groqRecoveryResult.content);
           return groqRecoveryResult;
         } catch (retryError) {
           groqFailure = retryError;
           console.warn("NYX structured Groq recovery failed.", {
-            status: retryError instanceof NYXProviderError ? retryError.status : undefined
+            status: retryError instanceof NYXProviderError ? retryError.status : undefined,
+            failure: (retryError instanceof Error ? retryError.message : String(retryError)).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500)
           });
         }
       }
@@ -4718,7 +4721,9 @@ async function runNYXIntelligence(
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
+        groqFailure: groqFailure instanceof Error ? groqFailure.message.slice(0, 500) : String(groqFailure || "").slice(0, 500),
+        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined,
+        fallbackFailure: (fallbackError instanceof Error ? fallbackError.message : String(fallbackError)).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500)
       });
       throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
     }
