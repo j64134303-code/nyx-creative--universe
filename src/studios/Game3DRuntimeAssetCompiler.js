@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { createGame3DSkeleton, sampleGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD } from "./Game3DSkeletonSystem.js";
 
 export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
@@ -308,6 +308,44 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   return { applied: true, restApplied, mappedVertices, preservedVertices, vertexCount: position.count };
 }
 
+export function sampleGame3DRigAnimationPose(rigInput = {}, clip = {}, time = 0) {
+  const rig = createGame3DSkeleton(rigInput);
+  const sampled = sampleGame3DSkeletonClip(rig, clip, time);
+  let pose = sampled.pose;
+  const ik = [];
+  for (const target of Array.isArray(clip.ikTargets) ? clip.ikTargets : []) {
+    const keys = (Array.isArray(target.keys) ? target.keys : []).filter(key =>
+      Number.isFinite(Number(key.time)) && key.position && ["x", "y", "z"].every(axis => Number.isFinite(Number(key.position[axis])))
+    ).sort((a, b) => Number(a.time) - Number(b.time));
+    let position = target.target;
+    if (keys.length) {
+      const t = Math.max(0, Number(time) || 0);
+      let left = keys[0], right = keys[keys.length - 1];
+      for (let index = 1; index < keys.length; index++) {
+        if (Number(keys[index].time) >= t) { left = keys[index - 1]; right = keys[index]; break; }
+      }
+      const span = Math.max(1e-6, Number(right.time) - Number(left.time));
+      const alpha = Math.max(0, Math.min(1, (t - Number(left.time)) / span));
+      position = Object.fromEntries(["x", "y", "z"].map(axis => [
+        axis, Number(left.position[axis]) + (Number(right.position[axis]) - Number(left.position[axis])) * alpha
+      ]));
+    }
+    if (!position || !Array.isArray(target.chain)) {
+      ik.push({ id: clean(target.id || "ik-target"), ok: false, reason: "IK_TARGET_OR_CHAIN_MISSING" });
+      continue;
+    }
+    const solved = solveGame3DSkeletonCCD(rig, pose, {
+      chain: target.chain,
+      target: position,
+      tolerance: target.tolerance,
+      iterations: target.iterations
+    });
+    pose = solved.pose;
+    ik.push({ id: clean(target.id || "ik-target"), ok: solved.ok, converged: solved.converged, error: solved.error, errors: solved.errors });
+  }
+  return { ...sampled, pose, ik };
+}
+
 function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
   const clips = [];
   for (const rawRig of Array.isArray(rigs) ? rigs : []) {
@@ -321,7 +359,7 @@ function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = [])
       const frameCount = Math.max(2, Math.min(30, Math.ceil(duration * 15) + 1));
       const fps = (frameCount - 1) / duration;
       const times = Array.from({ length: frameCount }, (_, index) => index / fps);
-      const sampled = times.map(time => sampleGame3DSkeletonClip(rig, source, time).pose);
+      const sampled = times.map(time => sampleGame3DRigAnimationPose(rig, source, time).pose);
       const tracks = [];
       for (const bone of rig.bones) {
         const node = root.getObjectByName(bone.name || bone.id);
