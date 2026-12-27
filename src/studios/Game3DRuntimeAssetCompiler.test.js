@@ -131,7 +131,7 @@ test("GPU skinning falls back for morph-target characters instead of dropping bl
 
 test("GPU skinning compiler exposes a bounded WebGL bone palette and stores per-vertex influences", async () => {
   const source = await import("./Game3DRuntimeAssetCompiler.js");
-  assert.equal(source.GAME_3D_GPU_SKIN_BONE_LIMIT, 24);
+  assert.equal(source.GAME_3D_GPU_SKIN_BONE_LIMIT, Infinity);
   assert.match(source.compileGame3DRuntimeAssets.toString(), /extractGpuSkinningData/);
   assert.match(source.compileGame3DRuntimeAssets.toString(), /boneFrames/);
 });
@@ -182,4 +182,29 @@ test("runtime asset compilation preserves supported PBR roughness and metalness 
   assert.equal(result.valid,true);
   invalidBundle.assets[0].meshes[0].roughnessTexture="not-a-data-url";
   assert.equal(source.validateCompiledGame3DRuntimeAssets(invalidBundle).valid,false);
+});
+
+test("GPU skin extraction retains all joints in rigs larger than the former 24-bone cap", async () => {
+  const { extractGpuSkinningData } = await import("./Game3DRuntimeAssetCompiler.js");
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0], 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
+  geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0,31,0,0, 0,31,0,0, 0,31,0,0], 4));
+  geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([.5,.5,0,0, .5,.5,0,0, .5,.5,0,0], 4));
+  const bones = Array.from({length:32},(_,index)=>{const bone=new THREE.Bone();bone.name="Joint "+index;return bone;});
+  for(let index=1;index<bones.length;index++)bones[index-1].add(bones[index]);
+  const skeleton = new THREE.Skeleton(bones);
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+  mesh.add(bones[0]);
+  mesh.bind(skeleton);
+  mesh.updateMatrixWorld(true);
+  skeleton.update();
+  const result = extractGpuSkinningData(mesh, new THREE.Matrix4());
+  assert.ok(result);
+  assert.equal(result.boneCount,32);
+  const matrices = new Float32Array(Uint8Array.from(atob(result.boneMatrices),character=>character.charCodeAt(0)).buffer);
+  assert.equal(matrices.length,32*16);
+  assert.ok([...matrices].every(Number.isFinite));
+  geometry.dispose();
+  mesh.material.dispose();
 });
