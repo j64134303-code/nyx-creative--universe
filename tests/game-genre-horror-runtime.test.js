@@ -12,6 +12,7 @@ test("horror threat director patrols, detects sprinting player, and transitions 
   game.tick(0.2);
   assert.ok(game.snapshot().mode.enemy.x < initial.x, "guard should patrol toward the player side of the station");
   game.dispatch("sprint", { dx: 11 });
+  game.tick(0.05);
   assert.equal(game.snapshot().mode.enemy.state, "ambushing");
   game.tick(0.2);
   assert.ok(game.snapshot().mode.enemy.distance < 8.1, "guard should close distance during an ambush");
