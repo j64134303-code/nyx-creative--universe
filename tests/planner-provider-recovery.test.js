@@ -258,7 +258,10 @@ test("Game Creation uses the live AI planner first and local registered work ord
  assert.match(planner, /catch \(providerError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
  assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
  const timeoutPolicy = core.slice(core.indexOf("function canUseFallback"), core.indexOf("const MAX_PROVIDER_INPUT_CHARS"));
- assert.match(timeoutPolicy, /error.status === 413/);
+ assert.match(timeoutPolicy, /independent provider/);
+ assert.doesNotMatch(timeoutPolicy, /error.status === 413/);
+ const groqRetry = core.slice(core.indexOf("if (canUseFallback(error)"), core.indexOf("if (OPENROUTER_API_KEY &&", core.indexOf("if (canUseFallback(error)")));
+ assert.match(groqRetry, /\[429, 422, 413\]/);
 
  assert.match(core, /Groq attempt failed; retrying without provider-enforced JSON mode/);
  assert.match(core, /timed out\|timeout\|abort/);
