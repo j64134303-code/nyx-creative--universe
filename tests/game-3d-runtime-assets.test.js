@@ -67,11 +67,14 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   };
   const html = createGame3DHtml({
     title: "Imported Hero",
-    scene: { objects: [{ id: "hero", type: "model", assetId: "hero.glb", x: 0, y: 0, z: -4, scaleX: 1, scaleY: 1, scaleZ: 1, rotationY: 90 }] },
+    scene: { objects: [{ id: "hero", type: "model", assetId: "hero.glb", x: 0, y: 0, z: -4, scaleX: 1, scaleY: 1, scaleZ: 1, rotationY: 90, ikTargets: [{ id: "track-player", chain: ["Hips", "Spine", "Head"], targetPlayer: true }] }] },
     runtimeAssets
   });
   assert.match(html, /"id":"hero\.glb"/);
   assert.match(html, /function drawRuntimeModel/);
+  assert.match(html, /solveGame3DRuntimePaletteIK/);
+  assert.match(html, /runtimeIKSolves/);
+  assert.match(html, /o\.ikTargets/);
   assert.match(html, /uniform float uRoughness/);
   assert.match(html, /attribute vec2 aUv/);
   assert.match(html, /uniform sampler2D uBaseColorTexture/);
