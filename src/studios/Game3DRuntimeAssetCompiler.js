@@ -94,10 +94,11 @@ function extractMeshVertices(mesh, normalizationMatrix) {
   return output;
 }
 
-export const GAME_3D_GPU_SKIN_BONE_LIMIT = 24;
+// Backward-compatible export: the renderer now selects palette size from device limits.
+export const GAME_3D_GPU_SKIN_BONE_LIMIT = Infinity;
 
 export function extractGpuSkinningData(mesh, normalizationMatrix) {
-  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return null;
   const geometry = mesh.geometry;
   // The WebGL skinning shader currently supports bone deformation only. Morph
   // targets must stay on the baked-vertex path so facial/body blend shapes are
@@ -154,7 +155,7 @@ export function extractGpuSkinningData(mesh, normalizationMatrix) {
 }
 
 function extractGpuBonePalette(mesh, normalizationMatrix) {
-  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return null;
   const meshTransform = normalizationMatrix.clone().multiply(mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
   const matrices = [];
   for (let boneIndex = 0; boneIndex < mesh.skeleton.bones.length; boneIndex++) {
