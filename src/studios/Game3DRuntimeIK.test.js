@@ -11,7 +11,7 @@ const rig = [
 const palette = () => new Float32Array([...identity(), ...identity(), ...identity()]);
 
 test("runtime palette CCD moves a skinned hand toward a changing reachable target", () => {
-  const result = solveGame3DRuntimePaletteIK(palette(), rig, ["root", "elbow", "hand"], { x: 1, y: 1, z: 0 }, { iterations: 16, tolerance: 0.02 });
+  const result = solveGame3DRuntimePaletteIK(palette(), rig, ["Root", "Elbow", "Hand"], { x: 1, y: 1, z: 0 }, { iterations: 16, tolerance: 0.02 });
   assert.equal(result.ok, true);
   assert.equal(result.converged, true, JSON.stringify(result));
   assert.ok(result.error <= 0.02);
