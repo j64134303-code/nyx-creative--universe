@@ -7,7 +7,7 @@ export function sampleGame3DRuntimeAnimationLayers(mesh, object = {}, frame = 0,
   for (const definition of definitions) {
     const clipName = String(definition?.clipName || definition?.name || "");
     const clip = clips.find(item => item.name === clipName);
-    const weight = Math.max(0, Math.min(1, Number(definition?.weight ?? 1)));
+    const weight = Math.max(0, Math.min(100, Number(definition?.weight ?? 1)));
     if (!clip || weight <= 0) continue;
     const frameCount = Array.isArray(clip.frames) ? clip.frames.length : 0;
     const fps = Math.max(0.01, Number(clip.fps) || 1);
