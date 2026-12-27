@@ -331,3 +331,36 @@ export function combineGamesStudioOperations(operations) {
   result.splice(Math.min(firstIndex, result.length), 0, combined);
   return result;
 }
+
+
+/**
+ * Derive a safe work mode from registered executor operations.
+ * Games sub-operations are first interpreted as one Game Production workspace:
+ * a create_game/create_level primary build remains "create" even when the
+ * same workspace also contains mechanics or playtest stages.
+ */
+export function deriveRegisteredOperationMode(operations) {
+  const source = Array.isArray(operations) ? operations : [];
+  if (!source.length) return null;
+  const combined = combineGamesStudioOperations(source);
+  const studios = new Set(combined.map(item => String(item?.studioId || "")));
+  if (studios.size > 1) return "handoff";
+  if (studios.size !== 1) return null;
+
+  const studioId = [...studios][0];
+  const actions = combined.map(item => String(item?.operation || "").toLowerCase());
+  if (studioId === "games") {
+    if (actions.some(action => ["create_game", "create_level"].includes(action))) return "create";
+    if (actions.every(action => ["implement_mechanics", "test_game"].includes(action))) return "edit";
+    return null;
+  }
+
+  const kinds = new Set();
+  for (const action of actions) {
+    if (/^(research_|search_|verify_)/.test(action)) kinds.add("research");
+    else if (/^(edit_|revise_|mix_|implement_|test_)/.test(action)) kinds.add("edit");
+    else if (/^(create_|generate_|produce_|write_|develop_|build_|compose_|narrate_|assemble_|render_)/.test(action)) kinds.add("create");
+    else return null;
+  }
+  return kinds.size === 1 ? [...kinds][0] : null;
+}
