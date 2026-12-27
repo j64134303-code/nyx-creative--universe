@@ -232,6 +232,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       assert.equal(result.readiness?.ready, true, "skinned human asset must pass the runtime asset gate");
       assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws");
       assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
+      assert.deepEqual(result.skinning?.glErrors || [], [], "GPU skinning WebGL errors by stage: " + JSON.stringify(result.skinning?.glErrors || []));
       assert.equal(result.glError, 0, "GPU skinning must not leave a WebGL error");
       assert.doesNotMatch(result.status || "", /unavailable|failed|error/i);
       assert.deepEqual(errors, [], "GPU skinning must not throw browser errors");
