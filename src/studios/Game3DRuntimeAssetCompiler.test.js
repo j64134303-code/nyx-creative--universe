@@ -74,3 +74,12 @@ test("runtime bundle validation checks optional precomputed animation normal fra
   assert.equal(invalid.valid, false);
   assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:animated-human:0"));
 });
+
+test("runtime asset compilation preserves supported PBR roughness and metalness maps", async () => {
+  const source = await import("./Game3DRuntimeAssetCompiler.js");
+  const invalidBundle = { ready:true, estimatedBytes:128, assets:[{id:"pbr",meshes:[{vertexCount:3,vertices:btoa(String.fromCharCode(...new Uint8Array(new Float32Array(9).buffer))),uv:btoa(String.fromCharCode(...new Uint8Array(new Float32Array(6).buffer))),roughnessTexture:"data:image/png;base64,AAAA",metalnessTexture:"data:image/png;base64,AAAA",animations:[]}]}]};
+  const result = source.validateCompiledGame3DRuntimeAssets(invalidBundle);
+  assert.equal(result.valid,true);
+  invalidBundle.assets[0].meshes[0].roughnessTexture="not-a-data-url";
+  assert.equal(source.validateCompiledGame3DRuntimeAssets(invalidBundle).valid,false);
+});
