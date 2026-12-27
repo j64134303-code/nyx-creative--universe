@@ -4589,7 +4589,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   }
   return compacted.filter(message => message.content.length > 0);
 }
-function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NYXProviderMessage[] {
+function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[], includePreviousAttempt = true): NYXProviderMessage[] {
   // Keep the canonical executor registry, the exact creator request, and the
   // newest explicit repair/recovery instruction. Previously this compactor
   // retained only the original creator message, silently discarding the
@@ -4602,9 +4602,11 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
   // (currentMessage/task) rather than the literal labels below. Previously,
   // when no label matched, the newest user message could be the recovery
   // instruction itself, causing the provider to receive no original brief.
-  const repairInstruction = [...messages].reverse().find(message =>
-    message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
-  );
+  const repairInstruction = includePreviousAttempt
+    ? [...messages].reverse().find(message =>
+        message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
+      )
+    : undefined;
   const creatorMessages = messages.filter(message =>
     message.role === "user" && message !== repairInstruction
   );
@@ -4612,7 +4614,7 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
     /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
   ) ?? creatorMessages[creatorMessages.length - 1];
   if (!creatorInput) return messages.slice(-2);
-  const previousMalformedOutput = repairInstruction
+  const previousMalformedOutput = includePreviousAttempt && repairInstruction
     ? [...messages].reverse().find(message => message.role === "assistant")
     : undefined;
 
@@ -4725,9 +4727,29 @@ async function runNYXIntelligence(
 
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
-      const openRouterResult = await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
-      assertStructuredPlannerEnvelope(openRouterResult.content);
-      return openRouterResult;
+      try {
+        const openRouterResult = await callNYXProviderWithDiagnostics("openrouter", recoveryMessages, recoveryOptions);
+        assertStructuredPlannerEnvelope(openRouterResult.content);
+        return openRouterResult;
+      } catch (fallbackError) {
+        const wasOutputTruncated = fallbackError instanceof NYXProviderError &&
+          fallbackError.status === 422 &&
+          /truncated the response at its output limit/i.test(fallbackError.message);
+        if (!wasOutputTruncated) throw fallbackError;
+
+        // One bounded retry: remove the malformed partial answer and repair
+        // transcript, preserve the creator brief + canonical executor contract,
+        // and keep the same strict 4,096-token ceiling. Never accept truncation.
+        console.warn("NYX OpenRouter output was truncated; retrying once with a compact structured prompt.");
+        const conciseRecoveryMessages = buildCompactPlannerRecoveryMessages(messages, false);
+        const conciseResult = await callNYXProviderWithDiagnostics(
+          "openrouter",
+          conciseRecoveryMessages,
+          { ...recoveryOptions, maxInputChars: 7_000 }
+        );
+        assertStructuredPlannerEnvelope(conciseResult.content);
+        return conciseResult;
+      }
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
