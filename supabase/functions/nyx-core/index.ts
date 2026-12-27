@@ -4548,15 +4548,9 @@ async function callNYXProviderWithDiagnostics(
 function canUseFallback(
   error: unknown
 ): boolean {
-  // A timeout means the provider has already consumed its full time budget.
-  // Retrying the same request against another provider compounds latency and
-  // can push the entire Edge Function beyond its wall-clock limit.
-  if (
-    error instanceof Error &&
-    /timed out|timeout|abort/i.test(error.message)
-  ) {
-    return false;
-  }
+  // A bounded Groq timeout should move to the independent free OpenRouter
+  // provider. Do not retry Groq itself after a timeout; the caller's recovery
+  // branch below explicitly skips that same-provider retry.
 
   if (!(error instanceof NYXProviderError)) {
     return true;
@@ -4709,7 +4703,7 @@ async function runNYXIntelligence(
       // Groq's JSON-mode validation can reject otherwise usable model output.
       // Retry once with the same explicit JSON contract in the prompt, but no
       // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
+      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0)) && !(error instanceof Error && /timed out|timeout|abort/i.test(error.message))) {
         try {
           const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
           assertStructuredPlannerEnvelope(groqRecoveryResult.content);
@@ -6245,19 +6239,9 @@ async function generateNYXStructuredResponse(
     return { parsed, provider: direct.provider, model: direct.model };
   }
 
-  // An explicit request sent from Game Creation already has an unambiguous
-  // lead studio and registered executor. Route it locally before contacting
-  // quota-limited AI providers; the executor still owns all generation,
-  // asset checks, gameplay QA and save/completion gates.
-  const offlineGameFallback = buildDeterministicGameCreationFallback(context, orchestration);
-  if (offlineGameFallback) {
-    assertStructuredPlannerEnvelope(JSON.stringify(offlineGameFallback));
-    return {
-      parsed: offlineGameFallback,
-      provider: "local",
-      model: "registered-game-creation-fallback"
-    };
-  }
+  // Game Creation uses the same live semantic AI planner as every other studio.
+  // The registered local work order is recovery only after Groq/OpenRouter fail;
+  // it must never bypass provider routing merely because the lead studio is games.
 
   // Always ask the configured AI planner for the creator's actual intent.
   // The deterministic registry-backed plan remains a last-resort recovery
