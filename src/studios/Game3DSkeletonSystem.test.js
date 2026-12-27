@@ -66,6 +66,28 @@ test("retargeting uses hierarchy to disambiguate repeated bone names and accepts
  assert.equal(result.mapping.right,"arm-r");
  assert.equal(result.clip.tracks.length,2);
 });
+test("semantic retargeting recognizes common humanoid root and limb naming conventions",()=>{
+ const source={bones:[
+  {id:"root",name:"Root"},
+  {id:"arm",name:"LeftArm",parentId:"root"},
+  {id:"forearm",name:"LeftForeArm",parentId:"arm"},
+  {id:"hand",name:"LeftHand",parentId:"forearm"}
+ ]};
+ const target={bones:[
+  {id:"hips",name:"Hips"},
+  {id:"upper",name:"LeftUpperArm",parentId:"hips"},
+  {id:"lower",name:"LeftLowerArm",parentId:"upper"},
+  {id:"palm",name:"LeftWrist",parentId:"lower"}
+ ]};
+ const result=retargetGame3DSkeletonClip(source,target,{tracks:[
+  {boneId:"root",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
+  {boneId:"arm",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
+  {boneId:"forearm",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
+  {boneId:"hand",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]}
+ ]});
+ assert.deepEqual(result.mapping,{root:"hips",arm:"upper",forearm:"lower",hand:"palm"});
+ assert.equal(result.clip.tracks.length,4);
+});
 test("retargeting aligns source and target rest rotations and scales limb translation deltas",()=>{
  const source={bones:[
   {id:"root",name:"Root"},
