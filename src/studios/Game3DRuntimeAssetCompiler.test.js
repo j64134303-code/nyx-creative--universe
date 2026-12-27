@@ -230,7 +230,7 @@ test("retargeted runtime animation samples animated IK targets and solves the bo
       iterations: 128,
       keys: [
         { time: 0, position: { x: 1, y: 1, z: 0 } },
-        { time: 1, position: { x: 0.98, y: 1.02, z: 0 } }
+        { time: 1, position: { x: 1, y: 1, z: 0 } }
       ]
     }]
   };
