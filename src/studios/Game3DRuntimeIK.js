@@ -1,7 +1,7 @@
 export function solveGame3DRuntimePaletteIK(paletteInput, bonesInput, chainInput, targetInput, options = {}) {
   const palette = paletteInput instanceof Float32Array ? new Float32Array(paletteInput) : new Float32Array(paletteInput || []);
   const bones = Array.isArray(bonesInput) ? bonesInput : [];
-  const chain = Array.isArray(chainInput) ? chainInput.map(value => Number.isInteger(value) ? value : bones.findIndex(bone => String(bone?.id || bone?.name || "") === String(value))) : [];
+  const chain = Array.isArray(chainInput) ? chainInput.map(value => Number.isInteger(value) ? value : bones.findIndex(bone => String(bone?.id || "") === String(value) || String(bone?.name || "") === String(value))) : [];
   const target = { x: Number(targetInput?.x), y: Number(targetInput?.y), z: Number(targetInput?.z) };
   const tolerance = Math.max(0.0001, Math.min(1, Number(options.tolerance) || 0.015));
   const iterations = Math.max(1, Math.min(64, Math.floor(Number(options.iterations) || 12)));
