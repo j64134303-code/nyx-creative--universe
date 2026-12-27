@@ -80,12 +80,13 @@ test("Level 1 routes supported police, serial-killer and time-loop genres and bl
     assert.equal(assessment.requiresEngineAdapter,true,genre+" must not be mislabeled as a finished built-in engine");
     assert.equal(assessment.professionalReady,false,genre+" still needs full production certification");
     const profile=spec.genreSystems.profiles.find(item=>item.genre===genre);
-    if(profile?.profileStatus==="defined"){
+    assert.ok(profile,genre+" must produce an explicit genre profile; resolved genres="+JSON.stringify(spec.genres));
+    if(profile.profileStatus==="defined"){
       assert.ok(profile.runtimeAdapterId,genre+" must use a dedicated engine family");
       assert.equal(profile.productionReady,false);
     }else{
-      assert.equal(profile?.runtimeAdapterId ?? null,null);
-      assert.deepEqual(profile?.loop,[]);
+      assert.equal(profile.runtimeAdapterId,null);
+      assert.deepEqual(profile.loop,[]);
       assert.ok(spec.genreSystems.unsupportedGenres.includes(genre));
     }
   }
