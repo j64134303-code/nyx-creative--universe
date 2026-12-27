@@ -200,17 +200,19 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const palette = encode(Array.from({ length: 32 * 16 }, (_, index) => index % 5 === 0 ? 1 : 0));
   const weights = encode([1,0,0,0, 1,0,0,0, 1,0,0,0]);
   const indices = encode([31,0,0,0, 31,0,0,0, 31,0,0,0]);
+  const boneNames = Array.from({ length: 32 }, (_, index) => index === 0 ? "Root" : "Joint" + index);
+  const bones = boneNames.map((name, index) => ({ id: name.toLowerCase(), name, parentIndex: index - 1, bindPosition: { x: index * 0.02, y: 0, z: 0 } }));
   const html = createGame3DHtml({
     title: "GPU Skinning Browser Verification",
     playerModelAssetId: "human-player-model",
-    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, ikTargets: [{ id: "track-player", chain: ["Root","Joint1","Joint2","Joint3","Joint4","Joint5","Joint6","Joint7","Joint8","Joint9","Joint10","Joint11","Joint12","Joint13","Joint14","Joint15","Joint16","Joint17","Joint18","Joint19","Joint20","Joint21","Joint22","Joint23","Joint24","Joint25","Joint26","Joint27","Joint28","Joint29","Joint30","Joint31"], targetPlayer: true, tolerance: 0.02, iterations: 8 }] }] },
+    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }] },
     runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 512, assets: [{
       id: "human-player-model",
       meshes: [{
         vertexCount: 3,
         vertices,
         color: "#ffffff",
-        skinning: { boneCount: 32, bones: [{"id":"root","name":"Root","parentIndex":-1,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint1","name":"Joint1","parentIndex":0,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint2","name":"Joint2","parentIndex":1,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint3","name":"Joint3","parentIndex":2,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint4","name":"Joint4","parentIndex":3,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint5","name":"Joint5","parentIndex":4,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint6","name":"Joint6","parentIndex":5,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint7","name":"Joint7","parentIndex":6,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint8","name":"Joint8","parentIndex":7,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint9","name":"Joint9","parentIndex":8,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint10","name":"Joint10","parentIndex":9,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint11","name":"Joint11","parentIndex":10,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint12","name":"Joint12","parentIndex":11,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint13","name":"Joint13","parentIndex":12,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint14","name":"Joint14","parentIndex":13,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint15","name":"Joint15","parentIndex":14,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint16","name":"Joint16","parentIndex":15,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint17","name":"Joint17","parentIndex":16,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint18","name":"Joint18","parentIndex":17,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint19","name":"Joint19","parentIndex":18,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint20","name":"Joint20","parentIndex":19,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint21","name":"Joint21","parentIndex":20,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint22","name":"Joint22","parentIndex":21,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint23","name":"Joint23","parentIndex":22,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint24","name":"Joint24","parentIndex":23,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint25","name":"Joint25","parentIndex":24,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint26","name":"Joint26","parentIndex":25,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint27","name":"Joint27","parentIndex":26,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint28","name":"Joint28","parentIndex":27,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint29","name":"Joint29","parentIndex":28,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint30","name":"Joint30","parentIndex":29,"bindPosition":{"x":0,"y":0,"z":0}},{"id":"joint31","name":"Joint31","parentIndex":30,"bindPosition":{"x":0,"y":0,"z":0}}], vertices, normals, indices, weights, boneMatrices: palette },
+        skinning: { boneCount: 32, bones, vertices, normals, indices, weights, boneMatrices: palette },
         animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }]
       }]
     }] }
@@ -224,6 +226,11 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
       await page.setContent(html, { waitUntil: "load" });
       await page.waitForTimeout(250);
+      const initialIKTarget = await page.evaluate(() => window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget);
+      await page.keyboard.down("ArrowRight");
+      await page.waitForTimeout(40);
+      await page.keyboard.up("ArrowRight");
+      await page.waitForTimeout(100);
       const result = await page.evaluate(() => ({
         readiness: window.__NYX_GAME_ASSET_READINESS,
         skinning: window.__NYX_GAME_SKINNING_DIAGNOSTICS,
@@ -235,6 +242,8 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws for a rig above the former 24-bone ceiling");
       assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
       assert.ok(result.skinning?.runtimeIKSolves > 0, "the renderer must solve a live gameplay IK target every frame");
+      assert.ok(result.skinning?.runtimeIKTargetSamples > 0, "the runtime must sample the moving gameplay target");
+      assert.ok(Math.abs((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialIKTarget?.x || 0)) > 0.01, "the IK target must follow player movement instead of remaining baked at its initial position");
       assert.equal(result.skinning?.runtimeIKFailures, 0, "the live IK target must converge in the browser fixture");
       assert.deepEqual(result.skinning?.glErrors || [], [], "GPU skinning WebGL errors by stage: " + JSON.stringify(result.skinning?.glErrors || []));
       assert.equal(result.glError, 0, "GPU skinning must not leave a WebGL error");
