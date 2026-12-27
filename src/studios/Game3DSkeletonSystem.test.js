@@ -104,7 +104,7 @@ test("skeletal quaternion tracks use shortest-arc spherical interpolation",()=>{
  assert.ok(Math.abs(Math.hypot(midpoint.x,midpoint.y,midpoint.z,midpoint.w)-1)<1e-9);
  assert.ok(Math.abs(midpoint.z-Math.SQRT1_2)<1e-6);
  const reverse=sampleGame3DSkeletonClip(rig,{...clip,tracks:[{...clip.tracks[0],keys:[{time:0,value:{x:0,y:0,z:0,w:1}},{time:1,value:opposite}]}]},.5).pose.bones.head.rotation;
- assert.ok(Math.abs(reverse.z-midpoint.z)<1e-6);
+ assert.ok(Math.abs(Math.abs(reverse.x*midpoint.x+reverse.y*midpoint.y+reverse.z*midpoint.z+reverse.w*midpoint.w)-1)<1e-6);
 });
 
 test("skeletons support rigs beyond the former 1024-bone truncation without dropping hierarchy",()=>{
