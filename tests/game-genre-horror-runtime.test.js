@@ -20,7 +20,7 @@ test("horror threat director patrols, detects sprinting player, and transitions 
 
 test("ambush window expires into pursuit and cannot immediately retrigger", () => {
   const game = createGameGenreSession({ genre: "horror", brief: "Survive an aggressive subway guard." });
-  game.dispatch("sprint", { dx: 11 });
+  for (let step = 0; step < 5; step += 1) game.dispatch("sprint", { dx: 2 });
   game.tick(0.05);
   const ambush = game.snapshot().mode.enemy;
   assert.equal(ambush.state, "ambushing");
@@ -37,7 +37,7 @@ test("ambush window expires into pursuit and cannot immediately retrigger", () =
 
 test("hiding makes the threat director search the last known player position", () => {
   const game = createGameGenreSession({ genre: "horror" });
-  game.dispatch("sprint", { dx: 11 });
+  for (let step = 0; step < 5; step += 1) game.dispatch("sprint", { dx: 2 });
   game.dispatch("hide");
   game.tick(0.1);
   const state = game.snapshot();
