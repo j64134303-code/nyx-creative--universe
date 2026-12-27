@@ -70,6 +70,10 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   assert.match(html, /"id":"hero\.glb"/);
   assert.match(html, /function drawRuntimeModel/);
   assert.match(html, /uniform float uRoughness/);
+  assert.match(html, /attribute vec2 aUv/);
+  assert.match(html, /uniform sampler2D uBaseColorTexture/);
+  assert.match(html, /texture2D\(uBaseColorTexture,vUv\)/);
+  assert.match(html, /mesh\.baseColorTexture/);
   assert.match(html, /uniform float uMetalness/);
   assert.match(html, /uEmissiveIntensity/);
   assert.match(html, /setSurface\(mesh\.surface\|\|\{\}\)/);
@@ -197,19 +201,38 @@ test("required human or creature runtime assets must contain baked animation fra
   assert.ok(result.errors.includes("RUNTIME_ANIMATION_REQUIRED_BUT_MISSING:dinosaur"));
 });
 
-test("textured imports cannot be marked ready while standalone texture and UV preservation is unsupported", async () => {
+test("base-colour texture imports preserve triangle UVs and reject unsupported texture channels", async () => {
   const compiler = await readFile(new URL("../src/studios/Game3DRuntimeAssetCompiler.js", import.meta.url), "utf8");
-  assert.match(compiler, /TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER/);
-  assert.match(compiler, /material\?\.normalMap/);
-  assert.match(compiler, /material\?\.emissiveMap/);
-  assert.ok(compiler.indexOf("TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER") < compiler.indexOf("output.push(asset)"));
-  const bundle = {
-    ready: false,
-    errors: [{ id: "hero", filename: "hero.glb", reason: "TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER" }],
-    estimatedBytes: 36,
-    assets: []
+  const engine = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+  assert.match(compiler, /function extractMeshUVs/);
+  assert.match(compiler, /function textureToDataURL/);
+  assert.match(compiler, /TEXTURE_UV_MISSING/);
+  assert.match(compiler, /UNSUPPORTED_TEXTURE_CHANNEL/);
+  assert.match(engine, /attribute vec2 aUv/);
+  assert.match(engine, /uniform sampler2D uBaseColorTexture/);
+  assert.match(engine, /texture2D\(uBaseColorTexture,vUv\)/);
+  assert.match(engine, /gl\.texImage2D\(gl\.TEXTURE_2D,0,gl\.RGBA,gl\.RGBA,gl\.UNSIGNED_BYTE,image\)/);
+  const encode = values => {
+    const bytes = new Uint8Array(new Float32Array(values).buffer);
+    return btoa(String.fromCharCode(...bytes));
   };
-  const validation = validateCompiledGame3DRuntimeAssets(bundle);
-  assert.equal(validation.valid, false);
-  assert.ok(validation.errors.includes("RUNTIME_ASSET_COMPILATION_HAS_ERRORS"));
+  const validMesh = {
+    name: "Textured hero", vertexCount: 3,
+    vertices: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    uv: encode([0,0,1,0,0,1]),
+    baseColorTexture: "data:image/png;base64,aGVsbG8=",
+    animations: []
+  };
+  const valid = validateCompiledGame3DRuntimeAssets({
+    ready: true, estimatedBytes: 128, assets: [{ id: "hero", meshes: [validMesh] }]
+  });
+  assert.equal(valid.valid, true);
+  const missingUv = validateCompiledGame3DRuntimeAssets({
+    ready: true, estimatedBytes: 128, assets: [{ id: "hero", meshes: [{ ...validMesh, uv: null }] }]
+  });
+  assert.ok(missingUv.errors.includes("RUNTIME_MESH_TEXTURE_UV_BUFFER_INVALID:hero:0"));
+  const invalidTexture = validateCompiledGame3DRuntimeAssets({
+    ready: true, estimatedBytes: 128, assets: [{ id: "hero", meshes: [{ ...validMesh, baseColorTexture: "https://example.com/texture.png" }] }]
+  });
+  assert.ok(invalidTexture.errors.includes("RUNTIME_MESH_BASE_COLOR_TEXTURE_INVALID:hero:0"));
 });
