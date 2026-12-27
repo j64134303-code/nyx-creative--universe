@@ -89,6 +89,19 @@ test("3D horror and survival controls dispatch genre actions from keyboard and t
   for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
 
+test("3D subway interactions are driven by physics trigger volumes rather than proximity-only checks",()=>{
+ const html=createGame3DHtml({title:"Subway Escape: Night Shift",genres:["horror"]});
+ assert.match(html,/physics3D\.addZone\(\{id:'subway:baton'/);
+ assert.match(html,/physics3D\.addZone\(\{id:'subway:key'/);
+ assert.match(html,/physics3D\.addZone\(\{id:'subway:exit'/);
+ assert.match(html,/activePhysicsTriggers=new Set\(physicsStep\.triggers\.filter\(trigger=>trigger\.bodyId==='player'\)/);
+ assert.match(html,/activePhysicsTriggers\.has\('subway:key'\)/);
+ assert.match(html,/activePhysicsTriggers\.has\('subway:baton'\)/);
+ assert.match(html,/activePhysicsTriggers\.has\('subway:exit'\)/);
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
+ for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D horror keyboard and touch controls expose key, baton, attack and exit actions", () => {
   const html = createGame3DHtml({ genres: ["horror"], title: "Subway Escape: Night Shift" });
   assert.match(html, /data-key="k">Collect key/);
