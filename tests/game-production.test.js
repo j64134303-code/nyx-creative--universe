@@ -62,9 +62,10 @@ test("Subway 3D runtime compilation and procedural generation are bundled reliab
 test("Game Creation never saves a prototype and only saves a finished build after live QA and manual playthrough", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
+ const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
+ const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
  const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
- assert.ok(gate>=0&&build>gate,"production gate must run before any finished game HTML is generated");
+ assert.ok(assets>=0&&gate>assets&&build>gate,"candidate assets must be generated before the final gate, which must precede finished game HTML");
  assert.match(workspace,/const finishedGameHtml=applyGameMaturityGate/);
  assert.match(workspace,/setPendingGameBuild\(/);
  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
@@ -78,7 +79,7 @@ test("simple browser requests cannot bypass production gates or create starter p
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.doesNotMatch(workspace,/simpleBrowserPlatformer/);
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
- assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
  assert.doesNotMatch(workspace,/browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
@@ -125,7 +126,7 @@ test("Coin Quest cannot be generated from a starter engine before professional g
   assert.equal(assessment.professionalReady,false);
   assert.equal(assessment.templateFallbackAllowed,false);
   const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
-  assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
   assert.match(workspace,/No default template or prototype will be substituted/);
 });
 
@@ -183,7 +184,7 @@ test("explicit creator 2D browser brief still requires its dedicated production 
 test("creator-directed browser games cannot bypass the professional engine gate", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
  assert.match(workspace,/No default template or prototype will be substituted/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/buildAssessment\.requiresEngineAdapter=false/);
@@ -296,7 +297,7 @@ test("phone-and-computer requests preserve browser targets but never bypass the 
  assert.match(workspace,/requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
  assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
- assert.match(workspace,/if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
 });
 test("3D player uses a supplied human character model and blocks instead of showing a fake box person", async () => {
  const { createGame3DHtml } = await import("../src/studios/Game3DEngine.js");
