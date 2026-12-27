@@ -79,7 +79,7 @@ test("retargeting aligns source and target rest rotations and scales limb transl
  ]};
  const result=retargetGame3DSkeletonClip(source,target,{duration:1,tracks:[
   {boneId:"arm",property:"rotation",keys:[{time:0,value:{x:0,y:0,z:0,w:1}}]},
-  {boneId:"hand",property:"translation",keys:[{time:0,value:{x:2,y:0,z:0}}]}
+  {boneId:"arm",property:"translation",keys:[{time:0,value:{x:2,y:0,z:0}}]}
  ]});
  const rotation=result.clip.tracks[0].keys[0].value;
  assert.ok(Math.abs(rotation.z-Math.SQRT1_2)<1e-6);
