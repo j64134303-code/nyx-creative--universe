@@ -116,6 +116,6 @@ test("survival briefs require explicit resource, needs, shelter and threat verif
   for (const required of ["survivalResourceLoop", "survivalNeedsAndDayCycle", "survivalShelterAndThreat"]) {
     assert.ok(checks.includes(required), required + " must be mandatory for survival gameplay");
   }
-  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 6);
+  assert.equal(GAME_ENGINE_CONTRACT_VERSION, 7);
   assert.ok(GAME_CREATION_PRODUCTION_REQUIREMENTS.requiredEvidence.includes("survival-resource-gathering-and-consumption-when-requested"));
 });
