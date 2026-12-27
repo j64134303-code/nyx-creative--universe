@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame3DHtml } from "./Game3DEngine.js";
+import { createGame3DHtml, getGame3DSkinningPaletteCapacity } from "./Game3DEngine.js";
 
 test("3D browser prototype renders deterministic biome tiles from the world generator", () => {
   const html = createGame3DHtml({ title: "Procedural Frontier", instructions: "Explore a changing world." });
@@ -85,7 +85,7 @@ test("3D scene primitives enable alpha blending without writing transparent dept
  assert.doesNotThrow(()=>new Function(script));
 });
 
-test("3D renderer binds a bounded GPU skeletal palette and falls back to baked animation frames", () => {
+test("3D renderer sizes its GPU skeletal palette from actual device uniform limits and falls back only when needed", () => {
   const html = createGame3DHtml({
     runtimeAssets: { version: 1, assets: [{ id: "skinned", meshes: [{
       vertexCount: 3, vertices: "AAAAAA==",
@@ -98,7 +98,7 @@ test("3D renderer binds a bounded GPU skeletal palette and falls back to baked a
   assert.match(html, /uniform mat4 uBones\[24\]/);
   assert.match(html, /mat4 getBone\(float i\)/);
   assert.match(html, /gl\.uniformMatrix4fv\(bonesLoc,false,palette\)/);
-  assert.ok(html.includes("gpuSkinning=Boolean(mesh.skinning&&mesh.skinning.boneCount<=24&&"));
+  assert.ok(html.includes("gpuSkinning=Boolean(mesh.skinning&&mesh.skinning.boneCount<=bonePaletteCapacity&&"));
   assert.match(html, /clip\.boneFrames/);
   assert.match(html, /skinVertexBuffer/);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
@@ -348,4 +348,19 @@ test("3D PBR renderer binds roughness and metalness texture maps on dedicated We
  assert.match(html,/updateTextureReadiness/);
  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
  for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
+});
+
+test("GPU skinning palette capacity follows available vertex uniform vectors without a fixed 24-bone ceiling",()=>{
+ assert.equal(getGame3DSkinningPaletteCapacity(128),24);
+ assert.equal(getGame3DSkinningPaletteCapacity(256),56);
+ assert.equal(getGame3DSkinningPaletteCapacity(1024),248);
+ assert.equal(getGame3DSkinningPaletteCapacity(0),1);
+ assert.equal(getGame3DSkinningPaletteCapacity(256,64),48);
+ const html=createGame3DHtml();
+ assert.match(html,/gl\.getParameter\(gl\.MAX_VERTEX_UNIFORM_VECTORS\)/);
+ assert.match(html,/window\.__NYX_GAME_SKINNING_DIAGNOSTICS\.paletteCapacity=bonePaletteCapacity/);
+ assert.match(html,/vertexSource=vertex\.replace\('uBones\[24\]'/);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ assert.doesNotThrow(()=>new Function(script));
 });
