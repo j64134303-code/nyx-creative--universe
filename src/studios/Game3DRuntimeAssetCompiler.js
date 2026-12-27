@@ -258,6 +258,7 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
     return Math.floor(value.length * 3 / 4) - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
   };
   if (bundle.ready !== true) errors.push("RUNTIME_ASSET_COMPILATION_NOT_READY");
+  if (Array.isArray(bundle.errors) && bundle.errors.length) errors.push("RUNTIME_ASSET_COMPILATION_HAS_ERRORS");
   if (!assets.length) errors.push("RUNTIME_ASSET_BUNDLE_EMPTY");
   for (const asset of assets) {
     const id = String(asset?.id || "").trim();
@@ -433,12 +434,14 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
         estimatedBytes += Math.ceil(serializedSize * 0.75);
         if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
-        output.push(asset);
-        const hasTextures = meshes.some(mesh => {
+        const texturedMeshes = meshes.filter(mesh => {
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap);
+          return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap || material?.aoMap || material?.emissiveMap || material?.alphaMap);
         });
-        if (hasTextures) warnings.push(filename + ": texture maps are not embedded in the standalone renderer; UV/material texture fidelity is not verified.");
+        if (texturedMeshes.length) {
+          throw new Error("TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER: " + texturedMeshes.length + " mesh(es) use texture maps, but the offline renderer does not yet preserve UVs or embed texture images. Re-export without texture maps or wait for the texture pipeline.");
+        }
+        output.push(asset);
       } catch (error) {
         errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
       }
