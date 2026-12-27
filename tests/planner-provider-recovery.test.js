@@ -272,3 +272,17 @@ test("Game Creation uses the live AI planner first and local registered work ord
  assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
  assert.match(core, /No studio operations were started/);
 });
+
+test("planner repairs unsupported provider mode labels only from unambiguous registered operations", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function assertStructuredPlannerEnvelope");
+ const end = core.indexOf("function assertNYXPlannerConsistency", start);
+ const validator = core.slice(start, end);
+ assert.match(validator, /Some providers emit descriptive mode labels/);
+ assert.match(validator, /operationStudios\.size > 1/);
+ assert.match(validator, /operationKinds\.size === 1/);
+ assert.match(validator, /plan\.mode = \[\.\.\.operationKinds\]\[0\]/);
+ assert.match(validator, /operations are ambiguous/);
+ assert.match(validator, /operations do not establish a safe replacement/);
+ assert.ok(validator.indexOf("unsupported work mode") > validator.indexOf("invalid dependencies"), "mode recovery must occur only after operation validation");
+});
