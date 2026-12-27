@@ -4548,24 +4548,16 @@ async function callNYXProviderWithDiagnostics(
 function canUseFallback(
   error: unknown
 ): boolean {
-  // A bounded Groq timeout should move to the independent free OpenRouter
-  // provider. Do not retry Groq itself after a timeout; the caller's recovery
-  // branch below explicitly skips that same-provider retry.
+  // This predicate controls only a switch to the independent provider.
+  // Provider-specific failures (including 413 request-size limits) must not
+  // prevent OpenRouter from receiving its separately compacted recovery input.
+  // Same-provider retries are filtered explicitly at the Groq retry call site.
 
-  if (!(error instanceof NYXProviderError)) {
-    return true;
-  }
+  if (!(error instanceof NYXProviderError)) return true;
 
-  // Provider credentials are independent: a Groq auth failure must not
-  // prevent trying a configured OpenRouter fallback.
-  // A rate limit belongs to the provider, not necessarily to the request.
-  // Allow one attempt with the independent fallback provider; do not retry the
-  // same provider after a 429. A 413 indicates the bounded request is still too
-  // large and should use the deterministic recovery path instead.
-  if (error.status === 413) return false;
-  // HTTP 400 can be model/provider-specific (for example, an unsupported
-  // parameter or model capability). Try the independent fallback once;
-  // malformed/oversized local inputs are still bounded before this point.
+  // Authentication, rate-limit, model-capability, timeout and payload-size
+  // failures are scoped to the current provider. Try the independent provider
+  // once with its own bounded/compacted request; never loop between providers.
   return true;
 }
 
