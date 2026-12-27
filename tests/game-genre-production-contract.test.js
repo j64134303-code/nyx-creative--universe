@@ -79,13 +79,15 @@ test("Game Creation rejects stale or missing NYX CORE engine contract versions b
 
 test("Game Creation blocks before generating or saving a default starter/prototype", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  const gate = workspace.indexOf("if(!buildAssessment.professionalReady||buildAssessment.templateFallbackAllowed!==false)");
+  const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
+  const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
   const finishedBuild = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate", gate);
   const save = workspace.indexOf("await saveGameSupportFiles", gate);
-  assert.ok(gate >= 0, "the production gate must exist");
-  assert.ok(finishedBuild > gate, "the gate must run before any finished game HTML is generated");
-  assert.ok(save > gate, "the gate must run before any output is saved");
-  assert.match(workspace.slice(gate, finishedBuild), /No default template or prototype will be substituted/);
+  assert.ok(assets >= 0, "candidate assets must be generated");
+  assert.ok(gate > assets, "candidate asset generation must precede final production assessment");
+  assert.ok(finishedBuild > gate, "the final gate must run before finished game HTML is generated");
+  assert.ok(save > gate, "the final gate must run before any output is saved");
+  assert.match(workspace.slice(gate, finishedBuild), /No default template or prototype was substituted/);
   assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
 
