@@ -19,6 +19,26 @@ test("3D collision response resolves overlapping boxes and reports contact axes"
  assert.equal(result.contacts[0].normal.x,1);
  assert.ok(world.snapshot().bodies.find(b=>b.id==="crate").x>1.25);
 });
+test("3D collision response applies bounded Coulomb friction to tangential motion",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"wall",static:true,width:2,height:2,depth:2,friction:1,restitution:0});
+ world.addBody({id:"crate",x:1.25,vx:-1,vz:2,width:2,height:1,depth:1,friction:1,restitution:0});
+ world.step(1/60);
+ const crate=world.getBody("crate");
+ assert.ok(crate.vz<2,"contact friction must reduce tangential sliding");
+ assert.ok(crate.vz>=0,"friction must not reverse tangential velocity");
+});
+
+test("3D trigger volumes report overlapping bodies without physical response",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"player",x:1,y:1,z:1});
+ assert.equal(world.addZone({id:"exit",x:1,y:1,z:1,width:3,height:3,depth:3,tag:"exit"}).ok,true);
+ const result=world.step(1/60);
+ assert.deepEqual(result.triggers,[{zoneId:"exit",bodyId:"player",tag:"exit"}]);
+ assert.equal(world.snapshot().zones.length,1);
+ assert.equal(world.removeZone("exit"),true);
+ assert.equal(world.removeZone("exit"),false);
+});
 test("3D sensors report contacts without displacing dynamic bodies",()=>{
  const world=createPhysicsWorld3D({gravityY:0});
  world.addBody({id:"trigger",static:true,sensor:true,width:4,height:4,depth:4});
@@ -56,6 +76,8 @@ test("behaviour trees fail safely for missing handlers and enforce evaluation bu
  const bounded=createBehaviourTree({root:"root",maxSteps:2,nodes:{root:{type:"sequence",children:["a","b"]},a:{type:"succeed"},b:{type:"succeed"}}}).evaluate();
  assert.equal(bounded.reason,"step-budget-exceeded");
  assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-raycasting"));
+ assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-coulomb-friction"));
+ assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-trigger-zones"));
 });
 
 
