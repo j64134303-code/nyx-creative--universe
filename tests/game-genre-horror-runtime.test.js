@@ -11,7 +11,7 @@ test("horror threat director patrols, detects sprinting player, and transitions 
   assert.equal(initial.state, "patrol");
   game.tick(0.2);
   assert.notEqual(game.snapshot().mode.enemy.z, initial.z, "guard should follow its patrol route");
-  game.dispatch("sprint", { dx: 10 });
+  game.dispatch("sprint", { dx: 11 });
   assert.equal(game.snapshot().mode.enemy.state, "ambushing");
   game.tick(0.2);
   assert.ok(game.snapshot().mode.enemy.distance < 8.1, "guard should close distance during an ambush");
@@ -19,14 +19,14 @@ test("horror threat director patrols, detects sprinting player, and transitions 
 
 test("hiding makes the threat director search the last known player position", () => {
   const game = createGameGenreSession({ genre: "horror" });
-  game.dispatch("sprint", { dx: 10 });
+  game.dispatch("sprint", { dx: 11 });
   game.dispatch("hide");
   game.tick(0.1);
   const state = game.snapshot();
   assert.equal(state.mode.hidden, true);
   assert.equal(state.mode.enemy.state, "searching");
   assert.ok(state.mode.enemy.searchTimer > 0);
-  assert.deepEqual(state.mode.enemy.lastKnownPosition, { x: 10, z: 0 });
+  assert.deepEqual(state.mode.enemy.lastKnownPosition, { x: 11, z: 0 });
 });
 
 test("player baton attacks use their own cooldown and require melee range", () => {
