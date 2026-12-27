@@ -4909,6 +4909,7 @@ emotional delivery, accents, pacing and voice consistency.
 
 GAME CREATION:
 GAME ENGINE CONTRACT VERSION: ${GAME_ENGINE_CONTRACT_VERSION}. Every Games operation must carry this exact gameEngineContractVersion and satisfy the shared Games production contract.
+Every new game must receive its own stable gameInstanceId; never reuse another game's identity or progress namespace. Persist a versioned progress envelope under that identity, restore only a matching game/version, reject malformed or cross-game saves, and verify close/reopen/resume before claiming save support.
 Support complete playable game production, not only concepts or prototypes.
 Treat each requested genre and subgenre as its own production discipline.
 For every requested genre, preserve its distinct player fantasy, core loop,
