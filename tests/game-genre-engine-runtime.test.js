@@ -130,3 +130,13 @@ test("genre engine state survives save and restore without changing adapter iden
   assert.deepEqual(restored.snapshot(),game.snapshot());
   assert.throws(()=>createGameGenreSession({genre:"racing"}).restore(snapshot),/incompatible/);
 });
+
+test("survival gathering uses finite typed resource nodes and cannot mint arbitrary items", () => {
+  const game = createGameGenreSession({ genre: "survival", initialMode: { resourceNodes: { wood: 1, stone: 0, food: 0, water: 0, medicine: 0 } } });
+  assert.equal(game.dispatch("gather", { item: "diamond" }).reason, "resource-not-harvestable");
+  assert.equal(game.dispatch("gather", { item: "wood", amount: 999 }).ok, true);
+  assert.equal(game.snapshot().player.inventory.filter(item => item === "wood").length, 1);
+  assert.equal(game.snapshot().mode.resourceNodes.wood, 0);
+  assert.equal(game.dispatch("gather", { item: "wood" }).reason, "resource-node-depleted");
+  assert.equal(game.dispatch("craft", { recipe: "shelter" }).ok, true);
+});
