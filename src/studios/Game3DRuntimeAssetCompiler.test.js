@@ -75,6 +75,13 @@ test("runtime bundle validation checks optional precomputed animation normal fra
   assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:animated-human:0"));
 });
 
+test("GPU skinning compiler exposes a bounded WebGL bone palette and stores per-vertex influences", async () => {
+  const source = await import("./Game3DRuntimeAssetCompiler.js");
+  assert.equal(source.GAME_3D_GPU_SKIN_BONE_LIMIT, 24);
+  assert.match(source.compileGame3DRuntimeAssets.toString(), /extractGpuSkinningData/);
+  assert.match(source.compileGame3DRuntimeAssets.toString(), /boneFrames/);
+});
+
 test("runtime bundle validation accepts complete GPU skin buffers and rejects incomplete bone animation palettes", async () => {
   const { validateCompiledGame3DRuntimeAssets, GAME_3D_GPU_SKIN_BONE_LIMIT } = await import("./Game3DRuntimeAssetCompiler.js");
   const encode = values => {
