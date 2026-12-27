@@ -867,6 +867,18 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
 });
 
 
+test("first-time specialist chat creates its owning project before ledger registration and worker dispatch", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const projectCreation = workspace.indexOf("if (plannedOperations.length > 0 && !projectForRequest)");
+  const ledgerRegistration = workspace.indexOf("const registered = await persistStudioLedger(ledgerQueue, firstRunnableOperation", projectCreation);
+  const dispatch = workspace.indexOf("dispatchNextStudioOperation();", ledgerRegistration);
+  assert.ok(projectCreation > 0, "A first-time specialist request must create a project when none is selected.");
+  assert.ok(ledgerRegistration > projectCreation, "The project must exist before the first execution-ledger write.");
+  assert.ok(dispatch > ledgerRegistration, "The worker must dispatch only after the first stage is registered.");
+  assert.match(workspace.slice(projectCreation, ledgerRegistration), /updateStudioConversationProject/);
+  assert.match(workspace, /if \(!queue\?\.projectId \|\| !queue\?\.id \|\| !operation\?\.ledgerExecutionId\) return false/);
+});
+
 test("Game Creation refuses prototype finalization and enforces CORE parity before any build", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
