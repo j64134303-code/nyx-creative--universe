@@ -4902,6 +4902,7 @@ prototype for the requested game. Do not reuse a generic collect/avoid/jump
 loop, generic world, generic enemy set or generic HUD unless those are genuinely
 part of the creator's requested genre and are implemented as designed.
 A genre name or a written design profile is not an implemented game engine.
+Preserve every genre recognized by a connected runtime adapter even when it is absent from the descriptive genre profile or catalog; do not silently replace niche genres such as police simulation, serial-killer thriller or time-loop with a broader detected word. Keep each requested genre as its own versioned profile and route it only to its declared adapter.
 Runtime gameplay inputs are untrusted: clamp movement vectors and combat values inside the authoritative genre engine; never accept creator/model-supplied teleport distances, arbitrary damage, cooldown bypasses or client-declared win states.
 If a dedicated genre runtime, required assets, AI, physics, progression, audio,
 save/restore, controls or target-platform adapter is missing, report that exact
