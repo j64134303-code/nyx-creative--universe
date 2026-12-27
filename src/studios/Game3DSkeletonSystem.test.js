@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame3DSkeleton, validateGame3DSkeleton, blendGame3DSkeletonPoses, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip, applyGame3DSkeletonConstraints } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, validateGame3DSkeleton, blendGame3DSkeletonPoses, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip, applyGame3DSkeletonConstraints, solveGame3DSkeletonCCD } from "./Game3DSkeletonSystem.js";
 
 const rig={id:"humanoid",name:"Humanoid",bones:[
  {id:"root",name:"Root"},
@@ -127,4 +127,22 @@ test("skeleton pose blending combines translation, scale and quaternion rotation
  assert.ok(Math.abs(blended.bones.head.translation.y-2)<1e-9);
  assert.ok(Math.abs(blended.bones.head.scale.x-2)<1e-9);
  assert.ok(Math.abs(Math.hypot(blended.bones.head.rotation.x,blended.bones.head.rotation.y,blended.bones.head.rotation.z,blended.bones.head.rotation.w)-1)<1e-9);
+});
+
+test("CCD inverse kinematics moves a hierarchical limb toward a reachable target",()=>{
+ const chainRig={id:"ik-arm",bones:[
+  {id:"shoulder",name:"Shoulder"},
+  {id:"elbow",name:"Elbow",parentId:"shoulder",rest:{translation:{x:1,y:0,z:0}}},
+  {id:"hand",name:"Hand",parentId:"elbow",rest:{translation:{x:1,y:0,z:0}}}
+ ]};
+ const result=solveGame3DSkeletonCCD(chainRig,createGame3DPose(chainRig),{chain:["shoulder","elbow","hand"],target:{x:1,y:1,z:0},iterations:64,tolerance:.02});
+ assert.equal(result.ok,true);
+ assert.equal(result.converged,true);
+ assert.ok(result.error<=.02);
+ assert.ok(Number.isFinite(result.effectorPosition.x));
+});
+test("CCD inverse kinematics rejects a chain that is not parent-connected",()=>{
+ const result=solveGame3DSkeletonCCD(rig,createGame3DPose(rig),{chain:["root","head","left-arm"],target:{x:0,y:2,z:0}});
+ assert.equal(result.ok,false);
+ assert.ok(result.errors.some(error=>error.reason==="IK_CHAIN_NOT_HIERARCHICAL"));
 });
