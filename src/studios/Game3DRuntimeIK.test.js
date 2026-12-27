@@ -27,6 +27,20 @@ test("runtime palette CCD reports unreachable targets without corrupting matrix 
   assert.ok(result.error > 0.001);
 });
 
+test("runtime palette CCD honors fixed joints and rotation-limit constraints", () => {
+  const constrainedRig = [
+    { ...rig[0], constraints: [{ type: "fixed" }] },
+    { ...rig[1], constraints: [{ type: "rotation-limit", min: { x: -180, y: -180, z: -10 }, max: { x: 180, y: 180, z: 10 } }] },
+    { ...rig[2] }
+  ];
+  const result = solveGame3DRuntimePaletteIK(palette(), constrainedRig, ["Root", "Elbow", "Hand"], { x: 1, y: 1, z: 0 }, { iterations: 24, tolerance: 0.01 });
+  assert.equal(result.ok, true);
+  assert.equal(result.converged, false, "a target outside the constrained elbow range must not be falsely reported as reached");
+  assert.deepEqual([...result.palette.slice(0, 16)], [...identity()], "a fixed root joint must not rotate");
+  const elbowOffset = 16;
+  const elbowAngle = Math.atan2(result.palette[elbowOffset + 1], result.palette[elbowOffset]) * 180 / Math.PI;
+  assert.ok(Math.abs(elbowAngle) <= 10.5, "the elbow must stay inside its ±10 degree runtime rotation limit");
+});
 test("runtime palette CCD rejects non-hierarchical chains and mismatched palettes", () => {
   const invalidChain = solveGame3DRuntimePaletteIK(palette(), rig, [0, 2], { x: 1, y: 1, z: 0 });
   assert.equal(invalidChain.ok, false);
