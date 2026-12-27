@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations, deriveRegisteredOperationMode } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION, GAME_ENGINE_CONTRACT_VERSION, GAME_CREATION_PRODUCTION_REQUIREMENTS } from "../_shared/nyx-production-contract.js";
 import { createNoActionConversationEnvelope, isExplicitNoActionFixedReply } from "./chat-routing.js";
 import { applyGameEngineContractVersion } from "./game-contract-routing.js";
@@ -5592,10 +5592,8 @@ function validateNYXStructuredOutput(
       : null;
 
   const allowedModes = ["conversation", "research", "edit", "create", "handoff", "clarification"];
-  const inferredMode = operations.some(operation =>
-    operation.studioId === "film" &&
-    ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
-  ) ? "create" : operations.length > 1 ? "handoff" : "conversation";
+  const inferredMode = deriveRegisteredOperationMode(operations) ||
+    (operations.length > 1 ? "handoff" : "conversation");
   const rawMode = rawPlan.mode ?? nestedPayload?.mode;
   const planMode = allowedModes.includes(String(rawMode))
     ? rawMode as NYXExecutionPlan["mode"]
@@ -6944,22 +6942,11 @@ function assertStructuredPlannerEnvelope(content: string): void {
   // even when every operation is valid. Recover only from the registered
   // operation contract; never infer an executable mode from creator prose.
   if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
-    const operationStudios = new Set(plan.operations.map((operation: Record<string, unknown>) => String(operation.studioId)));
-    const operationKinds = new Set<string>();
-    for (const operation of plan.operations as Array<Record<string, unknown>>) {
-      const action = String(operation.operation || "").toLowerCase();
-      if (/^(research_|search_|verify_)/.test(action)) operationKinds.add("research");
-      else if (/^(edit_|revise_|mix_|implement_|test_)/.test(action)) operationKinds.add("edit");
-      else if (/^(create_|generate_|produce_|write_|develop_|build_|compose_|narrate_|assemble_|render_)/.test(action)) operationKinds.add("create");
-      else throw new Error("The AI planner selected an unsupported work mode and its registered operations do not establish a safe replacement.");
+    const derivedMode = deriveRegisteredOperationMode(plan.operations as Array<Record<string, unknown>>);
+    if (!derivedMode) {
+      throw new Error("The AI planner selected an unsupported work mode and its registered operations do not establish a safe replacement.");
     }
-    if (operationStudios.size > 1) {
-      plan.mode = "handoff";
-    } else if (operationKinds.size === 1) {
-      plan.mode = [...operationKinds][0];
-    } else {
-      throw new Error("The AI planner selected an unsupported work mode and its operations are ambiguous.");
-    }
+    plan.mode = derivedMode;
   }
   assertNYXPlannerConsistency(plan);
 }
