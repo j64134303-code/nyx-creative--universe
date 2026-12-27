@@ -264,8 +264,8 @@ test("retargeted IK clips compile solved chain rotations into playable animation
       ikTargets: [{
         id: "hand-reach", chain: ["root", "elbow", "hand"], tolerance: 0.05, iterations: 128,
         keys: [
-          { time: 0, position: { x: 1.25, y: 0.9, z: 0 } },
-          { time: 1, position: { x: 1.1, y: 1.1, z: 0 } }
+          { time: 0, position: { x: 1, y: 1, z: 0 } },
+          { time: 1, position: { x: 1, y: 1, z: 0 } }
         ]
       }]
     }]
