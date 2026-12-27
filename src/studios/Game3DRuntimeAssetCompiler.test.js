@@ -95,9 +95,20 @@ test("GPU skin extraction expands indexed vertices, normalizes four influences, 
   mesh.bind(skeleton);
   mesh.updateMatrixWorld(true);
   skeleton.update();
-  const result = extractGpuSkinningData(mesh, new THREE.Matrix4());
+  const authoredRig = {
+    meshBinding: { assetId: "constraint-character" },
+    bones: [{ id: "root", name: "Root" }, { id: "child", name: "Child", parentId: "root" }],
+    constraints: [
+      { boneId: "root", type: "fixed" },
+      { boneId: "child", type: "rotation-limit", min: { x: -90, y: -90, z: -10 }, max: { x: 90, y: 90, z: 10 } }
+    ]
+  };
+  const result = extractGpuSkinningData(mesh, new THREE.Matrix4(), [authoredRig], "constraint-character", 0);
   assert.ok(result);
   assert.equal(result.boneCount, 2);
+  assert.equal(result.bones[0].constraints[0].type, "fixed");
+  assert.equal(result.bones[1].constraints[0].type, "rotation-limit");
+  assert.equal(result.bones[1].constraints[0].max.z, 10);
   assert.equal(result.bones.length, 2);
   assert.equal(result.bones[0].parentIndex, -1);
   assert.equal(result.bones[1].parentIndex, 0);
