@@ -315,3 +315,16 @@ test("3D game progress uses an isolated stable game identity and requests, saves
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   for (const script of scripts) assert.doesNotThrow(() => new Function(script));
 });
+
+test("3D PBR renderer binds roughness and metalness texture maps on dedicated WebGL units",()=>{
+ const html=createGame3DHtml({runtimeAssets:{version:1,assets:[{id:"pbr-material",meshes:[{vertexCount:3,vertices:"AAAAAA==",uv:"AAAAAA==",roughnessTexture:"data:image/png;base64,AAAA",metalnessTexture:"data:image/png;base64,AAAA",surface:{roughness:.7,metalness:.2}}]}]}});
+ assert.match(html,/uniform sampler2D uRoughnessTexture/);
+ assert.match(html,/uniform sampler2D uMetalnessTexture/);
+ assert.match(html,/roughnessSample\.g/);
+ assert.match(html,/metalnessSample\.b/);
+ assert.match(html,/gl\.activeTexture\(gl\.TEXTURE1\)/);
+ assert.match(html,/gl\.activeTexture\(gl\.TEXTURE2\)/);
+ assert.match(html,/updateTextureReadiness/);
+ const scripts=[...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match=>match[1]);
+ for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
+});
