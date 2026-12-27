@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD, retargetGame3DSkeletonClip, blendGame3DSkeletonPoses } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD, retargetGame3DSkeletonClip, blendGame3DSkeletonPoses, normalizeRetargetName } from "./Game3DSkeletonSystem.js";
 
 export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
@@ -97,7 +97,12 @@ function extractMeshVertices(mesh, normalizationMatrix) {
 // Backward-compatible export: the renderer now selects palette size from device limits.
 export const GAME_3D_GPU_SKIN_BONE_LIMIT = Infinity;
 
-export function extractGpuSkinningData(mesh, normalizationMatrix) {
+export function extractGpuSkinningData(mesh, normalizationMatrix, rigs = [], assetId = "", meshIndex = 0) {
+  const matchingRigInput = (Array.isArray(rigs) ? rigs : []).find(rig =>
+    rig?.meshBinding?.assetId === assetId &&
+    (rig.meshBinding.meshIndex == null || rig.meshBinding.meshIndex === meshIndex)
+  );
+  const matchingRig = matchingRigInput ? createGame3DSkeleton(matchingRigInput) : null;
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return null;
   const geometry = mesh.geometry;
   // The WebGL skinning shader currently supports bone deformation only. Morph
@@ -153,7 +158,11 @@ export function extractGpuSkinningData(mesh, normalizationMatrix) {
       id: String(bone.uuid || bone.name || "bone-" + index),
       name: clean(bone.name || "Bone " + index, 120),
       parentIndex: parent ? boneIndices.get(parent) : -1,
-      bindPosition: { x: bindPosition.x, y: bindPosition.y, z: bindPosition.z }
+      bindPosition: { x: bindPosition.x, y: bindPosition.y, z: bindPosition.z },
+      constraints: matchingRig ? matchingRig.constraints.filter(constraint => {
+        const sourceBone = matchingRig.bones.find(candidate => candidate.id === constraint.boneId);
+        return sourceBone && normalizeRetargetName(sourceBone.name) === normalizeRetargetName(bone.name);
+      }).map(constraint => ({ type: constraint.type, min: { ...constraint.min }, max: { ...constraint.max } })) : []
     };
   });
   return {
@@ -665,7 +674,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             baseColorTexture: materialData.baseColorTexture,
             roughnessTexture: materialData.roughnessTexture,
             metalnessTexture: materialData.metalnessTexture,
-            skinning: extractGpuSkinningData(mesh, normalization),
+            skinning: extractGpuSkinningData(mesh, normalization, options.rigs || [], id, index),
             animations: []
           };
         }));
