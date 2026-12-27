@@ -167,6 +167,10 @@ test("runtime bundle validation accepts complete GPU skin buffers and rejects in
         vertices: encode(Array(9).fill(0)),
         skinning: {
           boneCount: 2,
+          bones: [
+            { id: "root", name: "Root", parentIndex: -1, bindPosition: { x: 0, y: 0, z: 0 }, constraints: [] },
+            { id: "child", name: "Child", parentIndex: 0, bindPosition: { x: 1, y: 0, z: 0 }, constraints: [{ type: "rotation-limit", min: { x: -90, y: -90, z: -10 }, max: { x: 90, y: 90, z: 10 } }] }
+          ],
           vertices: encode(Array(9).fill(0)),
           normals: encode([0,1,0, 0,1,0, 0,1,0]),
           indices: encode([0,1,0,0, 0,1,0,0, 0,1,0,0]),
@@ -184,6 +188,11 @@ test("runtime bundle validation accepts complete GPU skin buffers and rejects in
   };
   assert.ok(GAME_3D_GPU_SKIN_BONE_LIMIT >= 2);
   assert.equal(validateCompiledGame3DRuntimeAssets(bundle).valid, true);
+  bundle.assets[0].meshes[0].skinning.bones[1].constraints[0].max.z = "invalid";
+  const invalidConstraints = validateCompiledGame3DRuntimeAssets(bundle);
+  assert.equal(invalidConstraints.valid, false);
+  assert.ok(invalidConstraints.errors.includes("RUNTIME_MESH_GPU_SKIN_BONE_HIERARCHY_INVALID:skinned-human:0"));
+  bundle.assets[0].meshes[0].skinning.bones[1].constraints[0].max.z = 10;
   bundle.assets[0].meshes[0].animations[0].boneFrames.pop();
   const invalid = validateCompiledGame3DRuntimeAssets(bundle);
   assert.equal(invalid.valid, false);
