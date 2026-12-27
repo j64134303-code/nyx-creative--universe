@@ -4597,14 +4597,21 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[]): NY
   const executorContract = [...messages].reverse().find(message =>
     message.role === "system" && /REGISTERED|EXECUTOR|studio/i.test(message.content)
   );
-  const creatorInput = [...messages].reverse().find(message =>
-    message.role === "user" && /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
-  ) ?? [...messages].reverse().find(message => message.role === "user");
-  if (!creatorInput) return messages.slice(-2);
-
+  // Identify the repair instruction first, then exclude it when selecting
+  // the creator input. Planner inputs often wrap the brief in JSON
+  // (currentMessage/task) rather than the literal labels below. Previously,
+  // when no label matched, the newest user message could be the recovery
+  // instruction itself, causing the provider to receive no original brief.
   const repairInstruction = [...messages].reverse().find(message =>
     message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
   );
+  const creatorMessages = messages.filter(message =>
+    message.role === "user" && message !== repairInstruction
+  );
+  const creatorInput = [...creatorMessages].reverse().find(message =>
+    /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
+  ) ?? creatorMessages[creatorMessages.length - 1];
+  if (!creatorInput) return messages.slice(-2);
   const previousMalformedOutput = repairInstruction
     ? [...messages].reverse().find(message => message.role === "assistant")
     : undefined;
