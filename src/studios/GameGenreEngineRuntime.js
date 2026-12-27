@@ -239,7 +239,21 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
  switch(resolved.family){
  case "platformer":act("jump");act("collect",{item:"coin"});act("reach-exit");check("jump-collect-exit",game.snapshot().status==="won");break;
  case "horror":act("inspect",{clue:"acceptance-clue"});act("hide");act("enter-safe-zone");check("clue-hide-safe-zone",game.snapshot().world.clues.includes("acceptance-clue")&&game.snapshot().world.threat===0);break;
- case "survival":act("gather",{item:"wood"});act("craft",{recipe:"shelter"});act("rest");check("gather-craft-rest",game.snapshot().mode.shelter===true&&game.snapshot().player.health>0);break;
+ case "survival":
+  act("gather",{item:"wood"});act("craft",{recipe:"shelter"});act("rest");
+  check("shelter-and-rest",game.snapshot().mode.shelter===true&&game.snapshot().player.health>0);
+  act("gather",{item:"food"});act("gather",{item:"water"});
+  let needsState=game.snapshot();needsState.mode.hunger=20;needsState.mode.thirst=20;game.restore(needsState);
+  const ate=act("eat").ok,drank=act("drink").ok;
+  check("survival-resource-loop",ate&&drank&&game.snapshot().mode.hunger===100&&game.snapshot().mode.thirst===100);
+  let weatherState=game.snapshot();weatherState.world.weather="cold-snap";weatherState.mode.timeOfDay=23.9;weatherState.mode.shelter=false;game.restore(weatherState);
+  const exposedHealth=game.snapshot().player.health;game.tick(0.25);const exposureDamage=game.snapshot().player.health<exposedHealth;
+  let protectedState=game.snapshot();protectedState.mode.shelter=true;protectedState.mode.shelterIntegrity=100;protectedState.mode.timeOfDay=23.9;game.restore(protectedState);
+  const protectedHealth=game.snapshot().player.health;game.tick(0.25);
+  check("survival-needs-day-cycle-and-shelter",exposureDamage&&game.snapshot().player.health===protectedHealth);
+  let defenseState=game.snapshot();defenseState.mode.threat=50;game.restore(defenseState);act("defend");const threatBefore=game.snapshot().mode.threat;game.tick(0.25);
+  check("survival-threat-defense",game.snapshot().mode.threat<threatBefore);
+  break;
  case "shooter":for(let i=0;i<5;i++)act("fire");check("ammo-combat-win",game.snapshot().status==="won"&&game.snapshot().player.ammo===7);break;
  case "racing":for(let i=0;i<3;i++)act("checkpoint");check("race-checkpoints-finish",game.snapshot().status==="won");break;
  case "sports":act("shoot",{accuracy:.95});check("sports-scoring",game.snapshot().mode.homeScore===1);break;
