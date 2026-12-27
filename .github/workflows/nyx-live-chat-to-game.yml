@@ -26,10 +26,10 @@ on:
 permissions:
   contents: read
 
-# Versioned group lets a fresh run proceed even if an older test is stuck.
+# Keep only the latest live test for this PR/ref; cancel stale queued or running attempts.
 concurrency:
-  group: nyx-live-chat-to-game-test-v2
-  cancel-in-progress: false
+  group: nyx-live-chat-to-game-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   live-chat-to-game:
