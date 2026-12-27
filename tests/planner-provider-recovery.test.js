@@ -280,11 +280,9 @@ test("planner repairs unsupported provider mode labels only from unambiguous reg
  const end = core.indexOf("function assertNYXPlannerConsistency", start);
  const validator = core.slice(start, end);
  assert.match(validator, /Some providers emit descriptive mode labels/);
- assert.match(validator, /operationStudios\.size > 1/);
- assert.match(validator, /operationKinds\.size === 1/);
- assert.match(validator, /plan\.mode = \[\.\.\.operationKinds\]\[0\]/);
- assert.match(validator, /operations are ambiguous/);
- assert.match(validator, /operations do not establish a safe replacement/);
+ assert.match(validator, /deriveRegisteredOperationMode\(plan\.operations/);
+ assert.doesNotMatch(validator, /operationKinds/);
+ assert.match(validator, /registered operations do not establish a safe replacement/);
  assert.ok(validator.indexOf("unsupported work mode") > validator.indexOf("invalid dependencies"), "mode recovery must occur only after operation validation");
 });
 
