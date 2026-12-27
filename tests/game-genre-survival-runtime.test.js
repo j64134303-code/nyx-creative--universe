@@ -4,14 +4,19 @@ import { createGameGenreSession, runGameGenreEngineAcceptance } from "../src/stu
 
 test("survival gathering consumes finite world resources and rejects depleted nodes", () => {
   const game = createGameGenreSession({ genre: "survival" });
-  for (let index = 0; index < 4; index += 1) {
-    assert.equal(game.dispatch("gather", { item: "wood", amount: 25 }).ok, true);
+  const initial = game.snapshot();
+  const initialWorldResources = initial.world.resources;
+  for (let index = 0; index < 20; index += 1) {
+    assert.equal(game.dispatch("gather", { item: "wood", amount: 999 }).ok, true);
   }
-  const before = game.snapshot();
-  assert.equal(before.world.resources, 0);
+  const depleted = game.snapshot();
+  assert.equal(depleted.mode.resourceNodes.wood, 0);
+  assert.equal(depleted.world.resources, initialWorldResources - 20);
+  const inventoryCount = depleted.player.inventory.length;
   assert.equal(game.dispatch("gather", { item: "wood", amount: 1 }).reason, "resource-node-depleted");
-  assert.equal(game.snapshot().world.resources, 0);
-  assert.equal(game.snapshot().player.inventory.length, before.player.inventory.length);
+  assert.equal(game.snapshot().mode.resourceNodes.wood, 0);
+  assert.equal(game.snapshot().world.resources, initialWorldResources - 20);
+  assert.equal(game.snapshot().player.inventory.length, inventoryCount);
 });
 
 test("survival food and water are inventory-backed and restore depleted needs", () => {
