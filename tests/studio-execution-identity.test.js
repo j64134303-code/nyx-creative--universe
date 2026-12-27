@@ -368,3 +368,31 @@ test("an active owner is preserved when its queue snapshot temporarily omits the
     ledgerOperations: [{ ledgerExecutionId: active.ledgerExecutionId, ledgerState: { status: "failed" } }]
   }), false);
 });
+
+
+test("a running explicit-completion game owner survives a stale non-dispatched queue snapshot", () => {
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    requiresExplicitCompletion: true,
+    workerState: { state: "running" },
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: active.ledgerExecutionId,
+      ledgerState: { status: "planned" }
+    }]
+  }), true);
+  assert.equal(shouldKeepActiveStudioOperation({
+    ...active,
+    workerState: { state: "failed" }
+  }, {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: active.ledgerExecutionId,
+      ledgerState: { status: "failed" }
+    }]
+  }), false);
+});
