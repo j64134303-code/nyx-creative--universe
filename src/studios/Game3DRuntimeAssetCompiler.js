@@ -94,6 +94,65 @@ function extractMeshVertices(mesh, normalizationMatrix) {
   return output;
 }
 
+export const GAME_3D_GPU_SKIN_BONE_LIMIT = 24;
+
+function extractGpuSkinningData(mesh, normalizationMatrix) {
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
+  const geometry = mesh.geometry;
+  const position = geometry?.getAttribute?.("position");
+  const skinIndex = geometry?.getAttribute?.("skinIndex");
+  const skinWeight = geometry?.getAttribute?.("skinWeight");
+  if (!position || !skinIndex || !skinWeight || skinIndex.itemSize < 4 || skinWeight.itemSize < 4) return null;
+  const index = geometry.index;
+  const count = index ? index.count : position.count;
+  const triangleCount = count - (count % 3);
+  if (!triangleCount) return null;
+  const positions = new Float32Array(triangleCount * 3);
+  const normals = new Float32Array(triangleCount * 3);
+  const indices = new Float32Array(triangleCount * 4);
+  const weights = new Float32Array(triangleCount * 4);
+  const normalAttribute = geometry.getAttribute("normal");
+  for (let offset = 0; offset < triangleCount; offset++) {
+    const sourceIndex = index ? index.getX(offset) : offset;
+    positions.set([position.getX(sourceIndex), position.getY(sourceIndex), position.getZ(sourceIndex)], offset * 3);
+    if (normalAttribute) normals.set([normalAttribute.getX(sourceIndex), normalAttribute.getY(sourceIndex), normalAttribute.getZ(sourceIndex)], offset * 3);
+    else normals.set([0, 1, 0], offset * 3);
+    let total = 0;
+    for (let influence = 0; influence < 4; influence++) {
+      const bone = skinIndex.getComponent(sourceIndex, influence);
+      const weight = Math.max(0, Number(skinWeight.getComponent(sourceIndex, influence)) || 0);
+      if (!Number.isInteger(bone) || bone < 0 || bone >= mesh.skeleton.bones.length) return null;
+      indices[offset * 4 + influence] = bone;
+      weights[offset * 4 + influence] = weight;
+      total += weight;
+    }
+    if (!(total > 0)) return null;
+    for (let influence = 0; influence < 4; influence++) weights[offset * 4 + influence] /= total;
+  }
+  const meshTransform = normalizationMatrix.clone().multiply(mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
+  const matrices = [];
+  for (let boneIndex = 0; boneIndex < mesh.skeleton.bones.length; boneIndex++) {
+    const bone = mesh.skeleton.bones[boneIndex];
+    const inverse = mesh.skeleton.boneInverses[boneIndex];
+    if (!bone || !inverse) return null;
+    const matrix = meshTransform.clone().multiply(bone.matrixWorld).multiply(inverse).multiply(mesh.bindMatrix);
+    matrices.push(...matrix.elements);
+  }
+  return {
+    boneCount: mesh.skeleton.bones.length,
+    vertices: encodeFloat32(positions),
+    normals: encodeFloat32(normals),
+    indices: encodeFloat32(indices),
+    weights: encodeFloat32(weights),
+    boneMatrices: encodeFloat32(new Float32Array(matrices))
+  };
+}
+
+function extractGpuBonePalette(mesh, normalizationMatrix) {
+  const data = extractGpuSkinningData(mesh, normalizationMatrix);
+  return data?.boneMatrices || null;
+}
+
 function extractMeshUVs(mesh, expectedVertexCount) {
   const uv = mesh.geometry?.getAttribute?.("uv");
   if (!uv || uv.itemSize < 2) return null;
@@ -445,6 +504,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             baseColorTexture: materialData.baseColorTexture,
             roughnessTexture: materialData.roughnessTexture,
             metalnessTexture: materialData.metalnessTexture,
+            skinning: extractGpuSkinningData(mesh, normalization),
             animations: []
           };
         }));
@@ -465,6 +525,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
           const fps = (frameCount - 1) / duration;
           const framesByMesh = records.map(() => []);
+          const boneFramesByMesh = records.map(() => []);
           root.updateMatrixWorld(true);
           const animatable = [];
           root.traverse(object => {
@@ -506,10 +567,16 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             for (const mesh of meshes) if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
             for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
               const vertices = extractMeshVertices(meshes[meshIndex], normalization);
-              if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push({
-                vertices: encodeFloat32(vertices),
-                normals: encodeFloat32(buildGame3DFlatNormals(vertices))
-              });
+              if (vertices && framesByMesh[meshIndex]) {
+                framesByMesh[meshIndex].push({
+                  vertices: encodeFloat32(vertices),
+                  normals: encodeFloat32(buildGame3DFlatNormals(vertices))
+                });
+                if (records[meshIndex].skinning) {
+                  const palette = extractGpuBonePalette(meshes[meshIndex], normalization);
+                  if (palette) boneFramesByMesh[meshIndex].push(palette);
+                }
+              }
             }
           }
           for (let meshIndex = 0; meshIndex < records.length; meshIndex++) {
@@ -518,7 +585,10 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
               duration,
               fps,
               frames: framesByMesh[meshIndex].map(frame => frame.vertices),
-              normalFrames: framesByMesh[meshIndex].map(frame => frame.normals)
+              normalFrames: framesByMesh[meshIndex].map(frame => frame.normals),
+              ...(records[meshIndex].skinning && boneFramesByMesh[meshIndex].length === framesByMesh[meshIndex].length
+                ? { boneFrames: boneFramesByMesh[meshIndex] }
+                : {})
             });
           }
           remainingAnimationSamples -= frameCount * totalVertices;
