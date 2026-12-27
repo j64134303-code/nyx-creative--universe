@@ -77,6 +77,58 @@ function extractMeshVertices(mesh, normalizationMatrix) {
   return output;
 }
 
+function extractMeshUVs(mesh, expectedVertexCount) {
+  const uv = mesh.geometry?.getAttribute?.("uv");
+  if (!uv || uv.itemSize < 2) return null;
+  const index = mesh.geometry.index;
+  const count = index ? index.count : mesh.geometry.getAttribute("position")?.count || 0;
+  const triangleCount = count - (count % 3);
+  if (triangleCount !== expectedVertexCount) throw new Error("TEXTURE_UV_VERTEX_COUNT_MISMATCH: UVs do not align with expanded triangle vertices.");
+  const output = new Float32Array(triangleCount * 2);
+  for (let offset = 0; offset < triangleCount; offset++) {
+    const vertexIndex = index ? index.getX(offset) : offset;
+    output[offset * 2] = uv.getX(vertexIndex);
+    output[offset * 2 + 1] = uv.getY(vertexIndex);
+  }
+  return output;
+}
+
+function textureToDataURL(texture, meshName) {
+  if (!texture) return null;
+  const source = texture.image;
+  if (!source) throw new Error("TEXTURE_IMAGE_MISSING: " + meshName + " has a base-colour texture without decoded image data.");
+  const width = Number(source.width || source.videoWidth || source.naturalWidth || 0);
+  const height = Number(source.height || source.videoHeight || source.naturalHeight || 0);
+  if (!width || !height || width > 4096 || height > 4096) throw new Error("TEXTURE_DIMENSIONS_UNSUPPORTED: " + meshName + " texture dimensions are missing or exceed 4096x4096.");
+  if (typeof document === "undefined" || typeof document.createElement !== "function") throw new Error("TEXTURE_CANVAS_UNAVAILABLE: browser canvas is required to embed imported texture images.");
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: false });
+  if (!context) throw new Error("TEXTURE_CANVAS_UNAVAILABLE: could not create a 2D canvas for " + meshName + ".");
+  try {
+    context.drawImage(source, 0, 0, width, height);
+    const dataURL = canvas.toDataURL("image/png");
+    if (!dataURL.startsWith("data:image/png;base64,")) throw new Error("texture encoding returned an unsupported data URL");
+    return dataURL;
+  } catch (error) {
+    throw new Error("TEXTURE_EMBED_FAILED: " + meshName + ": " + String(error?.message || error).slice(0, 180));
+  }
+}
+
+async function compileMeshMaterial(mesh, vertexCount) {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (materials.filter(Boolean).length > 1) throw new Error("MULTI_MATERIAL_MESH_UNSUPPORTED: " + clean(mesh.name || "mesh") + " uses multiple material slots; split the mesh into single-material objects before export.");
+  const material = materials[0];
+  const unsupported = ["normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap", "displacementMap", "specularMap"];
+  const unsupportedMap = unsupported.find(key => material?.[key]);
+  if (unsupportedMap) throw new Error("UNSUPPORTED_TEXTURE_CHANNEL: " + clean(mesh.name || "mesh") + " uses " + unsupportedMap + "; only base-colour maps are currently supported.");
+  if (!material?.map) return { uv: null, baseColorTexture: null };
+  const uvs = extractMeshUVs(mesh, vertexCount);
+  if (!uvs) throw new Error("TEXTURE_UV_MISSING: " + clean(mesh.name || "mesh") + " has a base-colour texture but no UV coordinates.");
+  return { uv: encodeFloat32(uvs), baseColorTexture: textureToDataURL(material.map, clean(mesh.name || "mesh")) };
+}
+
 export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = [], meshIndex = null) {
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return { applied: false, reason: "MESH_NOT_SKINNED" };
   const rig = (Array.isArray(rigs) ? rigs : []).find(item =>
@@ -339,18 +391,22 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         const vertexTotal = meshes.reduce((sum, mesh) => sum + meshVertexCount(mesh), 0);
         if (vertexTotal > MAX_VERTICES_PER_ASSET) throw new Error("The model exceeds the 100,000-vertex standalone export budget. Reduce its polygon count and re-import.");
         const normalization = createNormalizationMatrix(root);
-        const records = meshes.map((mesh, index) => {
+        const records = await Promise.all(meshes.map(async (mesh, index) => {
           const vertices = extractMeshVertices(mesh, normalization);
           if (!vertices) return null;
+          const vertexCount = vertices.length / 3;
+          const materialData = await compileMeshMaterial(mesh, vertexCount);
           return {
             name: clean(mesh.name || "Mesh " + (index + 1), 120),
-            vertexCount: vertices.length / 3,
+            vertexCount,
             color: materialColor(mesh),
             surface: materialSurface(mesh),
             vertices: encodeFloat32(vertices),
+            uv: materialData.uv,
+            baseColorTexture: materialData.baseColorTexture,
             animations: []
           };
-        });
+        }));
         if (records.some(record => !record)) throw new Error("One or more model meshes do not contain triangle geometry.");
         const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
         let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
@@ -431,16 +487,9 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           animated: records.some(mesh => mesh.animations.length > 0),
           meshes: records
         };
-        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
         estimatedBytes += Math.ceil(serializedSize * 0.75);
         if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
-        const texturedMeshes = meshes.filter(mesh => {
-          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap || material?.aoMap || material?.emissiveMap || material?.alphaMap);
-        });
-        if (texturedMeshes.length) {
-          throw new Error("TEXTURED_ASSET_NOT_SUPPORTED_BY_STANDALONE_RENDERER: " + texturedMeshes.length + " mesh(es) use texture maps, but the offline renderer does not yet preserve UVs or embed texture images. Re-export without texture maps or wait for the texture pipeline.");
-        }
         output.push(asset);
       } catch (error) {
         errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
