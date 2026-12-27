@@ -43,7 +43,7 @@ test("3D standalone export keeps mobile controls and a clear WebGL fallback", ()
   assert.match(html, /data-key="TouchUp"/);
   assert.match(html, /pointerdown/);
   assert.match(html, /WebGL is not available/);
-  assert.match(html, /aria-label="Playable 3D game prototype"/);
+  assert.match(html, /aria-label="Playable 3D game world"/);
 });
 
 test("imported 3D scene objects preserve creator-authored rotation in standalone runtime transforms", () => {
