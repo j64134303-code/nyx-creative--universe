@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD, retargetGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD, retargetGame3DSkeletonClip, blendGame3DSkeletonPoses } from "./Game3DSkeletonSystem.js";
 
 export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
@@ -311,7 +311,20 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
 export function sampleGame3DRigAnimationPose(rigInput = {}, clip = {}, time = 0) {
   const rig = createGame3DSkeleton(rigInput);
   const sampled = sampleGame3DSkeletonClip(rig, clip, time);
-  let pose = sampled.pose;
+  const blendLayers = Array.isArray(clip.blendLayers) ? clip.blendLayers.slice(0, 8) : [];
+  const poseLayers = [{ pose: sampled.pose, weight: Math.max(0, Number(clip.baseWeight ?? 1) || 0) }];
+  for (const layer of blendLayers) {
+    const sourceClip = rig.retargetedClips.find(item => String(item.id || item.name || "") === String(layer.clipId || ""));
+    const weight = Math.max(0, Math.min(1, Number(layer.weight) || 0));
+    if (!sourceClip || weight <= 0) continue;
+    const layerDuration = Math.max(0.0001, Number(sourceClip.duration) || 1);
+    const layerTime = (Number(time || 0) * Math.max(0, Math.min(4, Number(layer.timeScale ?? 1) || 1)) + (Number(layer.timeOffset) || 0));
+    const sampleTime = layer.loop === false
+      ? Math.max(0, Math.min(layerDuration, layerTime))
+      : ((layerTime % layerDuration) + layerDuration) % layerDuration;
+    poseLayers.push({ pose: sampleGame3DSkeletonClip(rig, sourceClip, sampleTime).pose, weight });
+  }
+  let pose = poseLayers.length > 1 ? blendGame3DSkeletonPoses(rig, poseLayers) : sampled.pose;
   const ik = [];
   for (const target of Array.isArray(clip.ikTargets) ? clip.ikTargets : []) {
     const keys = (Array.isArray(target.keys) ? target.keys : []).filter(key =>
