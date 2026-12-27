@@ -10,7 +10,7 @@
 export const PRODUCTION_CONTRACT_VERSION = 4;
 
 // Versioned contract shared by NYX CORE, Game Creation, workers and QA.
-export const GAME_ENGINE_CONTRACT_VERSION = 5;
+export const GAME_ENGINE_CONTRACT_VERSION = 6;
 
 export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
   version: GAME_ENGINE_CONTRACT_VERSION,
@@ -34,6 +34,9 @@ export const GAME_CREATION_PRODUCTION_REQUIREMENTS = Object.freeze({
     "horror-threat-director-patrol-pursuit-and-ambush-when-requested",
     "horror-player-combat-and-independent-cooldowns-when-requested",
     "horror-key-gated-exit-and-survival-endings-when-requested",
+    "survival-resource-gathering-and-consumption-when-requested",
+    "survival-hunger-thirst-weather-and-day-cycle-when-requested",
+    "survival-shelter-temperature-and-threat-mitigation-when-requested",
     "runtime-boot-and-no-critical-errors",
     "android-touch-controls",
     "desktop-keyboard-controls",
@@ -225,6 +228,12 @@ export function getRequiredGameVerificationChecks(brief = "") {
   ];
   for (const [pattern, names] of requirements) {
     if (pattern.test(text)) names.forEach(name => checks.add(name));
+  }
+  const survivalRequest = /\b(?:survival|survive|hunger|thirst|shelter|gather|craft)\b/.test(text);
+  if (survivalRequest) {
+    checks.add("survivalResourceLoop");
+    checks.add("survivalNeedsAndDayCycle");
+    checks.add("survivalShelterAndThreat");
   }
   const horrorRequest = /\b(?:horror|survival horror|slasher|paranormal horror|psychological horror)\b/.test(text);
   if (horrorRequest && /\b(?:guard|enemy|hostile|ambush|threat director)\b/.test(text)) checks.add("horrorThreatDirector");
