@@ -36,6 +36,32 @@ export function solveGame3DRuntimePaletteIK(paletteInput, bonesInput, chainInput
     const scale=Math.sin(angle*weight)/Math.max(Math.sin(angle),1e-8);
     return {x:q.x*scale,y:q.y*scale,z:q.z*scale,w:Math.cos(angle*weight)};
   };
+  const quaternionMultiply = (a,b) => ({x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z});
+  const quaternionInverse = q => ({x:-q.x,y:-q.y,z:-q.z,w:q.w});
+  const quaternionToEuler = q => {
+    const sinr=2*(q.w*q.x+q.y*q.z),cosr=1-2*(q.x*q.x+q.y*q.y),sinp=2*(q.w*q.y-q.z*q.x),siny=2*(q.w*q.z+q.x*q.y),cosy=1-2*(q.y*q.y+q.z*q.z);
+    return {x:Math.atan2(sinr,cosr)*180/Math.PI,y:(Math.abs(sinp)>=1?Math.sign(sinp)*Math.PI/2:Math.asin(sinp))*180/Math.PI,z:Math.atan2(siny,cosy)*180/Math.PI};
+  };
+  const eulerToQuaternion = e => {
+    const x=e.x*Math.PI/360,y=e.y*Math.PI/360,z=e.z*Math.PI/360,c1=Math.cos(x),c2=Math.cos(y),c3=Math.cos(z),s1=Math.sin(x),s2=Math.sin(y),s3=Math.sin(z);
+    return {x:s1*c2*c3-c1*s2*s3,y:c1*s2*c3+s1*c2*s3,z:c1*c2*s3-s1*s2*c3,w:c1*c2*c3+s1*s2*s3};
+  };
+  const accumulatedRotations = new Map();
+  const constrainJointDelta = (index, delta) => {
+    const constraints=Array.isArray(bones[index]?.constraints)?bones[index].constraints:[];
+    if(constraints.some(constraint=>constraint?.type==="fixed"))return {x:0,y:0,z:0,w:1};
+    const limits=constraints.filter(constraint=>constraint?.type==="rotation-limit");
+    if(!limits.length)return delta;
+    const previous=accumulatedRotations.get(index)||{x:0,y:0,z:0,w:1};
+    const combined=quaternionMultiply(delta,previous),angles=quaternionToEuler(combined);
+    for(const constraint of limits)for(const axis of ["x","y","z"]){
+      const min=Number(constraint.min?.[axis]??-90),max=Number(constraint.max?.[axis]??90);
+      angles[axis]=Math.max(Math.min(min,max),Math.min(Math.max(min,max),angles[axis]));
+    }
+    const next=eulerToQuaternion(angles);
+    accumulatedRotations.set(index,next);
+    return quaternionMultiply(next,quaternionInverse(previous));
+  };
   const rotateAround = (matrix, p, q) => {
     const {x,y,z,w}=q;
     const r=new Float32Array([1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0,2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0,2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0,0,0,0,1]);
@@ -47,7 +73,7 @@ export function solveGame3DRuntimePaletteIK(paletteInput, bonesInput, chainInput
   for(;used<iterations&&error>tolerance;used++){
     for(let i=chain.length-2;i>=0&&error>tolerance;i--){
       const jointIndex=chain[i],pivot=point(jointIndex);end=point(endIndex);
-      const delta=weighted(fromTo({x:end.x-pivot.x,y:end.y-pivot.y,z:end.z-pivot.z},{x:target.x-pivot.x,y:target.y-pivot.y,z:target.z-pivot.z}));
+      const delta=constrainJointDelta(jointIndex,weighted(fromTo({x:end.x-pivot.x,y:end.y-pivot.y,z:end.z-pivot.z},{x:target.x-pivot.x,y:target.y-pivot.y,z:target.z-pivot.z})));
       for(let j=i;j<chain.length;j++){const index=chain[j],offset=index*16;palette.set(rotateAround(palette.subarray(offset,offset+16),pivot,delta),offset);}
       end=point(endIndex);error=distance(end);
     }
