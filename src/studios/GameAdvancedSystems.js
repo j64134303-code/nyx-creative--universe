@@ -87,8 +87,17 @@ export function createPhysicsWorld3D(options={}) {
       if(a.sensor||b.sensor)continue;
       const ia=a.static?0:1/a.mass,ib=b.static?0:1/b.mass,total=ia+ib;if(!total)continue;
       const relative=(b["v"+axis]-a["v"+axis])*sign;
-      if(relative<0){const impulse=-(1+Math.min(a.restitution,b.restitution))*relative/total;
-        if(ia)a["v"+axis]-=impulse*sign*ia;if(ib)b["v"+axis]+=impulse*sign*ib;}
+      if(relative<0){
+        const impulse=-(1+Math.min(a.restitution,b.restitution))*relative/total;
+        if(ia)a["v"+axis]-=impulse*sign*ia;if(ib)b["v"+axis]+=impulse*sign*ib;
+        // Coulomb friction limits tangential impulses by the normal impulse.
+        for(const tangent of ["x","y","z"]){
+          if(tangent===axis)continue;
+          const tangentVelocity=b["v"+tangent]-a["v"+tangent];
+          const frictionImpulse=clamp(-tangentVelocity/total,-impulse*Math.sqrt(a.friction*b.friction),impulse*Math.sqrt(a.friction*b.friction));
+          if(ia)a["v"+tangent]-=frictionImpulse*ia;if(ib)b["v"+tangent]+=frictionImpulse*ib;
+        }
+      }
       const correction=Math.max(penetration-.001,0)*.8/total;
       if(ia)a[axis]-=correction*ia*sign;if(ib)b[axis]+=correction*ib*sign;
     }
