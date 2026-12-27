@@ -234,5 +234,5 @@ test("base-colour texture imports preserve triangle UVs and reject unsupported t
   const invalidTexture = validateCompiledGame3DRuntimeAssets({
     ready: true, estimatedBytes: 128, assets: [{ id: "hero", meshes: [{ ...validMesh, baseColorTexture: "https://example.com/texture.png" }] }]
   });
-  assert.ok(invalidTexture.errors.includes("RUNTIME_MESH_BASE_COLOR_TEXTURE_INVALID:hero:0"));
+  assert.ok(invalidTexture.errors.includes("RUNTIME_MESH_PBR_TEXTURE_INVALID:hero:0:baseColorTexture"));
 });
