@@ -101,6 +101,13 @@ test("3D horror and survival controls dispatch genre actions from keyboard and t
   for(const script of scripts)assert.doesNotThrow(()=>new Function(script));
 });
 
+test("3D player transform consumes rigid-body collision resolution",()=>{
+ const html=createGame3DHtml({title:"Physics Collision Player"});
+ assert.match(html,/const playerBody=physics3D\.getBody\('player'\)/);
+ assert.match(html,/runtime\.movePlayer\(physicsDx,physicsDz\)/);
+ assert.match(html,/player\.x=playerBody\.x;player\.z=playerBody\.z/);
+});
+
 test("3D subway interactions are driven by physics trigger volumes rather than proximity-only checks",()=>{
  const html=createGame3DHtml({title:"Subway Escape: Night Shift",genres:["horror"]});
  assert.match(html,/physics3D\.addZone\(\{id:'subway:baton'/);
