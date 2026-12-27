@@ -212,7 +212,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const html = createGame3DHtml({
     title: "GPU Skinning Browser Verification",
     playerModelAssetId: "human-player-model",
-    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, animationLayers: [{ clipName: "idle", weight: 0.25 }, { clipName: "reach", weight: 0.75 }], ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }, { id: "large-rig-character", type: "model", assetId: "large-rig-model", x: 3, y: 0, z: -5 }] },
+    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, solid: false, animationLayers: [{ clipName: "idle", weight: 0.25 }, { clipName: "reach", weight: 0.75 }], ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }, { id: "large-rig-character", type: "model", assetId: "large-rig-model", x: 3, y: 0, z: -5 }] },
     runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 1024, assets: [{
       id: "human-player-model",
       meshes: [{
