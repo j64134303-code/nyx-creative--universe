@@ -93,6 +93,19 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
 
+test("3D renderer applies configurable distance fog for atmospheric scene depth",()=>{
+ const html=createGame3DHtml({scene:{fogColor:"#101820",fogNear:18,fogFar:90}});
+ assert.match(html,/uniform vec3 uFogColor/);
+ assert.match(html,/uniform float uFogNear/);
+ assert.match(html,/uniform float uFogFar/);
+ assert.match(html,/fogAmount=clamp\(\(length\(uCameraPosition-vWorldPosition\)-uFogNear\)/);
+ assert.match(html,/gl\.uniform3f\(fogColorLoc,fog\[0\],fog\[1\],fog\[2\]\)/);
+ assert.match(html,/"fogColor":"#101820"/);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D physically based specular lighting follows the live camera instead of a fixed viewer",()=>{
  const html=createGame3DHtml({title:"Dynamic PBR Camera"});
  assert.match(html,/uniform vec3 uCameraPosition/);
