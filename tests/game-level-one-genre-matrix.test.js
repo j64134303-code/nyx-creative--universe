@@ -84,7 +84,7 @@ test("Level 1 routes supported police, serial-killer and time-loop genres and bl
       assert.ok(profile.runtimeAdapterId,genre+" must use a dedicated engine family");
       assert.equal(profile.productionReady,false);
     }else{
-      assert.equal(profile?.runtimeAdapterId,null);
+      assert.equal(profile?.runtimeAdapterId ?? null,null);
       assert.deepEqual(profile?.loop,[]);
       assert.ok(spec.genreSystems.unsupportedGenres.includes(genre));
     }
