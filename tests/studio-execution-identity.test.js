@@ -352,3 +352,19 @@ test("explicit recovery releases a stale in-memory operation only when its ledge
     workerAssignment: { productionRunId: "other-run" }
   }, queue), true);
 });
+
+test("an active owner is preserved when its queue snapshot temporarily omits the ledger row", () => {
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: []
+  }), true);
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: [{ ledgerExecutionId: active.ledgerExecutionId, ledgerState: { status: "failed" } }]
+  }), false);
+});
