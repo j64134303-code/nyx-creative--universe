@@ -25,5 +25,9 @@ export function shouldKeepActiveStudioOperation(active, queue) {
   const matching = ledgerOperations.find(item => item?.ledgerExecutionId === active.ledgerExecutionId);
   const belongsToQueue = active.workerAssignment?.productionRunId === queue?.id || Boolean(matching);
   if (!belongsToQueue) return true;
-  return matching?.ledgerState?.status === "dispatched";
+  // Missing in-memory ledger data is not proof that a live owner is stale.
+  // Release only when the matching durable snapshot explicitly shows a
+  // non-dispatched state; otherwise a queue refresh can unmount active work.
+  if (!matching) return true;
+  return matching.ledgerState?.status === "dispatched";
 }
