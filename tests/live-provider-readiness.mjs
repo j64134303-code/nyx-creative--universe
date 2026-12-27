@@ -44,14 +44,13 @@ test("minimal live NYX AI provider readiness check creates no project", { timeou
     const before = await page.locator(".nyx-chat-message.assistant").count();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
 
-    await page.waitForFunction((count) => {
-      const messages = document.querySelectorAll(".nyx-chat-message.assistant");
-      const body = document.body?.innerText || "";
-      return messages.length > count || /NYX CORE request failed:|no connected studio executor/i.test(body);
-    }, before, { timeout: 150000 });
-
-    assert.ok(coreResponses.length > 0, "The readiness prompt did not reach NYX Core.");
-    const response = coreResponses.at(-1);
+    const liveCoreResponse = await page.waitForResponse(
+      response => response.url().includes("/functions/v1/nyx-core"),
+      { timeout: 150000 }
+    );
+    const liveCoreBody = await liveCoreResponse.json();
+    const response = { status: liveCoreResponse.status(), body: liveCoreBody };
+    assert.ok(coreResponses.length > 0 || response.body, "The readiness prompt did not reach NYX Core.");
     assert.ok(response.status >= 200 && response.status < 300,
       "NYX Core failed: HTTP " + response.status + " " + JSON.stringify(response.body).slice(0, 1200));
     assert.ok(response.body && ["groq", "openrouter"].includes(response.body.provider),
