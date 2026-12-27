@@ -250,7 +250,10 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
   const exposedHealth=game.snapshot().player.health;game.tick(0.25);const exposureDamage=game.snapshot().player.health<exposedHealth;
   let protectedState=game.snapshot();protectedState.mode.shelter=true;protectedState.mode.shelterIntegrity=100;protectedState.mode.timeOfDay=23.9;game.restore(protectedState);
   const protectedHealth=game.snapshot().player.health;game.tick(0.25);
-  check("survival-needs-day-cycle-and-shelter",exposureDamage&&game.snapshot().player.health===protectedHealth);
+  const shelterProtected=game.snapshot().player.health===protectedHealth;
+  let dayState=game.snapshot();dayState.mode.timeOfDay=23.99;game.restore(dayState);
+  const startingDay=game.snapshot().world.day;for(let frame=0;frame<240;frame++)game.tick(0.25);
+  check("survival-needs-day-cycle-and-shelter",exposureDamage&&shelterProtected&&game.snapshot().world.day===startingDay+1);
   let defenseState=game.snapshot();defenseState.mode.threat=50;game.restore(defenseState);act("defend");const threatBefore=game.snapshot().mode.threat;game.tick(0.25);
   check("survival-threat-defense",game.snapshot().mode.threat<threatBefore);
   break;
