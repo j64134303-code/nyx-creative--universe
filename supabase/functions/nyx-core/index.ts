@@ -4695,7 +4695,7 @@ async function runNYXIntelligence(
       // Groq's JSON-mode validation can reject otherwise usable model output.
       // Retry once with the same explicit JSON contract in the prompt, but no
       // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0)) && !(error instanceof Error && /timed out|timeout|abort/i.test(error.message))) {
+      if (canUseFallback(error) && !(error instanceof NYXProviderError && [413, 429, 422].includes(error.status ?? 0)) && !(error instanceof Error && /timed out|timeout|abort/i.test(error.message))) {
         try {
           const groqRecoveryResult = await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
           assertStructuredPlannerEnvelope(groqRecoveryResult.content);
