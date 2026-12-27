@@ -484,10 +484,12 @@ export default function StudioWorkspace({
   }
 
   async function dispatchNextStudioOperation() {
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-enter", alreadyDispatching: dispatchingStudioOperationRef.current });
     if (dispatchingStudioOperationRef.current) return;
     dispatchingStudioOperationRef.current = true;
     try {
     const queue = studioExecutionQueueRef.current;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-queue-read", queuePresent: Boolean(queue), nextIndex: queue?.nextIndex ?? null, operationCount: queue?.operations?.length ?? null, awaitingReview: queue?.awaitingCreatorReview ?? null });
     // Only one specialist engine may own the queue at a time. Multiple save,
     // timeout and completion callbacks can arrive close together on mobile;
     // without this guard they can advance nextIndex concurrently and replace
@@ -772,6 +774,7 @@ export default function StudioWorkspace({
     }
 
     const engineRoute = getStudioExecutionRoute(sourceOperation);
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "route-resolved", studio: sourceOperation.studioId, operation: sourceOperation.operation, routeReady: Boolean(engineRoute), projectReady: Boolean(queue.projectId) });
     if (!engineRoute) {
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: sourceOperation.studioId,
@@ -900,6 +903,7 @@ export default function StudioWorkspace({
       sourceOperation.needsLedgerInsert = false;
     }
     const claimStartedAt = new Date().toISOString();
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "ledger-claim-start", studio: sourceOperation.studioId, operation: sourceOperation.operation });
     const { data: claimedStage, error: claimError } = await supabase
       .from("nyx_studio_execution_ledger")
       .update({
@@ -914,6 +918,7 @@ export default function StudioWorkspace({
       .in("status", ["planned", "failed", "skipped"])
       .select("execution_id")
       .maybeSingle();
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "ledger-claim-finished", claimed: Boolean(claimedStage?.execution_id), error: claimError?.message || null });
     if (claimError || !claimedStage?.execution_id) {
       const message = claimError
         ? "NYX could not claim this stage safely: " + claimError.message
@@ -952,6 +957,7 @@ export default function StudioWorkspace({
       workerAssignment,
       workerState
     };
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "workspace-mount-requested", studio: operation.studioId, operation: operation.operation });
     setStudioExecution(mountedExecution);
     // Keep Song Producer mounted after the short-lived specialist execution
     // finishes. The chat response alone is not the workspace: this persistent
@@ -4006,8 +4012,11 @@ export default function StudioWorkspace({
         };
         studioExecutionQueueRef.current = ledgerQueue;
         const firstRunnableOperation = orderedOperations[0] || null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "queue-created", operationCount: orderedOperations.length, firstStudio: firstRunnableOperation?.studioId || null, firstOperation: firstRunnableOperation?.operation || null, projectReady: Boolean(projectForRequest), conversationReady: Boolean(threadId) });
         if (firstRunnableOperation) {
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "initial-ledger-write-start", studio: firstRunnableOperation.studioId, operation: firstRunnableOperation.operation });
           const registered = await persistStudioLedger(ledgerQueue, firstRunnableOperation, { status: "planned" });
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "initial-ledger-write-finished", registered });
           if (!registered) {
             throw new Error("NYX could not register the first production stage. No specialist engine was started; the request remains recoverable.");
           }
@@ -4284,6 +4293,7 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-condition", queuePresent: Boolean(studioExecutionQueueRef.current), activeOperation: Boolean(activeStudioOperationRef.current), directMediaSearch: Boolean(directMediaSearch) });
       if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
         dispatchNextStudioOperation();
       }
