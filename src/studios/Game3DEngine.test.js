@@ -74,6 +74,18 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
 
+test("3D physically based specular lighting follows the live camera instead of a fixed viewer",()=>{
+ const html=createGame3DHtml({title:"Dynamic PBR Camera"});
+ assert.match(html,/uniform vec3 uCameraPosition/);
+ assert.match(html,/uniform vec3 uLightDirection/);
+ assert.match(html,/V=normalize\(uCameraPosition-vWorldPosition\)/);
+ assert.match(html,/gl\.uniform3f\(cameraPositionLoc,eye\[0\],eye\[1\],eye\[2\]\)/);
+ assert.match(html,/gl\.uniform3f\(lightDirectionLoc,-\.42,\.86,\.31\)/);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D horror and survival controls dispatch genre actions from keyboard and touch buttons", () => {
   const html=createGame3DHtml({genres:["horror","survival"],instructions:"Escape the abandoned subway, hide from the guard, collect the brass key and use the service baton."});
   assert.match(html,/window\.NYX_GAME_ENGINE/);
