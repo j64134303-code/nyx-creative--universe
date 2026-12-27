@@ -193,6 +193,55 @@ test("Subway Escape animates its characters and plays a pickup sound in Chromium
   }
 });
 
+test("GPU-skinned imported character renders in WebGL on desktop and Android-sized screens", async () => {
+  const encode = values => Buffer.from(new Float32Array(values).buffer).toString("base64");
+  const vertices = encode([-.5,0,0, .5,0,0, 0,1,0]);
+  const normals = encode([0,0,1, 0,0,1, 0,0,1]);
+  const palette = encode([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  const weights = encode([1,0,0,0, 1,0,0,0, 1,0,0,0]);
+  const indices = encode([0,0,0,0, 0,0,0,0, 0,0,0,0]);
+  const html = createGame3DHtml({
+    title: "GPU Skinning Browser Verification",
+    playerModelAssetId: "human-player-model",
+    runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 512, assets: [{
+      id: "human-player-model",
+      meshes: [{
+        vertexCount: 3,
+        vertices,
+        color: "#ffffff",
+        skinning: { boneCount: 1, vertices, normals, indices, weights, boneMatrices: palette },
+        animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }]
+      }]
+    }] }
+  });
+  const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader"] });
+  try {
+    for (const viewport of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 800, isMobile: false, hasTouch: false }]) {
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.stack || error.message));
+      page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+      await page.setContent(html, { waitUntil: "load" });
+      await page.waitForTimeout(250);
+      const result = await page.evaluate(() => ({
+        readiness: window.__NYX_GAME_ASSET_READINESS,
+        skinning: window.__NYX_GAME_SKINNING_DIAGNOSTICS,
+        glError: document.querySelector("#world")?.getContext("webgl")?.getError(),
+        status: document.querySelector("#status")?.textContent
+      }));
+      assert.equal(result.readiness?.ready, true, "skinned human asset must pass the runtime asset gate");
+      assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws");
+      assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
+      assert.equal(result.glError, 0, "GPU skinning must not leave a WebGL error");
+      assert.doesNotMatch(result.status || "", /unavailable|failed|error/i);
+      assert.deepEqual(errors, [], "GPU skinning must not throw browser errors");
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("3D game starts a WebGL scene in Chromium on desktop and Android-sized screens", async () => {
   const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader"] });
   try {
