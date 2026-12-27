@@ -107,7 +107,13 @@ export function createPhysicsWorld3D(options={}) {
   function step(delta) {
     accumulator=Math.min(accumulator+clamp(finite(delta),0,.25),fixedStep*maxSubsteps);
     let substeps=0;while(accumulator>=fixedStep&&substeps<maxSubsteps){stepOnce(fixedStep);accumulator-=fixedStep;substeps++;}
-    return {ok:true,tick,substeps,contacts:advancedClone(lastContacts)};
+    const triggers=[];
+    for(const zone of zones.values())for(const body of bodies.values()){
+      if(body.sensor)continue;
+      const intersects=Math.abs(body.x-zone.x)<(body.width+zone.width)/2&&Math.abs(body.y-zone.y)<(body.height+zone.height)/2&&Math.abs(body.z-zone.z)<(body.depth+zone.depth)/2;
+      if(intersects)triggers.push({zoneId:zone.id,bodyId:body.id,tag:zone.tag});
+    }
+    return {ok:true,tick,substeps,contacts:advancedClone(lastContacts),triggers};
   }
   function applyImpulse(id,x,y,z){const b=bodies.get(clean(id));if(!b)return {ok:false,reason:"body-not-found"};if(b.static||b.sensor)return {ok:false,reason:"body-is-not-dynamic"};b.vx+=finite(x)/b.mass;b.vy+=finite(y)/b.mass;b.vz+=finite(z)/b.mass;return {ok:true,velocity:{x:b.vx,y:b.vy,z:b.vz}};}
   function raycast(origin,direction,maxDistance=1000){
@@ -126,8 +132,8 @@ export function createPhysicsWorld3D(options={}) {
     }
     return best;
   }
-  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),contacts:advancedClone(lastContacts)};}
-  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},getBody,setBodyState,addJoint,removeJoint,applyImpulse,raycast,step,snapshot});
+  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),zones:[...zones.values()].map(z=>({...z})),contacts:advancedClone(lastContacts)};}
+  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},getBody,setBodyState,addJoint,removeJoint,addZone,removeZone,applyImpulse,raycast,step,snapshot});
 }
 
 /** Deterministic destructible-world state for breakable props, structures and terrain cells. */
@@ -298,7 +304,7 @@ export function createGameSimulation(options={}) {
 }
 
 export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
- "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
+ "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping","3d-coulomb-friction","3d-trigger-zones",
  "3d-impulse-controls","3d-raycasting","integrated-fixed-step-game-simulation","simulation-event-journal","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
  "sequence-selector-condition-action-inverter","npc-vision-cones","npc-hearing-and-memory","bounded-perception-memory"
 ]);
