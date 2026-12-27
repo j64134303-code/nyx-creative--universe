@@ -4602,13 +4602,12 @@ function buildCompactPlannerRecoveryMessages(messages: NYXProviderMessage[], inc
   // (currentMessage/task) rather than the literal labels below. Previously,
   // when no label matched, the newest user message could be the recovery
   // instruction itself, causing the provider to receive no original brief.
-  const repairInstruction = includePreviousAttempt
-    ? [...messages].reverse().find(message =>
-        message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
-      )
-    : undefined;
+  const latestRepairInstruction = [...messages].reverse().find(message =>
+    message.role === "user" && /STRUCTURED OUTPUT REPAIR|WORK-ORDER RECOVERY/i.test(message.content)
+  );
+  const repairInstruction = includePreviousAttempt ? latestRepairInstruction : undefined;
   const creatorMessages = messages.filter(message =>
-    message.role === "user" && message !== repairInstruction
+    message.role === "user" && message !== latestRepairInstruction
   );
   const creatorInput = [...creatorMessages].reverse().find(message =>
     /CURRENT EXECUTION INPUT|Creator request:/i.test(message.content)
