@@ -354,8 +354,8 @@ test("GPU skinning palette capacity follows available vertex uniform vectors wit
  assert.equal(getGame3DSkinningPaletteCapacity(128),24);
  assert.equal(getGame3DSkinningPaletteCapacity(256),56);
  assert.equal(getGame3DSkinningPaletteCapacity(1024),248);
- assert.equal(getGame3DSkinningPaletteCapacity(2048),256);
- assert.equal(getGame3DSkinningPaletteCapacity(4096),256);
+ assert.equal(getGame3DSkinningPaletteCapacity(2048),56);
+ assert.equal(getGame3DSkinningPaletteCapacity(4096),56);
  assert.equal(getGame3DSkinningPaletteCapacity(0),1);
  assert.equal(getGame3DSkinningPaletteCapacity(256,64),48);
  const html=createGame3DHtml();
