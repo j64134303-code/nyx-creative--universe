@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip, solveGame3DSkeletonCCD, retargetGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
 
 export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
@@ -346,16 +346,53 @@ export function sampleGame3DRigAnimationPose(rigInput = {}, clip = {}, time = 0)
   return { ...sampled, pose, ik };
 }
 
+function createImportedTargetSkeleton(root, assetId) {
+  const bones = [];
+  const nodes = new Map();
+  root.traverse(node => {
+    if (!node.isBone) return;
+    let parent = node.parent;
+    while (parent && !parent.isBone) parent = parent.parent;
+    const id = String(node.uuid || node.name || "bone-" + bones.length);
+    nodes.set(id, node);
+    bones.push({
+      id,
+      name: node.name || id,
+      parentId: parent ? String(parent.uuid || parent.name) : null,
+      rest: {
+        translation: { x: node.position.x, y: node.position.y, z: node.position.z },
+        rotation: { x: node.quaternion.x, y: node.quaternion.y, z: node.quaternion.z, w: node.quaternion.w },
+        scale: { x: node.scale.x, y: node.scale.y, z: node.scale.z }
+      }
+    });
+  });
+  return { skeleton: createGame3DSkeleton({ id: clean(assetId + "-imported-rig", 120), bones }), nodes };
+}
+
 export function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
   const clips = [];
+  const imported = createImportedTargetSkeleton(root, assetId);
+  if (!imported.skeleton.bones.length) return clips;
   for (const rawRig of Array.isArray(rigs) ? rigs : []) {
     if (rawRig?.meshBinding?.assetId !== assetId || !Array.isArray(rawRig.retargetedClips)) continue;
     const rig = createGame3DSkeleton(rawRig);
-    const boneNames = new Map(rig.bones.map(bone => [bone.id, bone.name || bone.id]));
-    for (const source of rig.retargetedClips) {
+    for (const source of rawRig.retargetedClips) {
       const sourceTracks = Array.isArray(source.tracks) ? source.tracks : [];
-      const trackKeys = new Set(sourceTracks.map(track => (track.boneId || track.target) + ":" + track.property));
+      const trackProperties = new Map();
+      for (const track of sourceTracks) {
+        const boneId = String(track.boneId || track.target || "");
+        const property = ["translation", "rotation", "scale"].includes(track.property) ? track.property : null;
+        if (!boneId || !property) continue;
+        const properties = trackProperties.get(boneId) || new Set();
+        properties.add(property);
+        trackProperties.set(boneId, properties);
+      }
       const ikBoneIds = new Set((Array.isArray(source.ikTargets) ? source.ikTargets : []).flatMap(target => Array.isArray(target.chain) ? target.chain.map(String) : []));
+      for (const boneId of ikBoneIds) {
+        const properties = trackProperties.get(boneId) || new Set();
+        properties.add("rotation");
+        trackProperties.set(boneId, properties);
+      }
       const duration = Math.max(0.0001, Math.min(12, Number(source.duration) || 1));
       const frameCount = Math.max(2, Math.min(30, Math.ceil(duration * 15) + 1));
       const fps = (frameCount - 1) / duration;
@@ -366,31 +403,45 @@ export function createRetargetedAnimationClips(root, assetId, rigs = [], warning
         warnings.push((source.name || source.id || "Retargeted clip") + ": IK did not converge for every sampled frame (" + failedIK.slice(0, 4).map(result => result.id + "@" + result.frameIndex).join(", ") + ").");
         continue;
       }
-      const sampled = samples.map(sample => sample.pose);
-      const tracks = [];
-      for (const bone of rig.bones) {
-        const node = root.getObjectByName(bone.name || bone.id);
-        if (!node) continue;
-        if (trackKeys.has(bone.id + ":translation")) {
-          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].translation; return [value.x, value.y, value.z]; });
-          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".position", times, values));
-        }
-        if (trackKeys.has(bone.id + ":rotation") || ikBoneIds.has(bone.id)) {
-          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].rotation; return [value.x, value.y, value.z, value.w]; });
-          tracks.push(new THREE.QuaternionKeyframeTrack((bone.name || bone.id) + ".quaternion", times, values));
-        }
-        if (trackKeys.has(bone.id + ":scale")) {
-          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].scale; return [value.x, value.y, value.z]; });
-          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".scale", times, values));
+      const sampledTracks = [];
+      for (const [boneId, properties] of trackProperties) {
+        for (const property of properties) {
+          sampledTracks.push({
+            boneId,
+            property,
+            keys: samples.map((sample, index) => ({ time: times[index], value: sample.pose.bones[boneId]?.[property] }))
+              .filter(key => key.value !== undefined)
+          });
         }
       }
+      const retargeted = retargetGame3DSkeletonClip(rig, imported.skeleton, {
+        id: source.id || source.name || "animation",
+        duration,
+        tracks: sampledTracks
+      }, source.retargetOptions || {});
+      if (!retargeted.ok) {
+        warnings.push((source.name || source.id || "Retargeted clip") + ": no source bones could be mapped to the imported character hierarchy.");
+        continue;
+      }
+      const tracks = [];
+      for (const track of retargeted.clip.tracks) {
+        const node = imported.nodes.get(track.boneId);
+        if (!node || !Array.isArray(track.keys) || !track.keys.length) continue;
+        const values = track.keys.flatMap(key => {
+          const value = key.value;
+          if (track.property === "rotation") return [value.x, value.y, value.z, value.w];
+          return [value.x, value.y, value.z];
+        });
+        const trackName = node.uuid + (track.property === "rotation" ? ".quaternion" : track.property === "translation" ? ".position" : ".scale");
+        if (track.property === "rotation") tracks.push(new THREE.QuaternionKeyframeTrack(trackName, track.keys.map(key => key.time), values));
+        else tracks.push(new THREE.VectorKeyframeTrack(trackName, track.keys.map(key => key.time), values));
+      }
       if (tracks.length) clips.push(new THREE.AnimationClip(clean(source.name || source.id || "Retargeted Animation", 120), duration, tracks));
-      else warnings.push((source.name || source.id || "Retargeted clip") + ": no target bones matched the imported model.");
+      else warnings.push((source.name || source.id || "Retargeted clip") + ": mapped bones did not produce imported animation tracks.");
     }
   }
   return clips;
 }
-
 function createNormalizationMatrix(root) {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
