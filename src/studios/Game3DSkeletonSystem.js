@@ -13,12 +13,12 @@ function normalizeConstraint(raw,index){
  return {id:clean(raw?.id||"constraint-"+index),boneId:clean(raw?.boneId),type,min:vector(raw?.min,{x:-90,y:-90,z:-90}),max:vector(raw?.max,{x:90,y:90,z:90})};
 }
 export function createGame3DSkeleton(input={}){
- const source=Array.isArray(input.bones)?input.bones:[],seen=new Set(),bones=source.slice(0,1024).map(normalizeBone).filter(b=>b.id&&!seen.has(b.id)&&seen.add(b.id));
+ const source=Array.isArray(input.bones)?input.bones:[],seen=new Set(),bones=source.map(normalizeBone).filter(b=>b.id&&!seen.has(b.id)&&seen.add(b.id));
  const known=new Set(bones.map(b=>b.id));for(const bone of bones)if(bone.parentId&&!known.has(bone.parentId))bone.parentId=null;
- const skinWeights=Array.isArray(input.skinWeights)?input.skinWeights.slice(0,100000).map(vertex=>(Array.isArray(vertex)?vertex:vertex?.influences||[]).slice(0,8).map(item=>({boneId:clean(item?.boneId||bones[Number(item?.boneIndex)]?.id),weight:clamp(item?.weight,0,1,0)})).filter(item=>item.boneId&&item.weight>0)):[];
+ const skinWeights=Array.isArray(input.skinWeights)?input.skinWeights.map(vertex=>(Array.isArray(vertex)?vertex:vertex?.influences||[]).slice(0,8).map(item=>({boneId:clean(item?.boneId||bones[Number(item?.boneIndex)]?.id),weight:clamp(item?.weight,0,1,0)})).filter(item=>item.boneId&&item.weight>0)):[];
  const binding=input.meshBinding&&typeof input.meshBinding==="object"?{assetId:clean(input.meshBinding.assetId,120),meshName:clean(input.meshBinding.meshName,160),skinIndex:Number.isInteger(input.meshBinding.skinIndex)?input.meshBinding.skinIndex:null,meshIndex:Number.isInteger(input.meshBinding.meshIndex)?input.meshBinding.meshIndex:null}:null;
- const constraints=Array.isArray(input.constraints)?input.constraints.slice(0,1024).map(normalizeConstraint):[];
- const retargetedClips=Array.isArray(input.retargetedClips)?input.retargetedClips.slice(0,64):[];
+ const constraints=Array.isArray(input.constraints)?input.constraints.map(normalizeConstraint):[];
+ const retargetedClips=Array.isArray(input.retargetedClips)?input.retargetedClips.slice():[];
  return {version:1,id:clean(input.id||input.name||"skeleton"),name:clean(input.name||"NYX Skeleton",120),bones,skinWeights,meshBinding:binding,constraints,retargetedClips};
 }
 export function validateGame3DSkeleton(input={}){
@@ -53,3 +53,19 @@ function interpolateQuaternion(a,b,t){
 function interpolate(a,b,t){if(a&&typeof a==="object"&&b&&typeof b==="object"&&["x","y","z","w"].every(key=>Number.isFinite(Number(a[key]))&&Number.isFinite(Number(b[key]))))return interpolateQuaternion(a,b,t);if(Array.isArray(a)&&Array.isArray(b))return a.map((v,i)=>Number(v)+(Number(b[i]??v)-Number(v))*t);if(a&&typeof a==="object"&&b&&typeof b==="object")return Object.fromEntries(Object.keys(a).map(k=>[k,(Number(a[k])||0)+((Number(b[k])||0)-(Number(a[k])||0))*t]));return (Number(a)||0)+((Number(b)||0)-(Number(a)||0))*t;}
 export function sampleGame3DSkeletonClip(skeletonInput={},clip={},time=0){const skeleton=createGame3DSkeleton(skeletonInput),duration=Math.max(.0001,Number(clip.duration)||0.0001),t=Math.max(0,Math.min(duration,Number(time)||0)),pose=createGame3DPose(skeleton);for(const track of Array.isArray(clip.tracks)?clip.tracks:[]){const boneId=clean(track.boneId||track.target);if(!pose.bones[boneId])continue;const property=["translation","rotation","scale"].includes(track.property)?track.property:null;if(!property)continue;const keys=(Array.isArray(track.keys)?track.keys:[]).filter(k=>Number.isFinite(Number(k.time))).sort((a,b)=>a.time-b.time);if(!keys.length)continue;let left=keys[0],right=keys.at(-1);for(let i=1;i<keys.length;i++)if(Number(keys[i].time)>=t){left=keys[i-1];right=keys[i];break;}const span=Math.max(.000001,Number(right.time)-Number(left.time)),alpha=Math.max(0,Math.min(1,(t-Number(left.time))/span)),value=interpolate(left.value,right.value,alpha);pose.bones[boneId][property]=property==="rotation"?quaternion(value):vector(value,pose.bones[boneId][property]);}return {clipId:clean(clip.id||"clip"),time:t,duration,pose:applyGame3DSkeletonConstraints(skeleton,pose)};}
 export function retargetGame3DSkeletonClip(sourceInput={},targetInput={},clip={}){const source=createGame3DSkeleton(sourceInput),target=createGame3DSkeleton(targetInput),targetByName=new Map(target.bones.map(b=>[b.name.toLowerCase(),b])),mapping={};for(const bone of source.bones){const match=targetByName.get(bone.name.toLowerCase());if(match)mapping[bone.id]=match.id;}const tracks=(Array.isArray(clip.tracks)?clip.tracks:[]).filter(track=>mapping[track.boneId||track.target]).map(track=>({...track,boneId:mapping[track.boneId||track.target],target:mapping[track.boneId||track.target]}));return {ok:tracks.length>0,mapping,matchedBoneCount:Object.keys(mapping).length,clip:{...clip,id:clean((clip.id||"clip")+"-retargeted"),tracks},unmappedSourceBones:source.bones.filter(b=>!mapping[b.id]).map(b=>b.id),unmappedTargetBones:target.bones.filter(b=>!Object.values(mapping).includes(b.id)).map(b=>b.id)};}
+
+export function blendGame3DSkeletonPoses(skeletonInput={},layers=[]){
+ const skeleton=createGame3DSkeleton(skeletonInput),valid=(Array.isArray(layers)?layers:[]).filter(layer=>layer?.pose?.bones&&Number.isFinite(Number(layer.weight))&&Number(layer.weight)>0),total=valid.reduce((sum,layer)=>sum+Number(layer.weight),0);
+ if(!valid.length||total<=0)return createGame3DPose(skeleton);
+ const bones={};
+ for(const bone of skeleton.bones){
+  const base=bone.rest,entries=valid.map(layer=>({pose:layer.pose.bones[bone.id],weight:Number(layer.weight)/total})).filter(entry=>entry.pose);
+  if(!entries.length){bones[bone.id]={translation:{...base.translation},rotation:{...base.rotation},scale:{...base.scale}};continue;}
+  let translation={x:0,y:0,z:0},scale={x:0,y:0,z:0},rotation=quaternion(entries[0].pose.rotation||base.rotation),accumulated=entries[0].weight;
+  translation={x:entries[0].pose.translation?.x??base.translation.x,y:entries[0].pose.translation?.y??base.translation.y,z:entries[0].pose.translation?.z??base.translation.z};
+  scale={x:entries[0].pose.scale?.x??base.scale.x,y:entries[0].pose.scale?.y??base.scale.y,z:entries[0].pose.scale?.z??base.scale.z};
+  for(let i=1;i<entries.length;i++){const entry=entries[i],nextWeight=entry.weight,combined=accumulated+nextWeight,alpha=nextWeight/combined,p=entry.pose;translation={x:translation.x+((p.translation?.x??base.translation.x)-translation.x)*alpha,y:translation.y+((p.translation?.y??base.translation.y)-translation.y)*alpha,z:translation.z+((p.translation?.z??base.translation.z)-translation.z)*alpha};scale={x:scale.x+((p.scale?.x??base.scale.x)-scale.x)*alpha,y:scale.y+((p.scale?.y??base.scale.y)-scale.y)*alpha,z:scale.z+((p.scale?.z??base.scale.z)-scale.z)*alpha};rotation=interpolateQuaternion(rotation,p.rotation||base.rotation,alpha);accumulated=combined;}
+  bones[bone.id]={translation,rotation,scale};
+ }
+ return applyGame3DSkeletonConstraints(skeleton,{skeletonId:skeleton.id,bones});
+}
