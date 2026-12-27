@@ -131,7 +131,7 @@ test("2D survival is a playable browser mode with pursuing enemies and health", 
 test("3D browser engine exports a standalone WebGL prototype with mobile controls", () => {
   const html = createGame3DHtml({ title: "NYX 3D Quest" });
   assert.match(html, /getContext\('webgl'/);
-  assert.match(html, /Playable 3D game prototype/);
+  assert.match(html, /Playable 3D game world/);
   assert.match(html, /perspective\(/);
   assert.match(html, /requestAnimationFrame\(tick\)/);
   assert.match(html, /data-key="TouchUp"/);
