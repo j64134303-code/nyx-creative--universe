@@ -66,7 +66,7 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
   const value = clean(raw);
   if (!value) return [];
   const canonical = aliases[value] || value;
-  if (GAME_GENRE_SYSTEMS[canonical] || GAME_GENRE_CATALOG.includes(canonical)) return [canonical];
+  if (GAME_GENRE_SYSTEMS[canonical] || GAME_GENRE_CATALOG.includes(canonical) || describeGameGenreEngine(canonical).supported) return [canonical];
   // A planner may put camera/dimension modifiers and multiple genres into one
   // descriptive field (e.g. "third-person 3D horror survival"). Extract only
   // recognized genre dimensions; never turn the whole phrase into a fake genre.
