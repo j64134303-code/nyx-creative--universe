@@ -17,6 +17,23 @@ const MAX_ANIMATION_FPS = 15;
 const clean = (value, max = 160) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, max);
 const extensionOf = name => (String(name || "").split(".").pop() || "").toLowerCase();
 
+export function buildGame3DFlatNormals(vertices = []) {
+  const source = vertices instanceof Float32Array ? vertices : new Float32Array(vertices);
+  const output = new Float32Array(source.length);
+  for (let offset = 0; offset + 8 < source.length; offset += 9) {
+    const ax = source[offset + 3] - source[offset], ay = source[offset + 4] - source[offset + 1], az = source[offset + 5] - source[offset + 2];
+    const bx = source[offset + 6] - source[offset], by = source[offset + 7] - source[offset + 1], bz = source[offset + 8] - source[offset + 2];
+    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    nx /= length; ny /= length; nz /= length;
+    for (let vertex = 0; vertex < 3; vertex++) {
+      const index = offset + vertex * 3;
+      output[index] = nx; output[index + 1] = ny; output[index + 2] = nz;
+    }
+  }
+  return output;
+}
+
 function encodeFloat32(values) {
   const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
   let binary = "";
@@ -472,7 +489,10 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             for (const mesh of meshes) if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
             for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
               const vertices = extractMeshVertices(meshes[meshIndex], normalization);
-              if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push(encodeFloat32(vertices));
+              if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push({
+                vertices: encodeFloat32(vertices),
+                normals: encodeFloat32(buildGame3DFlatNormals(vertices))
+              });
             }
           }
           for (let meshIndex = 0; meshIndex < records.length; meshIndex++) {
@@ -480,7 +500,8 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
               name: clean(clip.name || "Animation " + (clipIndex + 1), 120),
               duration,
               fps,
-              frames: framesByMesh[meshIndex]
+              frames: framesByMesh[meshIndex].map(frame => frame.vertices),
+              normalFrames: framesByMesh[meshIndex].map(frame => frame.normals)
             });
           }
           remainingAnimationSamples -= frameCount * totalVertices;
@@ -494,7 +515,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           animated: records.some(mesh => mesh.animations.length > 0),
           meshes: records
         };
-        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0) + (animation.normalFrames || []).reduce((m, frame) => m + frame.length, 0), 0), 0);
         estimatedBytes += Math.ceil(serializedSize * 0.75);
         if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
         output.push(asset);
