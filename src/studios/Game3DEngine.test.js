@@ -101,6 +101,10 @@ test("3D renderer sizes its GPU skeletal palette from actual device uniform limi
   assert.ok(html.includes("gpuSkinning=Boolean(mesh.skinning&&(mesh.skinning.boneCount<=bonePaletteCapacity||(mesh.boneTextureReady&&mesh.skinning.boneCount<=boneTextureMaxHeight))&&"));
   assert.match(html, /uBoneTexture/);
   assert.match(html, /gl\.texSubImage2D/);
+  assert.match(html, /sampleGame3DRuntimeAnimationLayers/);
+  assert.match(html, /blendGame3DRuntimeFloatArrays/);
+  assert.match(html, /NYX_GAME_SET_ANIMATION_BLEND/);
+  assert.match(html, /animationBlendUploads/);
   assert.match(html, /clip\.boneFrames/);
   assert.match(html, /skinVertexBuffer/);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
