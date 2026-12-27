@@ -360,6 +360,15 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
         for (let frame = 0; frame < frames.length; frame++) {
           if (encodedFloatBytes(frames[frame]) !== expectedBytes) errors.push("RUNTIME_ANIMATION_FRAME_INVALID:" + id + ":" + index + ":" + frame);
         }
+        if (clip.normalFrames != null) {
+          if (!Array.isArray(clip.normalFrames) || clip.normalFrames.length !== frames.length) {
+            errors.push("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:" + id + ":" + index);
+          } else {
+            for (let frame = 0; frame < clip.normalFrames.length; frame++) {
+              if (encodedFloatBytes(clip.normalFrames[frame]) !== expectedBytes) errors.push("RUNTIME_ANIMATION_NORMAL_FRAME_INVALID:" + id + ":" + index + ":" + frame);
+            }
+          }
+        }
       }
     }
     if (animatedIds.has(id) && !meshes.some(mesh => Array.isArray(mesh.animations) && mesh.animations.some(clip => Array.isArray(clip.frames) && clip.frames.length >= 2))) {
