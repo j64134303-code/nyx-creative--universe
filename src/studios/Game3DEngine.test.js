@@ -96,7 +96,7 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /float distributionGGX\(vec3 N,vec3 H,float roughness\)/);
   assert.match(html, /float geometrySmith\(vec3 N,vec3 V,vec3 L,float roughness\)/);
   assert.match(html, /vec3 fresnelSchlick\(float cosTheta,vec3 F0\)/);
-  assert.match(html, /float roughness=clamp\(uRoughness,0\.05,1\.0\)/);
+  assert.match(html, /float roughness=clamp\(uRoughness\*\(uUseRoughnessTexture\?roughnessSample\.g:1\.0\),0\.05,1\.0\)/);
   assert.match(html, /modelNormalBuffer/);
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
