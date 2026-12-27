@@ -26,7 +26,10 @@ export function normalizeGameSceneBlueprint(input={}){
   connections:(Array.isArray(rawLayout.connections)?rawLayout.connections:[]).slice(0,128).map(edge=>({from:clean(edge?.from,64),to:clean(edge?.to,64),type:clean(edge?.type||"corridor",32)})).filter(edge=>edge.from&&edge.to),
   interactables:Object.fromEntries(Object.entries(rawLayout.interactables||{}).slice(0,32).map(([key,value])=>[clean(key,48),{x:clamp(Number(value?.x)||0,-100,100),z:clamp(Number(value?.z)||0,-100,100)}]))
  }:null;
- return {version:1,biome,lighting:["daylight","sunset","night","storm"].includes(input.lighting)?input.lighting:"daylight",gravity:clamp(Number.isFinite(Number(input.gravity))?Number(input.gravity):9.81,0,50),objects,...(worldLayout?{worldLayout}:{})};
+ const fogColor=/^#[0-9a-f]{6}$/i.test(input.fogColor||"")?input.fogColor.toLowerCase():"#090711";
+ const fogNear=clamp(Number.isFinite(Number(input.fogNear))?Number(input.fogNear):24,0,10000);
+ const fogFar=clamp(Number.isFinite(Number(input.fogFar))?Number(input.fogFar):110,fogNear+1,20000);
+ return {version:1,biome,lighting:["daylight","sunset","night","storm"].includes(input.lighting)?input.lighting:"daylight",gravity:clamp(Number.isFinite(Number(input.gravity))?Number(input.gravity):9.81,0,50),fogColor,fogNear,fogFar,objects,...(worldLayout?{worldLayout}:{})};
 }
 export function createSubwayEscapeWorldBlueprint(){
  const zones=[
