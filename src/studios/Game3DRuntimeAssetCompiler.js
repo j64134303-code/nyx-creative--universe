@@ -99,6 +99,11 @@ export const GAME_3D_GPU_SKIN_BONE_LIMIT = 24;
 export function extractGpuSkinningData(mesh, normalizationMatrix) {
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
   const geometry = mesh.geometry;
+  // The WebGL skinning shader currently supports bone deformation only. Morph
+  // targets must stay on the baked-vertex path so facial/body blend shapes are
+  // never silently dropped from an imported character.
+  if (Object.values(geometry?.morphAttributes || {}).some(attributes => Array.isArray(attributes) && attributes.length > 0) ||
+      (Array.isArray(mesh.morphTargetInfluences) && mesh.morphTargetInfluences.length > 0)) return null;
   const position = geometry?.getAttribute?.("position");
   const skinIndex = geometry?.getAttribute?.("skinIndex");
   const skinWeight = geometry?.getAttribute?.("skinWeight");
