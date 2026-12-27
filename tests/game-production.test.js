@@ -66,7 +66,10 @@ test("Game Creation never saves a prototype and only saves a finished build afte
  const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
  const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
  const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
- assert.ok(assets>=0&&gate>assets&&build>gate,"candidate assets must be generated before the final gate, which must precede finished game HTML");
+ assert.ok(preflight>=0&&assets>preflight,"engine capability preflight must run before expensive procedural asset generation");
+ assert.ok(gate>assets&&build>gate,"candidate assets must still pass the final readiness gate before finished game HTML");
+ assert.match(workspace,/phase:"engine_capability_preflight"/);
+ assert.match(workspace,/sideEffectsStarted:false/);
  assert.match(workspace,/const finishedGameHtml=applyGameMaturityGate/);
  assert.match(workspace,/setPendingGameBuild\(/);
  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
