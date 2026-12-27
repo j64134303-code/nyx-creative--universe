@@ -30,6 +30,14 @@ test("3D runtime suspends active simulation while hidden and reports render diag
  assert.match(html,/drawCalls=frameDrawCalls/);
 });
 
+test("3D touch movement controls use explicit accessible button labels",()=>{
+ const html=createGame3DHtml();
+ assert.match(html,/<button data-key="TouchUp" aria-label="Move up">UP<\/button>/);
+ assert.match(html,/<button data-key="TouchLeft" aria-label="Move left">LEFT<\/button>/);
+ assert.match(html,/<button data-key="TouchDown" aria-label="Move down">DOWN<\/button>/);
+ assert.match(html,/<button data-key="TouchRight" aria-label="Move right">RIGHT<\/button>/);
+});
+
 test("3D standalone export keeps mobile controls and a clear WebGL fallback", () => {
   const html = createGame3DHtml();
   assert.match(html, /data-key="TouchUp"/);
