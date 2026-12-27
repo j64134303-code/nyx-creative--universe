@@ -4387,6 +4387,7 @@ function extractProviderContent(
 type NYXProviderCallOptions = {
   maxInputChars?: number;
   maxTokens?: number;
+  timeoutMs?: number;
   jsonMode?: boolean;
 };
 
@@ -4439,7 +4440,8 @@ async function callNYXProvider(
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
     },
-    provider === "openrouter" ? 55_000 : REQUEST_TIMEOUT_MS,
+    Math.max(5_000, Math.min(55_000, Math.floor(Number(options.timeoutMs) ||
+      (provider === "openrouter" ? 55_000 : REQUEST_TIMEOUT_MS))),
     true
   );
 
@@ -4677,6 +4679,7 @@ async function runNYXIntelligence(
   const recoveryOptions: NYXProviderCallOptions = {
     maxInputChars: 9_000,
     maxTokens: 4_096,
+    timeoutMs: 25_000,
     jsonMode: true
   };
 
