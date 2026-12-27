@@ -94,15 +94,16 @@ test("joint translation constraints clamp local bone movement",()=>{
 });
 
 test("skeletal quaternion tracks use shortest-arc spherical interpolation",()=>{
- const halfTurn={x:0,y:0,z:1,w:0};
- const opposite={x:0,y:0,z:-1,w:0};
+ const rotation120={x:0,y:0,z:Math.sin(Math.PI/3),w:Math.cos(Math.PI/3)};
+ const opposite={x:-rotation120.x,y:-rotation120.y,z:-rotation120.z,w:-rotation120.w};
  const clip={id:"turn",duration:1,tracks:[{boneId:"head",property:"rotation",keys:[
   {time:0,value:{x:0,y:0,z:0,w:1}},
-  {time:1,value:halfTurn}
+  {time:1,value:rotation120}
  ]}]};
  const midpoint=sampleGame3DSkeletonClip(rig,clip,.5).pose.bones.head.rotation;
  assert.ok(Math.abs(Math.hypot(midpoint.x,midpoint.y,midpoint.z,midpoint.w)-1)<1e-9);
- assert.ok(Math.abs(midpoint.z-Math.SQRT1_2)<1e-6);
+ assert.ok(Math.abs(midpoint.z-Math.sin(Math.PI/6))<1e-6);
+ assert.ok(Math.abs(midpoint.w-Math.cos(Math.PI/6))<1e-6);
  const reverse=sampleGame3DSkeletonClip(rig,{...clip,tracks:[{...clip.tracks[0],keys:[{time:0,value:{x:0,y:0,z:0,w:1}},{time:1,value:opposite}]}]},.5).pose.bones.head.rotation;
  assert.ok(Math.abs(Math.abs(reverse.x*midpoint.x+reverse.y*midpoint.y+reverse.z*midpoint.z+reverse.w*midpoint.w)-1)<1e-6);
 });
