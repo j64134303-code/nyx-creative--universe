@@ -719,13 +719,13 @@ test("Film command is attached before the specialist queue starts so final rende
  assert.match(workspace,/conversationId: queue\.conversationId \|\| null/);
 });
 
-test("provider rate limits use the independent fallback and truncated outputs are rejected",()=>{
+test("provider errors switch to independent fallback and truncated outputs are rejected",()=>{
  const fallback=core.slice(core.indexOf("function canUseFallback("),core.indexOf("const MAX_PROVIDER_INPUT_CHARS"));
- assert.match(fallback,/error\.status === 413/);
- assert.doesNotMatch(fallback,/error\.status === 429/);
+ assert.match(fallback,/independent provider/);
+ assert.doesNotMatch(fallback,/error\.status === 413/);
  assert.match(core,/firstChoice\?\.finish_reason === "length"/);
  assert.match(core,/AI provider truncated the response at its output limit/);
- assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
+ assert.match(core,/\[413, 429, 422\]\.includes\(error\.status \?\? 0\)/);
 });
 
 test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
