@@ -872,7 +872,7 @@ test("Game Creation refuses prototype finalization and enforces CORE parity befo
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(gameWorkspace, /GAME_ENGINE_CONTRACT_VERSION/);
   assert.match(gameWorkspace, /Number\(p\.gameEngineContractVersion\)!==GAME_ENGINE_CONTRACT_VERSION/);
-  assert.match(gameWorkspace, /if\(!buildAssessment\.professionalReady\|\|buildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(gameWorkspace, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
   assert.match(gameWorkspace, /No default template or prototype will be substituted/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
   assert.match(workspace, /const browserQaPassed = Boolean/);
