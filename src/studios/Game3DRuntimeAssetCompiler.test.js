@@ -75,6 +75,45 @@ test("runtime bundle validation checks optional precomputed animation normal fra
   assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:animated-human:0"));
 });
 
+test("runtime bundle validation accepts complete GPU skin buffers and rejects incomplete bone animation palettes", async () => {
+  const { validateCompiledGame3DRuntimeAssets, GAME_3D_GPU_SKIN_BONE_LIMIT } = await import("./Game3DRuntimeAssetCompiler.js");
+  const encode = values => {
+    const bytes = new Uint8Array(new Float32Array(values).buffer);
+    return btoa(String.fromCharCode(...bytes));
+  };
+  const bundle = {
+    ready: true,
+    estimatedBytes: 1024,
+    assets: [{
+      id: "skinned-human",
+      meshes: [{
+        vertexCount: 3,
+        vertices: encode(Array(9).fill(0)),
+        skinning: {
+          boneCount: 2,
+          vertices: encode(Array(9).fill(0)),
+          normals: encode([0,1,0, 0,1,0, 0,1,0]),
+          indices: encode([0,1,0,0, 0,1,0,0, 0,1,0,0]),
+          weights: encode([1,0,0,0, 1,0,0,0, 1,0,0,0]),
+          boneMatrices: encode(Array(32).fill(0))
+        },
+        animations: [{
+          name: "walk",
+          fps: 15,
+          frames: [encode(Array(9).fill(0)), encode(Array(9).fill(0))],
+          boneFrames: [encode(Array(32).fill(0)), encode(Array(32).fill(0))]
+        }]
+      }]
+    }]
+  };
+  assert.ok(GAME_3D_GPU_SKIN_BONE_LIMIT >= 2);
+  assert.equal(validateCompiledGame3DRuntimeAssets(bundle).valid, true);
+  bundle.assets[0].meshes[0].animations[0].boneFrames.pop();
+  const invalid = validateCompiledGame3DRuntimeAssets(bundle);
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_BONE_FRAME_INVALID:skinned-human:0"));
+});
+
 test("runtime asset compilation preserves supported PBR roughness and metalness maps", async () => {
   const source = await import("./Game3DRuntimeAssetCompiler.js");
   const invalidBundle = { ready:true, estimatedBytes:128, assets:[{id:"pbr",meshes:[{vertexCount:3,vertices:btoa(String.fromCharCode(...new Uint8Array(new Float32Array(9).buffer))),uv:btoa(String.fromCharCode(...new Uint8Array(new Float32Array(6).buffer))),roughnessTexture:"data:image/png;base64,AAAA",metalnessTexture:"data:image/png;base64,AAAA",animations:[]}]}]};
