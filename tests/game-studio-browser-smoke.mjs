@@ -269,6 +269,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       assert.ok(result.skinning?.runtimeIKTargetSamples > 0, "the runtime must sample the moving gameplay target");
       assert.ok(Math.hypot((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialState.ikTarget?.x || 0), (result.skinning?.runtimeIKLastTarget?.y || 0) - (initialState.ikTarget?.y || 0), (result.skinning?.runtimeIKLastTarget?.z || 0) - (initialState.ikTarget?.z || 0)) > 0.01, "the IK target must follow player movement on any world axis instead of remaining baked at its initial position");
       assert.ok(result.skinning?.animationBlendUploads > 0, "the renderer must blend multiple animation layers on live frames");
+      assert.ok(result.skinning?.animationBlendMessageUpdates > 0, "the live animation blend control message must be accepted");
       assert.ok(Math.abs((initialState.blendSample || 0) - 0.075) < 0.01, "the initial 25/75 animation crossfade must blend the bone palette");
       assert.ok(Math.abs((result.skinning?.animationBlendPaletteSample || 0) - 0.05) < 0.01, "a live parent message must update animation crossfade weights without recompiling the game");
       assert.deepEqual(result.skinning?.animationBlendWeights?.map(layer => layer.weight), [0.5, 0.5]);
