@@ -62,7 +62,21 @@ function hasPositiveGenreMention(source, genre) {
 
 export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}) {
  const rawSource = [brief, ...authoredList(mechanics), ...authoredList(features), gameMode].join(" ");
- const requested = [...list(genres), clean(gameMode)].filter(Boolean).map(value => aliases[value] || value);
+ const normalizeRequestedGenre = raw => {
+  const value = clean(raw);
+  if (!value) return [];
+  const canonical = aliases[value] || value;
+  if (GAME_GENRE_SYSTEMS[canonical] || GAME_GENRE_CATALOG.includes(canonical)) return [canonical];
+  // A planner may put camera/dimension modifiers and multiple genres into one
+  // descriptive field (e.g. "third-person 3D horror survival"). Extract only
+  // recognized genre dimensions; never turn the whole phrase into a fake genre.
+  const extracted = Object.keys(GAME_GENRE_SYSTEMS).filter(genre => hasPositiveGenreMention(value, genre));
+  return extracted.length ? extracted : [canonical];
+ };
+ const requested = [
+  ...(Array.isArray(genres) ? genres : genres == null ? [] : [genres]).flatMap(normalizeRequestedGenre),
+  ...normalizeRequestedGenre(gameMode)
+ ].map(value => aliases[value] || value);
  // Explicit genre fields are authoritative. Text inference ignores genres
  // appearing only in negated exclusions, such as "no puzzle-only demo".
  const detected = Object.keys(GAME_GENRE_SYSTEMS).filter(genre => hasPositiveGenreMention(rawSource, genre));
