@@ -52,7 +52,23 @@ function interpolateQuaternion(a,b,t){
 }
 function interpolate(a,b,t){if(a&&typeof a==="object"&&b&&typeof b==="object"&&["x","y","z","w"].every(key=>Number.isFinite(Number(a[key]))&&Number.isFinite(Number(b[key]))))return interpolateQuaternion(a,b,t);if(Array.isArray(a)&&Array.isArray(b))return a.map((v,i)=>Number(v)+(Number(b[i]??v)-Number(v))*t);if(a&&typeof a==="object"&&b&&typeof b==="object")return Object.fromEntries(Object.keys(a).map(k=>[k,(Number(a[k])||0)+((Number(b[k])||0)-(Number(a[k])||0))*t]));return (Number(a)||0)+((Number(b)||0)-(Number(a)||0))*t;}
 export function sampleGame3DSkeletonClip(skeletonInput={},clip={},time=0){const skeleton=createGame3DSkeleton(skeletonInput),duration=Math.max(.0001,Number(clip.duration)||0.0001),t=Math.max(0,Math.min(duration,Number(time)||0)),pose=createGame3DPose(skeleton);for(const track of Array.isArray(clip.tracks)?clip.tracks:[]){const boneId=clean(track.boneId||track.target);if(!pose.bones[boneId])continue;const property=["translation","rotation","scale"].includes(track.property)?track.property:null;if(!property)continue;const keys=(Array.isArray(track.keys)?track.keys:[]).filter(k=>Number.isFinite(Number(k.time))).sort((a,b)=>a.time-b.time);if(!keys.length)continue;let left=keys[0],right=keys.at(-1);for(let i=1;i<keys.length;i++)if(Number(keys[i].time)>=t){left=keys[i-1];right=keys[i];break;}const span=Math.max(.000001,Number(right.time)-Number(left.time)),alpha=Math.max(0,Math.min(1,(t-Number(left.time))/span)),value=interpolate(left.value,right.value,alpha);pose.bones[boneId][property]=property==="rotation"?quaternion(value):vector(value,pose.bones[boneId][property]);}return {clipId:clean(clip.id||"clip"),time:t,duration,pose:applyGame3DSkeletonConstraints(skeleton,pose)};}
-function normalizeRetargetName(value){return clean(value,120).toLowerCase().replace(/[^a-z0-9]+/g,"").replace(/^(mixamorig|armature|skeleton)/,"");}
+function normalizeRetargetName(value){
+ const name=clean(value,120).toLowerCase().replace(/^(mixamorig|armature|skeleton)[:_ -]?/,"").replace(/[^a-z0-9]+/g,"");
+ const aliases={
+  hips:"root",pelvis:"root",root:"root",
+  spine1:"spine",spine2:"spine",spine:"spine",chest:"chest",upperchest:"chest",
+  leftarm:"leftupperarm",leftupperarm:"leftupperarm",leftshoulder:"leftupperarm",
+  rightarm:"rightupperarm",rightupperarm:"rightupperarm",rightshoulder:"rightupperarm",
+  leftforearm:"leftlowerarm",leftlowerarm:"leftlowerarm",leftwrist:"lefthand",lefthand:"lefthand",
+  rightforearm:"rightlowerarm",rightlowerarm:"rightlowerarm",rightwrist:"righthand",righthand:"righthand",
+  leftupleg:"leftupperleg",leftupperleg:"leftupperleg",leftthigh:"leftupperleg",
+  rightupleg:"rightupperleg",rightupperleg:"rightupperleg",rightthigh:"rightupperleg",
+  leftleg:"leftlowerleg",leftshin:"leftlowerleg",leftlowerleg:"leftlowerleg",
+  rightleg:"rightlowerleg",rightshin:"rightlowerleg",rightlowerleg:"rightlowerleg",
+  leftfoot:"leftfoot",leftankle:"leftfoot",rightfoot:"rightfoot",rightankle:"rightfoot"
+ };
+ return aliases[name]||name;
+}
 function boneDepth(bone,byId){let depth=0,parent=bone.parentId,seen=new Set([bone.id]);while(parent&&byId.has(parent)&&!seen.has(parent)){seen.add(parent);depth++;parent=byId.get(parent).parentId;}return depth;}
 function boneRestLength(bone,children){const child=children.get(bone.id)?.[0];if(!child)return 1;const offset=child.rest.translation;return Math.max(1e-4,Math.hypot(offset.x,offset.y,offset.z));}
 function quatInverse(value){const q=quaternion(value);return {x:-q.x,y:-q.y,z:-q.z,w:q.w};}
