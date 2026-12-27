@@ -52,3 +52,25 @@ test("precomputed flat normals are finite, normalized, and stable per triangle",
     }
   }
 });
+
+test("runtime bundle validation checks optional precomputed animation normal frames", async () => {
+  const { validateCompiledGame3DRuntimeAssets } = await import("./Game3DRuntimeAssetCompiler.js");
+  const encoded = btoa(String.fromCharCode(...new Uint8Array(new Float32Array(9).buffer)));
+  const bundle = {
+    ready: true,
+    estimatedBytes: 128,
+    assets: [{
+      id: "animated-human",
+      meshes: [{
+        vertexCount: 3,
+        vertices: encoded,
+        animations: [{ name: "walk", fps: 15, frames: [encoded, encoded], normalFrames: [encoded, encoded] }]
+      }]
+    }]
+  };
+  assert.equal(validateCompiledGame3DRuntimeAssets(bundle, { requireAnimatedAssetIds: ["animated-human"] }).valid, true);
+  bundle.assets[0].meshes[0].animations[0].normalFrames.pop();
+  const invalid = validateCompiledGame3DRuntimeAssets(bundle, { requireAnimatedAssetIds: ["animated-human"] });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.includes("RUNTIME_ANIMATION_NORMAL_FRAME_COUNT_INVALID:animated-human:0"));
+});
