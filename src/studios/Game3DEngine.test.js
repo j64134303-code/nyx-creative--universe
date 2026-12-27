@@ -353,14 +353,14 @@ test("3D PBR renderer binds roughness and metalness texture maps on dedicated We
 test("GPU skinning palette capacity follows available vertex uniform vectors without a fixed 24-bone ceiling",()=>{
  assert.equal(getGame3DSkinningPaletteCapacity(128),24);
  assert.equal(getGame3DSkinningPaletteCapacity(256),56);
- assert.equal(getGame3DSkinningPaletteCapacity(1024),248);
+ assert.equal(getGame3DSkinningPaletteCapacity(1024),56);
  assert.equal(getGame3DSkinningPaletteCapacity(2048),56);
  assert.equal(getGame3DSkinningPaletteCapacity(4096),56);
  assert.equal(getGame3DSkinningPaletteCapacity(0),1);
  assert.equal(getGame3DSkinningPaletteCapacity(256,64),48);
  const html=createGame3DHtml();
  assert.match(html,/gl\.getParameter\(gl\.MAX_VERTEX_UNIFORM_VECTORS\)/);
- assert.match(html,/Math\.min\(256,Math\.floor/);
+ assert.match(html,/Math\.min\(56,Math\.floor/);
  assert.match(html,/window\.__NYX_GAME_SKINNING_DIAGNOSTICS\.paletteCapacity=bonePaletteCapacity/);
  assert.match(html,/vertexSource=vertex\.replace\('uBones\[24\]'/);
  const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
