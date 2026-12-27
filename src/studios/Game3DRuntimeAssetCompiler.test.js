@@ -109,6 +109,26 @@ test("GPU skin extraction expands indexed vertices, normalizes four influences, 
   mesh.material.dispose();
 });
 
+test("GPU skinning falls back for morph-target characters instead of dropping blend shapes", async () => {
+  const { extractGpuSkinningData } = await import("./Game3DRuntimeAssetCompiler.js");
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0], 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
+  geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0,0,0,0, 0,0,0,0, 0,0,0,0], 4));
+  geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1,0,0,0, 1,0,0,0, 1,0,0,0], 4));
+  geometry.morphAttributes.position = [new THREE.Float32BufferAttribute([0,0,0, 0,0.5,0, 0,0,0], 3)];
+  const bone = new THREE.Bone();
+  const skeleton = new THREE.Skeleton([bone]);
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+  mesh.add(bone);
+  mesh.bind(skeleton);
+  mesh.updateMatrixWorld(true);
+  mesh.morphTargetInfluences[0] = 1;
+  assert.equal(extractGpuSkinningData(mesh, new THREE.Matrix4()), null);
+  geometry.dispose();
+  mesh.material.dispose();
+});
+
 test("GPU skinning compiler exposes a bounded WebGL bone palette and stores per-vertex influences", async () => {
   const source = await import("./Game3DRuntimeAssetCompiler.js");
   assert.equal(source.GAME_3D_GPU_SKIN_BONE_LIMIT, 24);
