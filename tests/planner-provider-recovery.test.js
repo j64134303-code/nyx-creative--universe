@@ -232,7 +232,7 @@ test("free-provider planner recovery keeps the original brief and registered exe
  assert.match(core, /No studio operations were started/);
 });
 
-test("explicit playable Game Studio requests route locally before provider calls when AI providers are unavailable", async () => {
+test("Game Creation uses the live AI planner first and local registered work orders only as last-resort recovery", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const fallback = await read("../supabase/functions/nyx-core/game-creation-fallback.js");
  assert.match(core, /buildRegisteredGameCreationFallback/);
@@ -249,12 +249,18 @@ test("explicit playable Game Studio requests route locally before provider calls
  const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
  const plannerEnd = core.indexOf("function buildNYXResponseData", plannerStart);
  const planner = core.slice(plannerStart, plannerEnd);
- const localRouteIndex = planner.indexOf("const offlineGameFallback");
- const providerCallIndex = planner.indexOf("result = await runNYXIntelligence", localRouteIndex);
- assert.ok(localRouteIndex >= 0 && providerCallIndex > localRouteIndex, "explicit game routing must run before provider-dependent planning");
- assert.match(planner, /buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ const providerCallIndex = planner.indexOf("result = await runNYXIntelligence");
+ const fallbackIndex = planner.indexOf("const gameFallback = buildDeterministicGameCreationFallback(context, orchestration)", providerCallIndex);
+ assert.ok(providerCallIndex >= 0 && fallbackIndex > providerCallIndex, "Game Creation must attempt the live AI planner before local recovery");
+ assert.doesNotMatch(planner.slice(0, providerCallIndex), /return \{[\s\S]{0,180}provider: "local"/);
  assert.match(planner, /provider: "local"/);
  assert.match(planner, /model: "registered-game-creation-fallback"/);
+ assert.match(planner, /catch \(providerError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
  assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
- assert.match(planner, /structured repair unavailable; routing the explicit game request/);
+ const timeoutPolicy = core.slice(core.indexOf("function canUseFallback"), core.indexOf("const MAX_PROVIDER_INPUT_CHARS"));
+ assert.doesNotMatch(timeoutPolicy, /return false/);
+ assert.match(core, /Groq attempt failed; retrying without provider-enforced JSON mode/);
+ assert.match(core, /timed out\|timeout\|abort/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core, /No studio operations were started/);
 });
