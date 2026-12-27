@@ -209,6 +209,37 @@ test("GPU skin extraction retains all joints in rigs larger than the former 24-b
   mesh.material.dispose();
 });
 
+test("runtime rig sampling blends weighted animation layers before applying IK", async () => {
+  const { sampleGame3DRigAnimationPose } = await import("./Game3DRuntimeAssetCompiler.js");
+  const rig = {
+    id: "blend-rig",
+    bones: [
+      { id: "root", name: "Root" },
+      { id: "arm", name: "Arm", parentId: "root", rest: { translation: { x: 1, y: 0, z: 0 } } }
+    ],
+    retargetedClips: [{
+      id: "raised",
+      duration: 1,
+      tracks: [{ boneId: "arm", property: "rotation", keys: [
+        { time: 0, value: { x: 0, y: 0, z: 1, w: 0 } },
+        { time: 1, value: { x: 0, y: 0, z: 1, w: 0 } }
+      ] }]
+    }]
+  };
+  const base = {
+    id: "idle-with-reach-layer",
+    duration: 1,
+    tracks: [{ boneId: "arm", property: "rotation", keys: [
+      { time: 0, value: { x: 0, y: 0, z: 0, w: 1 } },
+      { time: 1, value: { x: 0, y: 0, z: 0, w: 1 } }
+    ] }],
+    blendLayers: [{ clipId: "raised", weight: 1 }]
+  };
+  const result = sampleGame3DRigAnimationPose(rig, base, 0.5);
+  const rotation = result.pose.bones.arm.rotation;
+  assert.ok(Math.abs(rotation.z - Math.SQRT1_2) < 1e-6);
+  assert.ok(Math.abs(rotation.w - Math.SQRT1_2) < 1e-6);
+});
 test("retargeted runtime animation samples animated IK targets and solves the bone chain", async () => {
   const { sampleGame3DRigAnimationPose } = await import("./Game3DRuntimeAssetCompiler.js");
   const rig = {
