@@ -6905,9 +6905,6 @@ function assertStructuredPlannerEnvelope(content: string): void {
 
   const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
-  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
-    throw new Error("The AI planner selected an unsupported work mode.");
-  }
   if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
     throw new Error("The AI planner selected an unknown lead studio.");
   }
@@ -6940,6 +6937,28 @@ function assertStructuredPlannerEnvelope(content: string): void {
     if (!Array.isArray(operation.dependsOn) ||
         operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
+    }
+  }
+
+  // Some providers emit descriptive mode labels (for example "game_creation")
+  // even when every operation is valid. Recover only from the registered
+  // operation contract; never infer an executable mode from creator prose.
+  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
+    const operationStudios = new Set(plan.operations.map((operation: Record<string, unknown>) => String(operation.studioId)));
+    const operationKinds = new Set<string>();
+    for (const operation of plan.operations as Array<Record<string, unknown>>) {
+      const action = String(operation.operation || "").toLowerCase();
+      if (/^(research_|search_|verify_)/.test(action)) operationKinds.add("research");
+      else if (/^(edit_|revise_|mix_|implement_|test_)/.test(action)) operationKinds.add("edit");
+      else if (/^(create_|generate_|produce_|write_|develop_|build_|compose_|narrate_|assemble_|render_)/.test(action)) operationKinds.add("create");
+      else throw new Error("The AI planner selected an unsupported work mode and its registered operations do not establish a safe replacement.");
+    }
+    if (operationStudios.size > 1) {
+      plan.mode = "handoff";
+    } else if (operationKinds.size === 1) {
+      plan.mode = [...operationKinds][0];
+    } else {
+      throw new Error("The AI planner selected an unsupported work mode and its operations are ambiguous.");
     }
   }
   assertNYXPlannerConsistency(plan);
