@@ -44,10 +44,12 @@ test("OBJ uploads compile into embedded triangle meshes for standalone 3D games"
 });
 
 test("scene blueprints preserve imported model references and reject missing asset IDs", () => {
-  const scene = createGameSceneBlueprint({ objects: [{ id: "hero-model", type: "model", assetId: "hero.glb", x: 2, z: -4, rotationY: 90, ikTargets: [{ id: "look-at-player", chain: ["Hips", "Spine", "Head"], targetPlayer: true, tolerance: 0.02, iterations: 20 }] }] });
+  const scene = createGameSceneBlueprint({ objects: [{ id: "hero-model", type: "model", assetId: "hero.glb", x: 2, z: -4, rotationY: 90, animationLayers: [{ clipName: "idle", weight: 0.25 }, { clipName: "run", weight: 0.75, timeScale: 1.2 }], ikTargets: [{ id: "look-at-player", chain: ["Hips", "Spine", "Head"], targetPlayer: true, tolerance: 0.02, iterations: 20 }] }] });
   assert.equal(scene.objects[0].type, "model");
   assert.equal(scene.objects[0].assetId, "hero.glb");
   assert.equal(scene.objects[0].rotationY, 90);
+  assert.deepEqual(scene.objects[0].animationLayers.map(layer => [layer.clipName, layer.weight]), [["idle", 0.25], ["run", 0.75]]);
+  assert.equal(scene.objects[0].animationLayers[1].timeScale, 1.2);
   assert.deepEqual(scene.objects[0].ikTargets[0].chain, ["Hips", "Spine", "Head"]);
   assert.equal(scene.objects[0].ikTargets[0].targetPlayer, true);
   assert.equal(scene.objects[0].ikTargets[0].iterations, 20);
