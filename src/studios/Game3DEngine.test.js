@@ -66,6 +66,17 @@ test("generated 3D inline runtime is syntactically valid JavaScript", () => {
   assert.doesNotThrow(() => new Function(script));
 });
 
+test("3D scene primitives enable alpha blending without writing transparent depth",()=>{
+ const html=createGame3DHtml();
+ assert.match(html,/const transparent=Number\(color\[3\]\?\?1\)<\.999/);
+ assert.match(html,/gl\.blendFunc\(gl\.SRC_ALPHA,gl\.ONE_MINUS_SRC_ALPHA\)/);
+ assert.match(html,/gl\.depthMask\(false\)/);
+ assert.match(html,/gl\.depthMask\(true\);gl\.disable\(gl\.BLEND\)/);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ assert.doesNotThrow(()=>new Function(script));
+});
+
 test("3D renderer computes face normals and applies directional lighting to boxes and imported meshes", () => {
   const html = createGame3DHtml({
     runtimeAssets: { version: 1, assets: [{ id: "lit-model", meshes: [{ vertices: "AAAAAA==", vertexCount: 3, color: "#ffffff" }] }] }
