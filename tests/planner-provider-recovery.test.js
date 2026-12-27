@@ -225,7 +225,8 @@ test("free-provider planner recovery keeps the original brief and registered exe
  assert.match(recovery, /previousMalformedOutput\.content\.slice/);
  assert.match(recovery, /operations, clarification/);
  assert.match(core, /maxTokens: 4_096/);
- assert.match(core, /provider === "openrouter" \? 55_000 : REQUEST_TIMEOUT_MS/);
+ assert.match(core, /options\.timeoutMs/);
+ assert.match(core, /timeoutMs: 25_000/);
  assert.match(core, /finish_reason\s*===\s*"length"/);
  assert.match(core, /jsonMode: true/);
  assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
