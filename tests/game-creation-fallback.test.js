@@ -15,7 +15,7 @@ test("explicit Game Creation requests route locally with the original brief and 
     context: { studio: { id: "games" }, message: subwayBrief, universalMode: false },
     orchestration: { leadStudio: "games", selectedStudios: ["games"] },
     productionContractVersion: 4,
-    gameEngineContractVersion: 4
+    gameEngineContractVersion: 6
   });
 
   assert.ok(result);
@@ -31,7 +31,7 @@ test("explicit Game Creation requests route locally with the original brief and 
   assert.equal(operation.parameters.instructions, subwayBrief);
   assert.equal(operation.parameters.requires3D, true);
   assert.deepEqual(operation.parameters.targetPlatforms, ["browser"]);
-  assert.equal(operation.parameters.gameEngineContractVersion, 4);
+  assert.equal(operation.parameters.gameEngineContractVersion, 6);
   assert.equal(result.productionStatus, "preparing");
   assert.deepEqual(result.deliverables, []);
   assert.doesNotMatch(result.response, /finished|completed|saved/i);
