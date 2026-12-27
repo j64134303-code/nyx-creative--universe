@@ -243,3 +243,39 @@ test("retargeted runtime animation samples animated IK targets and solves the bo
   assert.ok(Number.isFinite(hand.rotation.x) && Number.isFinite(hand.rotation.y) &&
     Number.isFinite(hand.rotation.z) && Number.isFinite(hand.rotation.w));
 });
+
+test("retargeted IK clips compile solved chain rotations into playable animation tracks", async () => {
+  const { createRetargetedAnimationClips } = await import("./Game3DRuntimeAssetCompiler.js");
+  const root = new THREE.Group();
+  const rootBone = new THREE.Bone(); rootBone.name = "Root";
+  const elbow = new THREE.Bone(); elbow.name = "Elbow"; elbow.position.x = 1;
+  const hand = new THREE.Bone(); hand.name = "Hand"; hand.position.x = 1;
+  rootBone.add(elbow); elbow.add(hand); root.add(rootBone); root.updateMatrixWorld(true);
+  const rig = {
+    id: "ik-human",
+    meshBinding: { assetId: "ik-character" },
+    bones: [
+      { id: "root", name: "Root", rest: { translation: { x: 0, y: 0, z: 0 } } },
+      { id: "elbow", name: "Elbow", parentId: "root", rest: { translation: { x: 1, y: 0, z: 0 } } },
+      { id: "hand", name: "Hand", parentId: "elbow", rest: { translation: { x: 1, y: 0, z: 0 } } }
+    ],
+    retargetedClips: [{
+      id: "reach", name: "Reach", duration: 1, tracks: [],
+      ikTargets: [{
+        id: "hand-reach", chain: ["root", "elbow", "hand"], tolerance: 0.03, iterations: 48,
+        keys: [
+          { time: 0, position: { x: 1.25, y: 0.9, z: 0 } },
+          { time: 1, position: { x: 1.1, y: 1.1, z: 0 } }
+        ]
+      }]
+    }]
+  };
+  const warnings = [];
+  const clips = createRetargetedAnimationClips(root, "ik-character", [rig], warnings);
+  assert.equal(warnings.length, 0, warnings.join("; "));
+  assert.equal(clips.length, 1);
+  const names = clips[0].tracks.map(track => track.name);
+  assert.ok(names.includes("Root.quaternion"));
+  assert.ok(names.includes("Elbow.quaternion"));
+  assert.ok(names.includes("Hand.quaternion"));
+});
