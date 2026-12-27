@@ -71,4 +71,6 @@ test("survival defensive action temporarily reduces escalating threat", () => {
 test("survival genre acceptance proves gather, shelter and recovery actions", () => {
   const result = runGameGenreEngineAcceptance("survival");
   assert.equal(result.passed, true);
+  const evidence = result.checks.filter(check => check.passed).map(check => check.id);
+  for (const id of ["survivalResourceLoop", "survivalNeedsAndDayCycle", "survivalShelterAndThreat"]) assert.ok(evidence.includes(id), id + " evidence missing");
 });
