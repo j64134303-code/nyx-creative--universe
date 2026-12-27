@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip, applyGame3DSkeletonConstraints } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, validateGame3DSkeleton, blendGame3DSkeletonPoses, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip, applyGame3DSkeletonConstraints } from "./Game3DSkeletonSystem.js";
 
 const rig={id:"humanoid",name:"Humanoid",bones:[
  {id:"root",name:"Root"},
