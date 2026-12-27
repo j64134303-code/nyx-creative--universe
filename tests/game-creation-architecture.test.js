@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
@@ -743,4 +744,19 @@ test("every catalog genre has an explicit no-template certification path tied to
     assert.equal(validation.valid, systems.productionReady,
       genre + " certification must agree with its own complete production evidence");
   }
+});
+
+
+test("3D candidate assets are generated before the final fail-closed production gate", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const assetGeneration = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
+  const finalGate = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
+  const gameCompilation = workspace.indexOf("const finishedGameHtml=");
+  const pendingSave = workspace.indexOf("setPendingGameBuild(");
+  assert.ok(assetGeneration >= 0, "the subway asset pack must be generated");
+  assert.ok(finalGate > assetGeneration, "the final readiness gate must not prevent candidate asset generation");
+  assert.ok(gameCompilation > finalGate, "a game must not be compiled until final readiness passes");
+  assert.ok(pendingSave > finalGate, "a game must not enter pending-save state until final readiness passes");
+  assert.match(workspace.slice(finalGate, gameCompilation), /final_production_readiness_gate/);
+  assert.match(workspace.slice(finalGate, gameCompilation), /finishedGame:false,prototypeOnly:false/);
 });
