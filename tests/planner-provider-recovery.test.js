@@ -322,3 +322,18 @@ test("compact planner recovery never mistakes its repair instruction for the cre
  assert.match(recovery, /creatorMessages\[creatorMessages\.length - 1\]/);
  assert.doesNotMatch(recovery, /\?\? \[\.\.\.messages\]\.reverse\(\)\.find\(message => message\.role === "user"\)/);
 });
+
+test("OpenRouter gets one compact retry after output truncation without weakening JSON validation", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf('if (OPENROUTER_API_KEY && (!groqFailure');
+ const end = core.indexOf('if (groqFailure instanceof Error)', start);
+ const fallback = core.slice(start, end);
+ assert.match(fallback, /wasOutputTruncated/);
+ assert.match(fallback, /fallbackError\.status === 422/);
+ assert.match(fallback, /buildCompactPlannerRecoveryMessages\(messages, false\)/);
+ assert.match(fallback, /maxInputChars: 7_000/);
+ assert.match(fallback, /assertStructuredPlannerEnvelope\(conciseResult\.content\)/);
+ assert.match(fallback, /retrying once with a compact structured prompt/);
+ assert.match(core, /const latestRepairInstruction/);
+ assert.match(core, /message !== latestRepairInstruction/);
+});
