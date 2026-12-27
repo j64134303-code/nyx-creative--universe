@@ -292,6 +292,17 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint and checking required 3D assets…");
    const is3D=Boolean(projectSpec.requires3D||projectSpec.capabilities?.threeDimensional||next.requires3D);setDimension(is3D?"3d":"2d");
+   // Adapter readiness is deterministic: generating GLB assets cannot make
+   // a missing renderer, animation, physics or production-QA adapter ready.
+   // Check this before expensive procedural asset generation.
+   const preflightAssessment=assessGameBuildRequirements(projectSpec);
+   if(!preflightAssessment.professionalReady||preflightAssessment.templateFallbackAllowed!==false){
+    const blockers=[...(preflightAssessment.genreProductionBlockers||[]),...(preflightAssessment.adapterRequirements||[])];
+    const reason="NYX stopped before generating game assets: required production engine capabilities are not yet verified. No game, prototype or placeholder was created. Required capabilities: "+(blockers.length?blockers.join("; "):"genre runtime and all production workstreams")+".";
+    setPreview(false);setError(reason);setStatus(reason);
+    onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_engine_not_ready",retryable:false,sideEffectsStarted:false,phase:"engine_capability_preflight",finishedGame:false,prototypeOnly:false,requiredCapabilities:blockers});
+    return;
+   }
    (async()=>{
     let buildAssets=threeDAssets,buildRuntimeAssets=threeDRuntimeAssets,buildScene=scene,buildSpec=projectSpec;
     let buildOptions={...next,brief:creatorBrief,gameInstanceId:p.existingGameInstanceId||execution.id||'',scene,threeDProfile,runtimeAssets:threeDRuntimeAssets,genres:buildSpec.genres,gameMode:buildSpec.gameMode,genreSystems:buildSpec.genreSystems,coreMechanics:buildSpec.coreMechanics,features:buildSpec.features};
