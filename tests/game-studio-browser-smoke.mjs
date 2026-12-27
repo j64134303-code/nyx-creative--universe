@@ -202,11 +202,15 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
   const indices = encode([31,0,0,0, 31,0,0,0, 31,0,0,0]);
   const boneNames = Array.from({ length: 32 }, (_, index) => index === 0 ? "Root" : "Joint" + index);
   const bones = boneNames.map((name, index) => ({ id: name.toLowerCase(), name, parentIndex: index - 1, bindPosition: { x: index * 0.02, y: 0, z: 0 } }));
+  const largeBoneNames = Array.from({ length: 80 }, (_, index) => index === 0 ? "LargeRoot" : "LargeJoint" + index);
+  const largeBones = largeBoneNames.map((name, index) => ({ id: name.toLowerCase(), name, parentIndex: index - 1, bindPosition: { x: index * 0.01, y: 0, z: 0 } }));
+  const largePalette = encode(Array.from({ length: 80 * 16 }, (_, index) => index % 5 === 0 ? 1 : 0));
+  const largeIndices = encode([79,0,0,0, 79,0,0,0, 79,0,0,0]);
   const html = createGame3DHtml({
     title: "GPU Skinning Browser Verification",
     playerModelAssetId: "human-player-model",
-    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }] },
-    runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 512, assets: [{
+    scene: { objects: [{ id: "live-ik-character", type: "model", assetId: "human-player-model", x: 0, y: 0, z: 0, ikTargets: [{ id: "track-player", chain: boneNames, targetPlayer: true, tolerance: 0.02, iterations: 8 }] }, { id: "large-rig-character", type: "model", assetId: "large-rig-model", x: 3, y: 0, z: -5 }] },
+    runtimeAssets: { version: 1, ready: true, errors: [], estimatedBytes: 1024, assets: [{
       id: "human-player-model",
       meshes: [{
         vertexCount: 3,
@@ -214,6 +218,15 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
         color: "#ffffff",
         skinning: { boneCount: 32, bones, vertices, normals, indices, weights, boneMatrices: palette },
         animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [palette, palette] }]
+      }]
+    }, {
+      id: "large-rig-model",
+      meshes: [{
+        vertexCount: 3,
+        vertices,
+        color: "#ffffff",
+        skinning: { boneCount: 80, bones: largeBones, vertices, normals, indices: largeIndices, weights, boneMatrices: largePalette },
+        animations: [{ name: "idle", duration: 1, fps: 2, frames: [vertices, vertices], normalFrames: [normals, normals], boneFrames: [largePalette, largePalette] }]
       }]
     }] }
   });
@@ -241,6 +254,12 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       assert.ok(result.skinning?.paletteCapacity >= 32, "the device palette must support this 32-bone test rig");
       assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws for a rig above the former 24-bone ceiling");
       assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
+      if (result.skinning?.texturePaletteSupported && result.skinning?.texturePaletteCapacity >= 80) {
+        assert.ok(result.skinning?.texturePaletteUploads > 0, "large rigs must upload their animated bone palette through a float texture when vertex texture sampling is supported");
+        assert.ok(result.skinning?.texturePaletteMeshes > 0, "the large imported rig must use the texture-backed palette path");
+      } else {
+        assert.ok(result.skinning?.bakedFallbackMeshes > 0, "devices without vertex float textures must retain the baked animation fallback for large rigs");
+      }
       assert.ok(result.skinning?.runtimeIKSolves > 0, "the renderer must solve a live gameplay IK target every frame");
       assert.ok(result.skinning?.runtimeIKTargetSamples > 0, "the runtime must sample the moving gameplay target");
       assert.ok(Math.abs((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialIKTarget?.x || 0)) > 0.01, "the IK target must follow player movement instead of remaining baked at its initial position");
