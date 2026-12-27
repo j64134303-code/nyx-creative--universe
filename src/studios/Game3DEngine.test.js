@@ -98,7 +98,9 @@ test("3D renderer sizes its GPU skeletal palette from actual device uniform limi
   assert.match(html, /uniform mat4 uBones\[24\]/);
   assert.match(html, /mat4 getBone\(float i\)/);
   assert.match(html, /gl\.uniformMatrix4fv\(bonesLoc,false,palette\)/);
-  assert.ok(html.includes("gpuSkinning=Boolean(mesh.skinning&&mesh.skinning.boneCount<=bonePaletteCapacity&&"));
+  assert.ok(html.includes("gpuSkinning=Boolean(mesh.skinning&&(mesh.skinning.boneCount<=bonePaletteCapacity||(mesh.boneTextureReady&&mesh.skinning.boneCount<=boneTextureMaxHeight))&&"));
+  assert.match(html, /uBoneTexture/);
+  assert.match(html, /gl\.texSubImage2D/);
   assert.match(html, /clip\.boneFrames/);
   assert.match(html, /skinVertexBuffer/);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
