@@ -327,6 +327,13 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
         errors.push("RUNTIME_MESH_VERTEX_COUNT_INVALID:" + id + ":" + index);
       }
       if (encodedFloatBytes(mesh.vertices) !== expectedBytes) errors.push("RUNTIME_MESH_VERTEX_BUFFER_INVALID:" + id + ":" + index);
+      const uvBytes = encodedFloatBytes(mesh.uv);
+      if (mesh.baseColorTexture) {
+        if (uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) errors.push("RUNTIME_MESH_TEXTURE_UV_BUFFER_INVALID:" + id + ":" + index);
+        if (typeof mesh.baseColorTexture !== "string" || !mesh.baseColorTexture.startsWith("data:image/png;base64,") || mesh.baseColorTexture.length > 8 * 1024 * 1024) errors.push("RUNTIME_MESH_BASE_COLOR_TEXTURE_INVALID:" + id + ":" + index);
+      } else if (mesh.uv != null && uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) {
+        errors.push("RUNTIME_MESH_UV_BUFFER_INVALID:" + id + ":" + index);
+      }
       for (const clip of Array.isArray(mesh.animations) ? mesh.animations : []) {
         const frames = Array.isArray(clip.frames) ? clip.frames : [];
         if (!String(clip.name || "").trim() || !(Number(clip.fps) > 0) || frames.length < 2) {
