@@ -137,13 +137,20 @@ async function compileMeshMaterial(mesh, vertexCount) {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   if (materials.filter(Boolean).length > 1) throw new Error("MULTI_MATERIAL_MESH_UNSUPPORTED: " + clean(mesh.name || "mesh") + " uses multiple material slots; split the mesh into single-material objects before export.");
   const material = materials[0];
-  const unsupported = ["normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap", "displacementMap", "specularMap"];
+  const unsupported = ["normalMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap", "displacementMap", "specularMap"];
   const unsupportedMap = unsupported.find(key => material?.[key]);
   if (unsupportedMap) throw new Error("UNSUPPORTED_TEXTURE_CHANNEL: " + clean(mesh.name || "mesh") + " uses " + unsupportedMap + "; only base-colour maps are currently supported.");
-  if (!material?.map) return { uv: null, baseColorTexture: null };
+  const hasTexture = Boolean(material?.map || material?.roughnessMap || material?.metalnessMap);
+  if (!hasTexture) return { uv: null, baseColorTexture: null, roughnessTexture: null, metalnessTexture: null };
   const uvs = extractMeshUVs(mesh, vertexCount);
-  if (!uvs) throw new Error("TEXTURE_UV_MISSING: " + clean(mesh.name || "mesh") + " has a base-colour texture but no UV coordinates.");
-  return { uv: encodeFloat32(uvs), baseColorTexture: textureToDataURL(material.map, clean(mesh.name || "mesh")) };
+  if (!uvs) throw new Error("TEXTURE_UV_MISSING: " + clean(mesh.name || "mesh") + " has a PBR texture but no UV coordinates.");
+  const meshName = clean(mesh.name || "mesh");
+  return {
+    uv: encodeFloat32(uvs),
+    baseColorTexture: material?.map ? textureToDataURL(material.map, meshName + " base colour") : null,
+    roughnessTexture: material?.roughnessMap ? textureToDataURL(material.roughnessMap, meshName + " roughness") : null,
+    metalnessTexture: material?.metalnessMap ? textureToDataURL(material.metalnessMap, meshName + " metalness") : null
+  };
 }
 
 export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = [], meshIndex = null) {
@@ -345,12 +352,11 @@ export function validateCompiledGame3DRuntimeAssets(bundle = {}, options = {}) {
       }
       if (encodedFloatBytes(mesh.vertices) !== expectedBytes) errors.push("RUNTIME_MESH_VERTEX_BUFFER_INVALID:" + id + ":" + index);
       const uvBytes = encodedFloatBytes(mesh.uv);
-      if (mesh.baseColorTexture) {
-        if (uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) errors.push("RUNTIME_MESH_TEXTURE_UV_BUFFER_INVALID:" + id + ":" + index);
-        if (typeof mesh.baseColorTexture !== "string" || !mesh.baseColorTexture.startsWith("data:image/png;base64,") || mesh.baseColorTexture.length > 8 * 1024 * 1024) errors.push("RUNTIME_MESH_BASE_COLOR_TEXTURE_INVALID:" + id + ":" + index);
-      } else if (mesh.uv != null && uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) {
-        errors.push("RUNTIME_MESH_UV_BUFFER_INVALID:" + id + ":" + index);
-      }
+      const textureFields = ["baseColorTexture", "roughnessTexture", "metalnessTexture"];
+      const hasAnyPbrTexture = textureFields.some(field => Boolean(mesh[field]));
+      if (hasAnyPbrTexture && uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) errors.push("RUNTIME_MESH_TEXTURE_UV_BUFFER_INVALID:" + id + ":" + index);
+      for (const field of textureFields) if (mesh[field] && (typeof mesh[field] !== "string" || !mesh[field].startsWith("data:image/png;base64,") || mesh[field].length > 8 * 1024 * 1024)) errors.push("RUNTIME_MESH_PBR_TEXTURE_INVALID:" + id + ":" + index + ":" + field);
+      if (!hasAnyPbrTexture && mesh.uv != null && uvBytes !== vertexCount * 2 * Float32Array.BYTES_PER_ELEMENT) errors.push("RUNTIME_MESH_UV_BUFFER_INVALID:" + id + ":" + index);
       for (const clip of Array.isArray(mesh.animations) ? mesh.animations : []) {
         const frames = Array.isArray(clip.frames) ? clip.frames : [];
         if (!String(clip.name || "").trim() || !(Number(clip.fps) > 0) || frames.length < 2) {
@@ -437,6 +443,8 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             vertices: encodeFloat32(vertices),
             uv: materialData.uv,
             baseColorTexture: materialData.baseColorTexture,
+            roughnessTexture: materialData.roughnessTexture,
+            metalnessTexture: materialData.metalnessTexture,
             animations: []
           };
         }));
@@ -524,7 +532,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           animated: records.some(mesh => mesh.animations.length > 0),
           meshes: records
         };
-        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0) + (animation.normalFrames || []).reduce((m, frame) => m + frame.length, 0), 0), 0);
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + (mesh.uv?.length || 0) + (mesh.baseColorTexture?.length || 0) + (mesh.roughnessTexture?.length || 0) + (mesh.metalnessTexture?.length || 0) + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0) + (animation.normalFrames || []).reduce((m, frame) => m + frame.length, 0), 0), 0);
         estimatedBytes += Math.ceil(serializedSize * 0.75);
         if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
         output.push(asset);
