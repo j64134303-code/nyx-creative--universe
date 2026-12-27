@@ -11,7 +11,7 @@ test("horror threat director patrols, detects sprinting player, and transitions 
   assert.equal(initial.state, "patrol");
   game.tick(0.2);
   assert.ok(game.snapshot().mode.enemy.x < initial.x, "guard should patrol toward the player side of the station");
-  game.dispatch("sprint", { dx: 11 });
+  for (let step = 0; step < 5; step += 1) game.dispatch("sprint", { dx: 2 });
   game.tick(0.05);
   assert.equal(game.snapshot().mode.enemy.state, "ambushing");
   game.tick(0.2);
@@ -44,14 +44,14 @@ test("hiding makes the threat director search the last known player position", (
   assert.equal(state.mode.hidden, true);
   assert.equal(state.mode.enemy.state, "searching");
   assert.ok(state.mode.enemy.searchTimer > 0);
-  assert.deepEqual(state.mode.enemy.lastKnownPosition, { x: 11, z: 0 });
+  assert.deepEqual(state.mode.enemy.lastKnownPosition, { x: 10, z: 0 });
 });
 
 test("player baton attacks use their own cooldown and require melee range", () => {
   const game = createGameGenreSession({ genre: "horror" });
   game.dispatch("collect-baton");
   assert.equal(game.dispatch("attack").reason, "guard-out-of-reach");
-  game.dispatch("move", { dx: 16 });
+  for (let step = 0; step < 8; step += 1) game.dispatch("move", { dx: 2 });
   assert.equal(game.dispatch("attack").ok, true);
   assert.equal(game.snapshot().mode.enemy.health, 75);
   assert.equal(game.dispatch("attack").reason, "attack-cooldown");
@@ -74,4 +74,20 @@ test("generated browser runtime includes the same threat director state machine"
   assert.match(script, /lastKnownPosition/);
   assert.match(script, /patrolRoute/);
   assert.match(script, /guard-out-of-reach/);
+});
+
+test("horror movement clamps oversized creator or runtime input vectors", () => {
+  const game = createGameGenreSession({ genre: "horror" });
+  game.dispatch("move", { dx: 500, dz: 500 });
+  const moved = game.snapshot().player;
+  assert.ok(Math.hypot(moved.x, moved.z) <= 2.000001);
+  assert.ok(Math.abs(moved.x - moved.z) < 0.000001);
+});
+
+test("horror combat ignores oversized caller-supplied damage values", () => {
+  const game = createGameGenreSession({ genre: "horror" });
+  game.dispatch("collect-baton");
+  for (let step = 0; step < 8; step += 1) game.dispatch("move", { dx: 2 });
+  assert.equal(game.dispatch("attack", { damage: 100000 }).ok, true);
+  assert.equal(game.snapshot().mode.enemy.health, 75);
 });
