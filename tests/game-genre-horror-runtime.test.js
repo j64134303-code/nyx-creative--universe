@@ -25,7 +25,8 @@ test("ambush window expires into pursuit and cannot immediately retrigger", () =
   const ambush = game.snapshot().mode.enemy;
   assert.equal(ambush.state, "ambushing");
   assert.ok(ambush.ambushTimer > 0);
-  game.tick(0.85);
+  // Runtime ticks cap each delta at 0.25s; advance four realistic frames to cover the 0.8s window.
+  for (let frame = 0; frame < 4; frame += 1) game.tick(0.25);
   const recovered = game.snapshot().mode.enemy;
   assert.equal(recovered.state, "pursuing");
   assert.equal(recovered.ambushTimer, 0);
