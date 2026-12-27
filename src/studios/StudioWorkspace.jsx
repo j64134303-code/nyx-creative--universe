@@ -3140,6 +3140,26 @@ export default function StudioWorkspace({
       // Character creation needs a persistent project to store the approved
       // identity reference. Create one only when the planner actually requests
       // a character render; ordinary chat does not create empty projects.
+      // Every specialist operation is durably tracked in the project execution ledger.
+      // A first-time chat can have a conversation but no project yet; create its
+      // owning project before building the queue, otherwise persistStudioLedger
+      // rejects the first stage and the worker is never mounted.
+      if (plannedOperations.length > 0 && !projectForRequest) {
+        const leadStudioForProject = routedLeadStudioId || studioId;
+        const requestedTitle = plannedOperations.find(operation =>
+          typeof operation.parameters?.title === "string" && operation.parameters.title.trim()
+        )?.parameters?.title || finalCreatorMessage;
+        const project = await createUserProject({
+          title: String(requestedTitle || "New creative production").replace(/[\\r\\n]+/g, " ").trim().slice(0, 100) || "New creative production",
+          leadStudioId: leadStudioForProject
+        });
+        projectForRequest = project.id;
+        setProjects(items => [project, ...items.filter(item => item.id !== project.id)]);
+        setProjectId(project.id);
+        try { localStorage.setItem("nyx-active-project-id", project.id); } catch {}
+        if (threadId) await updateStudioConversationProject({ conversationId: threadId, projectId: project.id });
+      }
+
       const requestsCharacterRender = plannedOperations.some(operation =>
         operation?.operation === "generate_character" && operation?.studioId === "characters"
       );
