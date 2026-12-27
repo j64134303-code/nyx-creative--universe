@@ -92,3 +92,17 @@ test("joint translation constraints clamp local bone movement",()=>{
  const constrained=applyGame3DSkeletonConstraints(constrainedRig,pose);
  assert.deepEqual(constrained.bones.head.translation,{x:.1,y:1.2,z:.1});
 });
+
+test("skeletal quaternion tracks use shortest-arc spherical interpolation",()=>{
+ const halfTurn={x:0,y:0,z:1,w:0};
+ const opposite={x:0,y:0,z:-1,w:0};
+ const clip={id:"turn",duration:1,tracks:[{boneId:"head",property:"rotation",keys:[
+  {time:0,value:{x:0,y:0,z:0,w:1}},
+  {time:1,value:halfTurn}
+ ]}]};
+ const midpoint=sampleGame3DSkeletonClip(rig,clip,.5).pose.bones.head.rotation;
+ assert.ok(Math.abs(Math.hypot(midpoint.x,midpoint.y,midpoint.z,midpoint.w)-1)<1e-9);
+ assert.ok(Math.abs(midpoint.z-Math.SQRT1_2)<1e-6);
+ const reverse=sampleGame3DSkeletonClip(rig,{...clip,tracks:[{...clip.tracks[0],keys:[{time:0,value:{x:0,y:0,z:0,w:1}},{time:1,value:opposite}]}]},.5).pose.bones.head.rotation;
+ assert.ok(Math.abs(reverse.z-midpoint.z)<1e-6);
+});
