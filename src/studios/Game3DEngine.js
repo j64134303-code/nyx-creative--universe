@@ -13,7 +13,7 @@ function cleanText(value, max = 160) {
 
 export function getGame3DSkinningPaletteCapacity(maxVertexUniformVectors, reservedVertexUniformVectors = 32) {
   const available = Math.max(0, Math.floor(Number(maxVertexUniformVectors) || 0) - Math.max(0, Math.floor(Number(reservedVertexUniformVectors) || 0)));
-  return Math.max(1, Math.floor(available / 4));
+  return Math.max(1, Math.min(256, Math.floor(available / 4)));
 }
 
 function stableGameInstanceId(value) {
