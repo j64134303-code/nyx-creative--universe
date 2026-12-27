@@ -69,3 +69,47 @@ export function blendGame3DSkeletonPoses(skeletonInput={},layers=[]){
  }
  return applyGame3DSkeletonConstraints(skeleton,{skeletonId:skeleton.id,bones});
 }
+
+function inverseQuaternion(q){const n=quaternion(q);return {x:-n.x,y:-n.y,z:-n.z,w:n.w};}
+function cross3(a,b){return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x};}
+function dot3(a,b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+function fromToQuaternion(from,to){
+ const a=vector(from),b=vector(to),al=Math.hypot(a.x,a.y,a.z),bl=Math.hypot(b.x,b.y,b.z);
+ if(al<1e-9||bl<1e-9)return {x:0,y:0,z:0,w:1};
+ const u={x:a.x/al,y:a.y/al,z:a.z/al},v={x:b.x/bl,y:b.y/bl,z:b.z/bl},d=clamp(dot3(u,v),-1,1,1);
+ if(d<-.999999){let axis=cross3(u,{x:1,y:0,z:0});if(Math.hypot(axis.x,axis.y,axis.z)<1e-6)axis=cross3(u,{x:0,y:1,z:0});const n=Math.hypot(axis.x,axis.y,axis.z)||1;return quaternion({x:axis.x/n,y:axis.y/n,z:axis.z/n,w:0});}
+ const c=cross3(u,v);return quaternion({x:c.x,y:c.y,z:c.z,w:1+d});
+}
+/**
+ * Iterative CCD inverse kinematics. chain is ordered root-to-effector and
+ * target is expressed in skeleton/model space. Returns a constrained pose
+ * plus convergence diagnostics; it never mutates the supplied pose.
+ */
+export function solveGame3DSkeletonCCD(skeletonInput={},poseInput={},options={}){
+ const skeleton=createGame3DSkeleton(skeletonInput),byId=new Map(skeleton.bones.map(b=>[b.id,b]));
+ const chain=(Array.isArray(options.chain)?options.chain:[]).map(String);
+ const errors=[];
+ if(chain.length<2||chain.some(id=>!byId.has(id)))errors.push({reason:"IK_CHAIN_INVALID"});
+ for(let i=1;i<chain.length;i++)if(byId.get(chain[i]).parentId!==chain[i-1])errors.push({reason:"IK_CHAIN_NOT_HIERARCHICAL",boneId:chain[i]});
+ const target=vector(options.target),tolerance=clamp(options.tolerance,1e-5,1,0.01),iterations=Math.floor(clamp(options.iterations,1,256,24));
+ if(errors.length)return {ok:false,converged:false,errors,pose:applyGame3DSkeletonConstraints(skeleton,poseInput),iterations:0,effectorPosition:null,error:null};
+ const pose={skeletonId:skeleton.id,bones:{...createGame3DPose(skeleton,poseInput.bones||{}).bones}};
+ let result=computeGame3DSkinMatrices(skeleton,pose),effector=()=>result.worldTransforms[chain[chain.length-1]].position;
+ let error=Math.hypot(effector().x-target.x,effector().y-target.y,effector().z-target.z),used=0;
+ for(;used<iterations&&error>tolerance;used++){
+  for(let index=chain.length-2;index>=0&&error>tolerance;index--){
+   result=computeGame3DSkinMatrices(skeleton,pose);
+   const joint=result.worldTransforms[chain[index]],end=effector();
+   const delta=fromToQuaternion({x:end.x-joint.position.x,y:end.y-joint.position.y,z:end.z-joint.position.z},{x:target.x-joint.position.x,y:target.y-joint.position.y,z:target.z-joint.position.z});
+   const parentId=byId.get(chain[index]).parentId,parentWorld=parentId?result.worldTransforms[parentId].rotation:{x:0,y:0,z:0,w:1};
+   const localDelta=quatMultiply(quatMultiply(inverseQuaternion(parentWorld),delta),parentWorld);
+   pose.bones[chain[index]]={...pose.bones[chain[index]],rotation:quatMultiply(localDelta,pose.bones[chain[index]].rotation)};
+   pose.bones[chain[index]].rotation=quaternion(pose.bones[chain[index]].rotation);
+   result=computeGame3DSkinMatrices(skeleton,pose);
+   const current=effector();error=Math.hypot(current.x-target.x,current.y-target.y,current.z-target.z);
+  }
+ }
+ const finalPose=applyGame3DSkeletonConstraints(skeleton,pose),finalResult=computeGame3DSkinMatrices(skeleton,finalPose),position=finalResult.worldTransforms[chain[chain.length-1]].position;
+ error=Math.hypot(position.x-target.x,position.y-target.y,position.z-target.z);
+ return {ok:finalResult.ok,converged:error<=tolerance,errors:finalResult.errors,pose:finalPose,iterations:used,effectorPosition:position,error};
+}
