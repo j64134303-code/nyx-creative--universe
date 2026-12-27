@@ -242,7 +242,25 @@ export function runGameGenreEngineAcceptance(genre,brief="",seed=1){
  const act=(action,payload)=>game.dispatch(action,payload);
  switch(resolved.family){
  case "platformer":act("jump");act("collect",{item:"coin"});act("reach-exit");check("jump-collect-exit",game.snapshot().status==="won");break;
- case "horror":act("inspect",{clue:"acceptance-clue"});act("hide");act("enter-safe-zone");check("clue-hide-safe-zone",game.snapshot().world.clues.includes("acceptance-clue")&&game.snapshot().world.threat===0);break;
+ case "horror":{
+  act("inspect",{clue:"acceptance-clue"});
+  act("hide");game.tick(0.25);
+  check("clue-hide-search-state",game.snapshot().world.clues.includes("acceptance-clue")&&game.snapshot().mode.enemy.state==="searching");
+  let pursuitState=game.snapshot();pursuitState.mode.hidden=false;pursuitState.mode.enemy.x=2;pursuitState.mode.enemy.z=0;pursuitState.mode.enemy.state="pursuing";pursuitState.mode.enemy.alerted=true;pursuitState.mode.enemy.attackCooldown=0;pursuitState.mode.enemy.staggerTimer=0;game.restore(pursuitState);
+  const healthBefore=game.snapshot().player.health;game.tick(0.25);
+  check("enemy-pursuit-and-damage",game.snapshot().mode.enemy.distance<2&&game.snapshot().player.health<healthBefore);
+  const noKey=act("unlock-exit");check("exit-key-gate",!noKey.ok&&noKey.reason==="brass-key-required");
+  const noBaton=act("attack");check("combat-equipment-gate",!noBaton.ok&&noBaton.reason==="service-baton-required");
+  let combatState=game.snapshot();combatState.mode.enemy.x=2;combatState.mode.enemy.z=0;combatState.mode.enemy.health=25;combatState.mode.enemy.distance=2;combatState.mode.enemy.staggerTimer=0;combatState.mode.enemy.attackCooldown=0;game.restore(combatState);
+  act("collect-baton");const attack=act("attack",{damage:25});
+  check("baton-combat-defeat",attack.ok&&game.snapshot().mode.enemy.health===0&&game.snapshot().world.flags["objective:guard-defeated"]===true);
+  act("collect-key");const unlocked=act("unlock-exit");
+  check("key-gated-ending",unlocked.ok&&game.snapshot().status==="won"&&game.snapshot().mode.exitLocked===false);
+  const saved=game.serialize();let fresh=createGameGenreSession({genre,brief,seed});fresh.restore(saved);
+  check("versioned-horror-save-restore",fresh.snapshot().status==="won"&&fresh.snapshot().mode.hasExitKey===true&&fresh.snapshot().mode.hasBaton===true);
+  act("enter-safe-zone");check("safe-zone-threat-reset",game.snapshot().world.threat===0);
+  break;
+ }
  case "survival":
   act("gather",{item:"wood"});act("craft",{recipe:"shelter"});act("rest");
   check("shelter-and-rest",game.snapshot().mode.shelter===true&&game.snapshot().player.health>0);
