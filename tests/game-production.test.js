@@ -62,6 +62,7 @@ test("Subway 3D runtime compilation and procedural generation are bundled reliab
 test("Game Creation never saves a prototype and only saves a finished build after live QA and manual playthrough", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ const preflight = workspace.indexOf("const preflightAssessment=assessGameBuildRequirements(projectSpec)");
  const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
  const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
  const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
