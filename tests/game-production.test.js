@@ -63,7 +63,7 @@ test("Game Creation never saves a prototype and only saves a finished build afte
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  const preflight = workspace.indexOf("const preflightAssessment=assessGameBuildRequirements(projectSpec)");
- const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
+ const assets = workspace.indexOf("await createSubwayEscapeProceduralAssetPack()");
  const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
  const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
  assert.ok(preflight>=0&&assets>preflight,"engine capability preflight must run before expensive procedural asset generation");
