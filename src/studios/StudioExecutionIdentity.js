@@ -25,6 +25,11 @@ export function shouldKeepActiveStudioOperation(active, queue) {
   const matching = ledgerOperations.find(item => item?.ledgerExecutionId === active.ledgerExecutionId);
   const belongsToQueue = active.workerAssignment?.productionRunId === queue?.id || Boolean(matching);
   if (!belongsToQueue) return true;
+  // A game workspace owns its execution until it explicitly reports
+  // completion/failure or its execution timeout/recovery path releases it.
+  // Ledger refreshes can temporarily lag behind the successful atomic claim;
+  // they must never unmount a still-running, explicitly-completed operation.
+  if (active.requiresExplicitCompletion === true && active.workerState?.state === "running") return true;
   // Missing in-memory ledger data is not proof that a live owner is stale.
   // Release only when the matching durable snapshot explicitly shows a
   // non-dispatched state; otherwise a queue refresh can unmount active work.
