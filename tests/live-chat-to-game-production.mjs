@@ -148,6 +148,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const coreResponses = [];
+  const dispatchTrace = [];
   const browserErrors = [];
   const pendingRequests = new Map();
   const recentNetworkEvents = [];
@@ -171,7 +172,13 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
   let isolatedUserId = null;
   let originalProjectIds = [];
   page.on("pageerror", error => browserErrors.push(error.message));
-  page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
+  page.on("console", message => {
+    if (message.type() === "error") browserErrors.push(message.text());
+    if (message.text().includes("NYX_GAME_DISPATCH_TRACE")) {
+      dispatchTrace.push(message.text().slice(0, 1200));
+      if (dispatchTrace.length > 80) dispatchTrace.shift();
+    }
+  });
   page.on("response", async response => {
     if (!response.url().includes("/functions/v1/nyx-core")) return;
     let body = null;
@@ -252,9 +259,22 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       gameResultCount: await page.locator(".nyx-game-chat-result").count(),
       assistantMessages: (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).slice(-4),
       visiblePageTail: (await page.locator("body").innerText()).slice(-4500),
-      browserErrors: browserErrors.slice(-15)
+      browserErrors: browserErrors.slice(-15),
+      dispatchTrace
     }));
-    await waitForWorkspace(page);
+    try {
+      await waitForWorkspace(page);
+    } catch (workspaceError) {
+      console.error("NYX_LIVE_DISPATCH_TRACE_AT_WORKSPACE_TIMEOUT", JSON.stringify({
+        dispatchTrace,
+        browserErrors: browserErrors.slice(-25),
+        pendingRequests: [...pendingRequests.entries()].map(([request, startedAt]) => ({
+          method: request.method(), url: request.url(), elapsedMs: Date.now() - startedAt
+        })).slice(-20),
+        recentNetworkEvents: recentNetworkEvents.slice(-30)
+      }));
+      throw workspaceError;
+    }
     const chatOnly = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
     assert.equal(chatOnly, true, "The game result should appear in the chat-first creator flow.");
     assert.equal(await page.locator(".nyx-game-chat-result").isVisible(), true, "The playable game result was not handed back into chat.");
