@@ -261,7 +261,7 @@ test("Game Creation uses the live AI planner first and local registered work ord
  assert.match(timeoutPolicy, /independent provider/);
  assert.doesNotMatch(timeoutPolicy, /error.status === 413/);
  const groqRetry = core.slice(core.indexOf("if (canUseFallback(error)"), core.indexOf("if (OPENROUTER_API_KEY &&", core.indexOf("if (canUseFallback(error)")));
- assert.match(groqRetry, /\[429, 422, 413\]/);
+ assert.match(groqRetry, /\[413, 429, 422\]/);
 
  assert.match(core, /Groq attempt failed; retrying without provider-enforced JSON mode/);
  assert.match(core, /timed out\|timeout\|abort/);
