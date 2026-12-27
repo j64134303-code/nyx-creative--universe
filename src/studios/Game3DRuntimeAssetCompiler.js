@@ -96,7 +96,7 @@ function extractMeshVertices(mesh, normalizationMatrix) {
 
 export const GAME_3D_GPU_SKIN_BONE_LIMIT = 24;
 
-function extractGpuSkinningData(mesh, normalizationMatrix) {
+export function extractGpuSkinningData(mesh, normalizationMatrix) {
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length || mesh.skeleton.bones.length > GAME_3D_GPU_SKIN_BONE_LIMIT) return null;
   const geometry = mesh.geometry;
   const position = geometry?.getAttribute?.("position");
