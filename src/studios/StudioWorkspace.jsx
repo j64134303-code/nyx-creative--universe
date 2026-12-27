@@ -484,7 +484,19 @@ export default function StudioWorkspace({
   }
 
   async function dispatchNextStudioOperation() {
-    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-enter", alreadyDispatching: dispatchingStudioOperationRef.current });
+    const entryQueue = studioExecutionQueueRef.current;
+    const entryActive = activeStudioOperationRef.current;
+    const entryLedger = (entryQueue?.ledgerOperations || []).find(item => item?.ledgerExecutionId === entryActive?.ledgerExecutionId);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "dispatch-enter",
+      alreadyDispatching: dispatchingStudioOperationRef.current,
+      activeExecutionId: entryActive?.executionId || null,
+      activeLedgerExecutionId: entryActive?.ledgerExecutionId || null,
+      activeProductionRunId: entryActive?.workerAssignment?.productionRunId || null,
+      queueId: entryQueue?.id || null,
+      matchingLedgerStatus: entryLedger?.ledgerState?.status || entryLedger?.status || null,
+      matchingLedgerFound: Boolean(entryLedger)
+    });
     if (dispatchingStudioOperationRef.current) return;
     dispatchingStudioOperationRef.current = true;
     try {
@@ -1030,6 +1042,13 @@ export default function StudioWorkspace({
     } finally {
       const activeQueue = studioExecutionQueueRef.current;
       const shouldContinue = activeQueue?.dispatchRequested === true;
+      console.info("NYX_GAME_DISPATCH_TRACE", {
+        stage: "dispatch-finally",
+        shouldContinue,
+        queueId: activeQueue?.id || null,
+        activeExecutionId: activeStudioOperationRef.current?.executionId || null,
+        activeLedgerExecutionId: activeStudioOperationRef.current?.ledgerExecutionId || null
+      });
       if (activeQueue) delete activeQueue.dispatchRequested;
       dispatchingStudioOperationRef.current = false;
       if (shouldContinue) void dispatchNextStudioOperation();
