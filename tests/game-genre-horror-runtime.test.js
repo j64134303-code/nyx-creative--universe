@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createGameGenreSession,
+  buildGameGenreRuntimeScript
+} from "../src/studios/GameGenreEngineRuntime.js";
+
+test("horror threat director patrols, detects sprinting player, and transitions into ambush", () => {
+  const game = createGameGenreSession({ genre: "horror", brief: "Survive an aggressive subway guard." });
+  const initial = game.snapshot().mode.enemy;
+  assert.equal(initial.state, "patrol");
+  game.tick(0.2);
+  assert.notEqual(game.snapshot().mode.enemy.z, initial.z, "guard should follow its patrol route");
+  game.dispatch("sprint", { dx: 10 });
+  assert.equal(game.snapshot().mode.enemy.state, "ambushing");
+  game.tick(0.2);
+  assert.ok(game.snapshot().mode.enemy.distance < 8.1, "guard should close distance during an ambush");
+});
+
+test("hiding makes the threat director search the last known player position", () => {
+  const game = createGameGenreSession({ genre: "horror" });
+  game.dispatch("sprint", { dx: 10 });
+  game.dispatch("hide");
+  game.tick(0.1);
+  const state = game.snapshot();
+  assert.equal(state.mode.hidden, true);
+  assert.equal(state.mode.enemy.state, "searching");
+  assert.ok(state.mode.enemy.searchTimer > 0);
+  assert.deepEqual(state.mode.enemy.lastKnownPosition, { x: 10, z: 0 });
+});
+
+test("player baton attacks use their own cooldown and require melee range", () => {
+  const game = createGameGenreSession({ genre: "horror" });
+  game.dispatch("collect-baton");
+  assert.equal(game.dispatch("attack").reason, "guard-out-of-reach");
+  game.dispatch("move", { dx: 16 });
+  assert.equal(game.dispatch("attack").ok, true);
+  assert.equal(game.snapshot().mode.enemy.health, 75);
+  assert.equal(game.dispatch("attack").reason, "attack-cooldown");
+  game.tick(0.5);
+  assert.equal(game.snapshot().mode.playerAttackCooldown, 0);
+});
+
+test("brass key unlocks the emergency exit only when the guard is not blocking it", () => {
+  const game = createGameGenreSession({ genre: "horror" });
+  game.dispatch("collect-key");
+  assert.equal(game.dispatch("unlock-exit").ok, true);
+  assert.equal(game.snapshot().status, "won");
+  assert.equal(game.snapshot().mode.exitLocked, false);
+});
+
+test("generated browser runtime includes the same threat director state machine", () => {
+  const script = buildGameGenreRuntimeScript({ genre: "horror", brief: "Subway survival" });
+  assert.match(script, /ambushing/);
+  assert.match(script, /lastKnownPosition/);
+  assert.match(script, /patrolRoute/);
+  assert.match(script, /guard-out-of-reach/);
+});
