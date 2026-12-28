@@ -121,20 +121,24 @@ test("chat-generated game artifacts pass integrity and live engine QA before bei
   assert.equal(checked.evidence.gameType,"canvas");
 });
 
-test("Coin Quest cannot be generated from a starter engine before professional gates pass", async () => {
-  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+test("Coin Quest may reach live QA through a connected runtime but cannot be saved before release checks", async () => {
+  const { createGameProjectSpec, assessGameBuildRequirements, assessGameBuildPreflight } = await import("../src/studios/GameCreationArchitecture.js");
   const { readFile } = await import("node:fs/promises");
   const brief = "Create Coin Quest, a fully playable 2D platformer for desktop and Android browsers. Include movement, jumping, collectible coins, hazards, a finish flag, restart, touch controls, and save/resume progress.";
   const spec = createGameProjectSpec({ title:"Coin Quest", brief, targetPlatforms:["browser"], gameMode:"platformer" });
   const assessment = assessGameBuildRequirements(spec);
+  const preflight = assessGameBuildPreflight(spec);
   assert.equal(spec.gameMode,"platformer");
   assert.equal(assessment.browser2DStarterAvailable,false);
   assert.equal(assessment.requiresEngineAdapter,true);
   assert.equal(assessment.professionalReady,false);
   assert.equal(assessment.templateFallbackAllowed,false);
+  assert.equal(preflight.ready,true,"connected platformer adapters may build an unsaved candidate for live QA");
   const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
-  assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
-  assert.match(workspace,/No default template or prototype was substituted/);
+  assert.match(workspace,/assessGameBuildPreflight\(projectSpec\)/);
+  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace,/completedFromStartToFinish:true/);
+  assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
 
 
@@ -301,14 +305,16 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /will not test a different game's file/);
 });
 
-test("phone-and-computer requests preserve browser targets but never bypass the production engine gate", async () => {
+test("phone-and-computer requests preserve browser targets and still require post-build QA before saving", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace,/crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
  assert.match(workspace,/requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
  assert.match(workspace,/requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
- assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/assessGameBuildPreflight\(projectSpec\)/);
+ assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+ assert.match(workspace,/completedFromStartToFinish:true/);
 });
 test("3D player uses a supplied human character model and blocks instead of showing a fake box person", async () => {
  const { createGame3DHtml } = await import("../src/studios/Game3DEngine.js");
