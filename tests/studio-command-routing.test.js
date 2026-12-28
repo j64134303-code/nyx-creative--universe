@@ -696,7 +696,7 @@ test("Games reports every invalid or unsaved assigned operation as failed instea
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
   assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(games, /console\.error\("NYX_GAME_PRODUCTION_BUILD_FAILURE"[\\s\\S]{0,900}onOperationFailed/);
+  assert.match(games, /console\.error\("NYX_GAME_PRODUCTION_BUILD_FAILURE"[\s\S]{0,900}onOperationFailed/);
   assert.match(games, /This game requires additional engine\/platform capabilities and a NYX project[\s\S]{0,220}onOperationFailed/);
 });
 
