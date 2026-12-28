@@ -337,8 +337,26 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     };
     const approachAndInteract = async pattern => {
       let lastError;
-      for (let step = 0; step < 20; step++) {
-        await move(["a", "w"], 100);
+      const targetName = /Baton/i.test(String(pattern)) ? "baton" : "key";
+      for (let step = 0; step < 30; step++) {
+        const direction = await frame.evaluate(targetName => {
+          const state = window.__NYX_GAME_SUBWAY_DIAGNOSTICS;
+          if (!state?.player || !state?.[targetName]) return [];
+          const dx = state[targetName].x - state.player.x;
+          const dz = state[targetName].z - state.player.z;
+          const yaw = Number(state.cameraYaw) || 0;
+          // Convert world-space target direction into the camera-relative
+          // local movement axes consumed by readLocalInput().
+          const localX = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+          const localZ = -dx * Math.sin(yaw) + dz * Math.cos(yaw);
+          const keys = [];
+          if (localX < -0.12) keys.push("a");
+          else if (localX > 0.12) keys.push("d");
+          if (localZ < -0.12) keys.push("w");
+          else if (localZ > 0.12) keys.push("s");
+          return keys;
+        }, targetName);
+        if (direction.length) await move(direction, 100);
         await interact();
         try { return await waitForGameStatus(frame, page, pattern, 350); }
         catch (error) { lastError = error; }
