@@ -413,10 +413,10 @@ test("a transient missing React execution ref restores the exact dispatched game
 
 test("dispatch owner-clear diagnostics never read a callback result outside callback scope", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  const diagnostics = [...workspace.matchAll(/console\\.info\\("NYX_GAME_DISPATCH_TRACE", \\{ stage: "active-owner-cleared"[\\s\\S]*?\\}\\);/g)];
+  const diagnostics = [...workspace.matchAll(/console\.info\("NYX_GAME_DISPATCH_TRACE", \{ stage: "active-owner-cleared"[\s\S]*?\}\);/g)];
   assert.ok(diagnostics.length >= 3, "owner-clear trace points remain observable");
   for (const diagnostic of diagnostics) {
-    assert.doesNotMatch(diagnostic[0], /\\bresult\\?/);
-    assert.match(diagnostic[0], /activeStudioOperationRef\\.current/);
+    assert.doesNotMatch(diagnostic[0], /\bresult\?/);
+    assert.match(diagnostic[0], /activeStudioOperationRef\.current/);
   }
 });
