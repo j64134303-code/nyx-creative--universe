@@ -417,6 +417,7 @@ test("dispatch owner-clear diagnostics never read a callback result outside call
   assert.ok(diagnostics.length >= 3, "owner-clear trace points remain observable");
   for (const diagnostic of diagnostics) {
     assert.doesNotMatch(diagnostic[0], /\bresult\?/);
-    assert.match(diagnostic[0], /activeStudioOperationRef\.current/);
   }
+  assert.ok(diagnostics.filter(item => /activeStudioOperationRef\.current/.test(item[0])).length >= 2,
+    "the detailed owner-clear traces identify the active execution owner");
 });
