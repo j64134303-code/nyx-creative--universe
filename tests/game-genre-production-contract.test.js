@@ -77,17 +77,20 @@ test("Game Creation rejects stale or missing NYX CORE engine contract versions b
   assert.match(workspace, /No game or prototype was generated or saved/);
 });
 
-test("Game Creation blocks before generating or saving a default starter/prototype", async () => {
+test("Game Creation allows connected adapters to build an unsaved candidate but keeps final save behind QA", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const preflight = workspace.indexOf("assessGameBuildPreflight(projectSpec)");
   const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
-  const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
-  const finishedBuild = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate", gate);
-  const save = workspace.indexOf("await saveGameSupportFiles", gate);
-  assert.ok(assets >= 0, "candidate assets must be generated");
-  assert.ok(gate > assets, "candidate asset generation must precede final production assessment");
-  assert.ok(finishedBuild > gate, "the final gate must run before finished game HTML is generated");
-  assert.ok(save > gate, "the final gate must run before any output is saved");
-  assert.match(workspace.slice(gate, finishedBuild), /No default template or prototype was substituted/);
+  const finalAssessment = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
+  const finishedBuild = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
+  const save = workspace.indexOf("await saveGameSupportFiles");
+  assert.ok(preflight >= 0 && assets > preflight, "connected adapter preflight must run before candidate asset generation");
+  assert.ok(finalAssessment > assets && finishedBuild > finalAssessment, "candidate assets must be compiled before live QA");
+  assert.doesNotMatch(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.ok(save > finishedBuild, "candidate output must reach the QA-gated save handler only after compilation");
+  assert.match(workspace,/templateFallbackAllowed!==false/);
+  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace,/completedFromStartToFinish:true/);
   assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
 
