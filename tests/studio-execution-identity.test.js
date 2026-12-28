@@ -396,3 +396,14 @@ test("a running explicit-completion game owner survives a stale non-dispatched q
     }]
   }), false);
 });
+
+test("a transient missing React execution ref restores the exact dispatched game workspace instead of advancing the queue", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /queue\.activeExecution = \{ active: activeStudioOperationRef\.current, mountedExecution \}/);
+  assert.match(workspace, /const queuedOwner = queue\.activeExecution/);
+  assert.match(workspace, /queuedOwner\.active\.requiresExplicitCompletion === true/);
+  assert.match(workspace, /activeStudioOperationRef\.current = queuedOwner\.active/);
+  assert.match(workspace, /setStudioExecution\(queuedOwner\.mountedExecution\)/);
+  assert.match(workspace, /active-workspace-owner-restored/);
+  assert.match(workspace, /queue\?\.activeExecution\?\.active\?\.executionId === result\.executionId\) queue\.activeExecution = null/);
+});
