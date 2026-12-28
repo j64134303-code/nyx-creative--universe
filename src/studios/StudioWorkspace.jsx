@@ -1384,6 +1384,24 @@ export default function StudioWorkspace({
 
   async function handleStudioOperationFailed(result) {
     const active = activeStudioOperationRef.current;
+    // Preserve the original workspace failure evidence before the owner is cleared.
+    // This is diagnostic only: it does not bypass readiness gates or alter retry policy.
+    console.error("NYX_STUDIO_OPERATION_FAILURE", {
+      studioId: result?.studioId || active?.studioId || null,
+      operation: result?.operation || active?.operation || null,
+      executionId: result?.executionId || active?.executionId || null,
+      ledgerExecutionId: active?.ledgerExecutionId || null,
+      errorCode: result?.errorCode || result?.code || null,
+      message: String(result?.message || result?.error?.message || result?.error || "Studio operation failed without an error message").slice(0, 1200),
+      phase: result?.phase || null,
+      retryable: typeof result?.retryable === "boolean" ? result.retryable : null,
+      sideEffectsStarted: typeof result?.sideEffectsStarted === "boolean" ? result.sideEffectsStarted : null,
+      requiredCapabilities: Array.isArray(result?.requiredCapabilities) ? result.requiredCapabilities.slice(0, 40) : [],
+      activeOwnerPresent: Boolean(active),
+      activeOwnerMatches: Boolean(active && active.studioId === result?.studioId && active.operation === result?.operation && active.executionId === result?.executionId),
+      queueId: studioExecutionQueueRef.current?.id || null,
+      queueNextIndex: Number.isInteger(studioExecutionQueueRef.current?.nextIndex) ? studioExecutionQueueRef.current.nextIndex : null
+    });
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
         !result?.executionId || active.executionId !== result.executionId) return;
     clearStudioExecutionTimeout();
