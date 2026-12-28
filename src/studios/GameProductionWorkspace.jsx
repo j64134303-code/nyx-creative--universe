@@ -297,7 +297,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    // Full release certification is intentionally deferred until the generated
    // candidate passes embedded browser QA and the creator's complete playthrough.
    const preflightAssessment=assessGameBuildPreflight(projectSpec);
-   if(!preflightAssessment.ready||projectSpec.templateFallbackAllowed!==false){
+   if(!preflightAssessment.ready||preflightAssessment.releaseAssessment.templateFallbackAllowed!==false){
     const blockers=preflightAssessment.blockers||["A required engine adapter or genre runtime is unavailable."];
     const reason="NYX stopped before generating game assets because a required runtime adapter is unavailable. No game or placeholder was created. Blockers: "+blockers.join("; ")+".";
     setPreview(false);setError(reason);setStatus(reason);
