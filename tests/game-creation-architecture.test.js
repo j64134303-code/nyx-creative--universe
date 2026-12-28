@@ -521,12 +521,38 @@ test("3D engine foundation is never mistaken for a production-ready 3D pipeline"
   assert.equal(assessment.status, "production-engine-required");
   assert.ok(assessment.adapterRequirements.some(item => item.includes("authored/imported environment assets")));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
-  assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
+  assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && adapter.productionReady));
+  assert.ok(plan.some(adapter => adapter.id === "npc-ai-simulation" && adapter.ready && adapter.productionReady));
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.match(blueprint, /Professional release readiness: not certified/);
   assert.match(blueprint, /Do not substitute a prototype or starter/);
   assert.match(blueprint, /production 3D engine and high-fidelity asset pipeline/);
+});
+
+
+test("verified 3D character and NPC foundation adapters cite the exact unit and browser acceptance suites", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game with a human survivor and an aggressive station guard.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const plan = resolveGameEnginePlan(spec, assessGameBuildRequirements(spec));
+  const character = plan.find(adapter => adapter.id === "character-and-animation");
+  const npc = plan.find(adapter => adapter.id === "npc-ai-simulation");
+  assert.ok(character?.productionReady);
+  assert.ok(character.acceptanceEvidence.unitSuites.includes("src/studios/Game3DSkeletonSystem.test.js"));
+  assert.ok(character.acceptanceEvidence.unitSuites.includes("src/studios/Game3DRuntimeAssetCompiler.test.js"));
+  assert.ok(character.acceptanceEvidence.browserChecks.some(item => /GPU-skinned imported character/.test(item)));
+  assert.ok(npc?.productionReady);
+  assert.ok(npc.acceptanceEvidence.unitSuites.includes("tests/game-subway-production-world.test.js"));
+  assert.ok(npc.acceptanceEvidence.browserChecks.some(item => /baton combat defeats the guard/.test(item)));
+  const workstreams = buildGameProductionWorkstreams(spec, assessGameBuildRequirements(spec));
+  assert.equal(workstreams.find(item => item.id === "characters-animation").status, "awaiting-verification");
+  assert.equal(workstreams.find(item => item.id === "ai-physics").status, "awaiting-verification");
+  assert.equal(assessGameBuildRequirements(spec).professionalReady, false, "adapter foundation tests cannot substitute for a complete release playthrough");
 });
 
 test("Android plus desktop-browser third-person 3D requests route to the browser WebGL build, not native packaging", () => {
@@ -564,7 +590,9 @@ test("seven shared production workstreams block certification until implementati
   ]);
   assert.ok(workstreams.filter(item => item.id !== "online-live-services").every(item => item.required));
   assert.equal(workstreams.find(item => item.id === "online-live-services").required, false, "offline single-player games must not require online infrastructure");
-  assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
+  assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "awaiting-verification"));
+  assert.ok(workstreams.some(item => item.id === "ai-physics" && item.status === "awaiting-verification"));
+  assert.ok(workstreams.some(item => item.id === "world-environment" && item.status === "implementation-required"), "the 3D world pipeline remains blocked until its remaining release criteria are proven");
   const genreWorkstream = workstreams.find(item => item.id === "genre-gameplay");
   assert.equal(genreWorkstream.status, "implementation-required");
   assert.ok(genreWorkstream.genreRequirements.mechanics.length > 0, "genre-specific mechanics must be carried into the release gate");
