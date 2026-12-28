@@ -411,6 +411,19 @@ test("a transient missing React execution ref restores the exact dispatched game
 });
 
 
+test("studio operation failure diagnostics preserve the original error and readiness evidence before clearing ownership", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const handlerStart = workspace.indexOf("async function handleStudioOperationFailed(result)");
+  const handlerEnd = workspace.indexOf("async function handleStudioProjectAssetSaved", handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, "failure handler is present");
+  const handler = workspace.slice(handlerStart, handlerEnd);
+  assert.ok(handler.indexOf('console.error("NYX_STUDIO_OPERATION_FAILURE"') < handler.indexOf("activeStudioOperationRef.current = null"),
+    "original failure evidence is logged before the active owner is cleared");
+  for (const field of ["errorCode", "message:", "phase:", "retryable:", "sideEffectsStarted:", "requiredCapabilities:", "activeOwnerMatches", "queueNextIndex"]) {
+    assert.ok(handler.includes(field), "failure diagnostics include " + field);
+  }
+});
+
 test("dispatch owner-clear diagnostics never read a callback result outside callback scope", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const diagnostics = [...workspace.matchAll(/console\.info\("NYX_GAME_DISPATCH_TRACE", \{ stage: "active-owner-cleared"[\s\S]*?\}\);/g)];
