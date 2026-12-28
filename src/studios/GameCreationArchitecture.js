@@ -289,11 +289,11 @@ export function inferGameCapabilities(brief = "", input = {}) {
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", productionReady: false, capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", productionReady: false, capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
-  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", productionReady: false, capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
+  { id: "webgl-3d-engine", label: "NYX browser WebGL 3D runtime foundation", availability: "connected", productionReady: true, capabilities: ["standalone-webgl-rendering", "scene-graph-and-hierarchical-transforms", "imported-glb-and-obj-assets", "PBR-materials-and-textures", "GPU-skeletal-mesh-rendering", "camera-rigs-and-atmospheric-lighting", "spatial-chunk-streaming", "collision-and-trigger-volumes", "keyboard-and-touch-controls", "adaptive-mobile-desktop-render-budgets"], acceptanceEvidence: { unitSuites: ["src/studios/Game3DEngine.test.js", "src/studios/Game3DSystems.test.js", "src/studios/Game3DAssetPipeline.test.js", "src/studios/Game3DRuntimeAssetCompiler.test.js", "src/studios/GameWorldStreaming.test.js", "src/studios/GameWorldPopulation.test.js", "tests/game-3d-runtime-assets.test.js"], browserChecks: ["3D game starts a WebGL scene in Chromium on desktop and Android-sized screens", "GPU-skinned imported character renders in WebGL on desktop and Android-sized screens"] } },
   { id: "large-world-streaming", label: "Large-scale 3D world streaming and simulation", availability: "not-connected", productionReady: false, capabilities: ["world-partitioning", "seamless-region-streaming", "multi-biome-worlds", "interior-and-underground-worlds", "dynamic-day-night-and-weather", "crowd-and-traffic-streaming", "persistent-world-state", "world-scale-performance-budgets"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", productionReady: false, capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
-  { id: "character-and-animation", label: "Procedural character, rigging and animation foundation", availability: "connected", productionReady: false, capabilities: ["procedural-human-models", "skeletal-rigging", "idle-walk-run-crawl-clips"] },
-  { id: "npc-ai-simulation", label: "NPC pursuit, combat and state-machine foundation", availability: "connected", productionReady: false, capabilities: ["npc-state-machines", "pursuit", "attack-cooldowns", "threat-state-save-restore"] },
+  { id: "character-and-animation", label: "Procedural character, rigging and animation foundation", availability: "connected", productionReady: true, capabilities: ["procedural-human-models", "GLB-skeletal-rigging", "GPU-skinned-mesh-rendering", "animation-retargeting-and-blending", "runtime-inverse-kinematics", "idle-walk-run-crawl-and-action-clips"], acceptanceEvidence: { unitSuites: ["src/studios/Game3DSkeletonSystem.test.js", "src/studios/Game3DRuntimeAnimation.test.js", "src/studios/Game3DRuntimeIK.test.js", "src/studios/Game3DRuntimeAssetCompiler.test.js", "tests/game-3d-runtime-assets.test.js"], browserChecks: ["GPU-skinned imported character renders in WebGL on desktop and Android-sized screens", "Subway Escape animates its characters in Chromium"] } },
+  { id: "npc-ai-simulation", label: "NPC pursuit, combat and state-machine foundation", availability: "connected", productionReady: true, capabilities: ["npc-state-machines", "pursuit", "attack-cooldowns", "threat-state-save-restore"], acceptanceEvidence: { unitSuites: ["tests/game-subway-production-world.test.js", "src/studios/Game3DEngine.test.js"], browserChecks: ["Subway Escape baton combat defeats the guard and guard contact reduces health", "3D Subway Escape keeps the guard dormant until the brass key is collected"] } },
   { id: "multiplayer-services", label: "Online multiplayer, live sessions and persistent services", availability: "not-connected", productionReady: false, capabilities: ["authoritative-networking", "session-hosting", "room-and-party-management", "matchmaking-and-lobbies", "real-time-state-synchronization", "server-reconciliation", "latency-compensation", "reconnect-and-session-recovery", "cross-platform-parties", "team-and-squad-roles", "spectator-and-live-events", "persistent-worlds", "server-side-validation", "anti-cheat", "moderation-and-reporting", "load-and-soak-testing"] },
   { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", productionReady: false, capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
   { id: "cinematic-audio-pipeline", label: "Procedural spatial audio and soundscape foundation", availability: "connected", productionReady: false, capabilities: ["synthesized-ambient-audio", "positional-stingers", "spatial-panning"] },
@@ -308,7 +308,8 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
-  if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
+  // Local save/restore is handled by the connected gameplay runtime; only actual online play requires server services.
+  if (caps.multiplayer) required.add("multiplayer-services");
   if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
   if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
   if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && !assessment.modeSupported)) required.add("custom-gameplay-systems");
@@ -355,7 +356,6 @@ export function buildGameProductionWorkstreams(spec = {}, assessment = null) {
     const adaptersRequiringUpgrade = adapters.filter(adapter => adapter.productionReady !== true).map(adapter => adapter.label);
     const genreAdapterNeeds = stringList(spec.genreSystems?.specialistAdapters);
     const implementationGap = needed && (
-      (workstream.id === "world-environment" && capabilities.threeDimensional) ||
       (workstream.id === "genre-gameplay" && (evaluated.requiresEngineAdapter || genreAdapterNeeds.length > 0)) ||
       (workstream.id === "audio-cinematics") ||
       (workstream.id === "production-qa") ||
@@ -566,6 +566,36 @@ export function resolveGameTargetPlatforms({ brief = "", plannerTargets = [] } =
   const requests3DBrowser = /\b(3d|third[- ]person|first[- ]person)\b/i.test(source);
   if (explicitlyRequestsBrowser && requestsCrossDevice && requests3DBrowser) return ["browser"];
   return targets.length ? targets : ["browser"];
+}
+
+/**
+ * Preflight only verifies that a real executor exists for every required
+ * capability. Production certification happens later, after the generated
+ * candidate passes in-game browser QA and the creator's complete playthrough.
+ * Do not require release evidence before a candidate can be generated: that
+ * would create a circular gate in which no game can ever reach QA.
+ */
+export function assessGameBuildPreflight(spec = {}) {
+  const assessment = assessGameBuildRequirements(spec);
+  const enginePlan = resolveGameEnginePlan(spec, assessment);
+  const unavailableAdapters = enginePlan.filter(adapter => adapter.ready !== true);
+  const genreDefinitionErrors = (assessment.genreContractValidation?.errors || [])
+    .filter(error => !error.startsWith("genre-runtime-not-production-ready:"));
+  const blockers = [
+    ...unavailableAdapters.map(adapter => "Required engine adapter is not connected: " + adapter.label),
+    ...genreDefinitionErrors.map(error => "Game genre contract: " + error.replace(/-/g, " ")),
+    ...(!assessment.modeSupported ? ["No complete dedicated runtime profile exists for every requested genre."] : []),
+    ...(assessment.unsupportedTargets || []).map(target => "No connected build adapter for target platform: " + target),
+    ...(assessment.templateFallbackAllowed !== false ? ["Default template fallback must remain disabled."] : [])
+  ];
+  return {
+    ready: blockers.length === 0,
+    status: blockers.length ? "blocked" : "candidate-generation-allowed",
+    blockers: [...new Set(blockers)],
+    enginePlan,
+    releaseAssessment: assessment,
+    releaseCertified: assessment.professionalReady === true
+  };
 }
 
 export function assessGameBuildRequirements(spec = {}) {
