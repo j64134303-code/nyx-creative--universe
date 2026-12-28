@@ -572,8 +572,9 @@ test("3D engine foundation is never mistaken for a production-ready 3D pipeline"
 test("verified 3D character and NPC foundation adapters cite the exact unit and browser acceptance suites", () => {
   const spec = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
-    brief: "Create a third-person 3D horror survival game with a human survivor and an aggressive station guard.",
+    brief: "Create a third-person 3D horror survival game with a human survivor, aggressive station guard and combat.",
     genres: ["horror", "survival"],
+    capabilities: { threeDimensional: true, combat: true },
     requires3D: true,
     targetPlatforms: ["browser"]
   });
@@ -833,16 +834,19 @@ test("every catalog genre has an explicit no-template certification path tied to
 });
 
 
-test("3D candidate assets are generated before the final fail-closed production gate", async () => {
+test("3D candidate assets compile for live QA and remain unsaved until browser QA and creator playthrough pass", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const assetGeneration = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
-  const finalGate = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
+  const finalAssessment = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
   const gameCompilation = workspace.indexOf("const finishedGameHtml=");
   const pendingSave = workspace.indexOf("setPendingGameBuild(");
   assert.ok(assetGeneration >= 0, "the subway asset pack must be generated");
-  assert.ok(finalGate > assetGeneration, "the final readiness gate must not prevent candidate asset generation");
-  assert.ok(gameCompilation > finalGate, "a game must not be compiled until final readiness passes");
-  assert.ok(pendingSave > finalGate, "a game must not enter pending-save state until final readiness passes");
-  assert.match(workspace.slice(finalGate, gameCompilation), /final_production_readiness_gate/);
-  assert.match(workspace.slice(finalGate, gameCompilation), /finishedGame:false,prototypeOnly:false/);
+  assert.ok(finalAssessment > assetGeneration, "the candidate assessment follows asset generation");
+  assert.ok(gameCompilation > finalAssessment, "the candidate is compiled after the no-template guard");
+  assert.ok(pendingSave > gameCompilation, "the candidate enters QA state only after file-integrity checks");
+  assert.doesNotMatch(workspace,/final_production_readiness_gate/,"release readiness must not be checked before the candidate can reach QA");
+  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace,/completedFromStartToFinish:true/);
+  assert.match(workspace,/finishedGame:true/);
+  assert.match(workspace,/prototypeOnly:false/);
 });
