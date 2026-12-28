@@ -319,6 +319,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       });
     });
     await frame.locator("#world").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
+    await frame.locator("#world").click();
     const move = async (keys, duration) => {
       for (const key of keys) await page.keyboard.down(key);
       await page.waitForTimeout(duration);
