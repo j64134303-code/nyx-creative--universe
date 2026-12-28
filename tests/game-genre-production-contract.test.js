@@ -80,7 +80,7 @@ test("Game Creation rejects stale or missing NYX CORE engine contract versions b
 test("Game Creation allows connected adapters to build an unsaved candidate but keeps final save behind QA", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const preflight = workspace.indexOf("assessGameBuildPreflight(projectSpec)");
-  const assets = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
+  const assets = workspace.indexOf("await createSubwayEscapeProceduralAssetPack()");
   const finalAssessment = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
   const finishedBuild = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
   const save = workspace.indexOf("await saveGameSupportFiles");
