@@ -379,7 +379,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     setManualTestSession({executionId:execution.id,assetId:null,fileName:gameFileName,openedAt:new Date().toISOString(),completionOperation:op.operation,requiredChecks:getCreatorManualGameplayChecks(creatorBrief)});
     setStatus("The production build passed file-integrity checks. Its live genre-engine acceptance suite is running in the game window; the build stays unsaved until browser QA and your full playthrough both pass.");
     return;
-   })().catch(err=>{const reason=err.message||"Game production package could not be saved.";setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}).finally(()=>setBusy(false));
+   })().catch(err=>{const reason=String(err?.message||"Game production package could not be saved.");const diagnostic={phase:"candidate_generation_or_qa",studioId:"games",operation:op.operation,executionId:execution?.id||null,productionRunId:execution?.productionRunId||null,name:String(err?.name||"Error"),message:reason,stack:String(err?.stack||"").slice(0,5000)};console.error("NYX_GAME_PRODUCTION_BUILD_FAILURE",JSON.stringify(diagnostic));setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_production_build_failed",retryable:true,sideEffectsStarted:false,phase:diagnostic.phase,finishedGame:false,prototypeOnly:false});}).finally(()=>setBusy(false));
    return;
   }
   },[execution,projectId,onProjectSaved,onOperationCompleted]);
