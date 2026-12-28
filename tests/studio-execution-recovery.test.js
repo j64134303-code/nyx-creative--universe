@@ -879,13 +879,17 @@ test("first-time specialist chat creates its owning project before ledger regist
   assert.match(workspace, /if \(!queue\?\.projectId \|\| !queue\?\.id \|\| !operation\?\.ledgerExecutionId\) return false/);
 });
 
-test("Game Creation refuses prototype finalization and enforces CORE parity before any build", async () => {
+test("Game Creation requires connected runtime adapters and CORE parity before candidate QA, then refuses unverified finalization", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(gameWorkspace, /GAME_ENGINE_CONTRACT_VERSION/);
   assert.match(gameWorkspace, /Number\(p\.gameEngineContractVersion\)!==GAME_ENGINE_CONTRACT_VERSION/);
-  assert.match(gameWorkspace, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
-  assert.match(gameWorkspace, /No default template or prototype was substituted/);
+  assert.match(gameWorkspace, /assessGameBuildPreflight\(projectSpec\)/);
+  assert.match(gameWorkspace, /phase:"engine_adapter_preflight"/);
+  assert.match(gameWorkspace, /templateFallbackAllowed!==false/);
+  assert.doesNotMatch(gameWorkspace, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(gameWorkspace, /browserQaEvidence\?\.passed!==true/);
+  assert.match(gameWorkspace, /completedFromStartToFinish:true/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
   assert.match(workspace, /const browserQaPassed = Boolean/);
   assert.match(workspace, /prototypeOnly: !browserQaPassed/);
