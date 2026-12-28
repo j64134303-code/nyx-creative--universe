@@ -948,9 +948,19 @@ export default function StudioWorkspace({
     const claimStartedAtMs = performance.now();
     const claimAbortController = new AbortController();
     let claimTimedOut = false;
+    let resolveClaimTimeout;
+    const claimTimeoutPromise = new Promise(resolve => {
+      resolveClaimTimeout = resolve;
+    });
     const claimTimeoutId = window.setTimeout(() => {
       claimTimedOut = true;
       claimAbortController.abort();
+      // Some PostgREST/fetch failure modes do not settle after AbortSignal.
+      // Race the request against a resolving timeout so dispatch cannot hang.
+      resolveClaimTimeout({
+        data: null,
+        error: { message: "Ledger claim timed out after 15000ms." }
+      });
     }, 15_000);
     console.info("NYX_GAME_DISPATCH_TRACE", {
       stage: "ledger-claim-start",
@@ -962,7 +972,7 @@ export default function StudioWorkspace({
     });
     let claimResponse;
     try {
-      claimResponse = await supabase
+      const claimRequest = supabase
         .from("nyx_studio_execution_ledger")
         .update({
           status: "dispatched",
@@ -977,6 +987,7 @@ export default function StudioWorkspace({
         .select("execution_id")
         .maybeSingle()
         .abortSignal(claimAbortController.signal);
+      claimResponse = await Promise.race([claimRequest, claimTimeoutPromise]);
     } catch (error) {
       claimResponse = {
         data: null,
