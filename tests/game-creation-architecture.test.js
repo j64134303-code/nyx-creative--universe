@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
-  createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements,
+  createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements, assessGameBuildPreflight,
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan, buildGameProductionWorkstreams
 } from "../src/studios/GameCreationArchitecture.js";
 import { GAME_GENRE_CATALOG, resolveGameGenreSystems, validateGameGenreProductionContract } from "../src/studios/GameGenreSystems.js";
@@ -509,6 +509,40 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(spec.gameMode, "investigation");
   assert.equal(assessGameBuildRequirements(spec).professionalReady, false);
   assert.equal(assessGameBuildRequirements(spec).templateFallbackAllowed, false);
+});
+
+test("connected browser 3D adapters can build an unsaved candidate for live QA without release certification", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game in an abandoned subway with a human survivor, aggressive guard, brass key, service baton and locked emergency exit.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
+    targetPlatforms: ["browser"]
+  });
+  const preflight = assessGameBuildPreflight(spec);
+  assert.equal(preflight.ready, true, preflight.blockers.join("; "));
+  assert.equal(preflight.status, "candidate-generation-allowed");
+  assert.equal(preflight.releaseCertified, false);
+  assert.equal(preflight.releaseAssessment.professionalReady, false);
+  assert.equal(preflight.releaseAssessment.templateFallbackAllowed, false);
+  assert.ok(preflight.enginePlan.every(adapter => adapter.ready), "every required adapter must be connected before candidate generation");
+  assert.ok(preflight.enginePlan.some(adapter => adapter.productionReady === false), "candidate generation must not silently certify unfinished adapters");
+});
+
+test("preflight still blocks disconnected online, native and unsupported genre requirements", () => {
+  const multiplayer = createGameProjectSpec({
+    title: "Unfinished Online World",
+    brief: "Create a 3D online multiplayer open-world survival game.",
+    genres: ["open-world", "survival", "cooperative"],
+    requires3D: true,
+    multiplayer: true,
+    targetPlatforms: ["browser", "android"]
+  });
+  const preflight = assessGameBuildPreflight(multiplayer);
+  assert.equal(preflight.ready, false);
+  assert.ok(preflight.blockers.some(item => /not connected:.*multiplayer/i.test(item)));
+  assert.ok(preflight.blockers.some(item => /not connected:.*platform/i.test(item)));
 });
 
 test("3D engine foundation is never mistaken for a production-ready 3D pipeline", () => {
