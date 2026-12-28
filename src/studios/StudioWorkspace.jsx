@@ -541,6 +541,7 @@ export default function StudioWorkspace({
       // run whose durable ledger no longer says that operation is dispatched.
       if (shouldKeepActiveStudioOperation(activeStudioOperationRef.current, queue)) return;
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       setStudioExecution(null);
     }
@@ -701,6 +702,7 @@ export default function StudioWorkspace({
           setError("NYX preserved the completed work, but could not safely replan the remaining stages: " + message);
         }
       }
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
@@ -1035,6 +1037,7 @@ export default function StudioWorkspace({
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
       const queue = studioExecutionQueueRef.current;
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       if (queue?.activeExecution?.active?.executionId === executionId) queue.activeExecution = null;
       setStudioExecution(null);
@@ -1161,7 +1164,8 @@ export default function StudioWorkspace({
     const active = activeStudioOperationRef.current;
     if (!isStudioExecutionCallbackCurrent(active, result)) return;
     clearStudioExecutionTimeout();
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
     if (queue?.activeExecution?.active?.executionId === result.executionId) queue.activeExecution = null;
     let savedArtifacts = [];
@@ -1383,7 +1387,8 @@ export default function StudioWorkspace({
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
         !result?.executionId || active.executionId !== result.executionId) return;
     clearStudioExecutionTimeout();
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
     const owningQueue = studioExecutionQueueRef.current;
     if (owningQueue?.activeExecution?.active?.executionId === result.executionId) owningQueue.activeExecution = null;
     const failureEvidence = normalizeStudioFailureEvidence({
@@ -1572,7 +1577,8 @@ export default function StudioWorkspace({
       if (contractError || !updatedAsset) {
         if (active) {
           clearStudioExecutionTimeout();
-          activeStudioOperationRef.current = null;
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
           if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
@@ -1630,7 +1636,8 @@ export default function StudioWorkspace({
         const active = activeStudioOperationRef.current;
         if (active) {
           clearStudioExecutionTimeout();
-          activeStudioOperationRef.current = null;
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
           if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
@@ -1666,7 +1673,8 @@ export default function StudioWorkspace({
       if (currentQueue && activeOperation && savedOwnerStudioId === activeOperation.studioId) {
         currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, ledgerExecutionId: activeOperation.ledgerExecutionId, reason: "artifact_contract_failed" }];
         currentQueue.errors = [...(currentQueue.errors || []), activeOperation.studioId + ": saved output failed artifact validation (" + artifactValidation.errors.join(", ") + ")"];
-        activeStudioOperationRef.current = null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
         if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
         clearStudioExecutionTimeout();
         setStudioExecution(null);
@@ -1712,7 +1720,8 @@ export default function StudioWorkspace({
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
     if (activeOperation.requiresExplicitCompletion) return true;
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
     if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
@@ -1731,7 +1740,8 @@ export default function StudioWorkspace({
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
-        activeStudioOperationRef.current = null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
         studioExecutionQueueRef.current = null;
         setStudioExecution(null);
       }
@@ -2150,6 +2160,7 @@ export default function StudioWorkspace({
       // Switch the project and conversation as one operation so the previous
       // project's chat, assets, editor command or in-flight run cannot bleed in.
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       filmVideoQueueAssetsRef.current = {};
@@ -2192,6 +2203,7 @@ export default function StudioWorkspace({
       // A newly-created project is an independent production boundary. Clear
       // every transient artifact from the previous project before opening it.
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       filmVideoQueueAssetsRef.current = {};
@@ -5244,7 +5256,8 @@ export default function StudioWorkspace({
                 <button type="button" key={item.id} className={`nyx-history-item ${item.id === projectId ? "active" : ""}`} onClick={() => {
                   if (item.id === projectId) { setHistoryOpen(false); return; }
                   clearStudioExecutionTimeout();
-                  activeStudioOperationRef.current = null;
+                  console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
                   studioExecutionQueueRef.current = null;
                   filmVideoQueueAssetsRef.current = {};
                   setStudioExecution(null);
