@@ -246,7 +246,8 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       await page.evaluate(() => window.postMessage({ type: "NYX_GAME_SET_ANIMATION_BLEND", objectId: "live-ik-character", layers: [{ clipName: "idle", weight: 0.5 }, { clipName: "reach", weight: 0.5 }] }, "*"));
       await page.waitForTimeout(100);
       await page.keyboard.down("ArrowRight");
-      await page.waitForTimeout(40);
+      // The runtime moves at a world-units-per-second speed; hold long enough to produce a measurable displacement rather than sampling sub-frame input.
+      await page.waitForTimeout(240);
       await page.keyboard.up("ArrowRight");
       await page.waitForTimeout(100);
       const result = await page.evaluate(() => ({
