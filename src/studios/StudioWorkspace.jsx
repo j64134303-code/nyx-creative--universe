@@ -945,22 +945,60 @@ export default function StudioWorkspace({
       sourceOperation.needsLedgerInsert = false;
     }
     const claimStartedAt = new Date().toISOString();
-    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "ledger-claim-start", studio: sourceOperation.studioId, operation: sourceOperation.operation });
-    const { data: claimedStage, error: claimError } = await supabase
-      .from("nyx_studio_execution_ledger")
-      .update({
-        status: "dispatched",
-        started_at: claimStartedAt,
-        updated_at: claimStartedAt,
-        error_code: null,
-        error_message: null
-      })
-      .eq("project_id", queue.projectId)
-      .eq("execution_id", sourceOperation.ledgerExecutionId)
-      .in("status", ["planned", "failed", "skipped"])
-      .select("execution_id")
-      .maybeSingle();
-    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "ledger-claim-finished", claimed: Boolean(claimedStage?.execution_id), error: claimError?.message || null });
+    const claimStartedAtMs = performance.now();
+    const claimAbortController = new AbortController();
+    let claimTimedOut = false;
+    const claimTimeoutId = window.setTimeout(() => {
+      claimTimedOut = true;
+      claimAbortController.abort();
+    }, 15_000);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "ledger-claim-start",
+      studio: sourceOperation.studioId,
+      operation: sourceOperation.operation,
+      projectId: queue.projectId,
+      executionId: sourceOperation.ledgerExecutionId,
+      timeoutMs: 15_000
+    });
+    let claimResponse;
+    try {
+      claimResponse = await supabase
+        .from("nyx_studio_execution_ledger")
+        .update({
+          status: "dispatched",
+          started_at: claimStartedAt,
+          updated_at: claimStartedAt,
+          error_code: null,
+          error_message: null
+        })
+        .eq("project_id", queue.projectId)
+        .eq("execution_id", sourceOperation.ledgerExecutionId)
+        .in("status", ["planned", "failed", "skipped"])
+        .select("execution_id")
+        .maybeSingle()
+        .abortSignal(claimAbortController.signal);
+    } catch (error) {
+      claimResponse = {
+        data: null,
+        error: {
+          message: error instanceof Error ? error.message : String(error || "Unknown ledger claim failure")
+        }
+      };
+    } finally {
+      window.clearTimeout(claimTimeoutId);
+    }
+    const claimedStage = claimResponse?.data || null;
+    const claimError = claimResponse?.error || null;
+    const claimElapsedMs = Math.round(performance.now() - claimStartedAtMs);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "ledger-claim-finished",
+      claimed: Boolean(claimedStage?.execution_id),
+      error: claimTimedOut
+        ? "Ledger claim timed out after 15000ms."
+        : claimError?.message || null,
+      timedOut: claimTimedOut,
+      elapsedMs: claimElapsedMs
+    });
     if (claimError || !claimedStage?.execution_id) {
       const message = claimError
         ? "NYX could not claim this stage safely: " + claimError.message
