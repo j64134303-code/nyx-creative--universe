@@ -339,7 +339,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       let lastError;
       const targetName = /Baton/i.test(String(pattern)) ? "baton" : "key";
       for (let step = 0; step < 30; step++) {
-        const direction = await frame.evaluate(targetName => {
+        const direction = await frame.locator("body").evaluate((body, targetName) => {
           const state = window.__NYX_GAME_SUBWAY_DIAGNOSTICS;
           if (!state?.player || !state?.[targetName]) return [];
           const dx = state[targetName].x - state.player.x;
