@@ -125,7 +125,7 @@ test("3D subway runtime activates, attacks, fights and saves multiple ambush thr
     ] }
   });
   assert.match(html, /subwayThreats=\[\.\.\.ambusherSceneObjects\.map/);
-  assert.match(html, /distance<13\|\|subwayKey\.collected/);
+  assert.match(html, /if\(!threat\.activated&&subwayKey\.collected\)\{threat\.activated=true;threat\.stunUntil=frame\+180;/, "ambush threats must wait until the key is collected and give the player an initial reaction window");
   assert.match(html, /runtime\.damagePlayer\(threat\.kind==='crawler'\?14:12\)/);
   assert.match(html, /threats:subwayThreats\.map/);
   assert.match(html, /Array\.isArray\(p\.subway\.threats\)/);
