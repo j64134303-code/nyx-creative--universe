@@ -138,7 +138,7 @@ const waitForGameStatus = async (frame, page, pattern, timeout = 7000) => {
     runtimeError: window.__NYX_GAME_RUNTIME_ERROR || null,
     subwayMode: window.__NYX_GAME_SUBWAY_MODE ?? null,
     guardModelFound: window.__NYX_GAME_GUARD_MODEL_FOUND ?? null,
-    sceneCanvas: Boolean(document.querySelector("#world"))
+    sceneCanvas: Boolean(document.querySelector("#world")), subway: window.__NYX_GAME_SUBWAY_DIAGNOSTICS || null
   }));
   throw new Error("Timed out waiting for game status " + pattern + ". Last status: " + latest + ". Runtime diagnostics: " + JSON.stringify(diagnostics));
 };
