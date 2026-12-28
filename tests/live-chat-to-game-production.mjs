@@ -318,17 +318,21 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
         }
       });
     });
-    await frame.locator("#world").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
-    await frame.locator("#world").click();
+    // This live run uses an Android-sized touch browser. Drive the game's
+    // real on-screen controls inside the iframe instead of page.keyboard,
+    // which targets the top-level document and can leave the game window
+    // without key events even when its canvas appears focused.
+    const touchControl = key => frame.locator('button[data-key="' + key + '"]');
     const move = async (keys, duration) => {
-      for (const key of keys) await page.keyboard.down(key);
+      const controls = keys.map(key => key === "a" ? "TouchLeft" : key === "w" ? "TouchUp" : key === "d" ? "TouchRight" : "TouchDown");
+      for (const key of controls) await touchControl(key).dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true });
       await page.waitForTimeout(duration);
-      for (const key of keys) await page.keyboard.up(key);
+      for (const key of controls) await touchControl(key).dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true });
     };
     const interact = async () => {
-      await page.keyboard.down("e");
+      await touchControl("e").dispatchEvent("pointerdown", { pointerId: 2, pointerType: "touch", isPrimary: true });
       await page.waitForTimeout(120);
-      await page.keyboard.up("e");
+      await touchControl("e").dispatchEvent("pointerup", { pointerId: 2, pointerType: "touch", isPrimary: true });
       await page.waitForTimeout(120);
     };
     const approachAndInteract = async pattern => {
