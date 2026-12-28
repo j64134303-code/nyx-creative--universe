@@ -402,6 +402,8 @@ test("a transient missing React execution ref restores the exact dispatched game
   assert.match(workspace, /queue\.activeExecution = \{ active: activeStudioOperationRef\.current, mountedExecution \}/);
   assert.match(workspace, /const queuedOwner = queue\.activeExecution/);
   assert.match(workspace, /queuedOwner\.active\.requiresExplicitCompletion === true/);
+  assert.match(workspace, /stage: "queued-owner-check"/);
+  assert.doesNotMatch(workspace, /queuedOwner\.active\.workerState\?\.state === "running"/);
   assert.match(workspace, /activeStudioOperationRef\.current = queuedOwner\.active/);
   assert.match(workspace, /setStudioExecution\(queuedOwner\.mountedExecution\)/);
   assert.match(workspace, /active-workspace-owner-restored/);
