@@ -308,7 +308,8 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
-  if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
+  // Local save/restore is handled by the connected gameplay runtime; only actual online play requires server services.
+  if (caps.multiplayer) required.add("multiplayer-services");
   if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
   if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
   if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && !assessment.modeSupported)) required.add("custom-gameplay-systems");
