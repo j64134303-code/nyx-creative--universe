@@ -513,8 +513,15 @@ export default function StudioWorkspace({
     // silently discard a dispatched operation. Restore the exact mounted
     // execution until its owning workspace explicitly completes or fails.
     const queuedOwner = queue.activeExecution;
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "queued-owner-check",
+      ownerPresent: Boolean(queuedOwner?.active?.executionId),
+      ownerExecutionId: queuedOwner?.active?.executionId || null,
+      ownerWorkerState: queuedOwner?.active?.workerState?.state || null,
+      ownerRequiresExplicitCompletion: queuedOwner?.active?.requiresExplicitCompletion === true,
+      reactExecutionId: activeStudioOperationRef.current?.executionId || null
+    });
     if (queuedOwner?.active?.executionId &&
-        queuedOwner.active.workerState?.state === "running" &&
         queuedOwner.active.requiresExplicitCompletion === true) {
       if (!activeStudioOperationRef.current) {
         activeStudioOperationRef.current = queuedOwner.active;
