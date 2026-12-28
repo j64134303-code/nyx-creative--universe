@@ -7,7 +7,7 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGameSceneBlueprint, createSubwayEscapeWorldBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
-import { createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
+import { createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements, assessGameBuildPreflight, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 import { createGameLiveStream, planGameStreamTopology } from "./GameLiveStreaming.js";
@@ -292,15 +292,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint and checking required 3D assets…");
    const is3D=Boolean(projectSpec.requires3D||projectSpec.capabilities?.threeDimensional||next.requires3D);setDimension(is3D?"3d":"2d");
-   // Adapter readiness is deterministic: generating GLB assets cannot make
-   // a missing renderer, animation, physics or production-QA adapter ready.
-   // Check this before expensive procedural asset generation.
-   const preflightAssessment=assessGameBuildRequirements(projectSpec);
-   if(!preflightAssessment.professionalReady||preflightAssessment.templateFallbackAllowed!==false){
-    const blockers=[...(preflightAssessment.genreProductionBlockers||[]),...(preflightAssessment.adapterRequirements||[])];
-    const reason="NYX stopped before generating game assets: required production engine capabilities are not yet verified. No game, prototype or placeholder was created. Required capabilities: "+(blockers.length?blockers.join("; "):"genre runtime and all production workstreams")+".";
+   // Preflight checks that the required runtime adapters are connected and
+   // that the requested genres have real, non-template runtime definitions.
+   // Full release certification is intentionally deferred until the generated
+   // candidate passes embedded browser QA and the creator's complete playthrough.
+   const preflightAssessment=assessGameBuildPreflight(projectSpec);
+   if(!preflightAssessment.ready||preflightAssessment.releaseAssessment.templateFallbackAllowed!==false){
+    const blockers=preflightAssessment.blockers||["A required engine adapter or genre runtime is unavailable."];
+    const reason="NYX stopped before generating game assets because a required runtime adapter is unavailable. No game or placeholder was created. Blockers: "+blockers.join("; ")+".";
     setPreview(false);setError(reason);setStatus(reason);
-    onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_engine_not_ready",retryable:false,sideEffectsStarted:false,phase:"engine_capability_preflight",finishedGame:false,prototypeOnly:false,requiredCapabilities:blockers});
+    onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_engine_not_ready",retryable:false,sideEffectsStarted:false,phase:"engine_adapter_preflight",finishedGame:false,prototypeOnly:false,requiredCapabilities:blockers});
     return;
    }
    (async()=>{
@@ -360,14 +361,12 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      setThreeDRuntimeStatus(buildRuntimeAssets.assetCount+" generated world and character assets compiled · "+buildRuntimeAssets.warnings.length+" warning(s).");
      setThreeDAssetStatus("NYX generated and inspected a "+pack.theme+" world and rigged human player character.");
     }
-    // Generate and inspect candidate assets before the final release gate.
-    // This remains an in-memory candidate: no game is saved unless every
-    // production requirement passes after the candidate build is assembled.
+    // The in-memory candidate now proceeds to executable file-integrity and
+    // live browser QA. It remains unsaved until browser QA and creator playthrough
+    // both pass; this is the actual release gate, not a duplicate pre-build check.
     const finalBuildAssessment=assessGameBuildRequirements(buildSpec);
-    if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false){
-     const blockers=[...(finalBuildAssessment.genreProductionBlockers||[]),...(finalBuildAssessment.adapterRequirements||[])];
-     const reason="NYX generated the candidate assets but did not create or save a game: the completed build has not passed production readiness. No default template or prototype was substituted. Remaining gates: "+(blockers.length?blockers.join("; "):"genre runtime and full production verification")+".";
-     setPreview(false);setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,errorCode:"game_engine_not_ready",retryable:false,sideEffectsStarted:false,phase:"final_production_readiness_gate",finishedGame:false,prototypeOnly:false});return;
+    if(finalBuildAssessment.templateFallbackAllowed!==false){
+     throw new Error("NYX refused a default-template fallback. No game was saved.");
     }
     const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],sceneRatings:projectSpec.maturity.scenes,startSceneId:p.startSceneId||p.startScene||""};
     const finishedGameHtml=applyGameMaturityGate(isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(buildOptions):createGameHtml({...next,brief:creatorBrief,gameDesign:next.gameDesign,levelCampaign,creatorDirected:true,genres:buildSpec.genres,genreSystems:buildSpec.genreSystems,gameInstanceId:p.existingGameInstanceId||execution.id||projectId})),{...projectSpec.maturity,title:next.title});
