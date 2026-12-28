@@ -530,6 +530,23 @@ test("connected browser 3D adapters can build an unsaved candidate for live QA w
   assert.ok(preflight.enginePlan.some(adapter => adapter.productionReady === false), "candidate generation must not silently certify unfinished adapters");
 });
 
+test("offline save and resume never require an online multiplayer service adapter", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D single-player horror survival game with save and resume progress.",
+    genres: ["horror", "survival"],
+    capabilities: { threeDimensional: true, persistence: true },
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  assert.ok(assessment.detectedCapabilities.persistence);
+  assert.equal(plan.some(adapter => adapter.id === "multiplayer-services"), false);
+  assert.equal(plan.some(adapter => adapter.id === "nyx-gameplay-runtime"), true);
+  assert.equal(assessGameBuildPreflight(spec).ready, true);
+});
+
 test("preflight still blocks disconnected online, native and unsupported genre requirements", () => {
   const multiplayer = createGameProjectSpec({
     title: "Unfinished Online World",
