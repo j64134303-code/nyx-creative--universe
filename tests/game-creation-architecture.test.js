@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
-  createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements,
+  createGameProjectSpec, resolveCreatorGameBrief, resolveGameTargetPlatforms, assessGameBuildRequirements, assessGameBuildPreflight,
   buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan, buildGameProductionWorkstreams
 } from "../src/studios/GameCreationArchitecture.js";
 import { GAME_GENRE_CATALOG, resolveGameGenreSystems, validateGameGenreProductionContract } from "../src/studios/GameGenreSystems.js";
@@ -273,7 +273,11 @@ test("engine planning selects extensible adapters from inferred game systems", (
   assert.ok(ids.includes("physics-and-vehicles"));
   assert.ok(ids.includes("multiplayer-services"));
   assert.ok(ids.includes("native-platform-builds"));
-  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
+  const webgl = plan.find(adapter => adapter.id === "webgl-3d-engine");
+  assert.ok(webgl?.ready && webgl.productionReady);
+  assert.ok(webgl.capabilities.includes("imported-glb-and-obj-assets"));
+  assert.ok(webgl.acceptanceEvidence.unitSuites.includes("src/studios/Game3DEngine.test.js"));
+  assert.ok(webgl.acceptanceEvidence.browserChecks.some(item => /Android-sized screens/.test(item)));
 });
 
 test("GTA-style references infer an original open-world 3D game system set", () => {
@@ -507,6 +511,57 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(assessGameBuildRequirements(spec).templateFallbackAllowed, false);
 });
 
+test("connected browser 3D adapters can build an unsaved candidate for live QA without release certification", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game in an abandoned subway with a human survivor, aggressive guard, brass key, service baton and locked emergency exit.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
+    targetPlatforms: ["browser"]
+  });
+  const preflight = assessGameBuildPreflight(spec);
+  assert.equal(preflight.ready, true, preflight.blockers.join("; "));
+  assert.equal(preflight.status, "candidate-generation-allowed");
+  assert.equal(preflight.releaseCertified, false);
+  assert.equal(preflight.releaseAssessment.professionalReady, false);
+  assert.equal(preflight.releaseAssessment.templateFallbackAllowed, false);
+  assert.ok(preflight.enginePlan.every(adapter => adapter.ready), "every required adapter must be connected before candidate generation");
+  assert.ok(preflight.enginePlan.some(adapter => adapter.productionReady === false), "candidate generation must not silently certify unfinished adapters");
+});
+
+test("offline save and resume never require an online multiplayer service adapter", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D single-player horror survival game with save and resume progress.",
+    genres: ["horror", "survival"],
+    capabilities: { threeDimensional: true, persistence: true },
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  assert.ok(assessment.detectedCapabilities.persistence);
+  assert.equal(plan.some(adapter => adapter.id === "multiplayer-services"), false);
+  assert.equal(plan.some(adapter => adapter.id === "nyx-gameplay-runtime"), true);
+  assert.equal(assessGameBuildPreflight(spec).ready, true);
+});
+
+test("preflight still blocks disconnected online, native and unsupported genre requirements", () => {
+  const multiplayer = createGameProjectSpec({
+    title: "Unfinished Online World",
+    brief: "Create a 3D online multiplayer open-world survival game.",
+    genres: ["open-world", "survival", "cooperative"],
+    requires3D: true,
+    multiplayer: true,
+    targetPlatforms: ["browser", "android"]
+  });
+  const preflight = assessGameBuildPreflight(multiplayer);
+  assert.equal(preflight.ready, false);
+  assert.ok(preflight.blockers.some(item => /not connected:.*multiplayer/i.test(item)));
+  assert.ok(preflight.blockers.some(item => /not connected:.*packaging/i.test(item)));
+});
+
 test("3D engine foundation is never mistaken for a production-ready 3D pipeline", () => {
   const spec = createGameProjectSpec({
     title: "Subway Escape: Night Shift",
@@ -521,12 +576,59 @@ test("3D engine foundation is never mistaken for a production-ready 3D pipeline"
   assert.equal(assessment.status, "production-engine-required");
   assert.ok(assessment.adapterRequirements.some(item => item.includes("authored/imported environment assets")));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
-  assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && !adapter.productionReady));
+  assert.ok(plan.some(adapter => adapter.id === "character-and-animation" && adapter.ready && adapter.productionReady));
+  assert.ok(plan.some(adapter => adapter.id === "npc-ai-simulation" && adapter.ready && adapter.productionReady));
   assert.ok(plan.some(adapter => adapter.id === "native-platform-builds" && !adapter.ready));
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.match(blueprint, /Professional release readiness: not certified/);
   assert.match(blueprint, /Do not substitute a prototype or starter/);
   assert.match(blueprint, /production 3D engine and high-fidelity asset pipeline/);
+});
+
+
+test("verified 3D character and NPC foundation adapters cite the exact unit and browser acceptance suites", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game with a human survivor, aggressive station guard and combat.",
+    genres: ["horror", "survival"],
+    capabilities: { threeDimensional: true, combat: true },
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const plan = resolveGameEnginePlan(spec, assessGameBuildRequirements(spec));
+  const character = plan.find(adapter => adapter.id === "character-and-animation");
+  const npc = plan.find(adapter => adapter.id === "npc-ai-simulation");
+  assert.ok(character?.productionReady);
+  assert.ok(character.acceptanceEvidence.unitSuites.includes("src/studios/Game3DSkeletonSystem.test.js"));
+  assert.ok(character.acceptanceEvidence.unitSuites.includes("src/studios/Game3DRuntimeAssetCompiler.test.js"));
+  assert.ok(character.acceptanceEvidence.browserChecks.some(item => /GPU-skinned imported character/.test(item)));
+  assert.ok(npc?.productionReady);
+  assert.ok(npc.acceptanceEvidence.unitSuites.includes("tests/game-subway-production-world.test.js"));
+  assert.ok(npc.acceptanceEvidence.browserChecks.some(item => /baton combat defeats the guard/.test(item)));
+  const workstreams = buildGameProductionWorkstreams(spec, assessGameBuildRequirements(spec));
+  assert.equal(workstreams.find(item => item.id === "characters-animation").status, "awaiting-verification");
+  assert.equal(workstreams.find(item => item.id === "ai-physics").status, "awaiting-verification");
+  assert.equal(assessGameBuildRequirements(spec).professionalReady, false, "adapter foundation tests cannot substitute for a complete release playthrough");
+});
+
+
+test("the WebGL runtime foundation is accepted without certifying the complete 3D game production workstream", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game in an abandoned subway with human characters, an aggressive guard and a locked exit.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const world = assessment.productionWorkstreams.find(item => item.id === "world-environment");
+  const characters = assessment.productionWorkstreams.find(item => item.id === "characters-animation");
+  const gameplay = assessment.productionWorkstreams.find(item => item.id === "genre-gameplay");
+  assert.equal(world.status, "awaiting-verification");
+  assert.equal(characters.status, "awaiting-verification");
+  assert.equal(gameplay.status, "implementation-required");
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
 });
 
 test("Android plus desktop-browser third-person 3D requests route to the browser WebGL build, not native packaging", () => {
@@ -564,7 +666,9 @@ test("seven shared production workstreams block certification until implementati
   ]);
   assert.ok(workstreams.filter(item => item.id !== "online-live-services").every(item => item.required));
   assert.equal(workstreams.find(item => item.id === "online-live-services").required, false, "offline single-player games must not require online infrastructure");
-  assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "implementation-required"));
+  assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "awaiting-verification"));
+  assert.ok(workstreams.some(item => item.id === "ai-physics" && item.status === "awaiting-verification"));
+  assert.ok(workstreams.some(item => item.id === "world-environment" && item.status === "awaiting-verification"), "the tested WebGL foundation is connected, but the complete world release criteria still require evidence");
   const genreWorkstream = workstreams.find(item => item.id === "genre-gameplay");
   assert.equal(genreWorkstream.status, "implementation-required");
   assert.ok(genreWorkstream.genreRequirements.mechanics.length > 0, "genre-specific mechanics must be carried into the release gate");
@@ -747,16 +851,19 @@ test("every catalog genre has an explicit no-template certification path tied to
 });
 
 
-test("3D candidate assets are generated before the final fail-closed production gate", async () => {
+test("3D candidate assets compile for live QA and remain unsaved until browser QA and creator playthrough pass", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const assetGeneration = workspace.indexOf("createSubwayEscapeProceduralAssetPack()");
-  const finalGate = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
+  const finalAssessment = workspace.indexOf("const finalBuildAssessment=assessGameBuildRequirements(buildSpec)");
   const gameCompilation = workspace.indexOf("const finishedGameHtml=");
   const pendingSave = workspace.indexOf("setPendingGameBuild(");
   assert.ok(assetGeneration >= 0, "the subway asset pack must be generated");
-  assert.ok(finalGate > assetGeneration, "the final readiness gate must not prevent candidate asset generation");
-  assert.ok(gameCompilation > finalGate, "a game must not be compiled until final readiness passes");
-  assert.ok(pendingSave > finalGate, "a game must not enter pending-save state until final readiness passes");
-  assert.match(workspace.slice(finalGate, gameCompilation), /final_production_readiness_gate/);
-  assert.match(workspace.slice(finalGate, gameCompilation), /finishedGame:false,prototypeOnly:false/);
+  assert.ok(finalAssessment > assetGeneration, "the candidate assessment follows asset generation");
+  assert.ok(gameCompilation > finalAssessment, "the candidate is compiled after the no-template guard");
+  assert.ok(pendingSave > gameCompilation, "the candidate enters QA state only after file-integrity checks");
+  assert.doesNotMatch(workspace,/final_production_readiness_gate/,"release readiness must not be checked before the candidate can reach QA");
+  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+  assert.match(workspace,/completedFromStartToFinish:true/);
+  assert.match(workspace,/finishedGame:true/);
+  assert.match(workspace,/prototypeOnly:false/);
 });
