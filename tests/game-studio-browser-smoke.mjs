@@ -245,10 +245,18 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       const initialState = await page.evaluate(() => ({ ikTarget: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget, blendSample: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.animationBlendPaletteSample }));
       await page.evaluate(() => window.postMessage({ type: "NYX_GAME_SET_ANIMATION_BLEND", objectId: "live-ik-character", layers: [{ clipName: "idle", weight: 0.5 }, { clipName: "reach", weight: 0.5 }] }, "*"));
       await page.waitForTimeout(100);
-      await page.keyboard.down("ArrowRight");
-      // The runtime moves at a world-units-per-second speed; hold long enough to produce a measurable displacement rather than sampling sub-frame input.
-      await page.waitForTimeout(240);
-      await page.keyboard.up("ArrowRight");
+      // Exercise the actual Android touch control on mobile and the focused game canvas keyboard path on desktop.
+      if (viewport.hasTouch) {
+        const moveRight = page.locator('[data-key="TouchRight"]');
+        await moveRight.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+        await page.waitForTimeout(240);
+        await moveRight.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+      } else {
+        await page.locator("#world").focus();
+        await page.keyboard.down("ArrowRight");
+        await page.waitForTimeout(240);
+        await page.keyboard.up("ArrowRight");
+      }
       await page.waitForTimeout(100);
       const result = await page.evaluate(() => ({
         readiness: window.__NYX_GAME_ASSET_READINESS,
