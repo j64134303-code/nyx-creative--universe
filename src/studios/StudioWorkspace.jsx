@@ -507,6 +507,27 @@ export default function StudioWorkspace({
     // without this guard they can advance nextIndex concurrently and replace
     // the active operation/timeout, leaving ledger rows stuck as dispatched.
     if (!queue || queue.awaitingCreatorReview) return;
+    // The queue is the second durable-in-memory ownership guard. React can
+    // remount the chat/workspace tree while a specialist is starting; a lost
+    // component ref must never make the dispatcher consume the nextIndex and
+    // silently discard a dispatched operation. Restore the exact mounted
+    // execution until its owning workspace explicitly completes or fails.
+    const queuedOwner = queue.activeExecution;
+    if (queuedOwner?.active?.executionId &&
+        queuedOwner.active.workerState?.state === "running" &&
+        queuedOwner.active.requiresExplicitCompletion === true) {
+      if (!activeStudioOperationRef.current) {
+        activeStudioOperationRef.current = queuedOwner.active;
+        setStudioExecution(queuedOwner.mountedExecution);
+        console.info("NYX_GAME_DISPATCH_TRACE", {
+          stage: "active-workspace-owner-restored",
+          executionId: queuedOwner.active.executionId,
+          studio: queuedOwner.active.studioId,
+          operation: queuedOwner.active.operation
+        });
+      }
+      return;
+    }
     if (activeStudioOperationRef.current) {
       // Explicit recovery may happen in the same mounted mobile session that
       // owned the interrupted attempt. A stale in-memory ref must not block a
@@ -969,12 +990,9 @@ export default function StudioWorkspace({
     });
     const workerState = transitionStudioWorkerState(createStudioWorkerState(workerAssignment), "running", "Specialist engine mounted and execution started.");
     activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, workerAssignment, workerState, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research", "games"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
-    // Mount the owning workspace and arm its timeout BEFORE waiting for the
-    // network-backed ledger write. On mobile, a slow/hung Supabase request must
-    // never prevent a studio from starting or leave the shared queue without a
-    // timeout. The durable status write still starts before this dispatcher
-    // returns, but it is no longer the gate that makes the engine visible.
-    if (operation.studioId === "research") setResearchPanelOpen(true);
+    // Keep ownership on the queue itself as well as the React ref. This lets a
+    // subsequent dispatcher wake-up restore the same workspace rather than
+    // treating a transient missing ref as permission to advance the run.
     const mountedExecution = {
       ...queue.baseExecution,
       id: executionId,
@@ -989,6 +1007,13 @@ export default function StudioWorkspace({
       workerAssignment,
       workerState
     };
+    queue.activeExecution = { active: activeStudioOperationRef.current, mountedExecution };
+    // Mount the owning workspace and arm its timeout BEFORE waiting for the
+    // network-backed ledger write. On mobile, a slow/hung Supabase request must
+    // never prevent a studio from starting or leave the shared queue without a
+    // timeout. The durable status write still starts before this dispatcher
+    // returns, but it is no longer the gate that makes the engine visible.
+    if (operation.studioId === "research") setResearchPanelOpen(true);
     console.info("NYX_GAME_DISPATCH_TRACE", { stage: "workspace-mount-requested", studio: operation.studioId, operation: operation.operation });
     setStudioExecution(mountedExecution);
     // Keep Song Producer mounted after the short-lived specialist execution
@@ -1004,6 +1029,7 @@ export default function StudioWorkspace({
       const failed = activeStudioOperationRef.current;
       const queue = studioExecutionQueueRef.current;
       activeStudioOperationRef.current = null;
+      if (queue?.activeExecution?.active?.executionId === executionId) queue.activeExecution = null;
       setStudioExecution(null);
       if (queue) {
         queue.failedOperations = [...(queue.failedOperations || []), {
@@ -1130,6 +1156,7 @@ export default function StudioWorkspace({
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
+    if (queue?.activeExecution?.active?.executionId === result.executionId) queue.activeExecution = null;
     let savedArtifacts = [];
     if (queue) {
       savedArtifacts = (queue.savedAssets || []).filter(asset =>
@@ -1350,6 +1377,8 @@ export default function StudioWorkspace({
         !result?.executionId || active.executionId !== result.executionId) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
+    const owningQueue = studioExecutionQueueRef.current;
+    if (owningQueue?.activeExecution?.active?.executionId === result.executionId) owningQueue.activeExecution = null;
     const failureEvidence = normalizeStudioFailureEvidence({
       ...result,
       studioId: result?.studioId || active.studioId,
@@ -1674,6 +1703,7 @@ export default function StudioWorkspace({
     // their workspace to confirm the complete output set before releasing dependencies.
     if (activeOperation.requiresExplicitCompletion) return true;
     activeStudioOperationRef.current = null;
+    if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
     return refreshedAsset;
