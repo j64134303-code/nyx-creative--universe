@@ -283,7 +283,10 @@ test("planner repairs unsupported provider mode labels only from unambiguous reg
  assert.match(validator, /deriveRegisteredOperationMode\(plan\.operations/);
  assert.doesNotMatch(validator, /operationKinds/);
  assert.match(validator, /registered operations do not establish a safe replacement/);
+ assert.match(validator, /else if \(plan\.operations\.length === 0\)/);
+ assert.match(validator, /plan\.mode = "conversation"/);
  assert.ok(validator.indexOf("unsupported work mode") > validator.indexOf("invalid dependencies"), "mode recovery must occur only after operation validation");
+ assert.ok(validator.indexOf("plan.operations.length === 0") < validator.indexOf("unsupported work mode"), "empty invalid-mode envelopes must remain safe and reach intent-gated fallback");
 });
 
 test("planner derives Game Creation mode after folding build, mechanics and playtest stages", () => {
