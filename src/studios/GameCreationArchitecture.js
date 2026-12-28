@@ -567,6 +567,36 @@ export function resolveGameTargetPlatforms({ brief = "", plannerTargets = [] } =
   return targets.length ? targets : ["browser"];
 }
 
+/**
+ * Preflight only verifies that a real executor exists for every required
+ * capability. Production certification happens later, after the generated
+ * candidate passes in-game browser QA and the creator's complete playthrough.
+ * Do not require release evidence before a candidate can be generated: that
+ * would create a circular gate in which no game can ever reach QA.
+ */
+export function assessGameBuildPreflight(spec = {}) {
+  const assessment = assessGameBuildRequirements(spec);
+  const enginePlan = resolveGameEnginePlan(spec, assessment);
+  const unavailableAdapters = enginePlan.filter(adapter => adapter.ready !== true);
+  const genreDefinitionErrors = (assessment.genreContractValidation?.errors || [])
+    .filter(error => !error.startsWith("genre-runtime-not-production-ready:"));
+  const blockers = [
+    ...unavailableAdapters.map(adapter => "Required engine adapter is not connected: " + adapter.label),
+    ...genreDefinitionErrors.map(error => "Game genre contract: " + error.replace(/-/g, " ")),
+    ...(!assessment.modeSupported ? ["No complete dedicated runtime profile exists for every requested genre."] : []),
+    ...(assessment.unsupportedTargets || []).map(target => "No connected build adapter for target platform: " + target),
+    ...(assessment.templateFallbackAllowed !== false ? ["Default template fallback must remain disabled."] : [])
+  ];
+  return {
+    ready: blockers.length === 0,
+    status: blockers.length ? "blocked" : "candidate-generation-allowed",
+    blockers: [...new Set(blockers)],
+    enginePlan,
+    releaseAssessment: assessment,
+    releaseCertified: assessment.professionalReady === true
+  };
+}
+
 export function assessGameBuildRequirements(spec = {}) {
   const targets = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const genres = Array.isArray(spec.genres) ? spec.genres : [];
