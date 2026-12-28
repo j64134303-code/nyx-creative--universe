@@ -273,7 +273,11 @@ test("engine planning selects extensible adapters from inferred game systems", (
   assert.ok(ids.includes("physics-and-vehicles"));
   assert.ok(ids.includes("multiplayer-services"));
   assert.ok(ids.includes("native-platform-builds"));
-  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
+  const webgl = plan.find(adapter => adapter.id === "webgl-3d-engine");
+  assert.ok(webgl?.ready && webgl.productionReady);
+  assert.ok(webgl.capabilities.includes("imported-glb-and-obj-assets"));
+  assert.ok(webgl.acceptanceEvidence.unitSuites.includes("src/studios/Game3DEngine.test.js"));
+  assert.ok(webgl.acceptanceEvidence.browserChecks.some(item => /Android-sized screens/.test(item)));
 });
 
 test("GTA-style references infer an original open-world 3D game system set", () => {
@@ -555,6 +559,26 @@ test("verified 3D character and NPC foundation adapters cite the exact unit and 
   assert.equal(assessGameBuildRequirements(spec).professionalReady, false, "adapter foundation tests cannot substitute for a complete release playthrough");
 });
 
+
+test("the WebGL runtime foundation is accepted without certifying the complete 3D game production workstream", () => {
+  const spec = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a third-person 3D horror survival game in an abandoned subway with human characters, an aggressive guard and a locked exit.",
+    genres: ["horror", "survival"],
+    requires3D: true,
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const world = assessment.productionWorkstreams.find(item => item.id === "world-environment");
+  const characters = assessment.productionWorkstreams.find(item => item.id === "characters-animation");
+  const gameplay = assessment.productionWorkstreams.find(item => item.id === "genre-gameplay");
+  assert.equal(world.status, "awaiting-verification");
+  assert.equal(characters.status, "awaiting-verification");
+  assert.equal(gameplay.status, "implementation-required");
+  assert.equal(assessment.professionalReady, false);
+  assert.equal(assessment.templateFallbackAllowed, false);
+});
+
 test("Android plus desktop-browser third-person 3D requests route to the browser WebGL build, not native packaging", () => {
   const brief = "Create Subway Escape as a third-person 3D horror survival game for Android and desktop browsers.";
   assert.deepEqual(resolveGameTargetPlatforms({brief,plannerTargets:["Android","desktop browsers"]}),["browser"]);
@@ -592,7 +616,7 @@ test("seven shared production workstreams block certification until implementati
   assert.equal(workstreams.find(item => item.id === "online-live-services").required, false, "offline single-player games must not require online infrastructure");
   assert.ok(workstreams.some(item => item.id === "characters-animation" && item.status === "awaiting-verification"));
   assert.ok(workstreams.some(item => item.id === "ai-physics" && item.status === "awaiting-verification"));
-  assert.ok(workstreams.some(item => item.id === "world-environment" && item.status === "implementation-required"), "the 3D world pipeline remains blocked until its remaining release criteria are proven");
+  assert.ok(workstreams.some(item => item.id === "world-environment" && item.status === "awaiting-verification"), "the tested WebGL foundation is connected, but the complete world release criteria still require evidence");
   const genreWorkstream = workstreams.find(item => item.id === "genre-gameplay");
   assert.equal(genreWorkstream.status, "implementation-required");
   assert.ok(genreWorkstream.genreRequirements.mechanics.length > 0, "genre-specific mechanics must be carried into the release gate");
