@@ -70,7 +70,10 @@ test("Games preserves an explicit platformer request from the user brief or plan
   assert.doesNotMatch(games, /simpleBrowserPlatformer/);
   assert.doesNotMatch(games, /creatorDirected2DBrowser/);
   assert.match(games, /creatorDirected:true/);
-  assert.match(games, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(games, /assessGameBuildPreflight\(projectSpec\)/);
+  assert.match(games, /browserQaEvidence\?\.passed!==true/);
+  assert.match(games, /completedFromStartToFinish:true/);
+  assert.doesNotMatch(games, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
   assert.doesNotMatch(games, /buildAssessment\.browser2DStarterAvailable=true/);
   assert.doesNotMatch(games, /buildAssessment\.requiresEngineAdapter=false/);
 });
