@@ -541,7 +541,7 @@ export default function StudioWorkspace({
       // run whose durable ledger no longer says that operation is dispatched.
       if (shouldKeepActiveStudioOperation(activeStudioOperationRef.current, queue)) return;
       clearStudioExecutionTimeout();
-      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack, failure: { studioId: result?.studioId || null, operation: result?.operation || null, executionId: result?.executionId || null, errorCode: result?.errorCode || null, phase: result?.phase || null, message: String(result?.message || "").slice(0, 1200), error: String(result?.error || "").slice(0, 1200), retryable: result?.retryable ?? null, requiredCapabilities: Array.isArray(result?.requiredCapabilities) ? result.requiredCapabilities.slice(0, 20) : [] } });
       activeStudioOperationRef.current = null;
       setStudioExecution(null);
     }
