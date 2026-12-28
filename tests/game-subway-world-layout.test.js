@@ -32,4 +32,8 @@ test("Subway world layout survives scene normalization and all hostile encounter
   assert.match(engine,/subwayZones\.find/);
   assert.match(engine,/subwayThreats=\[\.\.\.ambusherSceneObjects/);
   assert.match(engine,/currentSubwayZone/);
+  assert.match(engine,/if\(x<-36\|\|x>36\|\|z<-64\|\|z>24\)return true;/,"the playable bounds must include the authored rail tunnel and emergency exit, not stop before the key and baton");
+  for (const [name,point] of Object.entries(scene.worldLayout.interactables)) {
+    assert.ok(point.x >= -36 && point.x <= 36 && point.z >= -64 && point.z <= 24, name + " must be inside the playable subway bounds");
+  }
 });
