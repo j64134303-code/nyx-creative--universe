@@ -59,31 +59,34 @@ test("Subway 3D runtime compilation and procedural generation are bundled reliab
 });
 
 
-test("Game Creation never saves a prototype and only saves a finished build after live QA and manual playthrough", async () => {
+test("Game Creation generates an unsaved candidate only when adapters exist and saves only after live QA and manual playthrough", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- const preflight = workspace.indexOf("const preflightAssessment=assessGameBuildRequirements(projectSpec)");
+ const preflight = workspace.indexOf("const preflightAssessment=assessGameBuildPreflight(projectSpec)");
  const assets = workspace.indexOf("await createSubwayEscapeProceduralAssetPack()");
- const gate = workspace.indexOf("if(!finalBuildAssessment.professionalReady||finalBuildAssessment.templateFallbackAllowed!==false)");
  const build = workspace.indexOf("const finishedGameHtml=applyGameMaturityGate");
- assert.ok(preflight>=0&&assets>preflight,"engine capability preflight must run before expensive procedural asset generation");
- assert.ok(gate>assets&&build>gate,"candidate assets must still pass the final readiness gate before finished game HTML");
- assert.match(workspace,/phase:"engine_capability_preflight"/);
+ assert.ok(preflight>=0&&assets>preflight,"adapter preflight must run before expensive procedural asset generation");
+ assert.ok(build>assets,"connected adapters may generate an in-memory candidate for executable QA");
+ assert.doesNotMatch(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/,"release certification must not be required before the candidate can reach QA");
+ assert.match(workspace,/phase:"engine_adapter_preflight"/);
  assert.match(workspace,/sideEffectsStarted:false/);
- assert.match(workspace,/const finishedGameHtml=applyGameMaturityGate/);
  assert.match(workspace,/setPendingGameBuild\(/);
  assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+ assert.match(workspace,/creatorConfirmed:true/);
+ assert.match(workspace,/completedFromStartToFinish:true/);
  assert.match(workspace,/finishedGame:true/);
  assert.match(workspace,/prototypeOnly:false/);
  assert.match(workspace,/await saveGameSupportFiles/);
  assert.doesNotMatch(workspace,/const prototypeSave=prototypeHtml/);
 });
-test("simple browser requests cannot bypass production gates or create starter prototypes", async () => {
+test("simple browser requests cannot bypass adapter preflight or the post-playtest release gate", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.doesNotMatch(workspace,/simpleBrowserPlatformer/);
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
- assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+ assert.match(workspace,/assessGameBuildPreflight\(projectSpec\)/);
+ assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+ assert.match(workspace,/completedFromStartToFinish:true/);
  assert.doesNotMatch(workspace,/browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/prototypeOnly:true/);
 });
@@ -185,11 +188,14 @@ test("explicit creator 2D browser brief still requires its dedicated production 
  assert.equal(assessment.templateFallbackAllowed, false);
 });
 
-test("creator-directed browser games cannot bypass the professional engine gate", async () => {
+test("creator-directed browser games require connected adapters and pass browser QA plus manual playthrough before saving", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace,/if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
- assert.match(workspace,/No default template or prototype was substituted/);
+ assert.match(workspace,/assessGameBuildPreflight\(projectSpec\)/);
+ assert.match(workspace,/phase:"engine_adapter_preflight"/);
+ assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
+ assert.match(workspace,/completedFromStartToFinish:true/);
+ assert.match(workspace,/No game or placeholder was created/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
  assert.doesNotMatch(workspace,/buildAssessment\.requiresEngineAdapter=false/);
  assert.match(workspace,/gameEngineContractVersion/);
@@ -215,7 +221,8 @@ test("explicit original 2D browser briefs still require a dedicated production e
  assert.doesNotMatch(workspace,/creatorDirected2DBrowser/);
  const architecture = await readFile(new URL("../src/studios/GameCreationArchitecture.js", import.meta.url), "utf8");
  assert.match(architecture,/browser2DStarterAvailable: false/);
- assert.match(workspace,/professionalReady/);
+ assert.match(workspace,/assessGameBuildPreflight\(projectSpec\)/);
+ assert.match(workspace,/browserQaEvidence\?\.passed!==true/);
  assert.doesNotMatch(workspace,/buildAssessment\.browser2DStarterAvailable=true/);
 });
 test("Subway Escape receives its own creator-directed horror level instead of a generic preset", async () => {
