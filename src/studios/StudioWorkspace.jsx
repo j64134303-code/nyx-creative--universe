@@ -1567,6 +1567,7 @@ export default function StudioWorkspace({
           clearStudioExecutionTimeout();
           activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
+          if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
@@ -1624,6 +1625,7 @@ export default function StudioWorkspace({
           clearStudioExecutionTimeout();
           activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
+          if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
@@ -1658,6 +1660,7 @@ export default function StudioWorkspace({
         currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, ledgerExecutionId: activeOperation.ledgerExecutionId, reason: "artifact_contract_failed" }];
         currentQueue.errors = [...(currentQueue.errors || []), activeOperation.studioId + ": saved output failed artifact validation (" + artifactValidation.errors.join(", ") + ")"];
         activeStudioOperationRef.current = null;
+        if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
         clearStudioExecutionTimeout();
         setStudioExecution(null);
         setError("The " + activeOperation.studioId + " studio saved a file, but it did not pass NYX's shared artifact checks. It was kept in Project Files and was not handed to dependent studios.");
