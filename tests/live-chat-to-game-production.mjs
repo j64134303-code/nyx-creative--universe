@@ -282,7 +282,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(workspaceText, /Manual playtest/i, "The saved game must be opened for the required playtest.");
     const frame = page.frameLocator(".nyx-game-preview");
     await frame.locator("canvas#world").waitFor({ state: "visible", timeout: 30000 });
-    const runtimeAssetReadiness = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.contentWindow.__NYX_GAME_ASSET_READINESS || null);
+    const runtimeAssetReadiness = await frame.locator("body").evaluate(() => window.__NYX_GAME_ASSET_READINESS || null);
     assert.equal(runtimeAssetReadiness?.ready, true, "The generated 3D scene did not load every required GLB model: " + JSON.stringify(runtimeAssetReadiness));
     assert.deepEqual(runtimeAssetReadiness?.missing || [], [], "The playable runtime is missing one or more generated 3D assets.");
     const gameText = await frame.locator("body").innerText();
@@ -292,7 +292,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
 
     // Verify the actual 3D build path and the compiled generated assets embedded
     // into the playable document, not the older dedicated 2D Subway runtime.
-    const source = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
+    const source = await page.locator(".nyx-game-preview").getAttribute("srcdoc");
     assert.match(source, /canvas id="world"/, "NYX did not mount the WebGL 3D runtime.");
     assert.match(source, /getContext\('webgl'/, "The playable handoff is not using WebGL.");
     assert.match(source, /nyx-subway-station-environment\.glb/i, "The generated subway environment is not embedded in the game.");
