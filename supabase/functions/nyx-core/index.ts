@@ -6977,10 +6977,16 @@ function assertStructuredPlannerEnvelope(content: string): void {
   // operation contract; never infer an executable mode from creator prose.
   if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
     const derivedMode = deriveRegisteredOperationMode(plan.operations as Array<Record<string, unknown>>);
-    if (!derivedMode) {
+    if (derivedMode) {
+      plan.mode = derivedMode;
+    } else if (plan.operations.length === 0) {
+      // An empty work order is safe to classify as conversation. The later
+      // intent-gated recovery may supply a registered Game operation for an
+      // explicit playable-game request; no unregistered work is started here.
+      plan.mode = "conversation";
+    } else {
       throw new Error("The AI planner selected an unsupported work mode and its registered operations do not establish a safe replacement.");
     }
-    plan.mode = derivedMode;
   }
   assertNYXPlannerConsistency(plan);
 }
