@@ -9,10 +9,10 @@ const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const MAX_MESHES_PER_ASSET = 32;
 const MAX_VERTICES_PER_ASSET = 100000;
 const MAX_ANIMATION_CLIPS = 4;
-const MAX_ANIMATION_FRAMES = 30;
-const MAX_ANIMATION_VERTEX_SAMPLES = 220000;
+const MAX_ANIMATION_FRAMES = 18;
+const MAX_ANIMATION_VERTEX_SAMPLES = 90000;
 const MAX_ANIMATION_SECONDS = 12;
-const MAX_ANIMATION_FPS = 15;
+const MAX_ANIMATION_FPS = 10;
 
 const clean = (value, max = 160) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, max);
 const extensionOf = name => (String(name || "").split(".").pop() || "").toLowerCase();
