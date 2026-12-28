@@ -346,6 +346,13 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       throw lastError || new Error("The player could not reach the requested Subway pickup: " + pattern);
     };
     await approachAndInteract(/Baton: ready/);
+    await page.waitForFunction(() => Boolean(window.__nyxSubwayProgress?.subway?.batonCollected), null, { timeout: 12000 });
+    const batonProgress = await page.evaluate(() => window.__nyxSubwayProgress);
+    assert.equal(batonProgress.subway.batonCollected, true, "The service baton pickup was not persisted.");
+    assert.ok(batonProgress.health > 0, "The player died before the brass-key objective.");
+    assert.ok(batonProgress.subway.threats.every(threat => threat.activated === false),
+      "Subway threats activated before the player could complete the initial equipment pickup.");
+
     await approachAndInteract(/Brass key: found/);
     await page.waitForFunction(() => Boolean(
       window.__nyxSubwayProgress?.subway?.batonCollected &&
