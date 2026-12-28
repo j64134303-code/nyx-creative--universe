@@ -542,7 +542,7 @@ test("preflight still blocks disconnected online, native and unsupported genre r
   const preflight = assessGameBuildPreflight(multiplayer);
   assert.equal(preflight.ready, false);
   assert.ok(preflight.blockers.some(item => /not connected:.*multiplayer/i.test(item)));
-  assert.ok(preflight.blockers.some(item => /not connected:.*platform/i.test(item)));
+  assert.ok(preflight.blockers.some(item => /not connected:.*packaging/i.test(item)));
 });
 
 test("3D engine foundation is never mistaken for a production-ready 3D pipeline", () => {
