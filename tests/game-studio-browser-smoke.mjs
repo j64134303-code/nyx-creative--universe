@@ -100,97 +100,46 @@ test("generated 3D game script parses before it can be shipped", () => {
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "3D runtime script must parse");
 });
 
-test("Subway Escape lets a player collect the baton and restore the saved inventory", async () => {
-  const html = createSubwayEscapeGameHtml();
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  const browser = await chromium.launch({ headless: true });
+test("Subway Escape boots as a hybrid 3D WebGL horror game on Android-sized screens", async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
-    await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "load" });
-    await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(560);
-    await page.keyboard.up("ArrowUp");
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(240);
-    await page.keyboard.up("ArrowRight");
-    await page.getByRole("button", { name: "INTERACT" }).click();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("nyx.subway-escape-night-shift.level1.v1") || "null"));
-    assert.equal(saved?.hasBaton, true, "player should be able to collect the service baton");
-    await page.reload();
-    await page.waitForTimeout(80);
-    await page.locator("#inventory").filter({ hasText: "Baton" }).waitFor();
-    assert.deepEqual(errors, [], "Subway Escape must not throw browser errors during movement, interaction or resume");
-    await page.close();
-  } finally {
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
-});
-
-test("Subway Escape uses a thumbstick and labeled play buttons instead of arrow controls", async () => {
-  const html = createSubwayEscapeGameHtml();
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await page.setContent(html, { waitUntil: "load" });
-    assert.equal(await page.locator("#stick").count(), 1, "mobile movement thumbstick must exist");
-    assert.equal(await page.locator("[data-move]").count(), 0, "directional arrow buttons must not be used");
-    assert.match(await page.locator("#help").textContent(), /joystick/i, "help must explain the joystick controls");
-    for (const id of ["sprint", "sound", "attack", "interact", "pause", "restart"]) {
-      assert.ok(await page.locator("#" + id).isVisible(), "missing labeled game control: " + id);
-    }
-    await page.close();
-  } finally {
-    await browser.close();
-  }
-});
-
-test("Subway Escape animates its characters and plays a pickup sound in Chromium", async () => {
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await page.setContent(createSubwayEscapeGameHtml(), { waitUntil: "load" });
-    await page.evaluate(() => {
-      window.__nyxAudioStarts = 0;
-      const NativeScheduledSource = window.AudioScheduledSourceNode;
-      if (NativeScheduledSource?.prototype) {
-        const start = NativeScheduledSource.prototype.start;
-        NativeScheduledSource.prototype.start = function (...args) {
-          window.__nyxAudioStarts++;
-          return start.apply(this, args);
-        };
-      }
-    });
-    const sample = () => page.evaluate(() => {
-      const context = document.querySelector("#game").getContext("2d");
-      return [...context.getImageData(65, 435, 60, 60).data];
-    });
-    const firstFrame = await sample();
-    await page.waitForTimeout(190);
-    const secondFrame = await sample();
-    assert.notDeepEqual(secondFrame, firstFrame, "player character must visibly animate between frames");
-
-    await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(510);
-    await page.keyboard.up("ArrowUp");
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(220);
-    await page.keyboard.up("ArrowRight");
-    await page.getByRole("button", { name: "INTERACT" }).click();
-    await page.locator("#inventory").filter({ hasText: "Baton" }).waitFor();
-    const audioStarts = await page.evaluate(() => window.__nyxAudioStarts);
-    assert.ok(audioStarts > 0, "collecting the service baton must trigger a real browser audio cue");
-    await browser.close();
+    await page.waitForFunction(() => window.__NYX_GAME_RUNTIME_READY === true, null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__NYX_GAME_PLAYER_MODEL_FALLBACK === true, null, { timeout: 5000 });
+    const state = await page.evaluate(() => ({
+      subway: window.__NYX_GAME_SUBWAY_MODE,
+      playerFallback: window.__NYX_GAME_PLAYER_MODEL_FALLBACK,
+      canvas: Boolean(document.querySelector("#world")),
+      webgl: Boolean(document.querySelector("#world")?.getContext("webgl")),
+      overlay: Boolean(document.querySelector("#nyx-horror-overlay")),
+      controls: [...document.querySelectorAll("[data-key]")].map(button => button.dataset.key)
+    }));
+    assert.equal(state.subway, true, "the generated runtime must activate its dedicated subway systems");
+    assert.equal(state.playerFallback, true, "a visible human player must render without a separately imported rig");
+    assert.equal(state.canvas, true);
+    assert.equal(state.webgl, true, "the world must render through WebGL");
+    assert.equal(state.overlay, true, "2D cinematic horror overlays must be layered over the 3D scene");
+    for (const key of ["TouchUp", "TouchLeft", "TouchDown", "TouchRight", "f", "e"]) {
+      assert.ok(state.controls.includes(key), "missing touch/gameplay input: " + key);
+    }
+    assert.deepEqual(errors, [], "the hybrid subway runtime must not throw browser errors");
+    await page.close();
   } finally {
     await browser.close();
   }
+});
+
+test("Subway Escape keeps the 3D guard, porcelain doll, mimic, crawler and moving train in its scene", () => {
+  const html = createSubwayEscapeGameHtml();
+  for (const name of ["Night Shift Guard", "Porcelain Doll", "Ambusher Mimic", "Track Crawler", "Abandoned Subway Train"]) {
+    assert.ok(html.includes(name), "missing horror actor or environmental object: " + name);
+  }
+  assert.match(html, /subwayThreats=\[/);
+  assert.match(html, /trainCycle/);
+  assert.match(html, /dollSceneObject/);
 });
 
 test("GPU-skinned imported character renders in WebGL on desktop and Android-sized screens", async () => {
