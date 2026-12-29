@@ -18,7 +18,9 @@ test("Subway Escape brass key is reachable and not embedded inside the service-c
     Math.abs(key.x - object.x) < object.scaleX + 0.32 &&
     Math.abs(key.z - object.z) < object.scaleZ + 0.32);
   assert.deepEqual(blocked.map(object => object.id), [], "the brass key must not spawn inside a solid scene object");
-  assert.ok(Math.hypot(key.x - (-23), key.z - (-25)) <= 1.8, "the brass key must be reachable from the service-corridor approach point");
+  assert.ok(key.x > -14.8, "the brass key must remain on the player-accessible east side of the solid service-corridor wall");
+  assert.ok(Math.hypot(key.x - (-14), key.z - (-30)) >= 7, "the brass key must be separated from the baton pickup so objectives cannot trigger together");
+  assert.ok(Math.hypot(key.x - (-13), key.z - (-39)) <= 0.1, "the brass key must sit at the verified open service-corridor pickup point");
 });
 
 test("sliding puzzle shuffles only through legal moves, so every generated board is solvable", () => {
