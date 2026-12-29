@@ -48,7 +48,7 @@ export function createGame3DHtml({
   features = []
 } = {}) {
   const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
-  const subwayHorror = /subway escape|night shift/i.test(String(title || "") + " " + String(instructions || ""));
+  const subwayHorror = /subway escape|night shift/i.test(String(title || "") + " " + String(instructions || "") + " " + String(scene?.worldLayout?.id || ""));
   const populationInput = { ...(scene?.worldPopulation || {}) };
   populationInput.mainCharacter = { ...(scene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !scene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
   const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions);
