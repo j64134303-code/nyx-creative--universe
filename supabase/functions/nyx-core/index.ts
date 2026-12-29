@@ -5,7 +5,7 @@ import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_sh
 
 /* =========================================================
    NYX CORE — FOUNDATION
-   Provider: Groq primary, OpenRouter fallback
+   Provider: Groq primary, OpenRouter and Cloudflare Workers AI fallbacks
    Runtime: Supabase Edge Functions / Deno
 ========================================================= */
 
@@ -6145,7 +6145,7 @@ async function generateNYXStructuredResponse(
   // below, after Groq/OpenRouter have both been attempted.
   console.info("NYX starting structured AI planning", {
     leadStudio: context.studio.id,
-    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY)
+    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN))
   });
 
   const intent = detectExplicitMemoryIntent(
@@ -6209,7 +6209,7 @@ async function generateNYXStructuredResponse(
       .slice(0, 300);
     console.error("NYX semantic planner provider request failed", {
       leadStudio: context.studio.id,
-      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
+      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)),
       failure: safeFailure
     });
     throw new Error(
