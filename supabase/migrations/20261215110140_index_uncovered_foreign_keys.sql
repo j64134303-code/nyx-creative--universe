@@ -24,14 +24,16 @@ create index if not exists nyx_studio_execution_ledger_user_id_idx on public.nyx
 create index if not exists nyx_studio_tasks_parent_task_id_idx on public.nyx_studio_tasks (parent_task_id);
 create index if not exists nyx_studio_tasks_project_user_fk_idx on public.nyx_studio_tasks (project_id, user_id);
 create index if not exists nyx_tiktok_oauth_states_user_id_idx on public.nyx_tiktok_oauth_states (user_id);
-do $
+
+do $$
 begin
   if to_regclass('public.projects') is not null then
     execute 'create index if not exists projects_user_id_idx on public.projects (user_id)';
   end if;
 end;
-$;
-do $
+$$;
+
+do $$
 begin
   if to_regclass('public.research_references') is not null then
     execute 'create index if not exists research_references_conversation_id_idx on public.research_references (conversation_id)';
@@ -39,4 +41,4 @@ begin
     execute 'create index if not exists research_references_user_id_idx on public.research_references (user_id)';
   end if;
 end;
-$;
+$$;
