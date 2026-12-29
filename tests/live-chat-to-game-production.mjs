@@ -63,7 +63,7 @@ const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
   if (error) throw new Error(error);
 };
 
-test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000 }, async () => {
+test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
   assert.ok(supabaseUrl, "Missing NYX_E2E_SUPABASE_URL. Configure a dedicated preview Supabase project before running this live test.");
   assert.ok(supabaseAnonKey, "Missing NYX_E2E_SUPABASE_ANON_KEY. Configure the preview project publishable/anon key before running this live test.");
   const backendHost = new URL(supabaseUrl).hostname;
