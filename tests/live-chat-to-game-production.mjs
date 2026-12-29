@@ -364,7 +364,23 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       throw lastError || new Error("The player could not reach the requested Subway pickup: " + pattern);
     };
     await approachAndInteract(/Baton: ready/);
-    await page.waitForFunction(() => Boolean(window.__nyxSubwayProgress?.subway?.batonCollected), null, { timeout: 12000 });
+    try {
+      await page.waitForFunction(() => Boolean(window.__nyxSubwayProgress?.subway?.batonCollected), null, { timeout: 12000 });
+    } catch (error) {
+      const parentProgress = await page.evaluate(() => window.__nyxSubwayProgress || null);
+      const runtime = await frame.evaluate(() => ({
+        lastProgress: window.__NYX_GAME_LAST_PROGRESS || null,
+        subwayDiagnostics: window.__NYX_GAME_SUBWAY_DIAGNOSTICS || null,
+        statusText: document.body.innerText.slice(0, 2500),
+        controls: [...document.querySelectorAll("[data-key]")].map(button => ({
+          key: button.dataset.key,
+          label: button.innerText,
+          disabled: button.disabled
+        }))
+      })).catch(frameError => ({ inspectionError: String(frameError?.message || frameError) }));
+      throw new Error("Baton progress was not observed by the parent page. " +
+        JSON.stringify({ parentProgress, runtime }) + " Original wait: " + String(error?.message || error));
+    }
     const batonProgress = await page.evaluate(() => window.__nyxSubwayProgress);
     assert.equal(batonProgress.subway.batonCollected, true, "The service baton pickup was not persisted.");
     assert.ok(batonProgress.health > 0, "The player died before the brass-key objective.");
