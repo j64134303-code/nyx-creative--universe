@@ -67,6 +67,8 @@ test("Subway Escape combines WebGL world rendering with 2D horror overlays and m
   assert.match(html, /id="nyx-horror-overlay"/);
   assert.match(html, /radial-gradient/);
   assert.match(html, /nyx-subway-flicker/);
+  assert.match(html, /nyx-subway-objective/);
+  assert.match(html, /SIGNAL LOST \/\/ NIGHT SHIFT/);
   for (const key of ["TouchUp", "TouchLeft", "TouchDown", "TouchRight", "f", "e"]) {
     assert.ok(html.includes('data-key="' + key + '"'), "missing mobile or gameplay input: " + key);
   }
