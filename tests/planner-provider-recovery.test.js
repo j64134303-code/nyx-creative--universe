@@ -208,3 +208,16 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+
+test("structured planner delegates ordered provider failover to the tested shared helper", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const helper = await read("../supabase/functions/_shared/nyx-planner-provider-failover.js");
+ assert.match(core, /runStructuredPlannerProviderFailover\(/);
+ assert.match(core, /cloudflare: Boolean\(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN\)/);
+ assert.ok(helper.indexOf('callProvider("groq", primaryOptions)') >= 0);
+ assert.ok(helper.indexOf('callProvider("openrouter", recoveryOptions)') > helper.indexOf('callProvider("groq", primaryOptions)'));
+ assert.ok(helper.indexOf('callProvider("cloudflare", recoveryOptions)') > helper.indexOf('callProvider("openrouter", recoveryOptions)'));
+ assert.match(helper, /No studio operations were started/);
+ assert.match(core, /assertStructuredPlannerEnvelope\(result\.content\)/);
+});

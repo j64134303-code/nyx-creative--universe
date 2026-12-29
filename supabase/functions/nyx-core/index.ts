@@ -2,10 +2,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
+import { buildCloudflareChatCompletionRequest } from "../_shared/nyx-cloudflare-chat-request.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
-   Provider: Groq primary, OpenRouter fallback
+   Provider: Groq primary, OpenRouter and Cloudflare Workers AI fallbacks
    Runtime: Supabase Edge Functions / Deno
 ========================================================= */
 
@@ -27,6 +29,8 @@ const GROQ_MODEL =
 
 const OPENROUTER_MODEL =
   Deno.env.get("OPENROUTER_MODEL") ?? "openrouter/free";
+const CLOUDFLARE_AI_MODEL =
+  Deno.env.get("CLOUDFLARE_AI_MODEL") ?? "@cf/google/gemma-4-26b-a4b-it";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL =
@@ -178,7 +182,7 @@ type AuthenticatedUser = {
   email?: string;
 };
 
-type AIProvider = "groq" | "openrouter" | "local";
+type AIProvider = "groq" | "openrouter" | "cloudflare" | "local";
 
 type AIResult = {
   response: string;
@@ -4257,6 +4261,14 @@ function getProviderConfiguration(
     };
   }
 
+  if (provider === "cloudflare") {
+    return {
+      url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+      key: CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN ? CLOUDFLARE_API_TOKEN : "",
+      model: CLOUDFLARE_AI_MODEL
+    };
+  }
+
   return {
     url: OPENROUTER_URL,
     key: OPENROUTER_API_KEY,
@@ -4401,40 +4413,53 @@ async function callNYXProvider(
     );
   }
 
-  const response = await fetchWithTimeout(
-    configuration.url,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${configuration.key}`,
-        ...(provider === "openrouter"
-          ? {
-              "HTTP-Referer":
-                "https://nyx-creative-universe.pages.dev",
-              "X-Title": "NYX Creative Universe"
-            }
-          : {})
-      },
-      body: JSON.stringify({
+  const compactedMessages = compactProviderMessages(messages, options.maxInputChars);
+  const request = provider === "cloudflare"
+    ? buildCloudflareChatCompletionRequest({
+        accountId: CLOUDFLARE_ACCOUNT_ID,
+        apiToken: CLOUDFLARE_API_TOKEN,
         model: configuration.model,
-        messages: compactProviderMessages(messages, options.maxInputChars),
-        temperature: 0.7,
-        ...(provider === "groq"
-          ? {
-              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
-              ...(configuration.model.startsWith("openai/gpt-oss-")
-                ? { include_reasoning: false, reasoning_effort: "low" }
-                : {})
-            }
-          : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
-            }),
-        stream: false,
-        tool_choice: "none",
-        ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+        messages: compactedMessages,
+        maxTokens: options.maxTokens,
+        jsonMode: options.jsonMode
       })
-    },
+    : {
+        url: configuration.url,
+        init: {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${configuration.key}`,
+            ...(provider === "openrouter"
+              ? {
+                  "HTTP-Referer": "https://nyx-creative-universe.pages.dev",
+                  "X-Title": "NYX Creative Universe"
+                }
+              : {})
+          },
+          body: JSON.stringify({
+            model: configuration.model,
+            messages: compactedMessages,
+            temperature: 0.7,
+            ...(provider === "groq"
+              ? {
+                  max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+                  ...(configuration.model.startsWith("openai/gpt-oss-")
+                    ? { include_reasoning: false, reasoning_effort: "low" }
+                    : {})
+                }
+              : {
+                  max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+                }),
+            stream: false,
+            tool_choice: "none",
+            ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+          })
+        }
+      };
+  const response = await fetchWithTimeout(
+    request.url,
+    request.init,
     REQUEST_TIMEOUT_MS,
     true
   );
@@ -4635,47 +4660,20 @@ async function runNYXIntelligence(
     jsonMode: false
   };
 
-  let groqFailure: unknown = null;
-  if (GROQ_API_KEY) {
-    try {
-      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
-    } catch (error) {
-      groqFailure = error;
-      console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
-        status: error instanceof NYXProviderError ? error.status : undefined,
-        recoverable: canUseFallback(error)
-      });
-
-      // Groq's JSON-mode validation can reject otherwise usable model output.
-      // Retry once with the same explicit JSON contract in the prompt, but no
-      // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
-        try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
-        } catch (retryError) {
-          groqFailure = retryError;
-          console.warn("NYX structured Groq recovery failed.", {
-            status: retryError instanceof NYXProviderError ? retryError.status : undefined
-          });
-        }
-      }
-    }
-  }
-
-  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
-    try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
-    } catch (fallbackError) {
-      console.error("NYX structured provider recovery exhausted.", {
-        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
-      });
-      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
-    }
-  }
-
-  if (groqFailure instanceof Error) throw groqFailure;
-  throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
+  return await runStructuredPlannerProviderFailover({
+    configured: {
+      groq: Boolean(GROQ_API_KEY),
+      openrouter: Boolean(OPENROUTER_API_KEY),
+      cloudflare: Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)
+    },
+    callProvider: async (provider, providerOptions) =>
+      await callNYXProviderWithDiagnostics(provider, messages, providerOptions),
+    canFallback: canUseFallback,
+    isRateLimitedOrTruncated: error =>
+      error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0),
+    primaryOptions: boundedOptions,
+    recoveryOptions
+  });
 }
 /* -------------------------
    6. NYX CORE IDENTITY
@@ -6117,7 +6115,7 @@ async function generateNYXStructuredResponse(
   // below, after Groq/OpenRouter have both been attempted.
   console.info("NYX starting structured AI planning", {
     leadStudio: context.studio.id,
-    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY)
+    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN))
   });
 
   const intent = detectExplicitMemoryIntent(
@@ -6181,7 +6179,7 @@ async function generateNYXStructuredResponse(
       .slice(0, 300);
     console.error("NYX semantic planner provider request failed", {
       leadStudio: context.studio.id,
-      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
+      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)),
       failure: safeFailure
     });
     throw new Error(
