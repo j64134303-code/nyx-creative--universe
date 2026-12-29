@@ -4,6 +4,8 @@ import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
+const supabaseUrl = process.env.NYX_E2E_SUPABASE_URL;
+const supabaseAnonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
 const brief = [
   "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island.",
   "I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.",
@@ -62,6 +64,10 @@ const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
 };
 
 test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000 }, async () => {
+  assert.ok(supabaseUrl, "Missing NYX_E2E_SUPABASE_URL. Configure a dedicated preview Supabase project before running this live test.");
+  assert.ok(supabaseAnonKey, "Missing NYX_E2E_SUPABASE_ANON_KEY. Configure the preview project publishable/anon key before running this live test.");
+  const backendHost = new URL(supabaseUrl).hostname;
+  assert.notEqual(backendHost, "wjlhqrzaihtsuhuyqcau.supabase.co", "Refusing to run a creator game-generation test against NYX production Supabase.");
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
@@ -143,8 +149,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
 
   try {
     const testSupabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+      supabaseUrl,
+      supabaseAnonKey
     );
     const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
     assert.equal(Boolean(authData?.session?.access_token), true,
