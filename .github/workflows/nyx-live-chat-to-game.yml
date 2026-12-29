@@ -50,6 +50,7 @@ jobs:
       - name: Build production frontend
         run: npm run build
       - name: Wait for the matching Cloudflare Pages preview
+        id: preview
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,7 +59,13 @@ jobs:
           for attempt in $(seq 1 60); do
             deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
             if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+              preview_url=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages" and .conclusion == "success") | .output.summary] | last' | tr '\n' ' ' | sed -n "s/.*Preview URL:<\/strong>[[:space:]]*<\/td>[[:space:]]*<td>[[:space:]]*<a href='\\([^']*\\)'.*/\\1/p")
+              if [ -z "$preview_url" ]; then
+                echo "Cloudflare Pages succeeded but did not expose a preview URL for this commit."
+                exit 1
+              fi
+              if curl --fail --silent --show-error "$preview_url/" >/dev/null; then
+                echo "url=$preview_url" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
@@ -71,7 +78,7 @@ jobs:
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_APP_URL: ${{ steps.preview.outputs.url || 'https://nyx-creative--universe.pages.dev' }}
           NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           NYX_E2E_SUPABASE_ANON_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
