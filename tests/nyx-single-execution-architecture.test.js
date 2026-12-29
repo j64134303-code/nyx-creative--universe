@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("the production app has exactly one planner/orchestrator endpoint", async () => {
   assert.equal(NYX_EXECUTION_FUNCTION, "nyx-core");
-  assert.equal(PRODUCTION_CONTRACT_VERSION, 3);
+  assert.equal(PRODUCTION_CONTRACT_VERSION, 4);
 
   const [engine, workspace, pipeline, app, core, contractModule, songProducer, brain, intelligence, legacyDeploy] = await Promise.all([
     read("../src/studios/StudioEngine.js"),
