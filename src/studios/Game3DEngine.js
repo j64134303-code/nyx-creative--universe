@@ -87,7 +87,14 @@ export function createGame3DHtml({
     ensureActor("vehicle", /train/i, { id: "abandoned-subway-train", name: "Abandoned Subway Train", x: 34, y: 0, z: -38, scaleX: 8, scaleY: 2.8, scaleZ: 3.4, color: "#493d3a", solid: false });
   }
   const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
-  const populationInput = { ...(scene?.worldPopulation || {}) };
+  const populationInput = {
+    ...(scene?.worldPopulation || {}),
+    ...(subwayHorror ? {
+      enabled: false,
+      people: { ...(scene?.worldPopulation?.people || {}), enabled: false, count: 0 },
+      animals: { ...(scene?.worldPopulation?.animals || {}), enabled: false, count: 0 }
+    } : {})
+  };
   populationInput.mainCharacter = { ...(scene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !scene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
   const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions + " " + brief);
   const config = {
