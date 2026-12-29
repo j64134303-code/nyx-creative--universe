@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
+import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 const subwayBrief = "Create Subway Escape: Night Shift as a third-person 3D horror survival game for Android and desktop browsers. The abandoned underground station has dark tunnels, a ticket hall, platforms, railway tracks, a moving train, flickering fluorescent lights, a brass key, a service baton, a hunting guard, a porcelain doll, a human mimic and a locked emergency exit.";
 
@@ -39,6 +40,17 @@ test("Subway Escape uses a 3D human player with a visible procedural fallback", 
   assert.match(html, /drawBox\(pv,x,y\+1\.39,z/);
   assert.match(html, /function drawSceneObject\(pv,o\)/);
   assert.match(html, /drawBox\(pv,x-sx\*\.22,y\+sy\*\.08/);
+});
+
+test("direct 3D Subway production automatically declares its procedural human survivor", () => {
+  const html = createGame3DHtml({
+    title: "Subway Escape: Night Shift",
+    instructions: "Third-person 3D horror survival in an abandoned subway with a human survivor.",
+    scene: {}
+  });
+  assert.match(html, /"procedural":true/);
+  assert.match(html, /"role":"main-character","id":"nyx-procedural-human","source":"procedural"/);
+  assert.match(html, /window\.__NYX_GAME_PLAYER_MODEL_FALLBACK=true/);
 });
 
 test("Subway Escape combines WebGL world rendering with 2D horror overlays and mobile controls", () => {
