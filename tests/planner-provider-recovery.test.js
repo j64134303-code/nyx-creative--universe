@@ -210,19 +210,14 @@ test("Music render and export substeps fold into the registered arrangement rend
 });
 
 
-test("structured planner tries Cloudflare Workers AI only after Groq and OpenRouter fail", async () => {
+test("structured planner delegates ordered provider failover to the tested shared helper", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
- const start = core.indexOf("async function runNYXIntelligence");
- const end = core.indexOf("function buildNYXSystemPrompt", start);
- const routing = core.slice(start, end);
- const groq = routing.indexOf('callNYXProviderWithDiagnostics("groq", messages, boundedOptions)');
- const openrouter = routing.indexOf('callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions)');
- const cloudflare = routing.indexOf('callNYXProviderWithDiagnostics("cloudflare", messages, recoveryOptions)');
- assert.ok(groq >= 0, "Groq primary route must remain");
- assert.ok(openrouter > groq, "OpenRouter must remain the second route");
- assert.ok(cloudflare > openrouter, "Cloudflare must be the third route");
- assert.match(routing, /CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN/);
- assert.match(core, /providerConfigured: Boolean\(GROQ_API_KEY \|\| OPENROUTER_API_KEY \|\| \(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN\)\)/);
- assert.match(routing, /No studio operations were started/);
+ const helper = await read("../supabase/functions/_shared/nyx-planner-provider-failover.js");
+ assert.match(core, /runStructuredPlannerProviderFailover\(/);
+ assert.match(core, /cloudflare: Boolean\(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN\)/);
+ assert.ok(helper.indexOf('callProvider("groq", primaryOptions)') >= 0);
+ assert.ok(helper.indexOf('callProvider("openrouter", recoveryOptions)') > helper.indexOf('callProvider("groq", primaryOptions)'));
+ assert.ok(helper.indexOf('callProvider("cloudflare", recoveryOptions)') > helper.indexOf('callProvider("openrouter", recoveryOptions)'));
+ assert.match(helper, /No studio operations were started/);
  assert.match(core, /assertStructuredPlannerEnvelope\(result\.content\)/);
 });
