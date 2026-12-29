@@ -11,7 +11,7 @@ test("Subway Escape world blueprint builds connected explorable station zones an
   for(const zone of ["street-entrance","ticket-hall","turnstiles","north-platform","rail-tunnel","service-corridor","lift-shaft","emergency-exit"])assert.ok(ids.includes(zone),zone+" must exist in the explorable station");
   assert.ok(scene.worldLayout.connections.length>=7,"zones must be connected by explicit traversal links");
   assert.deepEqual(scene.worldLayout.playerSpawn,{x:0,z:5});
-  assert.deepEqual(scene.worldLayout.interactables,{key:{x:-13.5,z:-25},baton:{x:-14,z:-30},exit:{x:22,z:-55}});
+  assert.deepEqual(scene.worldLayout.interactables,{key:{x:-23,z:-25},baton:{x:-14,z:-30},exit:{x:22,z:-55}});
   assert.ok(scene.objects.some(object=>object.name==="Flickering fluorescent lamp"));
   assert.ok(scene.objects.some(object=>object.name==="Broken ticket turnstiles"));
   assert.ok(scene.objects.some(object=>object.name==="Deep rail tunnel"));
