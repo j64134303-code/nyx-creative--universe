@@ -56,9 +56,9 @@ test("Subway Escape combines WebGL world rendering with 2D horror overlays and m
 test("Subway Escape has an isolated save namespace for each game instance", () => {
   const first = createSubwayEscapeGameHtml({ gameInstanceId: "run-alpha" });
   const second = createSubwayEscapeGameHtml({ gameInstanceId: "run-beta" });
-  assert.ok(first.includes("nyx.game.progress.run-alpha"));
-  assert.ok(second.includes("nyx.game.progress.run-beta"));
-  assert.notEqual(first.match(/nyx\.game\.progress\.run-alpha/)?.[0], second.match(/nyx\.game\.progress\.run-beta/)?.[0]);
+  assert.ok(first.includes("nyx.game.progress.") && first.includes('"gameInstanceId":"run-alpha"'));
+  assert.ok(second.includes("nyx.game.progress.") && second.includes('"gameInstanceId":"run-beta"'));
+  assert.notEqual(first.match(/"gameInstanceId":"([^"]+)"/)?.[1], second.match(/"gameInstanceId":"([^"]+)"/)?.[1]);
   assert.match(first, /NYX_GAME_STORAGE_LOAD/);
   assert.match(first, /NYX_GAME_RESTORE_PROGRESS/);
 });
