@@ -28,7 +28,7 @@ const GROQ_MODEL =
 const OPENROUTER_MODEL =
   Deno.env.get("OPENROUTER_MODEL") ?? "openrouter/free";
 const CLOUDFLARE_AI_MODEL =
-  Deno.env.get("CLOUDFLARE_AI_MODEL") ?? "@cf/meta/llama-3.1-8b-instruct";
+  Deno.env.get("CLOUDFLARE_AI_MODEL") ?? "@cf/google/gemma-4-26b-a4b-it";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL =
@@ -4442,6 +4442,7 @@ async function callNYXProvider(
             }),
         stream: false,
         tool_choice: "none",
+        ...(provider === "cloudflare" ? { options: { rejectIfBusy: true } } : {}),
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
     },
