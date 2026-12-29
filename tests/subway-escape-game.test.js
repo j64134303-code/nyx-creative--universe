@@ -50,7 +50,7 @@ test("Subway Escape combines WebGL world rendering with 2D horror overlays and m
   for (const key of ["TouchUp", "TouchLeft", "TouchDown", "TouchRight", "f", "e"]) {
     assert.ok(html.includes('data-key="' + key + '"'), "missing mobile or gameplay input: " + key);
   }
-  assert.match(html, /camera: "third-person"/);
+  assert.match(html, /"camera":"third-person"/);
 });
 
 test("Subway Escape has an isolated save namespace for each game instance", () => {
