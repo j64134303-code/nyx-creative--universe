@@ -22,7 +22,7 @@ export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift
     x: -5, y: 0, z: -42, scaleX: .66, scaleY: 1.5, scaleZ: .58,
     color: "#343a3b", solid: false
   });
-  add("character", {
+  add("enemy", {
     id: "track-crawler", name: "Track Crawler",
     x: 4, y: 0, z: -46, scaleX: .55, scaleY: 1.05, scaleZ: .52,
     color: "#4b4542", solid: false
