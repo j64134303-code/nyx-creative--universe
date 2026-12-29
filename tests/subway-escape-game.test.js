@@ -51,6 +51,8 @@ test("direct 3D Subway production automatically declares its procedural human su
   assert.match(html, /"procedural":true/);
   assert.match(html, /"role":"main-character","id":"nyx-procedural-human","source":"procedural"/);
   assert.match(html, /window\.__NYX_GAME_PLAYER_MODEL_FALLBACK=true/);
+  const plannerNamed = createGame3DHtml({ title: "My NYX Game", brief: "Subway Escape: Night Shift horror survival", instructions: "Create the requested game." });
+  assert.match(plannerNamed, /subwayMode=\/subway escape\|night shift\/i\.test\(C\.title\+\x27 \x27\+C\.instructions\+\x27 \x27\+\(C\.scene\.worldLayout\?\.id\|\|\x27\x27\)\)/);
 });
 
 test("Subway Escape combines WebGL world rendering with 2D horror overlays and mobile controls", () => {
