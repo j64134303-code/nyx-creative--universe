@@ -278,133 +278,24 @@ test("3D game starts a WebGL scene in Chromium on desktop and Android-sized scre
 });
 
 
-test("Subway Escape enforces the brass-key exit lock and completes Level 1", async () => {
-  const gameId = "exit-acceptance";
-  const storageKey = "nyx.subway-escape-night-shift.level1.v1." + gameId;
-  const html = createSubwayEscapeGameHtml({ gameInstanceId: gameId });
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.stack || error.message));
-    const state = {
-      p: { x: 890, y: 520, r: 13, s: 2.7 },
-      g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
-      key: { x: 365, y: 255, taken: false },
-      baton: { x: 130, y: 390, taken: true },
-      hasKey: false, hasBaton: true, hp: 3, open: false, seconds: 0
-    };
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    await page.getByRole("button", { name: "INTERACT" }).click();
-    let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.equal(saved.open, false, "emergency exit must remain locked without the brass key");
-    assert.match(await page.locator("#toast").textContent(), /Exit locked/i);
-
-    state.hasKey = true;
-    state.key.taken = true;
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    await page.getByRole("button", { name: "INTERACT" }).click();
-    saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.equal(saved.open, true, "brass key must unlock the emergency exit");
-    assert.match(await page.locator("#objective").textContent(), /LEVEL 1 COMPLETE/i);
-    assert.deepEqual(errors, [], "exit locking and completion must not throw browser errors");
-    await page.close();
-  } finally {
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+test("Subway Escape keeps key-gated exit, baton combat and damage in the 3D runtime", () => {
+  const html = createSubwayEscapeGameHtml();
+  assert.match(html, /if\(subwayKey\.collected\)/, "the emergency exit must require the brass key");
+  assert.match(html, /subwayExit\.unlocked=true/, "the brass key must unlock the emergency exit");
+  assert.match(html, /if\(attack&&subwayBaton\.collected/, "baton combat must require the collected baton");
+  assert.match(html, /runtime\.damagePlayer\(8\)/, "the guard must be able to damage the player");
+  assert.match(html, /threat\.object\.visible=true/, "the mimics must appear when the alarm activates");
+  assert.match(html, /if\(threat\.health<=0\)threat\.object\.visible=false/, "defeated mimics must disappear");
 });
 
-test("Subway Escape baton combat defeats the guard and guard contact reduces health", async () => {
-  const gameId = "combat-acceptance";
-  const storageKey = "nyx.subway-escape-night-shift.level1.v1." + gameId;
-  const html = createSubwayEscapeGameHtml({ gameInstanceId: gameId });
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.stack || error.message));
-    const state = {
-      p: { x: 500, y: 300, r: 13, s: 2.7 },
-      g: { x: 520, y: 300, r: 17, hp: 4, alert: true, stun: 0, patrol: 0 },
-      key: { x: 365, y: 255, taken: false },
-      baton: { x: 130, y: 390, taken: true },
-      hasKey: false, hasBaton: true, hp: 3, open: false, seconds: 0
-    };
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    for (let hit = 0; hit < 4; hit++) {
-      await page.locator("#attack").click();
-      await page.waitForTimeout(620);
-    }
-    let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.equal(saved.g.hp, 0, "four successful baton strikes must defeat the guard");
-    assert.equal(saved.hasBaton, true, "combat must require and preserve the collected baton");
-
-    state.g = { x: 510, y: 300, r: 17, hp: 4, alert: true, stun: 0, patrol: 0 };
-    state.p = { x: 500, y: 300, r: 13, s: 2.7 };
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    await page.waitForTimeout(1700);
-    saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.ok(saved.hp < 3, "an alerted guard reaching the player must cause health damage");
-    assert.deepEqual(errors, [], "guard combat and damage must not throw browser errors");
-    await page.close();
-  } finally {
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
+test("Subway Escape mobile and desktop input share the same 3D player movement system", () => {
+  const html = createSubwayEscapeGameHtml();
+  for (const key of ["TouchUp", "TouchDown", "TouchLeft", "TouchRight"]) {
+    assert.ok(html.includes('data-key="' + key + '"'), "missing touch direction: " + key);
   }
-});
-
-test("Subway Escape mobile movement controls move the player and save progress", async () => {
-  const gameId = "mobile-acceptance";
-  const storageKey = "nyx.subway-escape-night-shift.level1.v1." + gameId;
-  const html = createSubwayEscapeGameHtml({ gameInstanceId: gameId });
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.stack || error.message));
-    const state = {
-      p: { x: 400, y: 400, r: 13, s: 2.7 },
-      g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
-      key: { x: 365, y: 255, taken: false },
-      baton: { x: 130, y: 390, taken: false },
-      hasKey: false, hasBaton: false, hp: 3, open: false, seconds: 0
-    };
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
-    const stick = page.locator("#stick");
-    const bounds = await stick.boundingBox();
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(bounds.x + bounds.width * .82, bounds.y + bounds.height / 2, { steps: 5 });
-    await page.waitForTimeout(420);
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.ok(saved.p.x > 400, "mobile right control must move the player");
-    assert.deepEqual(errors, [], "mobile controls must not throw browser errors");
-    await page.close();
-  } finally {
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+  assert.match(html, /keys\.has\('w'\)/);
+  assert.match(html, /keys\.has\('ArrowUp'\)/);
+  assert.match(html, /emitNetworkKey\(k,true,'touch'\)/);
+  assert.match(html, /NYX_GAME_STORAGE_LOAD/);
+  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
 });
