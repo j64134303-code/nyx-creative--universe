@@ -38,7 +38,7 @@ export function createSubwayEscapeWorldBlueprint(){
   {id:"turnstiles",label:"Turnstiles",center:{x:0,z:-7},radius:8},
   {id:"north-platform",label:"North platform",center:{x:0,z:-20},radius:12},
   {id:"rail-tunnel",label:"Rail tunnel",center:{x:0,z:-38},radius:13},
-  {id:"service-corridor",label:"Staff service corridor",center:{x:-18,z:-25},radius:8},
+  {id:"service-corridor",label:"Staff service corridor",center:{x:-12,z:-34},radius:8},
   {id:"lift-shaft",label:"Elevator shaft",center:{x:18,z:-8},radius:7},
   {id:"emergency-exit",label:"Emergency exit",center:{x:22,z:-55},radius:8}
  ];
@@ -50,7 +50,7 @@ export function createSubwayEscapeWorldBlueprint(){
  ].map(([from,to,type])=>({from,to,type}));
  let scene=createGameSceneBlueprint({biome:"subway",lighting:"night",gravity:9.81,worldLayout:{
   id:"subway-escape-night-shift",playerSpawn:{x:0,z:5},zones,connections,
-  interactables:{key:{x:-23,z:-25},baton:{x:-14,z:-30},exit:{x:22,z:-55}}
+  interactables:{key:{x:-13,z:-39},baton:{x:-14,z:-30},exit:{x:22,z:-55}}
  }});
  const add=(type,overrides)=>{scene=addGameSceneObject(scene,type,overrides);};
  add("road",{id:"ticket-hall-floor",name:"Cracked ticket hall floor",x:0,y:-1,z:5,scaleX:16,scaleY:.35,scaleZ:13,color:"#4b4a48",solid:false});
