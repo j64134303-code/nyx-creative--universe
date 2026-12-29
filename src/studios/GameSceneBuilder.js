@@ -68,6 +68,21 @@ export function createSubwayEscapeWorldBlueprint(){
  add("building",{id:"broken-bench-east",name:"Broken platform bench",x:8,y:.6,z:-19,scaleX:3,scaleY:.6,scaleZ:.6,color:"#594c43"});
  add("trigger",{id:"staff-door-trigger",name:"Locked staff door",x:-15,y:1,z:-18,scaleX:1,scaleY:2,scaleZ:.3,solid:false,interactive:true,color:"#843f37"});
  add("portal",{id:"elevator-trigger",name:"Service elevator call panel",x:18,y:1,z:-4,scaleX:.5,scaleY:1,scaleZ:.25,solid:false,interactive:true,color:"#b8a56d"});
+ // Production horror dressing: layered rails, overhead structure, station signage,
+ // maintenance clutter, warning lights, grime and water-stained surfaces.
+ add("road",{id:"platform-warning-edge",name:"Worn yellow platform safety edge",x:0,y:-.31,z:-20,scaleX:24,scaleY:.035,scaleZ:.16,color:"#b49a4c",solid:false});
+ for(const x of [-1.55,1.55])add("road",{id:"rail-track-"+x,name:"Steel train rail",x,y:-1.03,z:-38,scaleX:.12,scaleY:.12,scaleZ:17,color:"#777b7b",solid:false});
+ for(let z=-24;z>=-52;z-=2.6)add("road",{id:"track-sleeper-"+Math.abs(z),name:"Dark timber track sleeper",x:0,y:-1.19,z,scaleX:4.2,scaleY:.12,scaleZ:.24,color:"#302b28",solid:false});
+ add("building",{id:"platform-ceiling",name:"Low concrete station ceiling",x:0,y:7.1,z:-18,scaleX:17,scaleY:.35,scaleZ:34,color:"#353638",solid:false});
+ for(const x of [-7.5,7.5])add("building",{id:"ceiling-cable-tray-"+x,name:"Overhead cable tray",x,y:6.45,z:-18,scaleX:.18,scaleY:.16,scaleZ:34,color:"#25292b",solid:false});
+ for(const z of [8,-4,-16,-28,-40,-52]){add("building",{id:"station-wayfinding-"+z,name:"Faded platform wayfinding sign",x:-7.1,y:3.4,z,scaleX:2.2,scaleY:.62,scaleZ:.12,color:"#253b3b",solid:false});add("light",{id:"dead-lamp-"+z,name:"Dead fluorescent tube",x:5.2,y:5.4,z,scaleX:1.6,scaleY:.08,scaleZ:.12,color:"#9a9b83",solid:false});}
+ for(const [x,z] of [[-6,-13],[6,-25],[-5,-33],[5,-45],[1,-50]])add("crate",{id:"maintenance-debris-"+x+"-"+z,name:"Scattered maintenance debris",x,y:.22,z,scaleX:.55,scaleY:.35,scaleZ:.42,color:"#38332f",solid:false});
+ for(const [x,z] of [[-4,-21],[4,-26],[-2,-36],[3,-47]])add("water",{id:"dark-platform-puddle-"+x+"-"+z,name:"Oil-stained floor puddle",x,y:-.28,z,scaleX:1.6,scaleY:.025,scaleZ:.8,color:"#252a2a",solid:false});
+ for(const [x,z] of [[-2,-19],[2,-31],[-3,-43]])add("water",{id:"old-blood-stain-"+x+"-"+z,name:"Dried dark blood smear",x,y:-.265,z,scaleX:.72,scaleY:.018,scaleZ:.28,color:"#321616",solid:false});
+ for(const x of [-11,11])for(const z of [-18,-30,-42])add("building",{id:"wall-service-pipe-"+x+"-"+z,name:"Exposed corroded service pipe",x,y:2.6,z,scaleX:.12,scaleY:.12,scaleZ:5,color:"#554b40",solid:false});
+ add("building",{id:"warning-door",name:"Restricted access steel door",x:-15,y:1.3,z:-19,scaleX:1.4,scaleY:2.6,scaleZ:.18,color:"#4b3731",solid:false});
+ add("building",{id:"fallen-advert-panel",name:"Fallen torn station advertisement",x:7,y:.12,z:-17,scaleX:2.4,scaleY:.12,scaleZ:1.1,color:"#4a3b34",solid:false});
+ add("light",{id:"red-alarm-strip",name:"Emergency red alarm strip",x:-5,y:4.7,z:-48,scaleX:1.4,scaleY:.08,scaleZ:.12,color:"#a52620",solid:false});
  return scene;
 }
 
