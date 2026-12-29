@@ -98,32 +98,5 @@ export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift
     features: ["abandoned subway environment", "flickering station lights", "moving train hazard", "horror atmosphere overlay", "mobile touch controls"]
   });
 
-  const style = `<style id="nyx-subway-hybrid-style">
-    body{background:#08090d!important;color:#e7e0d5!important}
-    main{width:min(100%,1120px)!important}
-    h1{color:#d8c7a4!important;letter-spacing:.045em;text-transform:uppercase}
-    main>p{color:#a8a29a!important}
-    #nyx-subway-view{position:relative;width:100%;overflow:hidden;border:1px solid #62594e;border-radius:12px;background:#05070b;isolation:isolate}
-    #nyx-subway-view canvas{width:100%;display:block;aspect-ratio:16/9;border:0!important;border-radius:0!important;background:#090d12}
-    #nyx-horror-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.32) 100%)}
-    #nyx-horror-overlay:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(210,220,215,.035) 0 1px,transparent 1px 4px);opacity:.35;mix-blend-mode:screen}
-    #nyx-horror-overlay:after{content:"";position:absolute;inset:-8%;background:radial-gradient(ellipse at 50% 48%,transparent 35%,rgba(0,0,0,.58) 100%);animation:nyx-subway-flicker 7s infinite steps(1,end)}
-    #nyx-subway-label{position:absolute;left:14px;top:12px;color:#c6b99c;background:#090b0dcc;border:1px solid #655b4c;padding:6px 9px;border-radius:4px;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.13em}
-    #nyx-subway-rec{position:absolute;right:14px;top:12px;color:#d56b5f;font:700 10px ui-monospace,monospace;letter-spacing:.12em;text-shadow:0 0 8px #9d302b}
-    #nyx-subway-rec:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c53a32;margin-right:6px;box-shadow:0 0 8px #c53a32;animation:nyx-rec-pulse 1.2s infinite}
-    #status{color:#e5c98f!important}
-    button{background:linear-gradient(#373b3c,#1a2023)!important;border:1px solid #77736a!important;color:#eee5d7!important;border-radius:7px!important}
-    button[data-key="f"],button[data-key="e"]{border-color:#9b7658!important}
-    button[data-key=" "],button[data-key="k"],button[data-key="b"],button[data-key="u"]{display:none!important}
-    @keyframes nyx-subway-flicker{0%,8%,10%,52%,54%,100%{opacity:1}9%,53%{opacity:.38}76%{opacity:.84}}
-    @keyframes nyx-rec-pulse{50%{opacity:.3}}
-    @media(max-width:600px){#nyx-subway-label{font-size:8px;left:7px;top:7px}#nyx-subway-rec{font-size:8px;right:7px;top:7px}}
-  </style>`;
-  const wrapped = html
-    .replace("</head>", style + "</head>")
-    .replace(
-      '<canvas id="world" width="960" height="540" aria-label="Playable 3D game world"></canvas>',
-      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // NIGHT SERVICE</span><span id="nyx-subway-rec">RECORDING</span></div></div>'
-    );
-  return wrapped;
+  return html;
 }
