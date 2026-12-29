@@ -49,8 +49,8 @@ export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift
   });
 
   const instructions = [
-    "Subway Escape: Night Shift. Third-person 3D survival horror in an abandoned underground station.",
-    "Explore the ticket hall, platforms, rail tunnel, staff corridor, lift shaft and emergency stairs.",
+    "Subway Escape: Night Shift. You are the lone night-shift station technician sent to investigate a distress call from the last train. Your partner has vanished, the emergency exit has locked, and something in the tunnels is copying human behavior.",
+    "Explore the ticket hall, platforms, rail tunnel, staff corridor, lift shaft and emergency stairs. The station is empty until the imitations begin moving.",
     "Find the service baton and brass key, survive the hunting guard, the porcelain doll, a human mimic and a track crawler, then unlock the emergency exit.",
     "Use WASD or the on-screen controls to move, F or Attack to strike, E or Interact to collect and unlock. Tap the world to rotate the camera."
   ].join(" ");
