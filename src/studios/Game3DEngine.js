@@ -86,9 +86,9 @@ export function createGame3DHtml({
     ensureActor("character", /crawler/i, { id: "track-crawler", name: "Track Crawler", x: 4, y: 0, z: -46, scaleX: .55, scaleY: 1.05, scaleZ: .52, color: "#4b4542", solid: false });
     ensureActor("vehicle", /train/i, { id: "abandoned-subway-train", name: "Abandoned Subway Train", x: 34, y: 0, z: -38, scaleX: 8, scaleY: 2.8, scaleZ: 3.4, color: "#493d3a", solid: false });
   }
-  const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || effectiveScene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
-  const populationInput = { ...(effectiveScene?.worldPopulation || {}) };
-  populationInput.mainCharacter = { ...(effectiveScene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !effectiveScene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
+  const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
+  const populationInput = { ...(scene?.worldPopulation || {}) };
+  populationInput.mainCharacter = { ...(scene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !scene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
   const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions + " " + brief);
   const config = {
     title: cleanText(title) || "NYX 3D Adventure",
