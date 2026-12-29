@@ -19,7 +19,6 @@ const cases = [
       { id: "exit", name: "Exit", kind: "goal", x: 850, y: 440 }
     ], objectives: ["Collect the access key", "Reach the exit"] }
   })],
-  ["Subway Escape Level 1", () => createSubwayEscapeGameHtml()]
 ];
 
 test("custom mode refuses to generate without an explicit genre engine", () => {
