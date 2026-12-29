@@ -222,6 +222,7 @@ test("structured planner tries Cloudflare Workers AI only after Groq and OpenRou
  assert.ok(openrouter > groq, "OpenRouter must remain the second route");
  assert.ok(cloudflare > openrouter, "Cloudflare must be the third route");
  assert.match(routing, /CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN/);
+ assert.match(core, /providerConfigured: Boolean\(GROQ_API_KEY \|\| OPENROUTER_API_KEY \|\| \(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN\)\)/);
  assert.match(routing, /No studio operations were started/);
  assert.match(core, /assertStructuredPlannerEnvelope\(result\.content\)/);
 });
