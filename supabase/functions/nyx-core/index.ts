@@ -27,6 +27,8 @@ const GROQ_MODEL =
 
 const OPENROUTER_MODEL =
   Deno.env.get("OPENROUTER_MODEL") ?? "openrouter/free";
+const CLOUDFLARE_AI_MODEL =
+  Deno.env.get("CLOUDFLARE_AI_MODEL") ?? "@cf/meta/llama-3.1-8b-instruct";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL =
@@ -178,7 +180,7 @@ type AuthenticatedUser = {
   email?: string;
 };
 
-type AIProvider = "groq" | "openrouter" | "local";
+type AIProvider = "groq" | "openrouter" | "cloudflare" | "local";
 
 type AIResult = {
   response: string;
@@ -4257,6 +4259,14 @@ function getProviderConfiguration(
     };
   }
 
+  if (provider === "cloudflare") {
+    return {
+      url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+      key: CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN ? CLOUDFLARE_API_TOKEN : "",
+      model: CLOUDFLARE_AI_MODEL
+    };
+  }
+
   return {
     url: OPENROUTER_URL,
     key: OPENROUTER_API_KEY,
@@ -4662,20 +4672,37 @@ async function runNYXIntelligence(
     }
   }
 
+  let openRouterFailure: unknown = null;
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
       return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
     } catch (fallbackError) {
-      console.error("NYX structured provider recovery exhausted.", {
-        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
+      openRouterFailure = fallbackError;
+      console.warn("NYX OpenRouter structured fallback failed; trying Cloudflare Workers AI.", {
+        status: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
       });
-      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
     }
   }
 
+  // Third independent route for structured planning. Workers AI uses the
+  // OpenAI-compatible Chat Completions endpoint; its result is still parsed
+  // and validated by the same NYX planner before any studio dispatch.
+  if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN) {
+    try {
+      return await callNYXProviderWithDiagnostics("cloudflare", messages, recoveryOptions);
+    } catch (cloudflareFailure) {
+      console.error("NYX structured provider recovery exhausted.", {
+        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
+        openRouterStatus: openRouterFailure instanceof NYXProviderError ? openRouterFailure.status : undefined,
+        cloudflareStatus: cloudflareFailure instanceof NYXProviderError ? cloudflareFailure.status : undefined
+      });
+      throw new Error("NYX could not obtain a complete structured work order from Groq, OpenRouter, or Cloudflare Workers AI. No studio operations were started.");
+    }
+  }
+
+  if (openRouterFailure instanceof Error) throw openRouterFailure;
   if (groqFailure instanceof Error) throw groqFailure;
-  throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
+  throw new Error("No AI provider is configured. Add GROQ_API_KEY, OPENROUTER_API_KEY, or Cloudflare Workers AI credentials.");
 }
 /* -------------------------
    6. NYX CORE IDENTITY
