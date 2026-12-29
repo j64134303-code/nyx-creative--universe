@@ -49,6 +49,7 @@ export function validateGameWorldPopulationAssets(population={},runtimeAssets={}
  }
  const blockers=[];
  for(const item of required){
+  if(item.source==="procedural")continue;
   if(!item.id){blockers.push({role:item.role,reason:"MODEL_ASSET_NOT_ASSIGNED"});continue;}
   const asset=byId.get(item.id),meshes=Array.isArray(asset?.meshes)?asset.meshes:[];
   if(!meshes.length){blockers.push({role:item.role,assetId:item.id,reason:"MODEL_MESH_NOT_LOADED"});continue;}
