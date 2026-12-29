@@ -125,6 +125,12 @@ test("Subway Escape boots as a hybrid 3D WebGL horror game on Android-sized scre
       assert.ok(state.controls.includes(key), "missing touch/gameplay input: " + key);
     }
     assert.deepEqual(errors, [], "the hybrid subway runtime must not throw browser errors");
+    const before = await page.evaluate(() => window.__NYX_GAME_SUBWAY_DIAGNOSTICS?.player || null);
+    await page.keyboard.down("w");
+    await page.waitForTimeout(450);
+    await page.keyboard.up("w");
+    const after = await page.evaluate(() => window.__NYX_GAME_SUBWAY_DIAGNOSTICS?.player || null);
+    assert.ok(before && after && (Math.abs(after.x-before.x)>.05 || Math.abs(after.z-before.z)>.05), "WASD input must move the human survivor in the 3D station");
     await page.close();
   } finally {
     await browser.close();
