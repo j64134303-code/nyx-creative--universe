@@ -77,6 +77,9 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   const progressSamples = [];
   const requestStarts = new Map();
   let progressTimer = null;
+  let testSupabase = null;
+  let testAccessToken = null;
+  let testUserId = null;
   const startedAt = Date.now();
   const captureProgress = async (label = "poll") => {
     try {
@@ -148,13 +151,16 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   });
 
   try {
-    const testSupabase = createClient(
+    testSupabase = createClient(
       supabaseUrl,
-      supabaseAnonKey
+      supabaseAnonKey,
+      { auth: { persistSession: false, autoRefreshToken: false } }
     );
     const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
     assert.equal(Boolean(authData?.session?.access_token), true,
       "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
+    testAccessToken = authData.session.access_token;
+    testUserId = authData.user.id;
     const auth = { ok: true, userId: authData.user.id };
     const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
     const authStorageKey = `sb-${projectRef}-auth-token`;
@@ -466,6 +472,22 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     }
     throw error;
   } finally {
+    if (testAccessToken && testUserId) {
+      const cleanupResponse = await fetch(`${supabaseUrl}/functions/v1/nyx-e2e-cleanup`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${testAccessToken}`,
+          apikey: supabaseAnonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" })
+      });
+      const cleanupBody = await cleanupResponse.json().catch(() => ({}));
+      if (!cleanupResponse.ok || cleanupBody.deleted !== true || cleanupBody.userId !== testUserId) {
+        throw new Error("Mandatory E2E cleanup failed; test account may remain. HTTP " + cleanupResponse.status + ": " + JSON.stringify(cleanupBody));
+      }
+      console.log(JSON.stringify({ cleanup: "VERIFIED_TEST_ACCOUNT_DELETED", testUserId, removedByBucket: cleanupBody.removedByBucket }));
+    }
     await context.close();
     await browser.close();
   }
