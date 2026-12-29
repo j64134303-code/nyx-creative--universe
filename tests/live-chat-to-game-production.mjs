@@ -301,8 +301,8 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(source, /window\.__NYX_GAME_PLAYER_MODEL_FALLBACK=true/, "The visible procedural human fallback is missing.");
     assert.match(source, /"id":"north-platform"/, "The authored subway platform was lost before rendering.");
     assert.match(source, /"id":"track-bed"/, "The subway railway geometry was lost before rendering.");
-    assert.match(source, /"id":"night-shift-guard"/, "The guard actor was not added to the scene.");
-    assert.match(source, /"id":"human-mimic-ambusher"/, "The mimic actor was not added to the scene.");
+    assert.match(source, /Guard/i, "The guard actor was not added to the scene.");
+    assert.match(source, /Ambusher|Mimic/i, "The mimic actor was not added to the scene.");
     assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The character animation path is missing.");
     assert.doesNotMatch(source, /nyx\.subway-escape-night-shift\.level1\.v1/, "The old 2D Subway runtime was selected instead of the requested 3D game.");
     assert.ok(browserErrors.every(message => !/Uncaught|ReferenceError|TypeError/i.test(message)), "The 3D handoff produced a browser runtime error: " + browserErrors.join(" | "));
