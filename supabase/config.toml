@@ -1,3 +1,9 @@
+project_id = "nyx-creative-universe"
+
+[auth]
+enabled = true
+enable_anonymous_sign_ins = true
+
 [functions.tiktok-oauth-callback]
 verify_jwt = false
 
