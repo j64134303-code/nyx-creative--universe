@@ -50,7 +50,7 @@ export function createSubwayEscapeWorldBlueprint(){
  ].map(([from,to,type])=>({from,to,type}));
  let scene=createGameSceneBlueprint({biome:"subway",lighting:"night",gravity:9.81,worldLayout:{
   id:"subway-escape-night-shift",playerSpawn:{x:0,z:5},zones,connections,
-  interactables:{key:{x:-13.5,z:-25},baton:{x:-14,z:-30},exit:{x:22,z:-55}}
+  interactables:{key:{x:-23,z:-25},baton:{x:-14,z:-30},exit:{x:22,z:-55}}
  }});
  const add=(type,overrides)=>{scene=addGameSceneObject(scene,type,overrides);};
  add("road",{id:"ticket-hall-floor",name:"Cracked ticket hall floor",x:0,y:-1,z:5,scaleX:16,scaleY:.35,scaleZ:13,color:"#4b4a48",solid:false});
