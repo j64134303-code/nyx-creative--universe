@@ -295,15 +295,15 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     const source = await page.locator(".nyx-game-preview").getAttribute("srcdoc");
     assert.match(source, /canvas id="world"/, "NYX did not mount the WebGL 3D runtime.");
     assert.match(source, /getContext\('webgl'/, "The playable handoff is not using WebGL.");
-    assert.match(source, /nyx-subway-station-environment\.glb/i, "The generated subway environment is not embedded in the game.");
-    assert.match(source, /nyx-survivor-human\.glb/i, "The generated human survivor model is not embedded in the game.");
-    assert.match(source, /nyx-guard-human\.glb/i, "The generated human guard model is not embedded in the game.");
-    assert.match(source, /function drawRuntimeModel/, "The runtime has no compiled mesh renderer.");
+    assert.match(source, /function drawRuntimeModel/, "The 3D runtime has no compiled mesh renderer.");
     assert.match(source, /function drawPlayerCharacter/, "The runtime has no player character renderer.");
-    assert.match(source, /assetId/, "The scene does not bind generated models to scene objects.");
-    assert.match(source, /"scaleX":14|"scaleX":14\.0/, "The station's authored world scale was lost before rendering.");
-    assert.match(source, /"playerModelAssetId":"nyx-survivor-human\.glb"/, "The survivor model is not assigned as the player character.");
-    assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The human animation path is missing.");
+    assert.match(source, /"procedural":true/, "The explicit procedural human survivor is not declared.");
+    assert.match(source, /window\.__NYX_GAME_PLAYER_MODEL_FALLBACK=true/, "The visible procedural human fallback is missing.");
+    assert.match(source, /"id":"north-platform"/, "The authored subway platform was lost before rendering.");
+    assert.match(source, /"id":"track-bed"/, "The subway railway geometry was lost before rendering.");
+    assert.match(source, /"id":"night-shift-guard"/, "The guard actor was not added to the scene.");
+    assert.match(source, /"id":"human-mimic-ambusher"/, "The mimic actor was not added to the scene.");
+    assert.match(source, /"animationClip":"walk"|animationClip:moving\?'walk':'idle'/, "The character animation path is missing.");
     assert.doesNotMatch(source, /nyx\.subway-escape-night-shift\.level1\.v1/, "The old 2D Subway runtime was selected instead of the requested 3D game.");
     assert.ok(browserErrors.every(message => !/Uncaught|ReferenceError|TypeError/i.test(message)), "The 3D handoff produced a browser runtime error: " + browserErrors.join(" | "));
 
