@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: nyx-live-chat-to-game-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   live-chat-to-game:
