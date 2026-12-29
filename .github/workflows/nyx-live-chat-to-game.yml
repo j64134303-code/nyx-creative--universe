@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nyx-live-chat-to-game-test
+  group: nyx-live-chat-to-game-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -49,42 +49,43 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build production frontend
         run: npm run build
-      - name: Wait for the matching Cloudflare Pages preview
+      - name: Resolve the immutable Cloudflare Pages deployment URL
+        id: preview
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for attempt in $(seq 1 60); do
-            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
+            check_json=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs")
+            deployment_state=$(printf '%s' "$check_json" | jq -r '[.check_runs[] | select(.name == "Cloudflare Pages")] | last | (.conclusion // .status) // ""')
             if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
+              preview_url=$(printf '%s' "$check_json" | jq -r '[.check_runs[] | select(.name == "Cloudflare Pages")] | last | .output.summary // ""' | grep -oE 'https://[0-9a-f]+\.nyx-creative--universe\.pages\.dev' | head -n 1)
+              if [ -n "$preview_url" ] && curl --fail --silent --show-error "$preview_url/" >/dev/null; then
+                echo "url=$preview_url" >> "$GITHUB_OUTPUT"
+                echo "Using immutable Pages deployment: $preview_url"
                 exit 0
               fi
+              echo "Cloudflare Pages reported success but its immutable deployment URL was not ready."
             elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
               echo "Cloudflare Pages deployment failed: $deployment_state"
               exit 1
             fi
             sleep 5
           done
-          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
+          echo "Cloudflare Pages did not expose a ready immutable deployment for the exact PR commit."
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
-        run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
-
+          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && steps.preview.outputs.url || 'https://nyx-creative--universe.pages.dev' }}
+        run: |
+          set -o pipefail
+          timeout --signal=INT --kill-after=45s 20m node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs 2>&1 | tee /tmp/nyx-live-chat-test.log
       - name: Upload live chat diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nyx-live-chat-diagnostics
-          path: |
-            /tmp/nyx-live-chat-failure.png
-            /tmp/nyx-live-chat-failure.html
-            /tmp/nyx-live-chat-failure.json
+          path: /tmp/nyx-live-chat-test.log
           if-no-files-found: ignore
           retention-days: 7
-# Re-run production chat-to-game checks whenever the shared studio loader changes.
-
-# Keep the live creator workflow aligned with the iframe keyboard-input regression check.

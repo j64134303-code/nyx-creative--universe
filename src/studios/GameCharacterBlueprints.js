@@ -188,7 +188,9 @@ export function sampleCharacterAnimation(blueprint, animationName = "idle", elap
             const target = Number(track[channel][axis]);
             const rawWave = clip.loop ? Math.sin(phase) : Math.sin(Math.PI * time / duration);
             const wave = Math.abs(rawWave) < 1e-10 ? 0 : rawWave;
-            transform[channel][axis] = interpolate(transform[channel][axis], target * wave, clip.loop ? 1 : blend);
+            const current = transform[channel][axis];
+            const destination = target * wave;
+            transform[channel][axis] = current + (destination - current) * (clip.loop ? 1 : blend);
           }
         }
       }

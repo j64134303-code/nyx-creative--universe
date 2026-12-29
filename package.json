@@ -29,6 +29,7 @@
   },
   "overrides": {
     "rollup": "4.69.3",
-    "@babel/helpers": "7.29.14"
+    "@babel/helpers": "7.29.14",
+    "eventsource-parser": "3.1.1"
   }
 }

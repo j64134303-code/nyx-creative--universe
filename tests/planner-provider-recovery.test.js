@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { STUDIO_EXECUTION_ROUTES } from "../src/studios/StudioExecutionPipeline.js";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, deriveRegisteredOperationMode } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -30,7 +30,7 @@ test("planner repairs provider output that is truncated or missing the execution
  const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
  assert.match(guard, /extractJSONContent\(content\)/);
- assert.match(guard, /!allowedModes\.has\(plan\.mode\)/);
+ assert.match(guard, /Some providers emit descriptive mode labels/);
  assert.match(guard, /!canonicalStudios\.has\(plan\.leadStudio\)/);
  assert.match(guard, /!Array\.isArray\(plan\.operations\)/);
  const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
@@ -207,4 +207,137 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /arrangement: true/);
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
+});
+
+test("free-provider planner recovery keeps the original brief and registered executor contract in a compact JSON request", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
+ const end = core.indexOf("async function runNYXIntelligence", start);
+ const recovery = core.slice(start, end);
+ assert.ok(start >= 0 && end > start, "compact planner recovery helper must exist");
+ assert.match(recovery, /CURRENT EXECUTION INPUT/);
+ assert.match(recovery, /CANONICAL EXECUTOR CONTRACT/);
+ assert.match(recovery, /creatorInput\.content\.slice\(0, 8_000\)/);
+ assert.match(recovery, /STRUCTURED OUTPUT REPAIR\\|WORK-ORDER RECOVERY/);
+ assert.match(recovery, /repairInstruction/);
+ assert.match(recovery, /previousMalformedOutput/);
+ assert.match(recovery, /repairInstruction\.content\.slice/);
+ assert.match(recovery, /previousMalformedOutput\.content\.slice/);
+ assert.match(recovery, /operations, clarification/);
+ assert.match(core, /maxTokens: 4_096/);
+ assert.match(core, /options\.timeoutMs/);
+ assert.match(core, /timeoutMs: 25_000/);
+ assert.match(core, /finish_reason\s*===\s*"length"/);
+ assert.match(core, /jsonMode: true/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core, /No studio operations were started/);
+});
+
+test("Game Creation uses the live AI planner first and local registered work orders only as last-resort recovery", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const fallback = await read("../supabase/functions/nyx-core/game-creation-fallback.js");
+ assert.match(core, /buildRegisteredGameCreationFallback/);
+ assert.match(fallback, /studioId === "games"/);
+ assert.match(fallback, /selectedStudios\.includes\("games"\)/);
+ assert.match(fallback, /operation: "create_game"/);
+ assert.match(fallback, /brief: message/);
+ assert.match(fallback, /requires3D/);
+ assert.match(fallback, /productionStatus: "preparing"/);
+ assert.match(fallback, /The game is not complete until its build and required playtests pass/);
+ assert.match(fallback, /conceptOnly/);
+ assert.match(fallback, /explicitlyNativeTarget/);
+ assert.match(fallback, /if \(explicitlyNativeTarget && !requestsBrowser\) return null/);
+ const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
+ const plannerEnd = core.indexOf("function buildNYXResponseData", plannerStart);
+ const planner = core.slice(plannerStart, plannerEnd);
+ const providerCallIndex = planner.indexOf("result = await runNYXIntelligence");
+ const fallbackIndex = planner.indexOf("const gameFallback = buildDeterministicGameCreationFallback(context, orchestration)", providerCallIndex);
+ assert.ok(providerCallIndex >= 0 && fallbackIndex > providerCallIndex, "Game Creation must attempt the live AI planner before local recovery");
+ assert.doesNotMatch(planner.slice(0, providerCallIndex), /return \{[\s\S]{0,180}provider: "local"/);
+ assert.match(planner, /provider: "local"/);
+ assert.match(planner, /model: "registered-game-creation-fallback"/);
+ assert.match(planner, /catch \(providerError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ assert.match(planner, /catch \(repairError\)[\s\S]*?buildDeterministicGameCreationFallback\(context, orchestration\)/);
+ const timeoutPolicy = core.slice(core.indexOf("function canUseFallback"), core.indexOf("const MAX_PROVIDER_INPUT_CHARS"));
+ assert.match(timeoutPolicy, /independent provider/);
+ assert.doesNotMatch(timeoutPolicy, /error.status === 413/);
+ const groqRetry = core.slice(core.indexOf("if (canUseFallback(error)"), core.indexOf("if (OPENROUTER_API_KEY &&", core.indexOf("if (canUseFallback(error)")));
+ assert.match(groqRetry, /\[413, 429, 422\]/);
+
+ assert.match(core, /Groq attempt failed; retrying with compact work-order recovery/);
+ assert.ok(core.includes('callNYXProviderWithDiagnostics("groq", recoveryMessages, recoveryOptions)'));
+ assert.match(core, /TOKEN BUDGET/);
+ assert.match(core, /fallbackFailure:/);
+ assert.match(core, /groqFailure:/);
+ assert.match(core, /timed out\|timeout\|abort/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("openrouter", recoveryMessages, recoveryOptions\)/);
+ assert.match(core, /No studio operations were started/);
+});
+
+test("planner repairs unsupported provider mode labels only from unambiguous registered operations", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function assertStructuredPlannerEnvelope");
+ const end = core.indexOf("function assertNYXPlannerConsistency", start);
+ const validator = core.slice(start, end);
+ assert.match(validator, /Some providers emit descriptive mode labels/);
+ assert.match(validator, /deriveRegisteredOperationMode\(plan\.operations/);
+ assert.doesNotMatch(validator, /operationKinds/);
+ assert.match(validator, /registered operations do not establish a safe replacement/);
+ assert.match(validator, /else if \(plan\.operations\.length === 0\)/);
+ assert.match(validator, /plan\.mode = "conversation"/);
+ assert.ok(validator.indexOf("unsupported work mode") > validator.indexOf("invalid dependencies"), "mode recovery must occur only after operation validation");
+ assert.ok(validator.indexOf("plan.operations.length === 0") < validator.indexOf("unsupported work mode"), "empty invalid-mode envelopes must remain safe and reach intent-gated fallback");
+});
+
+test("planner derives Game Creation mode after folding build, mechanics and playtest stages", () => {
+ const operations = [
+  { studioId: "games", operation: "create_game", parameters: { brief: "Subway Escape" }, dependsOn: [] },
+  { studioId: "games", operation: "implement_mechanics", parameters: { mechanics: ["guard", "key"] }, dependsOn: ["games:create_game"] },
+  { studioId: "games", operation: "test_game", parameters: { livePlaytest: true }, dependsOn: ["games:implement_mechanics"] }
+ ];
+ assert.equal(deriveRegisteredOperationMode(operations), "create");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "implement_mechanics", parameters: {}, dependsOn: [] }
+ ]), "edit");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "test_game", parameters: {}, dependsOn: [] }
+ ]), "edit");
+ assert.equal(deriveRegisteredOperationMode([
+  { studioId: "games", operation: "create_game", parameters: {}, dependsOn: [] },
+  { studioId: "characters", operation: "generate_character", parameters: {}, dependsOn: [] }
+ ]), "handoff");
+});
+
+test("CORE uses the shared registered-operation mode resolver in preflight and parsed output", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /deriveRegisteredOperationMode\(plan\.operations/);
+ assert.match(core, /deriveRegisteredOperationMode\(operations\)/);
+ assert.match(core, /deriveRegisteredOperationMode } from ".\/studio-operation-registry\.js"/);
+});
+
+test("compact planner recovery never mistakes its repair instruction for the creator brief", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactPlannerRecoveryMessages");
+ const end = core.indexOf("async function runNYXIntelligence", start);
+ const recovery = core.slice(start, end);
+ assert.ok(recovery.includes("const latestRepairInstruction = [...messages].reverse().find"));
+ assert.ok(recovery.includes("const repairInstruction = includePreviousAttempt ? latestRepairInstruction : undefined"));
+ assert.ok(recovery.includes("message !== latestRepairInstruction"));
+ assert.match(recovery, /creatorMessages\[creatorMessages\.length - 1\]/);
+ assert.doesNotMatch(recovery, /\?\? \[\.\.\.messages\]\.reverse\(\)\.find\(message => message\.role === "user"\)/);
+});
+
+test("OpenRouter gets one compact retry after output truncation without weakening JSON validation", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf('if (OPENROUTER_API_KEY && (!groqFailure');
+ const end = core.indexOf('if (groqFailure instanceof Error)', start);
+ const fallback = core.slice(start, end);
+ assert.match(fallback, /wasOutputTruncated/);
+ assert.match(fallback, /fallbackError\.status === 422/);
+ assert.match(fallback, /buildCompactPlannerRecoveryMessages\(messages, false\)/);
+ assert.match(fallback, /maxInputChars: 7_000/);
+ assert.match(fallback, /assertStructuredPlannerEnvelope\(conciseResult\.content\)/);
+ assert.match(fallback, /retrying once with a compact structured prompt/);
+ assert.match(core, /const latestRepairInstruction/);
+ assert.match(core, /message !== latestRepairInstruction/);
 });

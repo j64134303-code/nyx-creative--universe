@@ -122,7 +122,8 @@ test("chat shows and preserves a pending user message before network persistence
 
 test("NYX CORE reports provider failures without fabricating production", async () => {
  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
- assert.match(core, /if \(error\.status === 413\) return false/);
+ assert.match(core, /independent provider/);
+ assert.doesNotMatch(core, /if \(error\.status === 413\) return false/);
  assert.doesNotMatch(core, /if \(error\.status === 429/);
  assert.match(core, /NYX's AI planner responded, but its execution plan was invalid/);
  assert.match(core, /No studio work was started/);
@@ -306,6 +307,27 @@ test("Game Studio asset and completion callbacks retain the durable ledger execu
 });
 
 
+test("a successful database claim is mirrored into the queue snapshot so the live workspace stays mounted", () => {
+  const queue = {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: "run-subway-operation-0",
+      ledgerState: { status: "planned" }
+    }]
+  };
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, queue), false);
+  queue.ledgerOperations[0].ledgerState = {
+    ...queue.ledgerOperations[0].ledgerState,
+    status: "dispatched"
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, queue), true);
+});
+
 test("explicit recovery releases a stale in-memory operation only when its ledger row is no longer dispatched", () => {
   const queue = {
     id: "run-subway",
@@ -329,4 +351,86 @@ test("explicit recovery releases a stale in-memory operation only when its ledge
     ledgerExecutionId: "other-run-operation-0",
     workerAssignment: { productionRunId: "other-run" }
   }, queue), true);
+});
+
+test("an active owner is preserved when its queue snapshot temporarily omits the ledger row", () => {
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: []
+  }), true);
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: [{ ledgerExecutionId: active.ledgerExecutionId, ledgerState: { status: "failed" } }]
+  }), false);
+});
+
+
+test("a running explicit-completion game owner survives a stale non-dispatched queue snapshot", () => {
+  const active = {
+    executionId: "run-subway-operation-0",
+    ledgerExecutionId: "run-subway-operation-0",
+    requiresExplicitCompletion: true,
+    workerState: { state: "running" },
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(active, {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: active.ledgerExecutionId,
+      ledgerState: { status: "planned" }
+    }]
+  }), true);
+  assert.equal(shouldKeepActiveStudioOperation({
+    ...active,
+    workerState: { state: "failed" }
+  }, {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: active.ledgerExecutionId,
+      ledgerState: { status: "failed" }
+    }]
+  }), false);
+});
+
+test("a transient missing React execution ref restores the exact dispatched game workspace instead of advancing the queue", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /queue\.activeExecution = \{ active: activeStudioOperationRef\.current, mountedExecution \}/);
+  assert.match(workspace, /const queuedOwner = queue\.activeExecution/);
+  assert.match(workspace, /queuedOwner\.active\.requiresExplicitCompletion === true/);
+  assert.match(workspace, /stage: "queued-owner-check"/);
+  assert.doesNotMatch(workspace, /queuedOwner\.active\.workerState\?\.state === "running"/);
+  assert.match(workspace, /activeStudioOperationRef\.current = queuedOwner\.active/);
+  assert.match(workspace, /setStudioExecution\(queuedOwner\.mountedExecution\)/);
+  assert.match(workspace, /active-workspace-owner-restored/);
+  assert.match(workspace, /queue\?\.activeExecution\?\.active\?\.executionId === result\.executionId\) queue\.activeExecution = null/);
+});
+
+
+test("studio operation failure diagnostics preserve the original error and readiness evidence before clearing ownership", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const handlerStart = workspace.indexOf("async function handleStudioOperationFailed(result)");
+  const handlerEnd = workspace.indexOf("async function handleStudioProjectAssetSaved", handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, "failure handler is present");
+  const handler = workspace.slice(handlerStart, handlerEnd);
+  assert.ok(handler.indexOf('console.error("NYX_STUDIO_OPERATION_FAILURE"') < handler.indexOf("activeStudioOperationRef.current = null"),
+    "original failure evidence is logged before the active owner is cleared");
+  for (const field of ["errorCode", "message:", "phase:", "retryable:", "sideEffectsStarted:", "requiredCapabilities:", "activeOwnerMatches", "queueNextIndex"]) {
+    assert.ok(handler.includes(field), "failure diagnostics include " + field);
+  }
+});
+
+test("dispatch owner-clear diagnostics never read a callback result outside callback scope", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const diagnostics = [...workspace.matchAll(/console\.info\("NYX_GAME_DISPATCH_TRACE", \{ stage: "active-owner-cleared"[\s\S]*?\}\);/g)];
+  assert.ok(diagnostics.length >= 3, "owner-clear trace points remain observable");
+  for (const diagnostic of diagnostics) {
+    assert.doesNotMatch(diagnostic[0], /\bresult\?/);
+  }
+  assert.ok(diagnostics.filter(item => /activeStudioOperationRef\.current/.test(item[0])).length >= 2,
+    "the detailed owner-clear traces identify the active execution owner");
 });

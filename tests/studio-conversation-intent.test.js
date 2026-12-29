@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation } from "../src/studios/StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation, isNonExecutablePlannerFallback } from "../src/studios/StudioConversationIntent.js";
+
+import { GAME_ENGINE_CONTRACT_VERSION } from "../supabase/functions/_shared/nyx-production-contract.js";
 
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
@@ -520,9 +522,64 @@ test("a complete cross-device Signal in the Fog brief bypasses unnecessary platf
   assert.equal(operation?.parameters?.title, "Signal in the Fog");
   assert.deepEqual(operation?.parameters?.targetPlatforms, ["browser"]);
   assert.equal(operation?.parameters?.genre, "adventure");
-  assert.match(operation?.parameters?.controls, /on-screen arrow buttons.*WASD/i);
+  assert.deepEqual(operation?.parameters?.genres, ["adventure", "puzzle"]);
+  assert.match(operation?.parameters?.controls, /on-screen Move Left, Move Right, Jump and Interact buttons/i);
   assert.match(operation?.parameters?.controls, /Tap Interact.*Space\/Enter/i);
   assert.equal(operation?.parameters?.controlScheme, "touch-and-keyboard");
   assert.equal(operation?.parameters?.creatorDirected, true);
   assert.equal(operation?.parameters?.originalBrief, brief);
+});
+
+
+test("intake-only provider recovery is never treated as an executable game plan", () => {
+  const response = {
+    provider: "local",
+    model: "nyx-genre-aware-intake-fallback-v1",
+    executionPlan: {
+      mode: "create",
+      operations: [{
+        studioId: "games",
+        operation: "create_game",
+        parameters: {
+          providerFallback: "genre-aware-intake-only",
+          mode: "custom",
+          originalBrief: brief
+        }
+      }]
+    }
+  };
+  assert.equal(isNonExecutablePlannerFallback(response), true);
+});
+
+test("explicit intake-only marker is detected even if the provider label changes", () => {
+  assert.equal(isNonExecutablePlannerFallback({
+    provider: "groq",
+    model: "planner-model",
+    executionPlan: {
+      operations: [{ studioId: "games", operation: "create_game", parameters: { providerFallback: "genre-aware-intake-only" } }]
+    }
+  }), true);
+});
+
+test("a normal provider-backed executable plan is not blocked", () => {
+  assert.equal(isNonExecutablePlannerFallback({
+    provider: "groq",
+    model: "openai/gpt-oss-120b",
+    executionPlan: {
+      mode: "create",
+      operations: [{ studioId: "games", operation: "create_game", parameters: { originalBrief: brief } }]
+    }
+  }), false);
+});
+
+
+test("deterministic game intake preserves the actual genre brief and carries the shared engine contract without generic defaults", () => {
+  const operation = buildDeterministicGameCreationOperation(brief, { studioId: "games" });
+  assert.ok(operation);
+  assert.equal(operation.parameters.gameEngineContractVersion, GAME_ENGINE_CONTRACT_VERSION);
+  assert.equal(operation.parameters.brief, brief);
+  assert.equal(operation.parameters.genre, "horror");
+  assert.deepEqual(operation.parameters.genres, ["horror"]);
+  assert.match(operation.parameters.controls, /on-screen Move Left, Move Right, Jump and Interact buttons/i);
+  assert.equal(operation.parameters.controlScheme, "touch-and-keyboard");
 });

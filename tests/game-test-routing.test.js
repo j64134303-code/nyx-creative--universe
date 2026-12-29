@@ -30,12 +30,19 @@ test("test_game completion requires creator-attested evidence against the existi
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const game = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(game, /verifiedExistingArtifact:true,verifiedAssetId:manualTestSession\.assetId/);
+  assert.match(game, /verifiedExistingArtifact:true,verifiedAssetId:asset\.id/);
+  assert.match(game, /browserQaEvidence\?\.passed!==true/);
+  assert.match(game, /finishedGame:true/);
+  assert.match(game, /prototypeOnly:false/);
+  assert.match(game, /asset\.metadata\?\.finishedGame===true/);
+  assert.match(game, /asset\.metadata\?\.prototypeOnly!==true/);
   assert.match(workspace, /result\?\.verifiedExistingArtifact === true && result\?\.verifiedAssetId/);
   assert.match(workspace, /queue\.knownAssets \|\| \[\]/);
   assert.match(workspace, /validateStudioArtifact\(verifiedExistingArtifact, result\.studioId\)/);
   assert.match(workspace, /completionArtifacts\.map\(asset => asset\.id\)/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
+  assert.match(workspace, /const browserQaPassed = Boolean/);
+  assert.match(workspace, /finishedGame: browserQaPassed/);
   assert.match(workspace, /operation\.studioId === "games" \? 1800000/);
 });
 

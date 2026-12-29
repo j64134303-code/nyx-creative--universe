@@ -16,8 +16,59 @@ test("shared game checks always require desktop gameplay and add requested mobil
   for (const check of [
     "desktopBrowser", "androidBrowser", "mobileControls",
     "health", "combat", "guardAI", "aggressiveGuard", "brassKey",
-    "serviceBaton", "lockedExit", "exitUnlock"
+    "serviceBaton", "lockedExit", "exitUnlock",
+    "horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"
   ]) assert.ok(checks.includes(check), "missing " + check);
+});
+
+test("horror production requests require threat, combat cooldown and key-gated exit evidence", () => {
+  const checks = getRequiredGameVerificationChecks("Create a horror game with an aggressive guard, baton combat, a brass key and a locked emergency exit.");
+  for (const check of ["horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"]) assert.ok(checks.includes(check), "missing " + check);
+  const nonHorror = getRequiredGameVerificationChecks("Create a cozy garden game with a locked garden gate.");
+  for (const check of ["horrorThreatDirector", "horrorCombatCooldowns", "horrorKeyGatedExit"]) assert.equal(nonHorror.includes(check), false, "horror checks must stay conditional");
+});
+
+test("populated worlds require separate verified human and creature asset readiness", () => {
+  const brief = "Create a living fantasy forest with people, moving dinosaurs, exotic animals and monsters.";
+  const requiredChecks = getRequiredGameVerificationChecks(brief);
+  assert.ok(requiredChecks.includes("worldPopulationAssets"));
+  const base = {
+    id: "living-world",
+    signedUrl: "https://example.invalid/living-world.html",
+    metadata: {
+      deliverableType: "playable-html5-game",
+      prototypeOnly: false,
+      finishedGame: true,
+      qualityStatus: "verified",
+      handoffReady: true,
+      artifactValidation: { valid: true },
+      gameplayVerification: {
+        passed: true,
+        requiredChecks,
+        ...Object.fromEntries(requiredChecks.map(check => [check, true]))
+      }
+    }
+  };
+  const blocked = validateGameCompletionEvidence(base, brief);
+  assert.equal(blocked.valid, false);
+  assert.ok(blocked.errors.includes("world_population_assets_not_ready"));
+  const verified = validateGameCompletionEvidence({
+    ...base,
+    metadata: {
+      ...base.metadata,
+      worldPopulationAssetReadiness: {
+        ready: true,
+        required: [
+          { role: "main-character", id: "hero-human.glb" },
+          { role: "people", id: "resident-human.glb" },
+          { role: "animal:dinosaur", id: "dinosaur.glb" },
+          { role: "animal:forest-monster", id: "monster.glb" }
+        ],
+        blockers: []
+      }
+    }
+  }, brief);
+  assert.equal(verified.valid, true, verified.errors.join(", "));
 });
 
 test("a saved prototype cannot pass the shared finished-game contract", () => {
@@ -80,13 +131,21 @@ test("production manifest carries the same versioned studio output contract", ()
     plan: { projectType: "game" },
     operations: [{ studioId: "games", operation: "create_game" }]
   });
-  assert.equal(manifest.artifactContractVersion, 3);
+  assert.equal(manifest.artifactContractVersion, 4);
   assert.deepEqual(manifest.stages[0].outputContract.qualityGates, [
+    "game_engine_contract_version_match",
+    "no_default_template_substitution",
+    "genre_specific_loop_verified",
     "game_html_structure_verified",
-    "canvas_loop_present",
+    "asset_integrity_verified",
+    "runtime_boot_verified",
     "input_handlers_present",
-    "desktop_browser_playtest",
     "requested_mechanics_verified",
+    "win_loss_states_verified",
+    "runtime_save_restore_verified",
+    "audio_accessibility_verified",
+    "performance_budget_verified",
+    "desktop_browser_playtest",
     "mobile_browser_playtest_when_requested"
   ]);
 });

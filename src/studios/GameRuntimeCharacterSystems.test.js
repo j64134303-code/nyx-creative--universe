@@ -44,6 +44,8 @@ test("standalone game runtime export includes world and character dependencies",
   assert.ok(source.includes("const createGameRuntime ="));
   const result = vm.runInNewContext(source + "\ncreateGameRuntime({ seed: 'standalone' }).createCharacter({ id: 'exported', archetype: 'aquatic' }).ok");
   assert.equal(result, true);
+  const sampled = vm.runInNewContext(source + "\n(() => { const runtime = createGameRuntime({ seed: 'standalone' }); runtime.createCharacter({ id: 'exported', archetype: 'aquatic' }); return runtime.sampleCharacterAnimation('exported', 'idle', 0.2).ok; })()");
+  assert.equal(sampled, true);
 });
 
 test("runtime exposes physics worlds and standalone exports include physics dependencies", () => {

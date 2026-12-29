@@ -794,7 +794,10 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
     exitUnlock: true,
     abandonedStation: true,
     darkTunnels: true,
-    flickeringLights: true
+    flickeringLights: true,
+    horrorThreatDirector: true,
+    horrorCombatCooldowns: true,
+    horrorKeyGatedExit: true
   };
   const completeAsset = {
     id: "finished-game",
@@ -864,17 +867,34 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
 });
 
 
-test("manual Subway Escape playtest evidence is required before the saved prototype can be finalized", async () => {
+test("first-time specialist chat creates its owning project before ledger registration and worker dispatch", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const projectCreation = workspace.indexOf("if (plannedOperations.length > 0 && !projectForRequest)");
+  const ledgerRegistration = workspace.indexOf("const registered = await persistStudioLedger(ledgerQueue, firstRunnableOperation", projectCreation);
+  const dispatch = workspace.indexOf("dispatchNextStudioOperation();", ledgerRegistration);
+  assert.ok(projectCreation > 0, "A first-time specialist request must create a project when none is selected.");
+  assert.ok(ledgerRegistration > projectCreation, "The project must exist before the first execution-ledger write.");
+  assert.ok(dispatch > ledgerRegistration, "The worker must dispatch only after the first stage is registered.");
+  assert.match(workspace.slice(projectCreation, ledgerRegistration), /updateStudioConversationProject/);
+  assert.match(workspace, /if \(!queue\?\.projectId \|\| !queue\?\.id \|\| !operation\?\.ledgerExecutionId\) return false/);
+});
+
+test("Game Creation requires connected runtime adapters and CORE parity before candidate QA, then refuses unverified finalization", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(gameWorkspace, /import \{ getCreatorManualGameplayChecks \} from "\.\/StudioProductionContract\.js"/);
-  assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(creatorBrief\)/);
-  assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(String\(execution\.message/);
-  assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
+  assert.match(gameWorkspace, /GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(gameWorkspace, /Number\(p\.gameEngineContractVersion\)!==GAME_ENGINE_CONTRACT_VERSION/);
+  assert.match(gameWorkspace, /assessGameBuildPreflight\(projectSpec\)/);
+  assert.match(gameWorkspace, /phase:"engine_adapter_preflight"/);
+  assert.match(gameWorkspace, /templateFallbackAllowed!==false/);
+  assert.doesNotMatch(gameWorkspace, /if\(!finalBuildAssessment\.professionalReady\|\|finalBuildAssessment\.templateFallbackAllowed!==false\)/);
+  assert.match(gameWorkspace, /browserQaEvidence\?\.passed!==true/);
+  assert.match(gameWorkspace, /completedFromStartToFinish:true/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
-  assert.match(workspace, /finishedGame: false/);
-  assert.match(workspace, /prototypeOnly: true/);
-  assert.match(workspace, /browserQa: \{\s*status: "pending"/);
+  assert.match(workspace, /const browserQaPassed = Boolean/);
+  assert.match(workspace, /prototypeOnly: !browserQaPassed/);
+  assert.match(workspace, /finishedGame: browserQaPassed/);
+  assert.match(workspace, /status: browserQaPassed \? "passed" : "pending"/);
   assert.match(workspace, /game_browser_qa_pending/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
 });

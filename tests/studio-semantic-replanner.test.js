@@ -2,6 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildDeterministicGameRecoveryOperation, buildStudioSemanticReplanRequest, mergeStudioSemanticReplan } from "../src/studios/StudioSemanticReplanner.js";
+import { shouldRunStudioSemanticReplan } from "../src/studios/StudioExecutionSupervisor.js";
+
+
+test("terminal Game Production readiness gates stop semantic planner retries", () => {
+  assert.equal(shouldRunStudioSemanticReplan(
+    { stopSemanticReplan: true },
+    { requiresSemanticPlanner: true }
+  ), false, "a failed create_game gate must not launch another CORE planner request");
+  assert.equal(shouldRunStudioSemanticReplan(
+    {},
+    { terminalProductionGateFailure: true, requiresSemanticPlanner: true }
+  ), false, "terminal engine blockers cannot be repaired by asking the planner again");
+  assert.equal(shouldRunStudioSemanticReplan(
+    {},
+    { requiresSemanticPlanner: true }
+  ), true, "ordinary recoverable failures may still use bounded semantic recovery");
+});
 
 test("semantic recovery preserves the original creator brief and uses actual saved asset evidence", () => {
   const queue = {

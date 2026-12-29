@@ -17,5 +17,7 @@ test("AI provider timeout remains active until the response body is fully receiv
   const providerStart = core.indexOf("async function callNYXProvider(");
   const providerEnd = core.indexOf("/* -------------------------", providerStart);
   const provider = core.slice(providerStart, providerEnd);
-  assert.match(provider, /REQUEST_TIMEOUT_MS,\s*true\s*\)/);
+  assert.match(provider, /Number\(options\.timeoutMs\)/);
+  assert.match(provider, /Math\.max\(5_000, Math\.min\(55_000/);
+  assert.match(provider, /true\s*\)/);
 });

@@ -46,3 +46,29 @@ test("glTF skin inspection reports joint node references outside the node array"
  const result=inspectGame3DAsset({filename:"bad-rig.gltf",text:JSON.stringify({asset:{version:"2.0"},nodes:[{}],skins:[{joints:[0,8]}]})});
  assert.equal(result.ok,false);assert.ok(result.errors.some(error=>error.reason==="SKIN_JOINT_NODE_INDEX_INVALID"));
 });
+
+
+import { decodeGame3DGLTFMeshes } from "./Game3DAssetPipeline.js";
+
+test("decodes glTF position and normal accessors into indexed PBR mesh data",()=>{
+ const bytes=new ArrayBuffer(3*3*4+3*3*4+3*2),view=new DataView(bytes);
+ const positions=[0,0,0,1,0,0,0,1,0],normals=[0,0,1,0,0,1,0,0,1],indices=[0,1,2];
+ positions.forEach((v,i)=>view.setFloat32(i*4,v,true));
+ normals.forEach((v,i)=>view.setFloat32(36+i*4,v,true));
+ indices.forEach((v,i)=>view.setUint16(72+i*2,v,true));
+ const json={asset:{version:"2.0"},buffers:[{byteLength:78}],bufferViews:[{buffer:0,byteOffset:0,byteLength:36},{buffer:0,byteOffset:36,byteLength:36},{buffer:0,byteOffset:72,byteLength:6}],accessors:[{bufferView:0,componentType:5126,count:3,type:"VEC3"},{bufferView:1,componentType:5126,count:3,type:"VEC3"},{bufferView:2,componentType:5123,count:3,type:"SCALAR"}],materials:[{name:"Paint",pbrMetallicRoughness:{baseColorFactor:[.2,.4,.6,1],metallicFactor:.3,roughnessFactor:.7}}],meshes:[{name:"Triangle",primitives:[{attributes:{POSITION:0,NORMAL:1},indices:2,material:0}]}]};
+ const result=decodeGame3DGLTFMeshes(json,[bytes]);
+ assert.equal(result.ok,true);assert.equal(result.meshCount,1);assert.deepEqual(result.meshes[0].indices,[0,1,2]);assert.deepEqual(result.meshes[0].positions[1],[1,0,0]);assert.equal(result.meshes[0].material.metallicFactor,.3);assert.equal(result.meshes[0].material.roughnessFactor,.7);
+});
+
+test("decodes glTF triangle strips and fans and rejects out-of-bounds accessors",()=>{
+ const bytes=new ArrayBuffer(4*3*4),view=new DataView(bytes);
+ [0,0,0,1,0,0,1,1,0,0,1,0].forEach((v,i)=>view.setFloat32(i*4,v,true));
+ const base={asset:{version:"2.0"},bufferViews:[{buffer:0,byteLength:48}],accessors:[{bufferView:0,componentType:5126,count:4,type:"VEC3"}]};
+ const strip=decodeGame3DGLTFMeshes({...base,meshes:[{primitives:[{attributes:{POSITION:0},mode:5}]}]},[bytes]);
+ assert.equal(strip.ok,true);assert.deepEqual(strip.meshes[0].indices,[0,1,2,2,1,3]);
+ const fan=decodeGame3DGLTFMeshes({...base,meshes:[{primitives:[{attributes:{POSITION:0},mode:6}]}]},[bytes]);
+ assert.deepEqual(fan.meshes[0].indices,[0,1,2,0,2,3]);
+ const invalid=decodeGame3DGLTFMeshes({...base,accessors:[{bufferView:0,componentType:5126,count:8,type:"VEC3"}],meshes:[{primitives:[{attributes:{POSITION:0}}]}]},[bytes]);
+ assert.equal(invalid.ok,false);assert.match(invalid.errors[0].reason,/BOUNDS/);
+});

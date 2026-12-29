@@ -13,7 +13,10 @@ test("movie, series, song and documentary adaptation requests receive a playable
   ]) {
     const spec = createGameProjectSpec({ brief, platforms: ["browser"] });
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.browserAdaptationStarterAvailable, true);
+    assert.equal(assessment.browserAdaptationStarterAvailable, false);
+    assert.equal(assessment.requiresEngineAdapter,true);
+    assert.equal(assessment.professionalReady,false);
+    assert.equal(assessment.templateFallbackAllowed,false);
     const html = createGameAdaptationHtml({
       title: "Adaptation Test",
       brief: spec.brief,

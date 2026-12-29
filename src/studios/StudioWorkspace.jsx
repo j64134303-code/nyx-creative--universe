@@ -11,6 +11,7 @@ function lazyWithDeploymentRefresh(importer, moduleName) {
     return module;
   }).catch(error => {
     const message = String(error?.message || error || "");
+    console.error("NYX lazy studio module load failed:", { moduleName, message, pageUrl: window.location.href, error });
     if (!/Failed to fetch dynamically imported module|Loading chunk .* failed|ChunkLoadError|Expected a JavaScript-or-Wasm module script/i.test(message)) throw error;
     let shouldReload = false;
     try {
@@ -43,13 +44,13 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan, shouldRunStudioSemanticReplan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isNonExecutablePlannerFallback } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -483,21 +484,64 @@ export default function StudioWorkspace({
   }
 
   async function dispatchNextStudioOperation() {
+    const entryQueue = studioExecutionQueueRef.current;
+    const entryActive = activeStudioOperationRef.current;
+    const entryLedger = (entryQueue?.ledgerOperations || []).find(item => item?.ledgerExecutionId === entryActive?.ledgerExecutionId);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "dispatch-enter",
+      alreadyDispatching: dispatchingStudioOperationRef.current,
+      activeExecutionId: entryActive?.executionId || null,
+      activeLedgerExecutionId: entryActive?.ledgerExecutionId || null,
+      activeProductionRunId: entryActive?.workerAssignment?.productionRunId || null,
+      queueId: entryQueue?.id || null,
+      matchingLedgerStatus: entryLedger?.ledgerState?.status || entryLedger?.status || null,
+      matchingLedgerFound: Boolean(entryLedger)
+    });
     if (dispatchingStudioOperationRef.current) return;
     dispatchingStudioOperationRef.current = true;
     try {
     const queue = studioExecutionQueueRef.current;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-queue-read", queuePresent: Boolean(queue), nextIndex: queue?.nextIndex ?? null, operationCount: queue?.operations?.length ?? null, awaitingReview: queue?.awaitingCreatorReview ?? null });
     // Only one specialist engine may own the queue at a time. Multiple save,
     // timeout and completion callbacks can arrive close together on mobile;
     // without this guard they can advance nextIndex concurrently and replace
     // the active operation/timeout, leaving ledger rows stuck as dispatched.
     if (!queue || queue.awaitingCreatorReview) return;
+    // The queue is the second durable-in-memory ownership guard. React can
+    // remount the chat/workspace tree while a specialist is starting; a lost
+    // component ref must never make the dispatcher consume the nextIndex and
+    // silently discard a dispatched operation. Restore the exact mounted
+    // execution until its owning workspace explicitly completes or fails.
+    const queuedOwner = queue.activeExecution;
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "queued-owner-check",
+      ownerPresent: Boolean(queuedOwner?.active?.executionId),
+      ownerExecutionId: queuedOwner?.active?.executionId || null,
+      ownerWorkerState: queuedOwner?.active?.workerState?.state || null,
+      ownerRequiresExplicitCompletion: queuedOwner?.active?.requiresExplicitCompletion === true,
+      reactExecutionId: activeStudioOperationRef.current?.executionId || null
+    });
+    if (queuedOwner?.active?.executionId &&
+        queuedOwner.active.requiresExplicitCompletion === true) {
+      if (!activeStudioOperationRef.current) {
+        activeStudioOperationRef.current = queuedOwner.active;
+        setStudioExecution(queuedOwner.mountedExecution);
+        console.info("NYX_GAME_DISPATCH_TRACE", {
+          stage: "active-workspace-owner-restored",
+          executionId: queuedOwner.active.executionId,
+          studio: queuedOwner.active.studioId,
+          operation: queuedOwner.active.operation
+        });
+      }
+      return;
+    }
     if (activeStudioOperationRef.current) {
       // Explicit recovery may happen in the same mounted mobile session that
       // owned the interrupted attempt. A stale in-memory ref must not block a
       // run whose durable ledger no longer says that operation is dispatched.
       if (shouldKeepActiveStudioOperation(activeStudioOperationRef.current, queue)) return;
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack, owner: { studioId: activeStudioOperationRef.current?.studioId || null, operation: activeStudioOperationRef.current?.operation || null, executionId: activeStudioOperationRef.current?.executionId || null, ledgerExecutionId: activeStudioOperationRef.current?.ledgerExecutionId || null } });
       activeStudioOperationRef.current = null;
       setStudioExecution(null);
     }
@@ -554,7 +598,7 @@ export default function StudioWorkspace({
       const adaptivePlan = buildStudioAdaptivePlan(queue);
       const semanticReplanCount = Number(queue.semanticReplanCount) || 0;
       if (
-        adaptivePlan.requiresSemanticPlanner &&
+        shouldRunStudioSemanticReplan(queue, adaptivePlan) &&
         semanticReplanCount < MAX_SEMANTIC_REPLANS_PER_RUN &&
         adaptivePlan.originalBrief
       ) {
@@ -658,6 +702,7 @@ export default function StudioWorkspace({
           setError("NYX preserved the completed work, but could not safely replan the remaining stages: " + message);
         }
       }
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack, owner: { studioId: activeStudioOperationRef.current?.studioId || null, operation: activeStudioOperationRef.current?.operation || null, executionId: activeStudioOperationRef.current?.executionId || null, ledgerExecutionId: activeStudioOperationRef.current?.ledgerExecutionId || null } });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
@@ -771,6 +816,7 @@ export default function StudioWorkspace({
     }
 
     const engineRoute = getStudioExecutionRoute(sourceOperation);
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "route-resolved", studio: sourceOperation.studioId, operation: sourceOperation.operation, routeReady: Boolean(engineRoute), projectReady: Boolean(queue.projectId) });
     if (!engineRoute) {
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: sourceOperation.studioId,
@@ -899,20 +945,71 @@ export default function StudioWorkspace({
       sourceOperation.needsLedgerInsert = false;
     }
     const claimStartedAt = new Date().toISOString();
-    const { data: claimedStage, error: claimError } = await supabase
-      .from("nyx_studio_execution_ledger")
-      .update({
-        status: "dispatched",
-        started_at: claimStartedAt,
-        updated_at: claimStartedAt,
-        error_code: null,
-        error_message: null
-      })
-      .eq("project_id", queue.projectId)
-      .eq("execution_id", sourceOperation.ledgerExecutionId)
-      .in("status", ["planned", "failed", "skipped"])
-      .select("execution_id")
-      .maybeSingle();
+    const claimStartedAtMs = performance.now();
+    const claimAbortController = new AbortController();
+    let claimTimedOut = false;
+    let resolveClaimTimeout;
+    const claimTimeoutPromise = new Promise(resolve => {
+      resolveClaimTimeout = resolve;
+    });
+    const claimTimeoutId = window.setTimeout(() => {
+      claimTimedOut = true;
+      claimAbortController.abort();
+      // Some PostgREST/fetch failure modes do not settle after AbortSignal.
+      // Race the request against a resolving timeout so dispatch cannot hang.
+      resolveClaimTimeout({
+        data: null,
+        error: { message: "Ledger claim timed out after 15000ms." }
+      });
+    }, 15_000);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "ledger-claim-start",
+      studio: sourceOperation.studioId,
+      operation: sourceOperation.operation,
+      projectId: queue.projectId,
+      executionId: sourceOperation.ledgerExecutionId,
+      timeoutMs: 15_000
+    });
+    let claimResponse;
+    try {
+      const claimRequest = supabase
+        .from("nyx_studio_execution_ledger")
+        .update({
+          status: "dispatched",
+          started_at: claimStartedAt,
+          updated_at: claimStartedAt,
+          error_code: null,
+          error_message: null
+        })
+        .eq("project_id", queue.projectId)
+        .eq("execution_id", sourceOperation.ledgerExecutionId)
+        .in("status", ["planned", "failed", "skipped"])
+        .select("execution_id")
+        .maybeSingle()
+        .abortSignal(claimAbortController.signal);
+      claimResponse = await Promise.race([claimRequest, claimTimeoutPromise]);
+    } catch (error) {
+      claimResponse = {
+        data: null,
+        error: {
+          message: error instanceof Error ? error.message : String(error || "Unknown ledger claim failure")
+        }
+      };
+    } finally {
+      window.clearTimeout(claimTimeoutId);
+    }
+    const claimedStage = claimResponse?.data || null;
+    const claimError = claimResponse?.error || null;
+    const claimElapsedMs = Math.round(performance.now() - claimStartedAtMs);
+    console.info("NYX_GAME_DISPATCH_TRACE", {
+      stage: "ledger-claim-finished",
+      claimed: Boolean(claimedStage?.execution_id),
+      error: claimTimedOut
+        ? "Ledger claim timed out after 15000ms."
+        : claimError?.message || null,
+      timedOut: claimTimedOut,
+      elapsedMs: claimElapsedMs
+    });
     if (claimError || !claimedStage?.execution_id) {
       const message = claimError
         ? "NYX could not claim this stage safely: " + claimError.message
@@ -921,6 +1018,26 @@ export default function StudioWorkspace({
       setError(message);
       return;
     }
+    // Mirror the successful atomic database claim into the in-memory queue.
+    // A second dispatcher wake-up can run immediately after mounting; if this
+    // snapshot still says "planned", the stale-run guard unmounts live work.
+    const claimedLedgerOperation = (queue.ledgerOperations || []).find(item =>
+      item?.ledgerExecutionId === sourceOperation.ledgerExecutionId
+    );
+    if (claimedLedgerOperation) {
+      claimedLedgerOperation.ledgerState = {
+        ...(claimedLedgerOperation.ledgerState || {}),
+        status: "dispatched",
+        started_at: claimStartedAt,
+        updated_at: claimStartedAt
+      };
+    }
+    sourceOperation.ledgerState = {
+      ...(sourceOperation.ledgerState || {}),
+      status: "dispatched",
+      started_at: claimStartedAt,
+      updated_at: claimStartedAt
+    };
     const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
     sourceOperation.currentExecutionId = executionId;
     const operation = { ...sourceOperation, parameters, currentExecutionId: executionId };
@@ -931,12 +1048,9 @@ export default function StudioWorkspace({
     });
     const workerState = transitionStudioWorkerState(createStudioWorkerState(workerAssignment), "running", "Specialist engine mounted and execution started.");
     activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, workerAssignment, workerState, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research", "games"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
-    // Mount the owning workspace and arm its timeout BEFORE waiting for the
-    // network-backed ledger write. On mobile, a slow/hung Supabase request must
-    // never prevent a studio from starting or leave the shared queue without a
-    // timeout. The durable status write still starts before this dispatcher
-    // returns, but it is no longer the gate that makes the engine visible.
-    if (operation.studioId === "research") setResearchPanelOpen(true);
+    // Keep ownership on the queue itself as well as the React ref. This lets a
+    // subsequent dispatcher wake-up restore the same workspace rather than
+    // treating a transient missing ref as permission to advance the run.
     const mountedExecution = {
       ...queue.baseExecution,
       id: executionId,
@@ -951,6 +1065,14 @@ export default function StudioWorkspace({
       workerAssignment,
       workerState
     };
+    queue.activeExecution = { active: activeStudioOperationRef.current, mountedExecution };
+    // Mount the owning workspace and arm its timeout BEFORE waiting for the
+    // network-backed ledger write. On mobile, a slow/hung Supabase request must
+    // never prevent a studio from starting or leave the shared queue without a
+    // timeout. The durable status write still starts before this dispatcher
+    // returns, but it is no longer the gate that makes the engine visible.
+    if (operation.studioId === "research") setResearchPanelOpen(true);
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "workspace-mount-requested", studio: operation.studioId, operation: operation.operation });
     setStudioExecution(mountedExecution);
     // Keep Song Producer mounted after the short-lived specialist execution
     // finishes. The chat response alone is not the workspace: this persistent
@@ -964,7 +1086,9 @@ export default function StudioWorkspace({
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
       const queue = studioExecutionQueueRef.current;
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
+      if (queue?.activeExecution?.active?.executionId === executionId) queue.activeExecution = null;
       setStudioExecution(null);
       if (queue) {
         queue.failedOperations = [...(queue.failedOperations || []), {
@@ -1003,6 +1127,13 @@ export default function StudioWorkspace({
     } finally {
       const activeQueue = studioExecutionQueueRef.current;
       const shouldContinue = activeQueue?.dispatchRequested === true;
+      console.info("NYX_GAME_DISPATCH_TRACE", {
+        stage: "dispatch-finally",
+        shouldContinue,
+        queueId: activeQueue?.id || null,
+        activeExecutionId: activeStudioOperationRef.current?.executionId || null,
+        activeLedgerExecutionId: activeStudioOperationRef.current?.ledgerExecutionId || null
+      });
       if (activeQueue) delete activeQueue.dispatchRequested;
       dispatchingStudioOperationRef.current = false;
       if (shouldContinue) void dispatchNextStudioOperation();
@@ -1082,8 +1213,10 @@ export default function StudioWorkspace({
     const active = activeStudioOperationRef.current;
     if (!isStudioExecutionCallbackCurrent(active, result)) return;
     clearStudioExecutionTimeout();
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
+    if (queue?.activeExecution?.active?.executionId === result.executionId) queue.activeExecution = null;
     let savedArtifacts = [];
     if (queue) {
       savedArtifacts = (queue.savedAssets || []).filter(asset =>
@@ -1136,6 +1269,19 @@ export default function StudioWorkspace({
         dispatchNextStudioOperation();
         return;
       }
+      const browserQaEvidence = result.browserQaEvidence || result.manualPlaytestEvidence?.browserQaEvidence || null;
+      const worldPopulationRequired = getRequiredGameVerificationChecks(finalCreatorMessage).includes("worldPopulationAssets");
+      const worldPopulationAssetReadiness = browserQaEvidence?.worldPopulationAssetReadiness ||
+        verifiedExistingArtifact?.metadata?.worldPopulationAssetReadiness || null;
+      const browserQaPassed = Boolean(browserQaEvidence?.status === "passed" && browserQaEvidence?.passed === true &&
+        browserQaEvidence?.runtimeBooted === true && Array.isArray(browserQaEvidence?.adapterQa) &&
+        browserQaEvidence.adapterQa.length > 0 && browserQaEvidence.adapterQa.every(item => item.passed === true) &&
+        browserQaEvidence?.viewportQa?.viewportMeta === true && browserQaEvidence?.viewportQa?.canvas === true &&
+        browserQaEvidence?.viewportQa?.touchTargets === true &&
+        browserQaEvidence?.inputBridge?.keyboard === true && browserQaEvidence?.inputBridge?.touchControls === true &&
+        (!worldPopulationRequired || (worldPopulationAssetReadiness?.ready === true &&
+          Array.isArray(worldPopulationAssetReadiness.required) && worldPopulationAssetReadiness.required.length > 0 &&
+          Array.isArray(worldPopulationAssetReadiness.blockers) && worldPopulationAssetReadiness.blockers.length === 0)));
       if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true &&
           result.manualPlaytestEvidence.completedFromStartToFinish === true && verifiedExistingArtifact) {
         const requiredChecks = getRequiredGameVerificationChecks(
@@ -1162,7 +1308,7 @@ export default function StudioWorkspace({
         const gameplayVerification = {
           version: 2,
           method: "creator-attested-manual-playthrough",
-          passed: false,
+          passed: browserQaPassed,
           creatorAttested: true,
           requiredChecks,
           creatorConfirmedChecks: [...attestedChecks],
@@ -1171,17 +1317,19 @@ export default function StudioWorkspace({
         const finalizedMetadata = {
           ...(verifiedExistingArtifact.metadata || {}),
           deliverableType: "playable-html5-game",
-          prototypeOnly: true,
-          finishedGame: false,
-          qualityStatus: "needs_review",
-          handoffReady: false,
+          prototypeOnly: !browserQaPassed,
+          finishedGame: browserQaPassed,
+          qualityStatus: browserQaPassed ? "verified" : "needs_review",
+          handoffReady: browserQaPassed,
           manualPlaytestEvidence: {
             ...result.manualPlaytestEvidence,
             method: "creator-attested-manual-playthrough"
           },
           gameplayVerification,
+          ...(worldPopulationRequired ? { worldPopulationAssetReadiness } : {}),
           browserQa: {
-            status: "pending",
+            status: browserQaPassed ? "passed" : "pending",
+            evidence: browserQaEvidence,
             requiredChecks: requiredChecks.filter(check => ["desktopBrowser", "androidBrowser"].includes(check))
           }
         };
@@ -1212,13 +1360,13 @@ export default function StudioWorkspace({
         queue.savedAssets = (queue.savedAssets || []).map(replaceFinalized);
         setProjectAssets(current => [finalizedAssetWithUrl, ...(current || []).filter(asset => asset.id !== finalizedAssetWithUrl.id)]);
       }
-      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true) {
+      if (result.studioId === "games" && result?.manualPlaytestEvidence?.creatorConfirmed === true && !browserQaPassed) {
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "dispatched",
           asset_ids: [verifiedExistingArtifact.id],
           handoff_ready: false,
           error_code: "game_browser_qa_pending",
-          error_message: "Creator manual playthrough was recorded. NYX desktop/mobile browser QA is still required; this game remains a prototype.",
+          error_message: "Creator manual playthrough was recorded, but live browser QA has not passed. The game is not finished or handoff-ready.",
           details: {
             ...(ledgerOperation?.ledgerState?.details || {}),
             workerReport,
@@ -1227,7 +1375,7 @@ export default function StudioWorkspace({
           },
           finished_at: null
         });
-        setError("Manual playthrough recorded. This is still a prototype—not a finished game—until NYX runs and passes the required browser QA.");
+        setError("Manual playthrough recorded, but live browser QA has not passed. NYX will not mark or hand off this game as finished.");
         setStudioExecution(null);
         dispatchNextStudioOperation();
         return;
@@ -1285,10 +1433,31 @@ export default function StudioWorkspace({
 
   async function handleStudioOperationFailed(result) {
     const active = activeStudioOperationRef.current;
+    // Preserve the original workspace failure evidence before the owner is cleared.
+    // This is diagnostic only: it does not bypass readiness gates or alter retry policy.
+    console.error("NYX_STUDIO_OPERATION_FAILURE", {
+      studioId: result?.studioId || active?.studioId || null,
+      operation: result?.operation || active?.operation || null,
+      executionId: result?.executionId || active?.executionId || null,
+      ledgerExecutionId: active?.ledgerExecutionId || null,
+      errorCode: result?.errorCode || result?.code || null,
+      message: String(result?.message || result?.error?.message || result?.error || "Studio operation failed without an error message").slice(0, 1200),
+      phase: result?.phase || null,
+      retryable: typeof result?.retryable === "boolean" ? result.retryable : null,
+      sideEffectsStarted: typeof result?.sideEffectsStarted === "boolean" ? result.sideEffectsStarted : null,
+      requiredCapabilities: Array.isArray(result?.requiredCapabilities) ? result.requiredCapabilities.slice(0, 40) : [],
+      activeOwnerPresent: Boolean(active),
+      activeOwnerMatches: Boolean(active && active.studioId === result?.studioId && active.operation === result?.operation && active.executionId === result?.executionId),
+      queueId: studioExecutionQueueRef.current?.id || null,
+      queueNextIndex: Number.isInteger(studioExecutionQueueRef.current?.nextIndex) ? studioExecutionQueueRef.current.nextIndex : null
+    });
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
         !result?.executionId || active.executionId !== result.executionId) return;
     clearStudioExecutionTimeout();
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
+    const owningQueue = studioExecutionQueueRef.current;
+    if (owningQueue?.activeExecution?.active?.executionId === result.executionId) owningQueue.activeExecution = null;
     const failureEvidence = normalizeStudioFailureEvidence({
       ...result,
       studioId: result?.studioId || active.studioId,
@@ -1297,6 +1466,12 @@ export default function StudioWorkspace({
     });
     const queue = studioExecutionQueueRef.current;
     if (queue) {
+      // A failed create_game stage must not trigger an automatic semantic replan
+      // that could submit a duplicate game request. Preserve the blocker and
+      // wait for an explicit creator retry after the engine is ready.
+      if (failureEvidence.studioId === "games" && failureEvidence.operation === "create_game") {
+        queue.stopSemanticReplan = true;
+      }
       const failedLedgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       const retryDecision = decideSafeStudioRetry({
         ...failureEvidence,
@@ -1378,8 +1553,33 @@ export default function StudioWorkspace({
         }
       });
     }
+    const failureMessage = failureEvidence.message ||
+      ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped.");
     setStudioExecution(null);
-    setError(failureEvidence.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    setError(failureMessage);
+    // A terminal Game Creation readiness blocker must survive transient UI
+    // state resets and remain visible in the project conversation. It is a
+    // blocker notice only: no game, prototype or deliverable is claimed.
+    if (queue?.conversationId && result.studioId === "games" &&
+        result.operation === "create_game" &&
+        /NYX has not generated or saved a game because/i.test(failureMessage)) {
+      const blockerNotice = "Game Production stopped before creating or saving a game. " + failureMessage;
+      void saveStudioMessage({
+        conversationId: queue.conversationId,
+        role: "assistant",
+        content: blockerNotice,
+        metadata: {
+          productionStatus: "blocked",
+          errorCode: failureEvidence.errorCode || "game_engine_not_ready",
+          studioId: "games",
+          operation: "create_game"
+        }
+      }).then(savedMessage => {
+        if (savedMessage) setMessages(previous => [...previous, savedMessage]);
+      }).catch(saveError => {
+        console.warn("NYX could not persist the Game Production blocker notice:", saveError);
+      });
+    }
     dispatchNextStudioOperation();
   }
 
@@ -1444,8 +1644,10 @@ export default function StudioWorkspace({
       if (contractError || !updatedAsset) {
         if (active) {
           clearStudioExecutionTimeout();
-          activeStudioOperationRef.current = null;
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
+          if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
@@ -1501,8 +1703,10 @@ export default function StudioWorkspace({
         const active = activeStudioOperationRef.current;
         if (active) {
           clearStudioExecutionTimeout();
-          activeStudioOperationRef.current = null;
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
           const queue = studioExecutionQueueRef.current;
+          if (queue?.activeExecution?.active?.executionId === active.executionId) queue.activeExecution = null;
           if (queue) {
             queue.failedOperations = [...(queue.failedOperations || []), {
               studioId: active.studioId,
@@ -1536,7 +1740,9 @@ export default function StudioWorkspace({
       if (currentQueue && activeOperation && savedOwnerStudioId === activeOperation.studioId) {
         currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, ledgerExecutionId: activeOperation.ledgerExecutionId, reason: "artifact_contract_failed" }];
         currentQueue.errors = [...(currentQueue.errors || []), activeOperation.studioId + ": saved output failed artifact validation (" + artifactValidation.errors.join(", ") + ")"];
-        activeStudioOperationRef.current = null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
+        if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
         clearStudioExecutionTimeout();
         setStudioExecution(null);
         setError("The " + activeOperation.studioId + " studio saved a file, but it did not pass NYX's shared artifact checks. It was kept in Project Files and was not handed to dependent studios.");
@@ -1581,7 +1787,9 @@ export default function StudioWorkspace({
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
     if (activeOperation.requiresExplicitCompletion) return true;
-    activeStudioOperationRef.current = null;
+    console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
+    if (currentQueue?.activeExecution?.active?.executionId === activeOperation.executionId) currentQueue.activeExecution = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
     return refreshedAsset;
@@ -1599,7 +1807,8 @@ export default function StudioWorkspace({
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
-        activeStudioOperationRef.current = null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
         studioExecutionQueueRef.current = null;
         setStudioExecution(null);
       }
@@ -2018,6 +2227,7 @@ export default function StudioWorkspace({
       // Switch the project and conversation as one operation so the previous
       // project's chat, assets, editor command or in-flight run cannot bleed in.
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       filmVideoQueueAssetsRef.current = {};
@@ -2060,6 +2270,7 @@ export default function StudioWorkspace({
       // A newly-created project is an independent production boundary. Clear
       // every transient artifact from the previous project before opening it.
       clearStudioExecutionTimeout();
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       filmVideoQueueAssetsRef.current = {};
@@ -2860,6 +3071,21 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      // An intake-only provider recovery preserves the brief but cannot build a
+      // game. Stop here instead of letting the generic deterministic Games
+      // fallback create a misleading custom prototype from that recovery plan.
+      const nonExecutablePlannerFallback = isNonExecutablePlannerFallback(coreFilmResponse);
+      if (nonExecutablePlannerFallback) {
+        plannedOperations = [];
+        executionPlan = executionPlan
+          ? { ...executionPlan, mode: "conversation", operations: [], clarification: null }
+          : null;
+        output = {
+          ...(output || {}),
+          response: "NYX's AI planner is temporarily unavailable. Your original game brief is preserved, but no placeholder game was created or saved. Retry when the planner connection is restored.",
+          productionStatus: "requires_service"
+        };
+      }
       const intakePlan = executionPlan && executionPlan.mode === "clarification" && !executionPlan.clarification
         ? { ...executionPlan, clarification: output?.followUpQuestion || "" }
         : executionPlan;
@@ -2875,7 +3101,7 @@ export default function StudioWorkspace({
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !hasGameBuildOperation
+      const deterministicGameOperation = !nonExecutablePlannerFallback && !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {
@@ -3078,6 +3304,26 @@ export default function StudioWorkspace({
       // Character creation needs a persistent project to store the approved
       // identity reference. Create one only when the planner actually requests
       // a character render; ordinary chat does not create empty projects.
+      // Every specialist operation is durably tracked in the project execution ledger.
+      // A first-time chat can have a conversation but no project yet; create its
+      // owning project before building the queue, otherwise persistStudioLedger
+      // rejects the first stage and the worker is never mounted.
+      if (plannedOperations.length > 0 && !projectForRequest) {
+        const leadStudioForProject = routedLeadStudioId || studioId;
+        const requestedTitle = plannedOperations.find(operation =>
+          typeof operation.parameters?.title === "string" && operation.parameters.title.trim()
+        )?.parameters?.title || finalCreatorMessage;
+        const project = await createUserProject({
+          title: String(requestedTitle || "New creative production").replace(/[\\r\\n]+/g, " ").trim().slice(0, 100) || "New creative production",
+          leadStudioId: leadStudioForProject
+        });
+        projectForRequest = project.id;
+        setProjects(items => [project, ...items.filter(item => item.id !== project.id)]);
+        setProjectId(project.id);
+        try { localStorage.setItem("nyx-active-project-id", project.id); } catch {}
+        if (threadId) await updateStudioConversationProject({ conversationId: threadId, projectId: project.id });
+      }
+
       const requestsCharacterRender = plannedOperations.some(operation =>
         operation?.operation === "generate_character" && operation?.studioId === "characters"
       );
@@ -3924,8 +4170,11 @@ export default function StudioWorkspace({
         };
         studioExecutionQueueRef.current = ledgerQueue;
         const firstRunnableOperation = orderedOperations[0] || null;
+        console.info("NYX_GAME_DISPATCH_TRACE", { stage: "queue-created", operationCount: orderedOperations.length, firstStudio: firstRunnableOperation?.studioId || null, firstOperation: firstRunnableOperation?.operation || null, projectReady: Boolean(projectForRequest), conversationReady: Boolean(threadId) });
         if (firstRunnableOperation) {
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "initial-ledger-write-start", studio: firstRunnableOperation.studioId, operation: firstRunnableOperation.operation });
           const registered = await persistStudioLedger(ledgerQueue, firstRunnableOperation, { status: "planned" });
+          console.info("NYX_GAME_DISPATCH_TRACE", { stage: "initial-ledger-write-finished", registered });
           if (!registered) {
             throw new Error("NYX could not register the first production stage. No specialist engine was started; the request remains recoverable.");
           }
@@ -4202,6 +4451,7 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
+      console.info("NYX_GAME_DISPATCH_TRACE", { stage: "dispatch-condition", queuePresent: Boolean(studioExecutionQueueRef.current), activeOperation: Boolean(activeStudioOperationRef.current), directMediaSearch: Boolean(directMediaSearch) });
       if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
         dispatchNextStudioOperation();
       }
@@ -5073,7 +5323,8 @@ export default function StudioWorkspace({
                 <button type="button" key={item.id} className={`nyx-history-item ${item.id === projectId ? "active" : ""}`} onClick={() => {
                   if (item.id === projectId) { setHistoryOpen(false); return; }
                   clearStudioExecutionTimeout();
-                  activeStudioOperationRef.current = null;
+                  console.info("NYX_GAME_DISPATCH_TRACE", { stage: "active-owner-cleared", stack: new Error().stack });
+      activeStudioOperationRef.current = null;
                   studioExecutionQueueRef.current = null;
                   filmVideoQueueAssetsRef.current = {};
                   setStudioExecution(null);

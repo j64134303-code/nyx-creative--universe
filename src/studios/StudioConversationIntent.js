@@ -1,3 +1,4 @@
+import { GAME_ENGINE_CONTRACT_VERSION } from "../../supabase/functions/_shared/nyx-production-contract.js";
 /**
  * Resolve ordinary conversational follow-ups locally before the AI planner.
  * Short acknowledgements continue the existing brief; progress questions stay
@@ -42,18 +43,24 @@ export function buildDeterministicGameCreationOperation(message = "", {
   const named = brief.match(/^\s*(?:please\s+)?(?:create|build|make|develop)\s+(.{2,100}?)\s+(?:as|into|with|including)\b/i);
   const called = brief.match(/\b(?:called|named|titled)\s+["“']?([^"”'.,!?]{2,100})/i);
   const title = String(named?.[1] || called?.[1] || "").trim().replace(/[.\s]+$/, "");
+  const genreTerms = ["horror","survival","adventure","puzzle","racing","sports","strategy","platformer","shooter","stealth","simulation","role-playing","rhythm","educational","casual"];
+  const genres = genreTerms.filter(genre => new RegExp("\\b" + genre + "\\b", "i").test(brief));
+  const primaryGenre = genres[0] || "custom";
+  const controls = "On-screen Move Left, Move Right, Jump and Interact buttons. Tap Interact or press Space/Enter; desktop movement also supports WASD.";
   return {
     studioId: "games",
     operation: "create_game",
     parameters: {
       ...(title ? { title } : {}),
       brief,
+      gameEngineContractVersion: GAME_ENGINE_CONTRACT_VERSION,
       prompt: brief,
       originalBrief: brief,
-      gameMode: "custom",
-      mode: "custom",
-      genre: /\badventure\b/i.test(brief) ? "adventure" : "custom",
-      controls: "Move with the on-screen arrow buttons or keyboard WASD/arrow keys. Tap Interact or press Space/Enter to use items and solve puzzles. Use Restart to start over.",
+      genre: primaryGenre,
+      genres: genres.length ? genres : ["custom"],
+      gameMode: primaryGenre,
+      mode: primaryGenre,
+      controls,
       controlScheme: "touch-and-keyboard",
       targetPlatforms: ["browser"],
       requires3D: /\b3d\b/i.test(brief) && !/\b2d\b/i.test(brief),
@@ -61,6 +68,24 @@ export function buildDeterministicGameCreationOperation(message = "", {
     },
     dependsOn: []
   };
+}
+
+/**
+ * Intake-only provider recovery is not an executable production plan.
+ * Detect its explicit marker before any deterministic Games fallback can
+ * turn it into a generic custom prototype.
+ */
+export function isNonExecutablePlannerFallback(response = {}) {
+  const data = response?.data && typeof response.data === "object" ? response.data : response;
+  const plan = data?.executionPlan || {};
+  const operations = Array.isArray(plan.operations) ? plan.operations : [];
+  const markedOperation = operations.some(operation =>
+    operation?.parameters?.providerFallback === "genre-aware-intake-only"
+  );
+  const localIntakeModel =
+    data?.provider === "local" &&
+    data?.model === "nyx-genre-aware-intake-fallback-v1";
+  return markedOperation || localIntakeModel;
 }
 
 export function resolveDeterministicConversationContinuation({

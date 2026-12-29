@@ -11,7 +11,7 @@ import {
 
 test("3D profile supports open-world production, camera and adaptive high-fidelity settings",()=>{
  const profile=createGame3DProfile({renderer:"webgpu",pipeline:"deferred",camera:"first-person",worldType:"open-world",quality:"ultra",targetFrameRate:120,features:["water","vehicles"]});
- assert.equal(profile.renderer,"webgpu");assert.equal(profile.camera,"first-person");assert.equal(profile.worldType,"open-world");assert.equal(profile.targetFrameRate,120);assert.deepEqual(profile.features,["water","vehicles"]);
+ assert.equal(profile.renderer,"webgpu");assert.equal(profile.camera,"first-person");assert.equal(profile.worldType,"open-world");assert.equal(profile.worldStreaming,true);assert.equal(profile.targetFrameRate,120);assert.deepEqual(profile.features,["water","vehicles"]);
 });
 test("scene graph normalizes PBR material, mesh, physics and lighting components",()=>{
  const scene=createGame3DSceneGraph({nodes:[{id:"hero",type:"character",components:{mesh:{primitive:"capsule",assetId:"hero.glb"},material:{baseColor:"#ff0000",metallic:.8,roughness:.2},rigidBody:{type:"dynamic",mass:4},collider:{shape:"capsule"},light:{type:"point",intensity:3}}}]});

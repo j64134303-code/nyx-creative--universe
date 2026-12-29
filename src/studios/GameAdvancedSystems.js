@@ -8,7 +8,7 @@ export function createPhysicsWorld3D(options={}) {
   const gravity={x:finite(options.gravityX,0),y:finite(options.gravityY,-9.81),z:finite(options.gravityZ,0)};
   const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/10);
   const maxSubsteps=clamp(Math.floor(finite(options.maxSubsteps,8)),1,16);
-  const bodies=new Map(),joints=new Map(); let accumulator=0,tick=0,lastContacts=[];
+  const bodies=new Map(),joints=new Map(),zones=new Map(); let accumulator=0,tick=0,lastContacts=[];
   const extents=b=>({x:b.width/2,y:b.height/2,z:b.depth/2});
   const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.width+b.width)/2&&Math.abs(a.y-b.y)<(a.height+b.height)/2&&Math.abs(a.z-b.z)<(a.depth+b.depth)/2;
   function addBody(spec={}) {
@@ -24,6 +24,13 @@ export function createPhysicsWorld3D(options={}) {
     };
     bodies.set(id,body);return {ok:true,body:advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
   }
+  function addZone(spec={}) {
+    const id=clean(spec.id);
+    if(!id||zones.has(id))return {ok:false,reason:"invalid-or-duplicate-zone-id"};
+    const zone={id,x:finite(spec.x),y:finite(spec.y),z:finite(spec.z),width:clamp(finite(spec.width,1),.01,100000),height:clamp(finite(spec.height,1),.01,100000),depth:clamp(finite(spec.depth,1),.01,100000),tag:clean(spec.tag||"trigger",48)};
+    zones.set(id,zone);return {ok:true,zone:{...zone}};
+  }
+  function removeZone(id){return zones.delete(clean(id));}
   function addJoint(spec={}) {
     const id=clean(spec.id),aId=clean(spec.a),bId=clean(spec.b);
     if(!id||joints.has(id)||aId===bId||!bodies.has(aId)||!bodies.has(bId))return {ok:false,reason:"invalid-joint-or-body"};
@@ -80,8 +87,17 @@ export function createPhysicsWorld3D(options={}) {
       if(a.sensor||b.sensor)continue;
       const ia=a.static?0:1/a.mass,ib=b.static?0:1/b.mass,total=ia+ib;if(!total)continue;
       const relative=(b["v"+axis]-a["v"+axis])*sign;
-      if(relative<0){const impulse=-(1+Math.min(a.restitution,b.restitution))*relative/total;
-        if(ia)a["v"+axis]-=impulse*sign*ia;if(ib)b["v"+axis]+=impulse*sign*ib;}
+      if(relative<0){
+        const impulse=-(1+Math.min(a.restitution,b.restitution))*relative/total;
+        if(ia)a["v"+axis]-=impulse*sign*ia;if(ib)b["v"+axis]+=impulse*sign*ib;
+        // Coulomb friction limits tangential impulses by the normal impulse.
+        for(const tangent of ["x","y","z"]){
+          if(tangent===axis)continue;
+          const tangentVelocity=b["v"+tangent]-a["v"+tangent];
+          const frictionImpulse=clamp(-tangentVelocity/total,-impulse*Math.sqrt(a.friction*b.friction),impulse*Math.sqrt(a.friction*b.friction));
+          if(ia)a["v"+tangent]-=frictionImpulse*ia;if(ib)b["v"+tangent]+=frictionImpulse*ib;
+        }
+      }
       const correction=Math.max(penetration-.001,0)*.8/total;
       if(ia)a[axis]-=correction*ia*sign;if(ib)b[axis]+=correction*ib*sign;
     }
@@ -91,7 +107,13 @@ export function createPhysicsWorld3D(options={}) {
   function step(delta) {
     accumulator=Math.min(accumulator+clamp(finite(delta),0,.25),fixedStep*maxSubsteps);
     let substeps=0;while(accumulator>=fixedStep&&substeps<maxSubsteps){stepOnce(fixedStep);accumulator-=fixedStep;substeps++;}
-    return {ok:true,tick,substeps,contacts:advancedClone(lastContacts)};
+    const triggers=[];
+    for(const zone of zones.values())for(const body of bodies.values()){
+      if(body.sensor)continue;
+      const intersects=Math.abs(body.x-zone.x)<(body.width+zone.width)/2&&Math.abs(body.y-zone.y)<(body.height+zone.height)/2&&Math.abs(body.z-zone.z)<(body.depth+zone.depth)/2;
+      if(intersects)triggers.push({zoneId:zone.id,bodyId:body.id,tag:zone.tag});
+    }
+    return {ok:true,tick,substeps,contacts:advancedClone(lastContacts),triggers};
   }
   function applyImpulse(id,x,y,z){const b=bodies.get(clean(id));if(!b)return {ok:false,reason:"body-not-found"};if(b.static||b.sensor)return {ok:false,reason:"body-is-not-dynamic"};b.vx+=finite(x)/b.mass;b.vy+=finite(y)/b.mass;b.vz+=finite(z)/b.mass;return {ok:true,velocity:{x:b.vx,y:b.vy,z:b.vz}};}
   function raycast(origin,direction,maxDistance=1000){
@@ -110,8 +132,8 @@ export function createPhysicsWorld3D(options={}) {
     }
     return best;
   }
-  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),contacts:advancedClone(lastContacts)};}
-  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},getBody,setBodyState,addJoint,removeJoint,applyImpulse,raycast,step,snapshot});
+  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),zones:[...zones.values()].map(z=>({...z})),contacts:advancedClone(lastContacts)};}
+  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},getBody,setBodyState,addJoint,removeJoint,addZone,removeZone,applyImpulse,raycast,step,snapshot});
 }
 
 /** Deterministic destructible-world state for breakable props, structures and terrain cells. */
@@ -282,7 +304,7 @@ export function createGameSimulation(options={}) {
 }
 
 export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
- "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
+ "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping","3d-coulomb-friction","3d-trigger-zones",
  "3d-impulse-controls","3d-raycasting","integrated-fixed-step-game-simulation","simulation-event-journal","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
  "sequence-selector-condition-action-inverter","npc-vision-cones","npc-hearing-and-memory","bounded-perception-memory"
 ]);
