@@ -465,7 +465,7 @@ test("orchestration preserves all studios with concrete operations up to the twe
 
 
 test("NYX structured planning recovers from provider JSON-mode rejection and output truncation",async()=>{
- const helper = await read("../supabase/functions/_shared/nyx-planner-provider-failover.js");
+ const helper = readFileSync(new URL("../supabase/functions/_shared/nyx-planner-provider-failover.js", import.meta.url), "utf8");
  assert.match(core,/jsonMode\?: boolean/);
  assert.match(core,/options\.jsonMode \? \{ response_format: \{ type: "json_object" \} \} : \{\}/);
  assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(4096,/);
