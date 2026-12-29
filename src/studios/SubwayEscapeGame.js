@@ -1,77 +1,127 @@
+import { createGame3DHtml } from "./Game3DEngine.js";
+import { addGameSceneObject, createSubwayEscapeWorldBlueprint } from "./GameSceneBuilder.js";
+
 export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift", gameInstanceId = "" } = {}) {
-  const safeTitle = String(title).replace(/[<>&"]/g, "");
-  const storageKeySuffix = String(gameInstanceId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${safeTitle}</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;background:#08090e;color:#eee;font:14px system-ui;overflow:hidden;touch-action:none}main{height:100dvh;min-height:500px;display:flex;flex-direction:column;padding:8px;gap:7px;max-width:1100px;margin:auto}header,#hud,#controls,.actions{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}h1{font-size:20px;color:#e7d9b6;margin:0}.pill{background:#191a20;border:1px solid #444;border-radius:18px;padding:5px 9px;font-size:12px}#world{color:#b7bdc7;font-size:11px;letter-spacing:.04em;padding:3px 2px}#objective{color:#f4d78b;font-weight:700;font-size:12px}#stage{position:relative;flex:1;min-height:280px;border:1px solid #555;border-radius:9px;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}#toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#111e;border:1px solid #86734d;padding:8px 12px;border-radius:8px;color:#ffe7a6;max-width:90%;text-align:center}button{background:#27282d;color:#f3ead7;border:1px solid #675c4c;border-radius:9px;padding:9px;min-height:40px;font-weight:650}#controls{align-items:center;justify-content:space-around;background:#11151d;border:1px solid #343b46;border-radius:14px;padding:8px}.stick-wrap{display:flex;align-items:center;gap:8px;flex-direction:column;font-size:10px;color:#c5cbd3;font-weight:800;letter-spacing:.12em}#stick{width:104px;height:104px;border-radius:50%;border:2px solid #78828f;background:radial-gradient(circle at 50% 50%,#3b4654,#171d27 68%);position:relative;touch-action:none;box-shadow:inset 0 3px 12px #0009,0 3px 9px #0008}#knob{position:absolute;width:43px;height:43px;left:29px;top:29px;border-radius:50%;background:linear-gradient(145deg,#e5d9c1,#8d9aa6);border:2px solid #f4e8d2;box-shadow:0 3px 8px #0009;pointer-events:none}.actions{display:grid;grid-template-columns:repeat(2,minmax(88px,1fr));gap:8px}.actions button{min-width:88px;min-height:48px;border-radius:12px;background:linear-gradient(180deg,#394552,#202832);border:1px solid #84909c;box-shadow:0 3px 0 #0b0f14;font-size:11px;letter-spacing:.04em}.actions #attack{background:linear-gradient(180deg,#8d3c37,#4c2427);border-color:#d58b78}.actions #interact{background:linear-gradient(180deg,#9b7940,#594326);border-color:#d8b86f}#help{text-align:center;font-size:11px;color:#aaa}@media(max-width:430px){main{padding:5px;gap:5px}h1{font-size:16px}.pill{font-size:10px;padding:4px 7px}#stick{width:92px;height:92px}#knob{left:24px;top:24px}.actions button{min-width:78px;min-height:44px;padding:6px;font-size:10px}}
-</style></head><body><main><header><h1>${safeTitle}</h1><div id="hud"><span class="pill" id="health"></span><span class="pill" id="inventory"></span><span class="pill" id="save">Saved</span></div></header><div id="world" role="status">World: Abandoned underground subway station · dark tunnels · flickering fluorescent lights</div><div id="objective"></div><section id="stage"><canvas id="game" width="960" height="600"></canvas><div id="toast" hidden></div></section><div id="controls"><div class="stick-wrap"><div id="stick" aria-label="Movement joystick"><div id="knob"></div></div><span>MOVE</span></div><div class="actions"><button id="sprint">SPRINT</button><button id="sound">SOUND: OFF</button><button id="attack">ATTACK</button><button id="interact">INTERACT</button><button id="pause">PAUSE</button><button id="restart">RESTART</button></div></div><div id="help">Move: joystick / WASD · Sprint: SHIFT · Attack: Space · Interact: E · Find the brass key to escape.</div></main>
-<script>(()=>{const c=document.getElementById("game"),x=c.getContext("2d"),W=960,H=600,K="nyx.subway-escape-night-shift.level1.v1${storageKeySuffix ? "." + storageKeySuffix : ""}",$=id=>document.getElementById(id),keys=new Set(),touch=new Set();let stickX=0,stickY=0,stickPointer=null,sprinting=false;let paused=false,won=false,frame=0,hitWait=0,attackWait=0,toastWait=0,last=0;
-const walls=[{x:0,y:0,w:960,h:25},{x:0,y:575,w:960,h:25},{x:0,y:0,w:25,h:600},{x:935,y:0,w:25,h:600},{x:220,y:120,w:20,h:140},{x:220,y:360,w:20,h:140},{x:470,y:60,w:20,h:160},{x:470,y:340,w:20,h:180},{x:690,y:120,w:20,h:150},{x:690,y:380,w:20,h:130},{x:300,y:300,w:130,h:18},{x:530,y:250,w:120,h:18}];
-const fresh=()=>({p:{x:95,y:470,r:13,s:2.7},g:{x:810,y:100,r:17,hp:4,alert:false,stun:0,patrol:0},m:{x:650,y:180,r:13,active:false,phase:0,scareWait:0},key:{x:365,y:255,taken:false},baton:{x:130,y:390,taken:false},hasKey:false,hasBaton:false,hp:3,open:false,seconds:0});let S=fresh();
-let storageLoaded=false;function say(t){$("toast").textContent=t;$("toast").hidden=false;toastWait=180}function save(){if(!storageLoaded)return;const value=JSON.stringify(S);try{localStorage.setItem(K,value);$("save").textContent="Progress saved"}catch(e){parent.postMessage({type:"NYX_GAME_STORAGE_SAVE",key:K,value},"*");$("save").textContent="Saving…"}}
-function load(){try{const s=JSON.parse(localStorage.getItem(K)||"null");storageLoaded=true;if(!s||!s.p||!s.g)return false;S={...fresh(),...s};return true}catch(e){parent.postMessage({type:"NYX_GAME_STORAGE_LOAD",key:K},"*");return false}}
-function reset(){S=fresh();paused=false;won=false;save();say("New shift. Find the brass key, collect the service baton and escape the station.");}
-function blocked(a,b,r){return walls.some(w=>a+r>w.x&&a-r<w.x+w.w&&b+r>w.y&&b-r<w.y+w.h)}
-function move(o,dx,dy){if(!blocked(o.x+dx,o.y,o.r))o.x+=dx;if(!blocked(o.x,o.y+dy,o.r))o.y+=dy;o.x=Math.max(40,Math.min(920,o.x));o.y=Math.max(40,Math.min(560,o.y))}
-function held(...a){return a.some(k=>keys.has(k)||touch.has(k))}function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-let audioContext=null,ambientNodes=[];function toggleSound(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext=audioContext||new Audio();if(audioContext.state==="suspended")audioContext.resume();if(ambientNodes.length){ambientNodes.forEach(n=>{try{n.stop()}catch{}});ambientNodes=[];$("sound").textContent="SOUND: OFF";return}const now=audioContext.currentTime,hum=audioContext.createOscillator(),humGain=audioContext.createGain(),pulse=audioContext.createOscillator(),pulseGain=audioContext.createGain(),lfo=audioContext.createOscillator(),lfoGain=audioContext.createGain();hum.type="sine";hum.frequency.value=54;humGain.gain.value=.025;pulse.type="triangle";pulse.frequency.value=108;pulseGain.gain.value=.012;lfo.frequency.value=1.7;lfoGain.gain.value=.009;lfo.connect(lfoGain);lfoGain.connect(pulseGain.gain);hum.connect(humGain);pulse.connect(pulseGain);humGain.connect(audioContext.destination);pulseGain.connect(audioContext.destination);[hum,pulse,lfo].forEach(n=>n.start());ambientNodes=[hum,pulse,lfo];$("sound").textContent="SOUND: ON"}catch{}}function playSound(kind){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext=audioContext||new Audio();if(audioContext.state==="suspended")audioContext.resume();const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain(),tones={pickup:[620,880],key:[740,1120],hit:[150,90],damage:[110,65],win:[520,780],miss:[180,120]};const pair=tones[kind]||tones.miss;osc.type=kind==="damage"?"sawtooth":"triangle";osc.frequency.setValueAtTime(pair[0],now);osc.frequency.exponentialRampToValueAtTime(pair[1],now+.13);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.12,now+.018);gain.gain.exponentialRampToValueAtTime(.0001,now+.22);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.23)}catch{}}
-function drawCharacter(px,py,guard=false,stunned=false){const t=Date.now()/125,bob=Math.sin(t+(guard?1.7:0))*2.4,stride=paused?0:Math.sin(t)*5.5,skin=guard?"#c9957e":"#b97855",coat=guard?(stunned?"#d6ad54":"#8f3039"):"#236b78",pants=guard?"#343039":"#26394b";x.save();x.translate(px,py+bob);x.fillStyle="#000a";x.beginPath();x.ellipse(0,15,guard?20:17,7,0,0,Math.PI*2);x.fill();x.lineCap="round";x.lineJoin="round";x.lineWidth=6;x.strokeStyle=pants;x.beginPath();x.moveTo(-5,3);x.lineTo(-7+stride,12);x.lineTo(-10+stride,14);x.moveTo(5,3);x.lineTo(7-stride,12);x.lineTo(10-stride,14);x.stroke();x.strokeStyle="#171d25";x.lineWidth=4;x.beginPath();x.moveTo(-10+stride,14);x.lineTo(-3+stride,14);x.moveTo(10-stride,14);x.lineTo(16-stride,14);x.stroke();if(!guard){x.fillStyle="#a76b43";x.fillRect(-12,-10,5,15);x.fillStyle="#bd8a52";x.fillRect(-13,-8,7,8)}x.fillStyle=coat;x.beginPath();x.moveTo(-8,-13);x.quadraticCurveTo(-13,-10,-11,-2);x.lineTo(-8,5);x.lineTo(8,5);x.lineTo(11,-3);x.quadraticCurveTo(13,-11,8,-13);x.closePath();x.fill();x.fillStyle=guard?"#5b252c":"#d0b16c";x.fillRect(-3,-10,6,12);x.fillStyle=guard?"#d6c5b1":"#d4e1df";x.fillRect(-2,-9,4,4);x.lineWidth=4;x.strokeStyle=coat;x.beginPath();x.moveTo(-8,-10);x.quadraticCurveTo(-15,-5,-13+stride*.35,1);x.moveTo(8,-10);x.quadraticCurveTo(15,-5,13-stride*.35,1);x.stroke();x.fillStyle=skin;x.beginPath();x.arc(0,-20,guard?8.5:8,0,Math.PI*2);x.fill();x.fillStyle=guard?"#211a1d":"#171b20";x.beginPath();x.arc(0,-23,8,Math.PI,Math.PI*2);x.lineTo(7,-20);x.lineTo(-7,-20);x.fill();x.fillStyle="#f4e8d1";x.fillRect(-4,-20,2,2);x.fillRect(2,-20,2,2);x.strokeStyle="#56382e";x.lineWidth=1;x.beginPath();x.moveTo(-2,-15);x.lineTo(2,-15);x.stroke();if(guard){x.fillStyle="#d8b7a2";x.fillRect(-9,-29,18,3);x.fillStyle="#9b3036";x.fillRect(-8,-27,16,3)}else{x.fillStyle="#e3c36e";x.fillRect(5,-8,3,3);if(S.hasBaton){x.strokeStyle="#d4a65d";x.lineWidth=3;x.beginPath();x.moveTo(12,-4);x.lineTo(19,-17);x.stroke()}}x.restore()}
-function hud(){$("health").textContent="Health: "+("♥ ".repeat(S.hp))+("♡ ".repeat(3-S.hp));$("inventory").textContent="Inventory: "+[S.hasBaton?"Baton":"",S.hasKey?"Brass key":""].filter(Boolean).join(" + ");$("objective").textContent=won?"LEVEL 1 COMPLETE — YOU ESCAPED":S.hp<=0?"CAUGHT — Restart to try again":!S.hasKey?"Objective: Find the brass key and avoid the guard.":!S.hasBaton?"Objective: Collect the service baton so you can defend yourself.":"Objective: Unlock the emergency exit and escape the night shift."}
-function interact(){if(dist(S.p,S.baton)<38&&!S.baton.taken){S.baton.taken=true;S.hasBaton=true;playSound("pickup");say("Service baton collected. You can fight back.");}else if(dist(S.p,S.key)<38&&!S.key.taken){S.key.taken=true;S.hasKey=true;playSound("key");say("Brass key collected. The emergency exit is unlocked.");}else if(dist(S.p,{x:890,y:520})<70){if(!S.hasKey){say("Exit locked. Find the brass key.");return}S.open=true;won=true;playSound("win");say("You escaped the night shift!")}else say("Nothing to interact with here.");save();hud()}
-function attack(){if(!S.hasBaton){say("Collect the service baton before confronting the guard.");return}if(attackWait>0)return;attackWait=30;if(dist(S.p,S.g)<65&&S.g.hp>0){playSound("hit");S.g.hp--;S.g.stun=40;say(S.g.hp?"Baton strike! Guard stunned.":"Guard defeated. Reach the exit.");if(!S.g.hp){S.g.x=-100;S.g.y=-100}}else{playSound("miss");say("Move closer to the guard to strike.");}save()}
-function tick(dt){if(paused||won)return;let dx=Math.max(-1,Math.min(1,(held("ArrowRight","d","D")?1:0)-(held("ArrowLeft","a","A")?1:0)+stickX)),dy=Math.max(-1,Math.min(1,(held("ArrowDown","s","S")?1:0)-(held("ArrowUp","w","W")?1:0)+stickY));if(dx&&dy){dx*=.707;dy*=.707}move(S.p,dx*S.p.s*(sprinting||held("Shift")?1.65:1)*dt,dy*S.p.s*(sprinting||held("Shift")?1.65:1)*dt);let g=S.g,d=dist(S.p,g);if(g.hp>0){if(g.stun>0)g.stun-=dt;else{if(d<320)g.alert=true;if(g.alert){let vx=(S.p.x-g.x)/(d||1),vy=(S.p.y-g.y)/(d||1);const chaseSpeed=d<120?2.05:1.65;move(g,vx*chaseSpeed*dt,vy*chaseSpeed*dt);if(d<30&&hitWait<=0){S.hp=Math.max(0,S.hp-1);playSound("damage");hitWait=80;say(S.hp?"The guard hit you! Keep moving.":"You were caught. Restart the level.");if(!S.hp)paused=true}}else{g.patrol+=.015*dt;let tx=790+Math.cos(g.patrol)*48,ty=100+Math.sin(g.patrol)*36,q=Math.hypot(tx-g.x,ty-g.y)||1;move(g,(tx-g.x)/q*.65*dt,(ty-g.y)/q*.65*dt)}}}if(S.m.active){const m=S.m;m.phase+=dt*.025;if(m.scareWait>0)m.scareWait-=dt;const md=dist(S.p,m);if(md>44){const speed=md<180?.72:.34;move(m,(S.p.x-m.x)/(md||1)*speed*dt,(S.p.y-m.y)/(md||1)*speed*dt)}else if(m.scareWait<=0){m.scareWait=110;S.hp=Math.max(0,S.hp-1);playSound("damage");say("It copied your face. RUN.");if(!S.hp)paused=true}}else if(S.p.x>280&&S.p.y<350){S.m.active=true;say("Someone is standing on the platform. You came here alone.");}if(hitWait>0)hitWait-=dt;if(attackWait>0)attackWait-=dt;S.seconds+=dt/60;if(++frame>45){frame=0;save()}hud()}
-function drawStationDetails(){
-x.save();
-// Timetable and route map make the platform read as a working station.
-x.fillStyle="#111820";x.fillRect(258,76,118,58);x.strokeStyle="#8d9aa0";x.lineWidth=3;x.strokeRect(258,76,118,58);x.fillStyle="#d7c99e";x.font="bold 10px system-ui";x.fillText("NIGHT SERVICE",268,91);x.fillStyle="#9cb7b2";x.fillRect(268,100,95,2);for(let i=0;i<4;i++){x.fillStyle=i===2?"#d4a64e":"#87949b";x.beginPath();x.arc(273+i*27,115,4,0,Math.PI*2);x.fill()}x.strokeStyle="#a8b1b7";x.beginPath();x.moveTo(273,115);x.lineTo(354,115);x.stroke();
-// Platform columns, warning stripes and a battered bench.
-for(const px of [400,610]){x.fillStyle="#343b43";x.fillRect(px,150,17,116);x.fillStyle="#59616a";x.fillRect(px+3,150,4,116);x.fillStyle="#c18c45";for(let n=0;n<5;n++)x.fillRect(px,251+n*3,17,2)}
-x.fillStyle="#343941";x.fillRect(270,470,102,8);x.fillRect(278,478,5,23);x.fillRect(358,478,5,23);x.fillStyle="#8a7155";x.fillRect(273,465,96,5);x.fillStyle="#5c6268";for(let n=0;n<5;n++)x.fillRect(280+n*18,466,2,4);
-// Maintenance cabinet, warning beacon and scattered platform clutter.
-x.fillStyle="#26313a";x.fillRect(720,175,22,54);x.strokeStyle="#7d8a8c";x.strokeRect(720,175,22,54);x.fillStyle="#c64b3e";x.beginPath();x.arc(731,183,4,0,Math.PI*2);x.fill();x.fillStyle="#a08c6b";x.fillRect(725,195,12,2);x.fillRect(725,202,12,2);
-x.fillStyle="#6d6659";x.fillRect(510,525,28,5);x.fillRect(515,518,9,7);x.fillStyle="#303b43";x.fillRect(550,520,15,8);
-// Wet floor catches broken fluorescent reflections.
-for(const puddle of [{x:300,y:390,w:76},{x:575,y:430,w:54},{x:650,y:350,w:38}]){x.fillStyle="#34454d55";x.beginPath();x.ellipse(puddle.x,puddle.y,puddle.w/2,5,0,0,Math.PI*2);x.fill();x.strokeStyle="#82949a66";x.beginPath();x.moveTo(puddle.x-puddle.w/3,puddle.y);x.lineTo(puddle.x+puddle.w/3,puddle.y-1);x.stroke()}
-x.restore();
-}
-function drawSteam(){const t=Date.now()/900;for(let i=0;i<4;i++){const px=180+i*3+Math.sin(t+i)*5,py=205-((Date.now()/24+i*37)%65);x.fillStyle="rgba(160,177,184,.07)";x.beginPath();x.arc(px,py,8+i*2,0,Math.PI*2);x.fill()}}
-function drawMimic(){const m=S.m;if(!m.active)return;const pulse=.45+Math.sin(Date.now()/190)*.22;x.save();x.globalAlpha=.72+pulse*.25;drawCharacter(m.x,m.y,false,false);x.fillStyle="#08090d";x.beginPath();x.ellipse(m.x,m.y-20,8,9,0,0,Math.PI*2);x.fill();x.fillStyle="#b91f2b";x.shadowColor="#e11d48";x.shadowBlur=12;x.fillRect(m.x-4,m.y-22,2,2);x.fillRect(m.x+2,m.y-22,2,2);x.restore();if(dist(S.p,m)<260){x.fillStyle="#d9a0a0";x.font="bold 13px system-ui";x.fillText("DON'T FOLLOW IT",m.x-48,m.y-38)}}
-function drawHorrorDetails(){x.save();
-// Warning signs, torn posters, hanging cables and debris make this a lived-in, abandoned station.
-x.fillStyle="#7d302b";x.fillRect(48,165,82,4);x.fillRect(48,170,3,28);x.fillRect(127,170,3,28);x.fillStyle="#c9bda0";x.font="bold 10px system-ui";x.fillText("NO SERVICE",55,160);x.fillStyle="#252a30";x.fillRect(785,90,94,45);x.strokeStyle="#887c68";x.strokeRect(785,90,94,45);x.fillStyle="#c3b38b";x.fillText("STAFF ONLY",795,108);x.fillStyle="#8e342f";x.fillText("KEEP OUT",795,123);
-for(const [px,py] of [[280,215],[575,175],[820,350]]){x.strokeStyle="#171a20";x.lineWidth=3;x.beginPath();x.moveTo(px,25);x.quadraticCurveTo(px+18,65,px-5,py);x.stroke();x.fillStyle="#a8a18a";x.fillRect(px-5,py,10,4)}
-// Discarded luggage, broken glass and a small porcelain doll left on the platform.
-x.fillStyle="#343a43";x.fillRect(150,520,34,25);x.fillStyle="#77716a";x.fillRect(155,514,24,7);x.strokeStyle="#a4a7a5";x.lineWidth=1;x.beginPath();x.moveTo(460,470);x.lineTo(477,452);x.lineTo(490,474);x.stroke();x.fillStyle="#b6a58e";x.beginPath();x.arc(602,492,6,0,Math.PI*2);x.fill();x.fillStyle="#29242a";x.fillRect(597,498,10,18);x.strokeStyle="#b6a58e";x.beginPath();x.moveTo(600,503);x.lineTo(590,511);x.moveTo(604,503);x.lineTo(614,511);x.moveTo(600,516);x.lineTo(595,524);x.moveTo(604,516);x.lineTo(610,524);x.stroke();x.fillStyle="#a51f2d";x.fillRect(596,490,2,2);x.fillRect(604,490,2,2);
-// Old warning paint and dark stains along the platform edge.
-x.fillStyle="#8f2926";x.globalAlpha=.32;x.beginPath();x.ellipse(345,535,35,5,-.12,0,Math.PI*2);x.fill();x.globalAlpha=1;x.fillStyle="#c2a15e";for(let i=0;i<18;i++)x.fillRect(222+i*29,318,13,3);
-x.restore();}
-function draw(){
-x.fillStyle="#05070c";x.fillRect(0,0,W,H);
-// Deep, unlit tunnel mouths frame the abandoned platform.
-x.fillStyle="#080b12";x.fillRect(28,55,178,490);x.fillRect(754,55,178,390);
-for(let lane=0;lane<3;lane++){const y=105+lane*155;x.fillStyle="#171c25";x.fillRect(35,y,165,7);x.fillRect(35,y+18,165,4);x.fillStyle="#292e38";for(let sleeper=0;sleeper<9;sleeper++)x.fillRect(42+sleeper*18,y-8,5,42);x.strokeStyle="#4a515d";x.lineWidth=3;x.beginPath();x.moveTo(38,y-12);x.lineTo(198,y-12);x.moveTo(38,y+31);x.lineTo(198,y+31);x.stroke();}
-x.fillStyle="#171b23";x.fillRect(205,35,550,530);x.fillStyle="#20252e";x.fillRect(225,55,510,490);
-for(let xx=235;xx<735;xx+=42){for(let yy=62;yy<540;yy+=38){x.strokeStyle=((xx+yy)%3)?"#2a303a":"#30343d";x.lineWidth=1;x.strokeRect(xx,yy,42,38);}}
-x.fillStyle="#55504a";x.fillRect(220,284,520,7);x.fillStyle="#272b34";x.fillRect(220,291,520,24);x.fillStyle="#8a8273";x.fillRect(220,282,520,3);
-x.fillStyle="#b58a42";for(let i=0;i<22;i++)x.fillRect(225+i*23,315,12,4);
-x.fillStyle="#c4b99e";x.font="bold 17px system-ui";x.fillText("PLATFORM 1 · NIGHT SERVICE",250,48);x.fillStyle="#8f969f";x.font="12px system-ui";x.fillText("ABANDONED STATION · STAFF ACCESS ONLY",340,552);
-walls.forEach(w=>{x.fillStyle="#484e58";x.fillRect(w.x,w.y,w.w,w.h);x.fillStyle="#77736d";x.fillRect(w.x,w.y,w.w,4);});drawStationDetails();drawHorrorDetails();drawSteam();
-// Broken fluorescent fixtures flicker and briefly reveal the tunnel edges.
-const flicker=Math.sin(Date.now()/83)>.82?.28:(.62+Math.sin(Date.now()/210)*.13);
-for(const light of [{x:130,y:80,r:82},{x:430,y:85,r:76},{x:720,y:95,r:72},{x:450,y:500,r:68}]){
-x.save();x.globalAlpha=flicker;const glow=x.createRadialGradient(light.x,light.y,3,light.x,light.y,light.r);glow.addColorStop(0,"rgba(230,218,173,.24)");glow.addColorStop(1,"rgba(230,218,173,0)");x.fillStyle=glow;x.fillRect(light.x-light.r,light.y-light.r,light.r*2,light.r*2);x.restore();x.fillStyle="#a79b7c";x.fillRect(light.x-17,light.y-3,34,6);x.fillStyle="#ddd1a9";x.fillRect(light.x-11,light.y-2,22,3);
-}
-x.fillStyle="#343943";x.fillRect(760,455,160,110);x.fillStyle=S.open?"#4b9c69":"#9b4545";x.fillRect(875,480,38,85);x.fillStyle="#eee";x.fillText("EMERGENCY EXIT",770,445);
-if(!S.hasKey){x.fillStyle="#e6b54a";x.font="bold 12px system-ui";x.fillText("LOCKED · KEY REQUIRED",772,466);x.strokeStyle="#e6b54a";x.lineWidth=3;x.strokeRect(886,510,15,19);x.beginPath();x.arc(893,508,6,Math.PI,0);x.stroke();}
-if(!S.baton.taken){x.save();x.translate(S.baton.x,S.baton.y);x.rotate(-.5);x.fillStyle="#bd914f";x.fillRect(-20,-4,40,8);x.restore();x.fillStyle="#e8d4a4";x.fillText("SERVICE BATON",85,420)}
-if(!S.key.taken){x.fillStyle="#d9aa35";x.beginPath();x.arc(S.key.x,S.key.y,8,0,7);x.fill();x.fillRect(S.key.x+4,S.key.y-2,25,4);x.fillRect(S.key.x+22,S.key.y-2,4,9);x.fillStyle="#e8d4a4";x.fillText("BRASS KEY",335,235)}
-drawMimic();drawCharacter(S.p.x,S.p.y,false,false);
-if(S.g.hp>0){drawCharacter(S.g.x,S.g.y,true,S.g.stun>0);x.fillStyle="#f0a0a0";x.fillRect(S.g.x-18,S.g.y-28,36,4);x.fillStyle="#db5050";x.fillRect(S.g.x-18,S.g.y-28,36*S.g.hp/4,4);x.fillStyle="#eee";x.fillText(S.g.alert?"GUARD · HUNTING":"GUARD · PATROL",S.g.x-45,S.g.y-35)}
-if(paused&&!won){x.fillStyle="#000a";x.fillRect(0,0,W,H);x.fillStyle="#fff";x.font="bold 34px system-ui";x.fillText(S.hp?"PAUSED":"CAUGHT",420,300)}if(won){x.fillStyle="#000b";x.fillRect(0,0,W,H);x.fillStyle="#f5dfa6";x.textAlign="center";x.font="bold 42px system-ui";x.fillText("YOU ESCAPED",480,290);x.font="18px system-ui";x.fillText("Subway Escape · Level 1 complete",480,330);x.textAlign="left"}
-}function loop(t){let dt=Math.min(2,(t-last)/16.67||1);last=t;tick(dt);draw();if(toastWait>0&&!--toastWait)$("toast").hidden=true;requestAnimationFrame(loop)}
-addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key);if(e.key===" ")attack();if(e.key.toLowerCase()==="e")interact();if(e.key.toLowerCase()==="p")paused=!paused});addEventListener("keyup",e=>keys.delete(e.key));
-const stick=$("stick"),knob=$("knob");function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.31,dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy)||1,m=Math.min(1,limit/d);stickX=dx*m/limit;stickY=dy*m/limit;knob.style.transform="translate("+stickX*limit+"px,"+stickY*limit+"px)"}stick.addEventListener("pointerdown",e=>{e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e)});stick.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)updateStick(e)});function releaseStick(e){if(e.pointerId!==stickPointer)return;stickPointer=null;stickX=0;stickY=0;knob.style.transform="translate(0,0)"}["pointerup","pointercancel","lostpointercapture"].forEach(n=>stick.addEventListener(n,releaseStick));$("sprint").addEventListener("pointerdown",e=>{e.preventDefault();sprinting=true});["pointerup","pointercancel","lostpointercapture"].forEach(n=>$("sprint").addEventListener(n,()=>sprinting=false));
-$("attack").onclick=attack;$("interact").onclick=interact;$("sound").onclick=toggleSound;$("pause").onclick=()=>{paused=!paused;say(paused?"Paused":"Back in the station")};$("restart").onclick=()=>{if(confirm("Restart Level 1 and replace this save?"))reset()};addEventListener("message",e=>{if(e.source!==parent||!e.data||e.data.key!==K)return;if(e.data.type==="NYX_GAME_STORAGE_LOADED"){try{const s=JSON.parse(e.data.value||"null");if(s&&s.p&&s.g){S={...fresh(),...s};say("Saved game restored. Continue your night shift.")}else say("Find the brass key, collect the service baton and reach the emergency exit.");storageLoaded=true;hud()}catch{storageLoaded=true;}}if(e.data.type==="NYX_GAME_STORAGE_SAVED")$("save").textContent="Progress saved";if(e.data.type==="NYX_GAME_STORAGE_ERROR")$("save").textContent="Save unavailable"});addEventListener("beforeunload",save);
-if(load())say("Saved game restored. Continue your night shift.");else say("Find the service baton, brass key and emergency exit.");hud();requestAnimationFrame(loop)
-})();</script></body></html>`;
+  let scene = createSubwayEscapeWorldBlueprint();
+  const add = (type, options) => { scene = addGameSceneObject(scene, type, options); };
+
+  // Named scene actors activate the 3D engine's built-in subway AI, key,
+  // baton, exit, doll, train and ambusher systems.
+  add("character", {
+    id: "night-shift-guard", name: "Night Shift Guard",
+    x: 18, y: 0, z: -49, scaleX: .72, scaleY: 1.55, scaleZ: .62,
+    color: "#713b37", solid: false
+  });
+  add("character", {
+    id: "porcelain-doll", name: "Porcelain Doll",
+    x: 7, y: 0, z: -22, scaleX: .42, scaleY: .86, scaleZ: .4,
+    color: "#c4b9a8", solid: false
+  });
+  add("character", {
+    id: "human-mimic-ambusher", name: "Ambusher Mimic",
+    x: -5, y: 0, z: -42, scaleX: .66, scaleY: 1.5, scaleZ: .58,
+    color: "#343a3b", solid: false
+  });
+  add("character", {
+    id: "track-crawler", name: "Track Crawler",
+    x: 4, y: 0, z: -46, scaleX: .55, scaleY: 1.05, scaleZ: .52,
+    color: "#4b4542", solid: false
+  });
+  add("vehicle", {
+    id: "abandoned-subway-train", name: "Abandoned Subway Train",
+    x: 34, y: 0, z: -38, scaleX: 8, scaleY: 2.8, scaleZ: 3.4,
+    color: "#493d3a", solid: false
+  });
+  add("building", {
+    id: "cracked-ticket-machine", name: "Broken Ticket Machine",
+    x: -8, y: 1, z: 6, scaleX: .75, scaleY: 1.7, scaleZ: .55,
+    color: "#4d4b45"
+  });
+  add("building", {
+    id: "abandoned-luggage", name: "Discarded Travel Luggage",
+    x: 8, y: .45, z: -17, scaleX: .75, scaleY: .5, scaleZ: .48,
+    color: "#53433b", solid: false
+  });
+  add("light", {
+    id: "emergency-red-beacon", name: "Emergency Red Warning Beacon",
+    x: -8, y: 3.8, z: -29, scaleX: .25, scaleY: .35, scaleZ: .25,
+    color: "#a62d27", solid: false
+  });
+
+  const instructions = [
+    "Subway Escape: Night Shift. Third-person 3D survival horror in an abandoned underground station.",
+    "Explore the ticket hall, platforms, rail tunnel, staff corridor, lift shaft and emergency stairs.",
+    "Find the service baton and brass key, survive the hunting guard, the porcelain doll, a human mimic and a track crawler, then unlock the emergency exit.",
+    "Use WASD or the on-screen controls to move, F or Attack to strike, E or Interact to collect and unlock. Tap the world to rotate the camera."
+  ].join(" ");
+
+  const html = createGame3DHtml({
+    title,
+    gameInstanceId,
+    instructions,
+    playerColor: "#52636a",
+    goalColor: "#d2a85f",
+    difficulty: "hard",
+    scene: {
+      ...scene,
+      worldPopulation: {
+        enabled: false,
+        people: { enabled: false, count: 0 },
+        animals: { enabled: false, count: 0 }
+      }
+    },
+    threeDProfile: {
+      renderer: "webgl",
+      pipeline: "forward",
+      camera: "third-person",
+      worldType: "level-based",
+      quality: "adaptive",
+      targetFrameRate: 60,
+      shadows: true,
+      ambientOcclusion: true,
+      postProcessing: true,
+      physics: true,
+      navigation: true,
+      features: ["skeletal-animation", "advanced-physics", "navigation", "cinematic-cameras", "spatial-audio", "environment-effects"]
+    },
+    genres: [],
+    gameMode: "horror",
+    coreMechanics: [
+      "third-person human movement and camera orbit",
+      "subway navigation and collision",
+      "guard pursuit and baton combat",
+      "mimic and doll encounters",
+      "key, inventory and locked emergency exit",
+      "health, damage, sound and save-resume"
+    ],
+    features: ["abandoned subway environment", "flickering station lights", "moving train hazard", "horror atmosphere overlay", "mobile touch controls"]
+  });
+
+  const style = `<style id="nyx-subway-hybrid-style">
+    body{background:#08090d!important;color:#e7e0d5!important}
+    main{width:min(100%,1120px)!important}
+    h1{color:#d8c7a4!important;letter-spacing:.045em;text-transform:uppercase}
+    main>p{color:#a8a29a!important}
+    #nyx-subway-view{position:relative;width:100%;overflow:hidden;border:1px solid #62594e;border-radius:12px;background:#05070b;isolation:isolate}
+    #nyx-subway-view canvas{width:100%;display:block;aspect-ratio:16/9;border:0!important;border-radius:0!important;background:#090d12}
+    #nyx-horror-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.32) 100%)}
+    #nyx-horror-overlay:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(210,220,215,.035) 0 1px,transparent 1px 4px);opacity:.35;mix-blend-mode:screen}
+    #nyx-horror-overlay:after{content:"";position:absolute;inset:-8%;background:radial-gradient(ellipse at 50% 48%,transparent 35%,rgba(0,0,0,.58) 100%);animation:nyx-subway-flicker 7s infinite steps(1,end)}
+    #nyx-subway-label{position:absolute;left:14px;top:12px;color:#c6b99c;background:#090b0dcc;border:1px solid #655b4c;padding:6px 9px;border-radius:4px;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.13em}
+    #nyx-subway-rec{position:absolute;right:14px;top:12px;color:#d56b5f;font:700 10px ui-monospace,monospace;letter-spacing:.12em;text-shadow:0 0 8px #9d302b}
+    #nyx-subway-rec:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c53a32;margin-right:6px;box-shadow:0 0 8px #c53a32;animation:nyx-rec-pulse 1.2s infinite}
+    #status{color:#e5c98f!important}
+    button{background:linear-gradient(#373b3c,#1a2023)!important;border:1px solid #77736a!important;color:#eee5d7!important;border-radius:7px!important}
+    button[data-key="f"],button[data-key="e"]{border-color:#9b7658!important}
+    @keyframes nyx-subway-flicker{0%,8%,10%,52%,54%,100%{opacity:1}9%,53%{opacity:.38}76%{opacity:.84}}
+    @keyframes nyx-rec-pulse{50%{opacity:.3}}
+    @media(max-width:600px){#nyx-subway-label{font-size:8px;left:7px;top:7px}#nyx-subway-rec{font-size:8px;right:7px;top:7px}}
+  </style>`;
+  const wrapped = html
+    .replace("</head>", style + "</head>")
+    .replace(
+      '<canvas id="world" width="960" height="540" aria-label="Playable 3D game world"></canvas>',
+      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // NIGHT SERVICE</span><span id="nyx-subway-rec">RECORDING</span></div></div>'
+    );
+  return wrapped;
 }
