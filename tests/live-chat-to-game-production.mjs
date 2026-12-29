@@ -156,7 +156,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.equal(Boolean(authData?.session?.access_token), true,
       "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
     const auth = { ok: true, userId: authData.user.id };
-    const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
+    const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+    const authStorageKey = `sb-${projectRef}-auth-token`;
     await page.addInitScript(({ key, session }) => {
       localStorage.setItem(key, JSON.stringify(session));
     }, { key: authStorageKey, session: authData.session });
