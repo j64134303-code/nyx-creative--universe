@@ -426,12 +426,19 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     await page.evaluate(payload => {
       document.querySelector(".nyx-game-preview").contentWindow.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*");
     }, combatProgress);
-    await frame.locator("#world").evaluate(canvas => canvas.focus());
-    await page.keyboard.down("f");
+    // Drive the same visible Attack control used by touch players. A keyboard
+    // event sent to the parent page can miss the cross-origin game iframe even
+    // when the canvas was focused, so exercise the iframe's real input handler.
+    const attackButton = frame.locator('[data-key="f"]');
+    await attackButton.evaluate(button => button.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true
+    })));
     // The 3D combat loop applies one baton hit every 12 frames; hold long
     // enough for the five hits required to defeat a full-health guard.
     await page.waitForTimeout(4000);
-    await page.keyboard.up("f");
+    await attackButton.evaluate(button => button.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true
+    })));
     await waitForGameStatus(frame, page, /Guard: down/, 8000);
 
     assert.ok(savedProgress.subway.exit && Number.isFinite(savedProgress.subway.exit.x) && Number.isFinite(savedProgress.subway.exit.z), "The generated emergency-exit coordinates were not saved.");
