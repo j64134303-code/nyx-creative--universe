@@ -14,7 +14,7 @@ export function normalizeGameWorldPopulation(input={},brief="") {
  const enabled=source.enabled!==false;
  return {
   version:1,enabled,
-  mainCharacter:{id:"nyx-main-player",role:"player",controllable:true,visuallyDistinct:true,assetId:String(source.mainCharacter?.assetId||"").slice(0,180)},
+  mainCharacter:{id:"nyx-main-player",role:"player",controllable:true,visuallyDistinct:true,procedural:source.mainCharacter?.procedural===true,assetId:String(source.mainCharacter?.assetId||"").slice(0,180)},
   people:{enabled:people.enabled!==false&&!deserted,count:Math.floor(clamp(people.count,0,160,deserted?0:urban?24:rural?8:12)),roles:list(people.roles,["resident","worker","vendor","traveller","child","elder","guard"]),activities:list(people.activities,ACTIVITIES),assetId:String(people.assetId||"").slice(0,180),uniqueAppearance:true,independentRoutines:true},
   animals:{enabled:animals.enabled!==false&&!/no animals/i.test(text),count:Math.floor(clamp(animals.count,0,120,deserted?0:rural?14:/zoo|pet|animal|wildlife|safari|farm|forest|jungle/i.test(text)?10:0)),species:list(animals.species,rural?["deer","rabbit","bird","fox","horse","cow","goat"]:SPECIES),behaviours:list(animals.behaviours,["wander","graze","forage","rest","flee","follow"]),assetIds:animals.assetIds&&typeof animals.assetIds==="object"?animals.assetIds:{},habitats:String(animals.habitats||"world-native").slice(0,80)},
   activityDensity:["low","medium","high"].includes(source.activityDensity)?source.activityDensity:urban?"high":"medium",
@@ -41,7 +41,7 @@ export function validateGameWorldPopulationAssets(population={},runtimeAssets={}
  const animalIds=config.animals?.assetIds&&typeof config.animals.assetIds==="object"?config.animals.assetIds:{};
  const required=[];
  const add=(role,id)=>{if(id)required.push({role,id:String(id)});else required.push({role,id:""});};
- add("main-character",mainId);
+ if(mainId)add("main-character",mainId);else if(config.mainCharacter?.procedural===true)required.push({role:"main-character",id:"nyx-procedural-human",source:"procedural"});else add("main-character",mainId);
  if(config.enabled!==false&&config.people?.enabled!==false&&Number(config.people?.count)>0)add("people",peopleId);
  if(config.enabled!==false&&config.animals?.enabled!==false&&Number(config.animals?.count)>0){
   const species=Array.isArray(config.animals.species)?config.animals.species:[];
@@ -57,7 +57,7 @@ export function validateGameWorldPopulationAssets(population={},runtimeAssets={}
  }
  const ambient=required.filter(item=>item.role!=="main-character"&&item.id).map(item=>item.id);
  if(mainId&&ambient.includes(mainId))blockers.push({role:"main-character",assetId:mainId,reason:"MAIN_CHARACTER_ASSET_MUST_BE_DISTINCT"});
- return {ready:blockers.length===0,required,blockers,verifiedAssetCount:new Set(required.filter(item=>item.id&&byId.has(item.id)).map(item=>item.id)).size};
+ return {ready:blockers.length===0,required,blockers,verifiedAssetCount:new Set(required.filter(item=>item.source!=="procedural"&&item.id&&byId.has(item.id)).map(item=>item.id)).size,proceduralCharacterCount:required.filter(item=>item.source==="procedural").length};
 }
 
 /** Embedded browser-side population simulation. Main player is never part of the ambient actor collection. */
