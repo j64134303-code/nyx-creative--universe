@@ -1,6 +1,6 @@
 import { buildGameRuntimeScript } from "./GameRuntimeSystems.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
-import { createGameSceneBlueprint } from "./GameSceneBuilder.js";
+import { createGameSceneBlueprint, createSubwayEscapeWorldBlueprint, addGameSceneObject } from "./GameSceneBuilder.js";
 import { buildGameGenreRuntimeScript } from "./GameGenreEngineRuntime.js";
 import { createGame3DProfile, createGame3DRenderBudget, createGame3DSceneGraph } from "./Game3DSystems.js";
 import { buildGameWorldStreamingScript } from "./GameWorldStreaming.js";
@@ -33,6 +33,7 @@ export function createGame3DHtml({
   title = "NYX 3D Adventure",
   gameInstanceId = "",
   instructions = "Explore the 3D world. Move with WASD or the arrow keys, collect the glowing objective and avoid hazards.",
+  brief = "",
   playerColor = "#a78bfa",
   goalColor = "#fbbf24",
   difficulty = "normal",
@@ -47,11 +48,48 @@ export function createGame3DHtml({
   coreMechanics = [],
   features = []
 } = {}) {
-  const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
-  const subwayHorror = /subway escape|night shift/i.test(String(title || "") + " " + String(instructions || "") + " " + String(scene?.worldLayout?.id || ""));
-  const populationInput = { ...(scene?.worldPopulation || {}) };
-  populationInput.mainCharacter = { ...(scene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !scene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
-  const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions);
+  const subwayHorror = /subway escape|night shift/i.test(String(title || "") + " " + String(instructions || "") + " " + String(brief || "") + " " + String(scene?.worldLayout?.id || ""));
+  let effectiveScene = scene && typeof scene === "object" ? { ...scene } : {};
+  if (subwayHorror) {
+    const base = createSubwayEscapeWorldBlueprint();
+    const objects = new Map(base.objects.map(object => [object.id, object]));
+    for (const [index, object] of (Array.isArray(scene?.objects) ? scene.objects : []).entries()) {
+      const id = String(object?.id || object?.name || "scene-object-" + index);
+      objects.set(id, { ...(objects.get(id) || {}), ...object, id });
+    }
+    const suppliedLayout = scene?.worldLayout || {};
+    effectiveScene = {
+      ...base,
+      ...scene,
+      lighting: "night",
+      fogColor: scene?.fogColor || "#080b0e",
+      fogNear: scene?.fogNear ?? 10,
+      fogFar: scene?.fogFar ?? 78,
+      objects: [...objects.values()],
+      worldLayout: {
+        ...base.worldLayout,
+        ...suppliedLayout,
+        playerSpawn: suppliedLayout.playerSpawn || base.worldLayout.playerSpawn,
+        zones: Array.isArray(suppliedLayout.zones) && suppliedLayout.zones.length ? suppliedLayout.zones : base.worldLayout.zones,
+        connections: Array.isArray(suppliedLayout.connections) && suppliedLayout.connections.length ? suppliedLayout.connections : base.worldLayout.connections,
+        interactables: { ...base.worldLayout.interactables, ...(suppliedLayout.interactables || {}) }
+      }
+    };
+    const ensureActor = (type, pattern, options) => {
+      if (!effectiveScene.objects.some(object => pattern.test(String(object.name || "") + " " + String(object.id || "")))) {
+        effectiveScene = addGameSceneObject(effectiveScene, type, options);
+      }
+    };
+    ensureActor("character", /guard/i, { id: "night-shift-guard", name: "Night Shift Guard", x: 18, y: 0, z: -49, scaleX: .72, scaleY: 1.55, scaleZ: .62, color: "#713b37", solid: false });
+    ensureActor("character", /doll/i, { id: "porcelain-doll", name: "Porcelain Doll", x: 7, y: 0, z: -22, scaleX: .42, scaleY: .86, scaleZ: .4, color: "#c4b9a8", solid: false });
+    ensureActor("character", /ambusher|mimic/i, { id: "human-mimic-ambusher", name: "Ambusher Mimic", x: -5, y: 0, z: -42, scaleX: .66, scaleY: 1.5, scaleZ: .58, color: "#343a3b", solid: false });
+    ensureActor("character", /crawler/i, { id: "track-crawler", name: "Track Crawler", x: 4, y: 0, z: -46, scaleX: .55, scaleY: 1.05, scaleZ: .52, color: "#4b4542", solid: false });
+    ensureActor("vehicle", /train/i, { id: "abandoned-subway-train", name: "Abandoned Subway Train", x: 34, y: 0, z: -38, scaleX: 8, scaleY: 2.8, scaleZ: 3.4, color: "#493d3a", solid: false });
+  }
+  const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || effectiveScene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
+  const populationInput = { ...(effectiveScene?.worldPopulation || {}) };
+  populationInput.mainCharacter = { ...(effectiveScene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !effectiveScene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
+  const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions + " " + brief);
   const config = {
     title: cleanText(title) || "NYX 3D Adventure",
     gameInstanceId: normalizeGameInstanceId(gameInstanceId) || stableGameInstanceId(String(title || "") + "\u001f" + String(instructions || "")),
@@ -59,10 +97,10 @@ export function createGame3DHtml({
     playerColor: /^#[0-9a-f]{6}$/i.test(playerColor) ? playerColor : "#a78bfa",
     goalColor: /^#[0-9a-f]{6}$/i.test(goalColor) ? goalColor : "#fbbf24",
     difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal",
-    scene: createGameSceneBlueprint(scene),
+    scene: createGameSceneBlueprint(effectiveScene),
     worldPopulation,
     worldPopulationAssetReadiness: validateGameWorldPopulationAssets(worldPopulation, runtimeAssets, resolvedPlayerModelAssetId),
-    sceneGraph: createGame3DSceneGraph({ name: title, nodes: (scene?.objects || []).map(object => ({ id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh", transform: { position: { x: object.x, y: object.y, z: object.z }, rotation: { x: object.rotationX*Math.PI/180, y: object.rotationY*Math.PI/180, z: object.rotationZ*Math.PI/180 }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } }, components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: object.type === "model" ? "imported" : "box", assetId: object.assetId || null }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null } })) }),
+    sceneGraph: createGame3DSceneGraph({ name: title, nodes: (effectiveScene?.objects || []).map(object => ({ id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh", transform: { position: { x: object.x, y: object.y, z: object.z }, rotation: { x: object.rotationX*Math.PI/180, y: object.rotationY*Math.PI/180, z: object.rotationZ*Math.PI/180 }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } }, components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: object.type === "model" ? "imported" : "box", assetId: object.assetId || null }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null } })) }),
     threeDProfile: createGame3DProfile(threeDProfile),
     runtimeAssets: runtimeAssets && Array.isArray(runtimeAssets.assets) ? runtimeAssets : { version: 1, assets: [] },
     playerModelAssetId: resolvedPlayerModelAssetId,
