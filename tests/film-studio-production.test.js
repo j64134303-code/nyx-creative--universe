@@ -2553,6 +2553,9 @@ test("all-studio Film requests use the semantic AI planner and never fabricate a
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function buildNYXResponseData("));
  assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
+ assert.match(core, /CLOUDFLARE_AI_MODEL/);
+ assert.match(core, /api\.cloudflare\.com\/client\/v4\/accounts/);
+ assert.match(core, /callNYXProviderWithDiagnostics\("cloudflare", messages, recoveryOptions\)/);
  assert.match(planner, /runNYXIntelligence\(/);
  assert.match(planner, /parseNYXOutput\(result\.content\)/);
  assert.match(planner, /No studio work was started/);
