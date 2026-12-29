@@ -72,6 +72,8 @@ jobs:
       - name: Exercise the real NYX chat and Game Production workspace
         env:
           NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
+          NYX_E2E_SUPABASE_ANON_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
