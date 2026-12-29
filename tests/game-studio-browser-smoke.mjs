@@ -269,7 +269,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       assert.ok(result.skinning?.gpuMeshes > 0, "the renderer must execute GPU skinning draws for a rig above the former 24-bone ceiling");
       assert.ok(result.skinning?.bonePaletteUploads > 0, "the renderer must upload animated bone matrices");
       if (result.skinning?.texturePaletteSupported && result.skinning?.texturePaletteCapacity >= 80) {
-        assert.ok(result.skinning?.texturePaletteUploads > 0, "large rigs must upload their animated bone palette through a float texture when vertex texture sampling is supported");
+        assert.ok(result.skinning?.texturePaletteUploads > 0, "large rigs must upload their animated bone palette through a float texture when vertex texture sampling is supported; diagnostics: " + JSON.stringify({texturePaletteSupported:result.skinning?.texturePaletteSupported,texturePaletteCapacity:result.skinning?.texturePaletteCapacity,allocations:result.skinning?.texturePaletteAllocations,glErrors:result.skinning?.glErrors}));
         assert.ok(result.skinning?.texturePaletteMeshes > 0, "the large imported rig must use the texture-backed palette path");
       } else {
         assert.ok(result.skinning?.bakedFallbackMeshes > 0, "devices without vertex float textures must retain the baked animation fallback for large rigs");
