@@ -387,10 +387,22 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       "Subway threats activated before the player could complete the initial equipment pickup.");
 
     await approachAndInteract(/Brass key: found/);
-    await page.waitForFunction(() => Boolean(
-      window.__nyxSubwayProgress?.subway?.batonCollected &&
-      window.__nyxSubwayProgress?.subway?.keyCollected
-    ), null, { timeout: 12000 });
+    try {
+      await page.waitForFunction(() => Boolean(
+        window.__nyxSubwayProgress?.subway?.batonCollected &&
+        window.__nyxSubwayProgress?.subway?.keyCollected
+      ), null, { timeout: 12000 });
+    } catch (error) {
+      const parentProgress = await page.evaluate(() => window.__nyxSubwayProgress || null);
+      const runtime = await frame.evaluate(() => ({
+        lastProgress: window.__NYX_GAME_LAST_PROGRESS || null,
+        subwayDiagnostics: window.__NYX_GAME_SUBWAY_DIAGNOSTICS || null,
+        statusText: document.body.innerText.slice(0, 2500),
+        progressFrame: window.__NYX_GAME_LAST_PROGRESS?.frame ?? null
+      })).catch(frameError => ({ inspectionError: String(frameError?.message || frameError) }));
+      throw new Error("Brass key progress was not observed by the parent page. " +
+        JSON.stringify({ parentProgress, runtime }) + " Original wait: " + String(error?.message || error));
+    }
     const savedProgress = await page.evaluate(() => window.__nyxSubwayProgress);
     assert.equal(savedProgress.subway.batonCollected, true, "The service baton was not retained in saved progress.");
     assert.equal(savedProgress.subway.keyCollected, true, "The brass key was not retained in saved progress.");
