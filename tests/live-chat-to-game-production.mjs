@@ -275,6 +275,18 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
       }));
       throw workspaceError;
     }
+    // Capture the post-dispatch state only after the real game workspace is mounted.
+    // The earlier creator-reply snapshot is intentionally pre-workspace and must not
+    // be mistaken for a stalled ledger claim.
+    const ledgerClaimFinished = dispatchTrace.find(entry => entry.includes("stage: ledger-claim-finished"));
+    assert.ok(ledgerClaimFinished, "The game workspace mounted, but the browser trace never recorded ledger-claim-finished: " + JSON.stringify(dispatchTrace));
+    assert.match(ledgerClaimFinished, /claimed: true/, "The game workspace mounted without a confirmed durable ledger claim: " + ledgerClaimFinished);
+    console.log("NYX_LIVE_POST_WORKSPACE_DIAGNOSTICS", JSON.stringify({
+      workspaceCount: await page.locator(".nyx-game-workspace").count(),
+      gameResultCount: await page.locator(".nyx-game-chat-result").count(),
+      ledgerClaimFinished,
+      dispatchTrace
+    }));
     const chatOnly = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
     assert.equal(chatOnly, true, "The game result should appear in the chat-first creator flow.");
     assert.equal(await page.locator(".nyx-game-chat-result").isVisible(), true, "The playable game result was not handed back into chat.");
