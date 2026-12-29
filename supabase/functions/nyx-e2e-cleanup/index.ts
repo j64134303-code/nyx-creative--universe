@@ -105,6 +105,35 @@ Deno.serve(async (request) => {
 
   const removedByBucket: Record<string, number> = {};
   try {
+    // Preflight non-cascading actor references before touching storage. These
+    // rows can describe moderation actions affecting other users, so cleanup
+    // must preserve them and refuse deletion rather than rewrite history.
+    const { data: banActorRows, error: banActorError } = await admin
+      .from("nyx_game_room_bans")
+      .select("banned_by")
+      .eq("banned_by", user.id)
+      .limit(1);
+    if (banActorError) {
+      throw new Error(`Could not verify moderation references safely: ${banActorError.message}`);
+    }
+
+    const { data: reportReviewerRows, error: reportReviewerError } = await admin
+      .from("nyx_game_room_reports")
+      .select("reviewed_by")
+      .eq("reviewed_by", user.id)
+      .limit(1);
+    if (reportReviewerError) {
+      throw new Error(`Could not verify moderation references safely: ${reportReviewerError.message}`);
+    }
+
+    if ((banActorRows?.length ?? 0) > 0 || (reportReviewerRows?.length ?? 0) > 0) {
+      return json(409, {
+        deleted: false,
+        userId: user.id,
+        error: "Cleanup refused before deleting files: this test account is referenced by moderation history. Preserve those records and investigate manually."
+      });
+    }
+
     for (const bucket of BUCKETS) {
       const paths = await listOwnedObjects(admin, bucket, user.id);
       for (let index = 0; index < paths.length; index += 100) {
