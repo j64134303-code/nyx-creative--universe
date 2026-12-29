@@ -2552,7 +2552,7 @@ test("studio handoffs run in production order and cannot complete without a save
 test("all-studio Film requests use the semantic AI planner and never fabricate a Film work order", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function buildNYXResponseData("));
- assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
+ assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "cloudflare" \| "local"/);
  assert.match(core, /CLOUDFLARE_AI_MODEL/);
  assert.match(core, /api\.cloudflare\.com\/client\/v4\/accounts/);
  assert.match(core, /callNYXProviderWithDiagnostics\("cloudflare", messages, recoveryOptions\)/);
