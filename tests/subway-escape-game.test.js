@@ -114,4 +114,5 @@ test("Subway Escape browser runtime is configured for third-person horror gamepl
   assert.match(html, /if\(threat\.health<=0\)threat\.object\.visible=false/, "defeated mimics must leave the active scene");
   assert.match(html, /subwayExit\.unlocked=true/);
   assert.match(html, /playSubwaySfx\('whisper'\)/);
+  assert.ok(html.includes("threat.kind==='doll'?'whisper':threat.kind==='crawler'?'crawl':'scream'"));
 });
