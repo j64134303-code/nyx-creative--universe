@@ -66,6 +66,7 @@ export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift
       ...scene,
       worldPopulation: {
         enabled: false,
+        mainCharacter: { procedural: true },
         people: { enabled: false, count: 0 },
         animals: { enabled: false, count: 0 }
       }
