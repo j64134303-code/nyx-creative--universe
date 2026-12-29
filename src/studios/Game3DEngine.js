@@ -202,7 +202,12 @@ export function createGame3DHtml({
       #nyx-subway-label{position:absolute;left:14px;top:12px;color:#c6b99c;background:#090b0dcc;border:1px solid #655b4c;padding:6px 9px;border-radius:4px;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.13em}
       #nyx-subway-rec{position:absolute;right:14px;top:12px;color:#d56b5f;font:700 10px ui-monospace,monospace;letter-spacing:.12em;text-shadow:0 0 8px #9d302b}
       #nyx-subway-rec:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c53a32;margin-right:6px;box-shadow:0 0 8px #c53a32;animation:nyx-rec-pulse 1.2s infinite}
-      #status{color:#e5c98f!important}
+      #nyx-subway-objective{position:absolute;left:14px;bottom:13px;z-index:1;display:grid;gap:4px;max-width:min(72%,340px);padding:9px 12px;background:linear-gradient(90deg,rgba(5,7,9,.9),rgba(5,7,9,.35));border-left:2px solid #b79b63;color:#ded3bd;font:700 9px/1.35 ui-monospace,monospace;letter-spacing:.1em;text-shadow:0 1px 3px #000}
+      #nyx-subway-objective small{color:#b77a6b;font-size:8px;letter-spacing:.18em}
+      #nyx-subway-signal{position:absolute;right:14px;bottom:14px;z-index:1;color:#a5a39b;font:700 8px ui-monospace,monospace;letter-spacing:.14em;text-shadow:0 1px 4px #000}
+      #status{color:#e5c98f!important;background:#090b0dcc!important;border:1px solid #554b3e!important;border-radius:6px!important;padding:8px 10px!important;font:600 11px/1.5 ui-monospace,monospace!important}
+      main button[data-key]{min-height:38px;min-width:48px;box-shadow:inset 0 1px rgba(255,255,255,.08),0 3px 8px rgba(0,0,0,.45)!important}
+      #nyx-subway-view{box-shadow:0 12px 38px rgba(0,0,0,.55),inset 0 0 45px rgba(0,0,0,.7)}
       button{background:linear-gradient(#373b3c,#1a2023)!important;border:1px solid #77736a!important;color:#eee5d7!important;border-radius:7px!important}
       button[data-key="f"],button[data-key="e"]{border-color:#9b7658!important}
       button[data-key=" "],button[data-key="k"],button[data-key="b"],button[data-key="u"]{display:none!important}
@@ -212,7 +217,7 @@ export function createGame3DHtml({
     </style>`;
     html = html.replace("</head>", subwayStyle + "</head>").replace(
       '<canvas id="world" width="960" height="540" aria-label="Playable 3D game world"></canvas>',
-      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // NIGHT SERVICE</span><span id="nyx-subway-rec">RECORDING</span></div></div>'
+      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // NIGHT SERVICE</span><span id="nyx-subway-rec">RECORDING</span><div id="nyx-subway-objective"><small>LAST KNOWN OBJECTIVE</small><span>RECOVER THE SERVICE BATON</span><span>FIND THE BRASS KEY</span><span>GET OUT ALIVE</span></div><span id="nyx-subway-signal">SIGNAL LOST // NIGHT SHIFT</span></div></div>'
     );
   }
   if(!Array.isArray(genres)||!genres.length)return html;
