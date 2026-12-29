@@ -11,7 +11,17 @@ import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 import { generateWorldChunk } from "../src/studios/GameWorldGeneration.js";
 
-test("Subway Escape brass key is reachable and not embedded inside the service-corridor wall", () => {\n  const scene = createSubwayEscapeWorldBlueprint();\n  const key = scene.worldLayout.interactables.key;\n  const blocked = scene.objects.filter(object => object.solid &&\n    Math.abs(key.x - object.x) < object.scaleX + 0.32 &&\n    Math.abs(key.z - object.z) < object.scaleZ + 0.32);\n  assert.deepEqual(blocked.map(object => object.id), [], "the brass key must not spawn inside a solid scene object");\n  assert.ok(Math.hypot(key.x - (-14.45), key.z - (-24.99)) <= 1.8, "the brass key must be reachable from the service-corridor approach point");\n});\n\ntest("sliding puzzle shuffles only through legal moves, so every generated board is solvable", () => {
+test("Subway Escape brass key is reachable and not embedded inside the service-corridor wall", () => {
+  const scene = createSubwayEscapeWorldBlueprint();
+  const key = scene.worldLayout.interactables.key;
+  const blocked = scene.objects.filter(object => object.solid &&
+    Math.abs(key.x - object.x) < object.scaleX + 0.32 &&
+    Math.abs(key.z - object.z) < object.scaleZ + 0.32);
+  assert.deepEqual(blocked.map(object => object.id), [], "the brass key must not spawn inside a solid scene object");
+  assert.ok(Math.hypot(key.x - (-14.45), key.z - (-24.99)) <= 1.8, "the brass key must be reachable from the service-corridor approach point");
+});
+
+test("sliding puzzle shuffles only through legal moves, so every generated board is solvable", () => {
   const samples = [0, 0.17, 0.33, 0.51, 0.72, 0.94];
   for (const sample of samples) {
     const tiles = createSolvablePuzzleTiles(() => sample, 160);
