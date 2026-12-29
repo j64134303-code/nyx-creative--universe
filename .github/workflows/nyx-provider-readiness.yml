@@ -42,4 +42,4 @@ jobs:
       - name: Run minimal provider check against live NYX
         env:
           NYX_E2E_APP_URL: https://nyx-creative--universe.pages.dev
-        run: node --test --test-concurrency=1 tests/live-provider-readiness.mjs
+        run: node --test --test-concurrency=1 tests/live-provider-readiness.mjs tests/live-film-chat-runtime.mjs
