@@ -40,6 +40,7 @@ test("Subway Escape uses a 3D human player with a visible procedural fallback", 
   assert.match(html, /drawEllipsoid\(pv,x,y\+1\.39,z/);
   assert.match(html, /function drawSceneObject\(pv,o\)/);
   assert.match(html, /function drawEllipsoid\(pv,x,y,z/);
+  assert.match(html, /drawEllipsoid\(pv,x,y\+\.94,z/);
   assert.match(html, /drawBox\(pv,x-sx\*\.22,y\+sy\*\.08/);
   for (const detail of ["isDoll", "isMimic", "isGuard", "nyx-procedural-human", "Exposed corroded service pipe", "Worn yellow platform safety edge"]) {
     assert.ok(html.includes(detail), "missing professional Subway character or environment detail: " + detail);
