@@ -217,7 +217,7 @@ export function createGame3DHtml({
     </style>`;
     html = html.replace("</head>", subwayStyle + "</head>").replace(
       '<canvas id="world" width="960" height="540" aria-label="Playable 3D game world"></canvas>',
-      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // NIGHT SERVICE</span><span id="nyx-subway-rec">RECORDING</span><div id="nyx-subway-objective"><small>LAST KNOWN OBJECTIVE</small><span>RECOVER THE SERVICE BATON</span><span>FIND THE BRASS KEY</span><span>GET OUT ALIVE</span></div><span id="nyx-subway-signal">SIGNAL LOST // NIGHT SHIFT</span></div></div>'
+      '<div id="nyx-subway-view"><canvas id="world" width="960" height="540" aria-label="Playable 3D subway horror world"></canvas><div id="nyx-horror-overlay" aria-hidden="true"><span id="nyx-subway-label">PLATFORM 01 // LAST TRAIN 02:17</span><span id="nyx-subway-rec">RECORDING</span><div id="nyx-subway-objective"><small>DISTRESS CALL // NIGHT SHIFT</small><span>YOUR PARTNER IS MISSING.</span><span>THE EXIT IS LOCKED.</span><span>RECOVER THE BATON. FIND THE KEY. GET OUT.</span></div><span id="nyx-subway-signal">SIGNAL LOST // YOU ARE NOT ALONE</span></div></div>'
     );
   }
   if(!Array.isArray(genres)||!genres.length)return html;
