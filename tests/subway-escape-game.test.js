@@ -86,6 +86,8 @@ test("Subway Escape has an isolated save namespace for each game instance", () =
   assert.notEqual(first.match(/"gameInstanceId":"([^"]+)"/)?.[1], second.match(/"gameInstanceId":"([^"]+)"/)?.[1]);
   assert.match(first, /NYX_GAME_STORAGE_LOAD/);
   assert.match(first, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(first, /window\.parent\.postMessage\(\{type:\x27NYX_GAME_PROGRESS\x27,payload:restoredProgress\}/, "restored state must immediately synchronize with the parent workspace");
+  assert.match(first, /type:\x27NYX_GAME_STORAGE_SAVE\x27,key:storageKey,value:JSON\.stringify\(restoredProgress\)/, "restored state must immediately persist to the per-game save slot");
 });
 
 test("Subway Escape keeps the abandoned station, train and horror actors in its 3D scene", () => {
