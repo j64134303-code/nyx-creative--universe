@@ -125,6 +125,11 @@ Deno.serve(async (request) => {
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
     if (deleteError) throw new Error(`Storage was cleared, but account deletion failed: ${deleteError.message}`);
 
+    const { data: verification, error: verificationError } = await admin.auth.admin.getUserById(user.id);
+    if (verification?.user || !verificationError || !/not found/i.test(verificationError.message)) {
+      throw new Error("Account deletion could not be independently verified.");
+    }
+
     return json(200, {
       deleted: true,
       userId: user.id,
