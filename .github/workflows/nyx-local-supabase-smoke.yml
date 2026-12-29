@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install application dependencies
+        run: npm ci
+
       - name: Install Supabase CLI v3
         uses: supabase/setup-cli@v3
         with:
