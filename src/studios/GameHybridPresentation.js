@@ -29,6 +29,13 @@ export function enhanceGameHtmlWithHybridPresentation(html,{title="NYX Game",obj
  return source.replace("</head>",style+"</head>").replace("</body>",markup+runtime+"</body>");
 }
 
+
+export function shouldUseHybridPresentation({requires3D=false,genres=[],brief="",features=[]}={}){
+ if(!requires3D)return false;
+ const intent=[...(Array.isArray(genres)?genres:[]),...(Array.isArray(features)?features:[]),String(brief||"")].join(" ").toLowerCase();
+ return /horror|survival|thriller|cinematic|stealth|adventure|subway|underwater|exploration|story.driven/.test(intent);
+}
+
 export function inspectHybridGameHtml(html){
  const source=String(html||"");
  return {valid:source.includes('id="nyx-hybrid-overlay"')&&source.includes('id="nyx-hybrid-effects"')&&source.includes('mode:"hybrid-2.5d"'),worldRenderer:"3d",effectsRenderer:"2d",inputPassthrough:source.includes("pointer-events:none"),standalone:source.startsWith("<!doctype html")};
