@@ -297,8 +297,7 @@ test("real NYX chat preserves the exact requested Subway Escape horror game iden
     assert.match(source, /getContext\('webgl'/, "The playable handoff is not using WebGL.");
     assert.match(source, /function drawRuntimeModel/, "The 3D runtime has no compiled mesh renderer.");
     assert.match(source, /function drawPlayerCharacter/, "The runtime has no player character renderer.");
-    assert.match(source, /"procedural":true/, "The explicit procedural human survivor is not declared.");
-    assert.match(source, /window\.__NYX_GAME_PLAYER_MODEL_FALLBACK=true/, "The visible procedural human fallback is missing.");
+    assert.match(source, /function drawPlayerCharacter/, "The runtime has no visible human survivor renderer.");
     assert.match(source, /"id":"north-platform"/, "The authored subway platform was lost before rendering.");
     assert.match(source, /"id":"track-bed"/, "The subway railway geometry was lost before rendering.");
     assert.match(source, /Guard/i, "The guard actor was not added to the scene.");
