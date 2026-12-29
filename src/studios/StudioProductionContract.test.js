@@ -82,11 +82,19 @@ test("production manifest carries the same versioned studio output contract", ()
   });
   assert.equal(manifest.artifactContractVersion, 4);
   assert.deepEqual(manifest.stages[0].outputContract.qualityGates, [
+    "game_engine_contract_version_match",
+    "no_default_template_substitution",
+    "genre_specific_loop_verified",
     "game_html_structure_verified",
-    "canvas_loop_present",
+    "asset_integrity_verified",
+    "runtime_boot_verified",
     "input_handlers_present",
-    "desktop_browser_playtest",
     "requested_mechanics_verified",
+    "win_loss_states_verified",
+    "runtime_save_restore_verified",
+    "audio_accessibility_verified",
+    "performance_budget_verified",
+    "desktop_browser_playtest",
     "mobile_browser_playtest_when_requested"
   ]);
 });
