@@ -4389,6 +4389,7 @@ type NYXProviderCallOptions = {
   maxTokens?: number;
   timeoutMs?: number;
   jsonMode?: boolean;
+  disableReasoning?: boolean;
 };
 
 async function callNYXProvider(
@@ -4433,7 +4434,8 @@ async function callNYXProvider(
                 : {})
             }
           : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+              ...(options.disableReasoning ? { reasoning: { effort: "none", exclude: true } } : {})
             }),
         stream: false,
         tool_choice: "none",
@@ -4657,7 +4659,8 @@ async function runNYXIntelligence(
     maxInputChars: options.maxInputChars ?? 7_000,
     maxTokens: options.maxTokens ?? 500,
     timeoutMs: options.timeoutMs ?? 55_000,
-    jsonMode: options.jsonMode === true
+    jsonMode: options.jsonMode === true,
+    disableReasoning: options.disableReasoning === true
   };
 
   // Ordinary conversational requests keep the normal fast provider path.
@@ -6258,7 +6261,7 @@ async function generateNYXStructuredResponse(
     const direct = await runNYXIntelligence([
       { role: "system", content: "You are NYX. The user explicitly requests a short text-only reply and forbids all project creation, saving, execution and studio operations. Reply with the requested words only. Do not propose or start work." },
       { role: "user", content: context.message }
-    ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false });
+    ], { maxInputChars: 700, maxTokens: 64, timeoutMs: 20_000, jsonMode: false, disableReasoning: true });
     const parsed = createNoActionConversationEnvelope({
       response: direct.content,
       leadStudio: context.studio.id,
