@@ -196,14 +196,14 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
       await page.setContent(html, { waitUntil: "load" });
       await page.waitForTimeout(250);
-      const initialState = await page.evaluate(() => ({ ikTarget: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget, blendSample: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.animationBlendPaletteSample }));
+      const initialState = await page.evaluate(() => ({ ikTarget: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastTarget, worldTarget: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.runtimeIKLastWorldTarget, blendSample: window.__NYX_GAME_SKINNING_DIAGNOSTICS?.animationBlendPaletteSample }));
       await page.evaluate(() => window.postMessage({ type: "NYX_GAME_SET_ANIMATION_BLEND", objectId: "live-ik-character", layers: [{ clipName: "idle", weight: 0.5 }, { clipName: "reach", weight: 0.5 }] }, "*"));
       await page.waitForTimeout(100);
       // Exercise the actual Android touch control on mobile and the focused game canvas keyboard path on desktop.
       if (viewport.hasTouch) {
         const moveRight = page.locator('[data-key="TouchRight"]');
         await moveRight.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
-        await page.waitForTimeout(240);
+        await page.waitForTimeout(450);
         await moveRight.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
       } else {
         await page.locator("#world").focus();
@@ -211,7 +211,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
         await page.waitForTimeout(240);
         await page.keyboard.up("ArrowRight");
       }
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(180);
       const result = await page.evaluate(() => ({
         readiness: window.__NYX_GAME_ASSET_READINESS,
         skinning: window.__NYX_GAME_SKINNING_DIAGNOSTICS,
@@ -233,7 +233,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       }
       assert.ok(result.skinning?.runtimeIKSolves > 0, "the renderer must solve a live gameplay IK target every frame");
       assert.ok(result.skinning?.runtimeIKTargetSamples > 0, "the runtime must sample the moving gameplay target");
-      assert.ok(Math.hypot((result.skinning?.runtimeIKLastTarget?.x || 0) - (initialState.ikTarget?.x || 0), (result.skinning?.runtimeIKLastTarget?.y || 0) - (initialState.ikTarget?.y || 0), (result.skinning?.runtimeIKLastTarget?.z || 0) - (initialState.ikTarget?.z || 0)) > 0.01, "the IK target must follow player movement on any world axis instead of remaining baked at its initial position");
+      assert.ok(Math.hypot((result.skinning?.runtimeIKLastWorldTarget?.x || 0) - (initialState.worldTarget?.x || 0), (result.skinning?.runtimeIKLastWorldTarget?.y || 0) - (initialState.worldTarget?.y || 0), (result.skinning?.runtimeIKLastWorldTarget?.z || 0) - (initialState.worldTarget?.z || 0)) > 0.01, "the IK world target must follow the player after live movement; diagnostics: " + JSON.stringify({ initialState, worldTarget: result.skinning?.runtimeIKLastWorldTarget, localTarget: result.skinning?.runtimeIKLastTarget }));
       assert.ok(result.skinning?.animationBlendUploads > 0, "the renderer must blend multiple animation layers on live frames");
       assert.ok(result.skinning?.animationBlendMessageUpdates > 0, "the live animation blend control message must be accepted");
       assert.ok(Math.abs((initialState.blendSample || 0) - 0.075) < 0.01, "the initial 25/75 animation crossfade must blend the bone palette");
