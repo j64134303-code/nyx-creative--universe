@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
+import { buildCloudflareChatCompletionRequest } from "../_shared/nyx-cloudflare-chat-request.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -4412,41 +4413,53 @@ async function callNYXProvider(
     );
   }
 
-  const response = await fetchWithTimeout(
-    configuration.url,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${configuration.key}`,
-        ...(provider === "openrouter"
-          ? {
-              "HTTP-Referer":
-                "https://nyx-creative-universe.pages.dev",
-              "X-Title": "NYX Creative Universe"
-            }
-          : {})
-      },
-      body: JSON.stringify({
+  const compactedMessages = compactProviderMessages(messages, options.maxInputChars);
+  const request = provider === "cloudflare"
+    ? buildCloudflareChatCompletionRequest({
+        accountId: CLOUDFLARE_ACCOUNT_ID,
+        apiToken: CLOUDFLARE_API_TOKEN,
         model: configuration.model,
-        messages: compactProviderMessages(messages, options.maxInputChars),
-        temperature: 0.7,
-        ...(provider === "groq"
-          ? {
-              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
-              ...(configuration.model.startsWith("openai/gpt-oss-")
-                ? { include_reasoning: false, reasoning_effort: "low" }
-                : {})
-            }
-          : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
-            }),
-        stream: false,
-        tool_choice: "none",
-        ...(provider === "cloudflare" ? { options: { rejectIfBusy: true } } : {}),
-        ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+        messages: compactedMessages,
+        maxTokens: options.maxTokens,
+        jsonMode: options.jsonMode
       })
-    },
+    : {
+        url: configuration.url,
+        init: {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${configuration.key}`,
+            ...(provider === "openrouter"
+              ? {
+                  "HTTP-Referer": "https://nyx-creative-universe.pages.dev",
+                  "X-Title": "NYX Creative Universe"
+                }
+              : {})
+          },
+          body: JSON.stringify({
+            model: configuration.model,
+            messages: compactedMessages,
+            temperature: 0.7,
+            ...(provider === "groq"
+              ? {
+                  max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+                  ...(configuration.model.startsWith("openai/gpt-oss-")
+                    ? { include_reasoning: false, reasoning_effort: "low" }
+                    : {})
+                }
+              : {
+                  max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+                }),
+            stream: false,
+            tool_choice: "none",
+            ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+          })
+        }
+      };
+  const response = await fetchWithTimeout(
+    request.url,
+    request.init,
     REQUEST_TIMEOUT_MS,
     true
   );
