@@ -64,6 +64,16 @@ test("Subway Escape renders animated human characters and responsive sound cues"
   }
 });
 
+test("Subway Escape includes a visible mimicking horror encounter and oppressive station details", () => {
+  const html = createSubwayEscapeGameHtml();
+  assert.match(html, /function drawMimic\(/, "a human-like mimic must be rendered");
+  assert.match(html, /DON'T FOLLOW IT/, "the mimic encounter must be communicated in-world");
+  assert.match(html, /function drawHorrorDetails\(/, "the station needs horror-specific environmental props");
+  assert.match(html, /porcelain doll/i, "a creepy abandoned doll must appear in the environment");
+  assert.match(html, /It copied your face\. RUN\./, "the mimic must create a playable threat, not just decoration");
+  assert.match(html, /m\.active=true/, "the mimic encounter must activate during gameplay");
+});
+
 test("Subway Escape recovery keeps the existing progress namespace", () => {
   const html = createSubwayEscapeGameHtml({ gameInstanceId: "original-run-operation-1" });
   assert.match(html, /nyx\.subway-escape-night-shift\.level1\.v1\.original-run-operation-1/);
