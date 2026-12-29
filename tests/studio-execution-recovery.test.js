@@ -794,7 +794,10 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
     exitUnlock: true,
     abandonedStation: true,
     darkTunnels: true,
-    flickeringLights: true
+    flickeringLights: true,
+    horrorThreatDirector: true,
+    horrorCombatCooldowns: true,
+    horrorKeyGatedExit: true
   };
   const completeAsset = {
     id: "finished-game",
