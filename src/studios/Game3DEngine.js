@@ -47,6 +47,11 @@ export function createGame3DHtml({
   coreMechanics = [],
   features = []
 } = {}) {
+  const resolvedPlayerModelAssetId = cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240);
+  const subwayHorror = /subway escape|night shift/i.test(String(title || "") + " " + String(instructions || ""));
+  const populationInput = { ...(scene?.worldPopulation || {}) };
+  populationInput.mainCharacter = { ...(scene?.worldPopulation?.mainCharacter || {}), ...(subwayHorror && !resolvedPlayerModelAssetId && !scene?.worldPopulation?.mainCharacter?.assetId ? { procedural: true } : {}) };
+  const worldPopulation = createGameWorldPopulation(populationInput, title + " " + instructions);
   const config = {
     title: cleanText(title) || "NYX 3D Adventure",
     gameInstanceId: normalizeGameInstanceId(gameInstanceId) || stableGameInstanceId(String(title || "") + "\u001f" + String(instructions || "")),
@@ -55,12 +60,12 @@ export function createGame3DHtml({
     goalColor: /^#[0-9a-f]{6}$/i.test(goalColor) ? goalColor : "#fbbf24",
     difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal",
     scene: createGameSceneBlueprint(scene),
-    worldPopulation: createGameWorldPopulation(scene?.worldPopulation || {}, title + " " + instructions),
-    worldPopulationAssetReadiness: validateGameWorldPopulationAssets({ config: createGameWorldPopulation(scene?.worldPopulation || {}, title + " " + instructions).config }, runtimeAssets, playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || ""),
+    worldPopulation,
+    worldPopulationAssetReadiness: validateGameWorldPopulationAssets(worldPopulation, runtimeAssets, resolvedPlayerModelAssetId),
     sceneGraph: createGame3DSceneGraph({ name: title, nodes: (scene?.objects || []).map(object => ({ id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh", transform: { position: { x: object.x, y: object.y, z: object.z }, rotation: { x: object.rotationX*Math.PI/180, y: object.rotationY*Math.PI/180, z: object.rotationZ*Math.PI/180 }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } }, components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: object.type === "model" ? "imported" : "box", assetId: object.assetId || null }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null } })) }),
     threeDProfile: createGame3DProfile(threeDProfile),
     runtimeAssets: runtimeAssets && Array.isArray(runtimeAssets.assets) ? runtimeAssets : { version: 1, assets: [] },
-    playerModelAssetId: cleanText(playerModelAssetId || scene?.worldPopulation?.mainCharacter?.assetId || runtimeAssets?.assets?.find(asset => /human|person|player|protagonist|survivor|character/i.test([asset.id, asset.filename].filter(Boolean).join(" ")))?.id || "", 240),
+    playerModelAssetId: resolvedPlayerModelAssetId,
     localPlayers: normalizeGameLocalPlayerCount(localPlayers),
     genres: Array.isArray(genres) ? genres.map(item => cleanText(item, 80)).filter(Boolean).slice(0, 12) : [],
     gameMode: cleanText(gameMode, 80) || "custom",
