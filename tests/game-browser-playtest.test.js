@@ -204,11 +204,16 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
     await hold(["d"], 100);
     await waitForCoins(6);
 
-    await hold(["w", "d"], 600);
-    await page.waitForTimeout(150);
-    // The final platform approach is intentionally closed-loop: move in short real-input bursts until the HUD confirms pickup.
-    for (let attempt = 0; attempt < 6 && await page.locator("#coinCount").textContent() !== "Coins: 7 / 7"; attempt++) {
-      await holdFrames("d", 6);
+    // Coin six can be collected during the previous jump. Let the player land on
+    // the x=585..750 platform before issuing the next jump; keydown while airborne
+    // is correctly ignored by the runtime.
+    await page.waitForTimeout(450);
+    await hold(["w", "d"], 500);
+    // Stop horizontal input so the player can descend onto the final platform.
+    await page.waitForTimeout(350);
+    // From the landing position, use only the few frames needed to overlap coin seven.
+    for (let attempt = 0; attempt < 4 && await page.locator("#coinCount").textContent() !== "Coins: 7 / 7"; attempt++) {
+      await holdFrames("d", 1);
     }
     await waitForCoins(7);
     await page.locator("#game").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
