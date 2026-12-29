@@ -37,18 +37,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: Check whether isolated E2E credentials are configured
+        id: e2e
+        env:
+          E2E_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
+          E2E_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$E2E_URL" ] && [ -n "$E2E_KEY" ] && [ "$E2E_URL" != "https://wjlhqrzaihtsuhuyqcau.supabase.co" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Dedicated non-production E2E backend configured; isolated live test will run."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "SKIPPED: dedicated non-production E2E Supabase secrets are not configured. No frontend build or live creator test will run."
+          fi
       - name: Check out exact commit
+        if: steps.e2e.outputs.enabled == 'true'
         uses: actions/checkout@v4
       - name: Set up Node.js
+        if: steps.e2e.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install application and browser dependencies
+        if: steps.e2e.outputs.enabled == 'true'
         run: |
           npm install --no-audit --no-fund
           npm install --no-save --no-package-lock --no-audit --no-fund playwright
           npx playwright install --with-deps chromium
       - name: Build against the isolated E2E Supabase project
+        if: steps.e2e.outputs.enabled == 'true'
         env:
           VITE_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
@@ -63,6 +80,7 @@ jobs:
           fi
           npm run build
       - name: Serve the exact isolated frontend build
+        if: steps.e2e.outputs.enabled == 'true'
         run: |
           npm run preview -- --host 127.0.0.1 > /tmp/nyx-e2e-preview.log 2>&1 &
           echo $! > /tmp/nyx-e2e-preview.pid
@@ -76,6 +94,7 @@ jobs:
           echo "Isolated NYX frontend did not start."
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
+        if: steps.e2e.outputs.enabled == 'true'
         env:
           NYX_E2E_APP_URL: http://127.0.0.1:4173
           NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
