@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -4646,64 +4647,20 @@ async function runNYXIntelligence(
     jsonMode: false
   };
 
-  let groqFailure: unknown = null;
-  if (GROQ_API_KEY) {
-    try {
-      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
-    } catch (error) {
-      groqFailure = error;
-      console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
-        status: error instanceof NYXProviderError ? error.status : undefined,
-        recoverable: canUseFallback(error)
-      });
-
-      // Groq's JSON-mode validation can reject otherwise usable model output.
-      // Retry once with the same explicit JSON contract in the prompt, but no
-      // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
-        try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
-        } catch (retryError) {
-          groqFailure = retryError;
-          console.warn("NYX structured Groq recovery failed.", {
-            status: retryError instanceof NYXProviderError ? retryError.status : undefined
-          });
-        }
-      }
-    }
-  }
-
-  let openRouterFailure: unknown = null;
-  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
-    try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
-    } catch (fallbackError) {
-      openRouterFailure = fallbackError;
-      console.warn("NYX OpenRouter structured fallback failed; trying Cloudflare Workers AI.", {
-        status: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
-      });
-    }
-  }
-
-  // Third independent route for structured planning. Workers AI uses the
-  // OpenAI-compatible Chat Completions endpoint; its result is still parsed
-  // and validated by the same NYX planner before any studio dispatch.
-  if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN) {
-    try {
-      return await callNYXProviderWithDiagnostics("cloudflare", messages, recoveryOptions);
-    } catch (cloudflareFailure) {
-      console.error("NYX structured provider recovery exhausted.", {
-        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        openRouterStatus: openRouterFailure instanceof NYXProviderError ? openRouterFailure.status : undefined,
-        cloudflareStatus: cloudflareFailure instanceof NYXProviderError ? cloudflareFailure.status : undefined
-      });
-      throw new Error("NYX could not obtain a complete structured work order from Groq, OpenRouter, or Cloudflare Workers AI. No studio operations were started.");
-    }
-  }
-
-  if (openRouterFailure instanceof Error) throw openRouterFailure;
-  if (groqFailure instanceof Error) throw groqFailure;
-  throw new Error("No AI provider is configured. Add GROQ_API_KEY, OPENROUTER_API_KEY, or Cloudflare Workers AI credentials.");
+  return await runStructuredPlannerProviderFailover({
+    configured: {
+      groq: Boolean(GROQ_API_KEY),
+      openrouter: Boolean(OPENROUTER_API_KEY),
+      cloudflare: Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)
+    },
+    callProvider: async (provider, providerOptions) =>
+      await callNYXProviderWithDiagnostics(provider, messages, providerOptions),
+    canFallback: canUseFallback,
+    isRateLimitedOrTruncated: error =>
+      error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0),
+    primaryOptions: boundedOptions,
+    recoveryOptions
+  });
 }
 /* -------------------------
    6. NYX CORE IDENTITY
