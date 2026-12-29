@@ -48,45 +48,36 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-save --no-package-lock --no-audit --no-fund playwright
           npx playwright install --with-deps chromium
-      - name: Build preview against the isolated E2E Supabase project
+      - name: Build against the isolated E2E Supabase project
         env:
           VITE_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "Dedicated E2E Supabase secrets are missing. The live creator test will be skipped, not redirected to production."
+            echo "Dedicated E2E Supabase secrets are missing. Refusing to build or run the live creator test against production."
+            exit 1
+          fi
+          if [ "$VITE_SUPABASE_URL" = "https://wjlhqrzaihtsuhuyqcau.supabase.co" ]; then
+            echo "Refusing to build the E2E app against NYX production Supabase."
+            exit 1
           fi
           npm run build
-      - name: Wait for the matching Cloudflare Pages preview
-        id: preview
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+      - name: Serve the exact isolated frontend build
         run: |
-          for attempt in $(seq 1 60); do
-            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
-            if [ "$deployment_state" = "success" ]; then
-              preview_url=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages" and .conclusion == "success") | .output.summary] | last' | tr '\n' ' ' | sed -n "s/.*Preview URL:<\/strong>[[:space:]]*<\/td>[[:space:]]*<td>[[:space:]]*<a href='\\([^']*\\)'.*/\\1/p")
-              if [ -z "$preview_url" ]; then
-                echo "Cloudflare Pages succeeded but did not expose a preview URL for this commit."
-                exit 1
-              fi
-              if curl --fail --silent --show-error "$preview_url/" >/dev/null; then
-                echo "url=$preview_url" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-            elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
-              echo "Cloudflare Pages deployment failed: $deployment_state"
-              exit 1
+          npm run preview -- --host 127.0.0.1 > /tmp/nyx-e2e-preview.log 2>&1 &
+          echo $! > /tmp/nyx-e2e-preview.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
             fi
-            sleep 5
+            sleep 2
           done
-          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
+          cat /tmp/nyx-e2e-preview.log
+          echo "Isolated NYX frontend did not start."
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: ${{ steps.preview.outputs.url || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_APP_URL: http://127.0.0.1:4173
           NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           NYX_E2E_SUPABASE_ANON_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
@@ -100,5 +91,6 @@ jobs:
             /tmp/nyx-live-chat-failure.png
             /tmp/nyx-live-chat-failure.html
             /tmp/nyx-live-chat-failure.json
+            /tmp/nyx-e2e-preview.log
           if-no-files-found: ignore
           retention-days: 7
