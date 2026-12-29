@@ -206,7 +206,10 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
 
     await hold(["w", "d"], 600);
     await page.waitForTimeout(150);
-    await hold(["d"], 250);
+    // The final platform approach is intentionally closed-loop: move in short real-input bursts until the HUD confirms pickup.
+    for (let attempt = 0; attempt < 6 && await page.locator("#coinCount").textContent() !== "Coins: 7 / 7"; attempt++) {
+      await holdFrames("d", 6);
+    }
     await waitForCoins(7);
     await page.locator("#game").evaluate(canvas => { canvas.setAttribute("tabindex", "0"); canvas.focus(); });
     await holdFrames("d", 30);
