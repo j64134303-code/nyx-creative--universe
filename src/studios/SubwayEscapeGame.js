@@ -114,6 +114,7 @@ export function createSubwayEscapeGameHtml({ title = "Subway Escape: Night Shift
     #status{color:#e5c98f!important}
     button{background:linear-gradient(#373b3c,#1a2023)!important;border:1px solid #77736a!important;color:#eee5d7!important;border-radius:7px!important}
     button[data-key="f"],button[data-key="e"]{border-color:#9b7658!important}
+    button[data-key=" "],button[data-key="k"],button[data-key="b"],button[data-key="u"]{display:none!important}
     @keyframes nyx-subway-flicker{0%,8%,10%,52%,54%,100%{opacity:1}9%,53%{opacity:.38}76%{opacity:.84}}
     @keyframes nyx-rec-pulse{50%{opacity:.3}}
     @media(max-width:600px){#nyx-subway-label{font-size:8px;left:7px;top:7px}#nyx-subway-rec{font-size:8px;right:7px;top:7px}}
