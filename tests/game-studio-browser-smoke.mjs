@@ -208,7 +208,7 @@ test("GPU-skinned imported character renders in WebGL on desktop and Android-siz
       } else {
         await page.locator("#world").focus();
         await page.keyboard.down("ArrowRight");
-        await page.waitForTimeout(240);
+        await page.waitForTimeout(450);
         await page.keyboard.up("ArrowRight");
       }
       await page.waitForTimeout(180);
