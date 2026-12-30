@@ -45,7 +45,7 @@ test("custom genre projects qualify for the generic 2D browser runtime without g
  assert.equal(assessment.genreAccepted,true);
  assert.equal(assessment.requiresEngineAdapter,true,"the living-weather and negotiation mechanics need dedicated verified systems");
  assert.ok(assessment.capabilityGaps.length>0);
- assert.ok(assessment.capabilityPlan.designRequired);
+ assert.equal(assessment.capabilityPlan.designRequired,false,"the brief already contains enough mechanic detail to decompose");
 });
 
 
