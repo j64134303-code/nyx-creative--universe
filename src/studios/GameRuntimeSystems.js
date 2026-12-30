@@ -364,6 +364,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
         effect.remaining -= elapsed;
         if (effect.remaining <= 0) delete state.statusEffects[effectId];
       }
+      survivalNeeds.setHealth(state.player.health, state.player.maxHealth);
+      state.survivalNeeds = survivalNeeds.snapshot();
       for (const npc of Object.values(state.npcs)) {
         const distance = Math.hypot(state.player.x - npc.x, state.player.z - npc.z);
         if (npc.health <= 0) { npc.state = "defeated"; continue; }
