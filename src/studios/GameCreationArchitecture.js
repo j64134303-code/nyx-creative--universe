@@ -197,7 +197,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
 }
 
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
-  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
+  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "survival-needs", "weather-climate", "flood-hazards", "save-restore"] },
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
   { id: "nyx-2-5d-composition", label: "NYX layered 2.5D composition", availability: "not-connected", capabilities: ["layered-depth-camera", "parallax-depth-composition", "2d-3d-hybrid-rendering"] },
   { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
@@ -488,6 +488,8 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
   const rows = [
     ["Core gameplay and player loop", "movement, objectives, progression, feedback, fail/win states"],
     ["World and level systems", "world layout, traversal, encounters, interactables, environmental rules"],
+    ["Weather and environmental hazards", "seeded weather, climate, visibility, rainfall, flooding and hazard feedback"],
+    ["Survival needs and exposure", "hunger, thirst, fatigue, body temperature, bleeding, infection and item-based recovery"],
     ["Characters and AI", "player identity, NPCs, enemies, allies, behaviour trees or state machines"],
     ["Combat and equipment", "fictional weapons, abilities, damage rules, inventory and balancing"],
     ["Vehicles and traversal", "vehicle handling, camera, collisions, boarding and physics"],
