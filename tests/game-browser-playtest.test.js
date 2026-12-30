@@ -684,3 +684,69 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("NYX rescue engine completes a survivor evacuation and restores its progress on a mobile-sized browser", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true
+    });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const html = createGameHtml({
+      title: "Stormfront Rescue",
+      mode: "rescue",
+      instructions: "Locate stranded survivors, escort each one to the evacuation zone and avoid the flood and fire hazards."
+    });
+    await page.setContent(html);
+    await page.evaluate(() => {
+      window.__rescueProgress = [];
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__rescueProgress.push(event.data.payload);
+      });
+    });
+    assert.match(await page.locator("#objective").textContent(), /Evacuated 0\/3/);
+    for (const selector of ["[data-move='up']", "[data-move='down']", "[data-move='left']", "[data-move='right']", "#interact", "#restart"]) {
+      assert.equal(await page.locator(selector).isVisible(), true, selector + " must be visible on mobile");
+    }
+
+    const hold = async (key, milliseconds) => {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(milliseconds);
+      await page.keyboard.up(key);
+    };
+    await hold("d", 1100);
+    await hold("w", 650);
+    await page.locator("#interact").click();
+    await page.waitForFunction(() => /Escorting Maya/.test(document.querySelector("#status")?.textContent || ""), null, { timeout: 5000 });
+
+    await hold("d", 3000);
+    await hold("s", 250);
+    await page.locator("#interact").click();
+    await page.waitForFunction(() => /Evacuated 1\/3/.test(document.querySelector("#objective")?.textContent || ""), null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__rescueProgress?.length > 0, null, { timeout: 3000 });
+    const saved = await page.evaluate(() => window.__rescueProgress.at(-1));
+    assert.equal(saved.specialistState.mode, "rescue");
+    assert.equal(saved.specialistState.survivors.filter(person => person.evacuated).length, 1);
+
+    await page.setContent(html);
+    await page.evaluate(() => {
+      window.__rescueProgress = [];
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__rescueProgress.push(event.data.payload);
+      });
+    });
+    await page.waitForTimeout(80);
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => /Evacuated 1\/3/.test(document.querySelector("#objective")?.textContent || ""), null, { timeout: 3000 });
+    await page.locator("#restart").click();
+    assert.match(await page.locator("#objective").textContent(), /Evacuated 0\/3/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
