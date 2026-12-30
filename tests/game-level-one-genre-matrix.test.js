@@ -200,7 +200,7 @@ test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed withou
   assert.equal(spec.capabilityPlan.dimensionPlan.cinematicLayer, true);
   assert.equal(spec.capabilityPlan.dimensionPlan.simulationLayer, true);
   assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2d").ready, true);
-  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready, false);
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready, true);
   assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "3d").availability, "browser-prototype");
   assert.equal(assessment.browser3DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
@@ -209,7 +209,7 @@ test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed withou
     assert.ok(enginePlan.some(adapter => adapter.id === id), "hybrid engine plan must include " + id);
   }
   assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "survival-needs" && item.ready));
-  assert.ok(assessment.dimensionWorkRequired.includes("2.5d"));
+  assert.equal(assessment.dimensionWorkRequired.includes("2.5d"), false);
   assert.ok(assessment.dimensionWorkRequired.includes("3d"));
 });
 
