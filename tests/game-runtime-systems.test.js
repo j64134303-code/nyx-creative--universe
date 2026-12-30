@@ -174,6 +174,33 @@ test("timed status effects apply periodic damage or healing and expire", () => {
   assert.equal(game.snapshot().statusEffects.poison, undefined);
 });
 
+
+test("survival needs are available as deterministic gameplay systems and persist with the shared game save", () => {
+  const spec = createGameProjectSpec({
+    title: "Cold Trail",
+    brief: "Survive a frozen wilderness by managing hunger, thirst, body temperature, fatigue and health.",
+    genre: "survival",
+    targetPlatforms: ["browser"]
+  });
+  assert.ok(spec.runtimeSystems.includes("survival-needs"));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(system => system.id === "survival-needs" && system.runtime));
+  assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "survival-needs" && item.ready));
+  const game = createGameRuntime({ spec });
+  const before = game.getSurvivalNeeds();
+  const after = game.advanceSurvivalNeeds(60, { ambientTemperatureC: 4, wet: true, exertion: 1 });
+  assert.ok(after.hunger < before.hunger);
+  assert.ok(after.thirst < before.thirst);
+  assert.ok(after.fatigue > before.fatigue);
+  assert.ok(after.bodyTemperatureC < 37);
+  assert.equal(game.consumeSurvivalItem({ hunger: 25, thirst: 40, fatigue: 15 }).ok, true);
+  game.damagePlayer(12);
+  assert.equal(game.snapshot().player.health, game.getSurvivalNeeds().health);
+  const saved = game.save();
+  const restored = createGameRuntime({ spec, saveData: saved });
+  assert.deepEqual(restored.getSurvivalNeeds(), game.getSurvivalNeeds());
+  assert.equal(restored.snapshot().player.health, game.snapshot().player.health);
+});
+
 test("ordinary game creation language does not invent optional crafting, trading or base-building mechanics", () => {
   const systems = inferGameRuntimeSystems({ brief: "Build a game about exploring a mysterious floating island." });
   assert.ok(!systems.includes("crafting"));
