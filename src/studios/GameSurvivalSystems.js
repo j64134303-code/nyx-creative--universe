@@ -2,7 +2,7 @@ const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(
 const clamp = (value, min, max) => Math.min(max, Math.max(min, finite(value, min)));
 const copy = value => JSON.parse(JSON.stringify(value));
 
-export function createGameSurvivalNeedsSystem({ saveData = null, config = {} } = {}) {
+export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, initialHealth = 100 } = {}) {
   const rules = {
     hungerDrainPerMinute: clamp(config.hungerDrainPerMinute ?? 0.08, 0, 20),
     thirstDrainPerMinute: clamp(config.thirstDrainPerMinute ?? 0.14, 0, 20),
@@ -14,18 +14,19 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {} } =
     bleedingDamagePerMinute: clamp(config.bleedingDamagePerMinute ?? 1, 0, 100),
     infectionDamagePerMinute: clamp(config.infectionDamagePerMinute ?? 0.2, 0, 100)
   };
+  const maxHealth = clamp(config.maxHealth ?? 100, 1, 100000);
   const initialState = () => ({
     version: 1,
     elapsedMinutes: 0,
-    health: 100,
-    maxHealth: 100,
+    health: clamp(initialHealth, 0, maxHealth),
+    maxHealth,
     hunger: 100,
     thirst: 100,
     bodyTemperatureC: 37,
     fatigue: 0,
     infection: 0,
     bleeding: 0,
-    alive: true,
+    alive: clamp(initialHealth, 0, maxHealth) > 0,
     conditions: {},
     events: []
   });
