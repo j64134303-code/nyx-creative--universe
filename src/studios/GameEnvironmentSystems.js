@@ -125,7 +125,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
       if (localClimate && Number.isFinite(Number(localClimate.altitudeMeters))) {
         state.altitudeMeters = clamp(localClimate.altitudeMeters, 0, 9000);
       }
-      const runoff = state.precipitation * elapsed * 0.002;
+      const runoff = state.precipitation * elapsed * 0.003;
       const evaporation = (state.temperatureC > 18 ? 0.0009 : 0.00025) * elapsed;
       state.waterLevel = clamp(state.waterLevel + runoff - evaporation, 0, 10);
       recalculate();
