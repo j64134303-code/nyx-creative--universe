@@ -467,17 +467,22 @@ export function assessGameBuildRequirements(spec = {}) {
     capabilityPlan,
     capabilityGaps,
     dimensionPlan,
-    gameplayCapabilityReady: capabilityGaps.length === 0 && dimensionGaps.length === 0,
+    gameplayCapabilityReady: capabilityGaps.length === 0 && dimensionGaps.length === 0 && capabilityPlan.designRequired !== true,
+    requiresDesignDecomposition: capabilityPlan.designRequired === true,
     dimensionWorkRequired: dimensionGaps.map(renderer => renderer.mode),
     status: hasBuildGaps
       ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-capability-work-required" : "creator-directed-starter-plus-capability-work-required")
-      : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
+      : capabilityPlan.designRequired === true
+        ? "creator-directed-design-required"
+        : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
     note: hasBuildGaps
       ? (creatorDirectedBrowserStarterAvailable
         ? "NYX accepts unfamiliar and hybrid genres, decomposes the creator's mechanics and identifies the exact systems that still need implementation. A starter can be generated, but only verified mechanics can be claimed as playable."
         : "The project can be designed and prepared; the listed capability, platform or world-service gaps must be implemented and tested before a finished build can be claimed.")
-      : "The requested gameplay capabilities map to connected systems. This indicates a viable browser starter path, not automatic certification; the generated game still requires real gameplay, persistence, accessibility and performance checks."
+      : capabilityPlan.designRequired === true
+        ? "NYX accepts this unfamiliar genre without rejecting it. The creator's core gameplay loop and player actions must be decomposed before a playable build can be claimed."
+        : "The requested gameplay capabilities map to connected systems. This indicates a viable browser starter path, not automatic certification; the generated game still requires real gameplay, persistence, accessibility and performance checks."
   };
 }
 
