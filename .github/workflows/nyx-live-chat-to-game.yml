@@ -35,7 +35,7 @@ jobs:
   live-chat-to-game:
     name: Real creator chat intake and Game Production handoff
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
     env:
       # Supabase project URL and publishable key are public client configuration.
       # This dedicated E2E project is intentionally separate from NYX production.
@@ -101,6 +101,7 @@ jobs:
             /tmp/nyx-live-chat-failure.png
             /tmp/nyx-live-chat-failure.html
             /tmp/nyx-live-chat-failure.json
+            /tmp/nyx-live-chat-progress.json
             /tmp/nyx-e2e-preview.log
           if-no-files-found: ignore
           retention-days: 7
