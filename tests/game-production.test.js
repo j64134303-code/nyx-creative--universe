@@ -209,7 +209,7 @@ test("unlisted 3D creator genres receive a creator-directed browser starter but 
  const assessment = assessGameBuildRequirements(spec);
  assert.equal(spec.gameMode, "custom");
  assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
- assert.equal(assessment.browser2DStarterAvailable, true);
+ assert.equal(assessment.browser2DStarterAvailable, false);
  assert.equal(assessment.requiresEngineAdapter, true);
  assert.equal(assessment.browser3DStarterAvailable, true);
 });
