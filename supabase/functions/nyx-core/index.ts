@@ -6282,9 +6282,20 @@ async function generateNYXStructuredResponse(
   // Recovery is triggered by the planner's semantic classification, not
   // by scanning the creator's words for action verbs. This keeps paraphrases,
   // negation, quoted examples and conversational requests consistent.
+  // A semantically selected Games Studio is also sufficient reason to ask
+  // the planner to re-evaluate an empty work order. The first pass can
+  // incorrectly label a real game-creation request as "conversation".
+  // This is deliberately based on the already-resolved studio assignment,
+  // never on action-word or game-keyword scans of the creator's message.
+  const plannerHasGamesOwnership =
+    context.studio.id === "games" ||
+    orchestration.leadStudio === "games" ||
+    orchestration.selectedStudios.includes("games") ||
+    (context.universalMode && parsed.executionPlan.leadStudio === "games");
   const plannerIdentifiesExecutableIntent =
     ["create", "edit", "research", "handoff"].includes(parsed.executionPlan.mode) ||
-    parsed.deliverables.length > 0;
+    parsed.deliverables.length > 0 ||
+    plannerHasGamesOwnership;
   if (
     plannerIdentifiesExecutableIntent &&
     (context.universalMode || orchestration.selectedStudios.includes(context.studio.id)) &&
