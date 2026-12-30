@@ -106,6 +106,12 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, in
       emit("survival-condition-applied", { condition: key, severity: state[key] });
       return { ok: true, snapshot: api.snapshot() };
     },
+    setHealth(value, maximum = state.maxHealth) {
+      state.maxHealth = clamp(maximum, 1, 100000);
+      state.health = clamp(value, 0, state.maxHealth);
+      state.alive = state.health > 0;
+      return api.snapshot();
+    },
     heal(amount) {
       const value = clamp(amount, 0, 100);
       if (!state.alive || value <= 0) return { ok: false, reason: "invalid-healing-or-player-defeated" };
