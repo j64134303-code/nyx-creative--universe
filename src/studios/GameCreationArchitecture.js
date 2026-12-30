@@ -385,7 +385,10 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
+  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
+  const unsupportedGenres = genres.filter(genre =>
+    !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) && !creatorDirectedBrowserGenres.has(genre)
+  );
   // The instruction-driven 2D runtime has explicit adventure/puzzle support.
   // Other unfamiliar genres remain adapter-required until their full systems
   // are actually implemented; a browser prototype is not a finished engine.
