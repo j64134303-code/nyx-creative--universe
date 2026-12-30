@@ -59,7 +59,6 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
   const cases = [
     ["police-procedural", "Create a cop game about patrols, evidence and solving crimes."],
     ["police-simulation", "Create a police department management simulation."],
-    ["serial-killer-thriller", "Create a serial killer investigation thriller."],
     ["time-loop", "Create a time loop game where each day repeats with changed clues."],
     ["surreal-experimental", "Create a surreal experimental game with unusual reality-bending rules."]
   ];
@@ -72,6 +71,21 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
     const assessment = assessGameBuildRequirements(spec);
     assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
     assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i, genre + " must identify its missing gameplay adapter");
+  }
+});
+
+test("thriller subgenres route to the dedicated investigation engine", () => {
+  const cases = [
+    ["thriller", "Create a tense thriller with clues and suspects."],
+    ["crime-thriller", "Create a crime thriller with forensic evidence and a culprit."],
+    ["serial-killer-thriller", "Create a serial killer investigation thriller."]
+  ];
+  for (const [genre, brief] of cases) {
+    const spec = createGameProjectSpec({ title: "Thriller routing", brief, genre, targetPlatforms: ["browser"] });
+    assert.equal(spec.gameMode, "investigation", genre + " must use the investigation engine");
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(assessment.requiresEngineAdapter, false, genre + " must not request an unavailable genre adapter");
+    assert.equal(assessment.modeSupported, true, genre + " must be backed by a playable browser mode");
   }
 });
 
