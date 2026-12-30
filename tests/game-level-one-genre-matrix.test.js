@@ -162,7 +162,7 @@ test("unlisted and invented genres enter the creator-directed hybrid design path
   assert.equal(assessment.genreAccepted, true);
   assert.ok(assessment.unmappedGenres.includes("storm-cartographer"));
   assert.equal(spec.capabilityPlan.genreMapping[0].mappingStatus, "creator-defined-decomposition");
-  assert.ok(assessment.capabilityGaps.some(item => /weather/i.test(item.label)));
+  assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "dynamic-weather-and-climate" && item.ready));
   assert.ok(assessment.capabilityGaps.some(item => /negotiation/i.test(item.label)));
   assert.equal(assessment.status, "creator-directed-starter-plus-capability-work-required");
   assert.match(assessment.note, /accepts unfamiliar and hybrid genres/);
