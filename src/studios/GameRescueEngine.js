@@ -34,7 +34,7 @@ function updateHud(){
 }
 function emit(force=false){
  if(!force&&frame-lastSavedFrame<60)return;lastSavedFrame=frame;
- window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score,health:Math.max(0,Math.round(player.health)),ended,won,frame,specialistState:{mode:"rescue",player,survivors,hazards,following,timeLeft,score}}, "*");
+ window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score,health:Math.max(0,Math.round(player.health)),ended,won,frame,specialistState:{mode:"rescue",player,survivors,hazards,following,timeLeft,score}}}, "*");
 }
 function finish(success,message){
  if(ended)return;ended=true;won=success;status.textContent=message;updateHud();emit(true);
