@@ -33,8 +33,7 @@ const DIMENSION_PATTERNS = [
   ["2d", /\\b(2d|two.?dimensional|sprite.?based)\\b/i],
   ["2.5d", /\\b(2\\.5d|isometric|depth.?layered|2d with depth)\\b/i],
   ["3d", /\\b(3d|three.?dimensional|first.?person|third.?person|over.?the.?shoulder|volumetric world)\\b/i],
-  ["cinematic", /\\b(cinematic|interactive movie|cutscene|film.?like|camera direction)\\b/i],
-  ["simulation", /\\b(simulation|simulator|ecosystem|system dynamics|living world)\\b/i]
+  ["cinematic", /\\b(cinematic|interactive movie|cutscene|film.?like|camera direction)\\b/i]
 ];
 
 export function createGameCapabilityPlan({
@@ -98,7 +97,8 @@ export function createGameCapabilityPlan({
   const dimensionSource = [source, ...explicitDimensions].join(" ");
   const requestedDimensions = [...new Set(DIMENSION_PATTERNS.filter(([, pattern]) => pattern.test(dimensionSource)).map(([id]) => id))];
   const dimensionModes = requestedDimensions.length ? requestedDimensions : ["2d"];
-  const hybridRequested = /\\b(hybrid|mixed.?dimension|multiple renderers|combine 2d and 3d|2d and 3d)\\b/i.test(dimensionSource) || dimensionModes.length > 1;
+  const experienceLayers = [...new Set([...( /\\b(cinematic|interactive movie|cutscene|film.?like|camera direction)\\b/i.test(dimensionSource) ? ["cinematic"] : []), ...( /\\b(simulation|simulator|ecosystem|system dynamics|living world|weather)\\b/i.test(dimensionSource) ? ["simulation"] : [])])];
+  const hybridRequested = /\\b(hybrid|mixed.?dimension|multiple renderers|combine 2d and 3d|2d and 3d)\\b/i.test(dimensionSource) || dimensionModes.length > 1 || (dimensionModes.length + experienceLayers.length > 1);
   const renderers = dimensionModes.map(mode => {
     if (mode === "2d") return { mode, availability: "connected", ready: true, note: "Browser 2D renderer and touch/keyboard input are connected." };
     if (mode === "2.5d") return { mode, availability: "composition-required", ready: false, note: "2.5D depth composition needs a tested layered camera/rendering path; it is not certified as a standalone renderer." };
@@ -121,9 +121,12 @@ export function createGameCapabilityPlan({
     creatorDefinedMechanics,
     dimensionPlan: {
       requested: dimensionModes,
+      experienceLayers,
+      simulationLayer: experienceLayers.includes("simulation"),
+      cinematicLayer: experienceLayers.includes("cinematic"),
       hybrid: hybridRequested,
       renderers,
-      selectedComposition: hybridRequested ? "compose-compatible-renderers-and-systems" : dimensionModes[0],
+      selectedComposition: hybridRequested ? "compose-compatible-renderers-and-experience-layers" : dimensionModes[0],
       status: renderers.every(renderer => renderer.ready) ? "ready" : "mixed-or-adapter-work-required"
     },
     designRequired: genreList.some(genre => !/^(custom|experimental)$/.test(genre)) && genreList.some(genre => !GAMEPLAY_CAPABILITY_CATALOG.some(item => item.id === genre || item.patterns.some(pattern => pattern.test(genre.replace(/-/g, " "))))),
