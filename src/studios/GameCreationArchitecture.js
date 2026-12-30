@@ -407,7 +407,7 @@ export function assessGameBuildRequirements(spec = {}) {
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported || unsupportedGenres.length > 0) {
-    blockers.push("specialized gameplay systems for creator-defined or not-yet-implemented genres: " +
+    blockers.push("specialized gameplay engine/systems for creator-defined or not-yet-implemented genres: " +
       (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
   }
   if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
