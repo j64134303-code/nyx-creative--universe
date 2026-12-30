@@ -2875,7 +2875,13 @@ export default function StudioWorkspace({
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !hasGameBuildOperation
+      // A high-confidence read-only question must remain read-only. The
+      // deterministic fallback repairs missing planner operations; it must
+      // never undo the explicit question guard above and start game creation.
+      const readOnlyQuestion =
+        conversationalIntent?.intent === "question" &&
+        conversationalIntent.confidence >= 0.8;
+      const deterministicGameOperation = !readOnlyQuestion && !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {
