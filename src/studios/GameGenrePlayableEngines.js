@@ -2,7 +2,10 @@
  * NYX genre-specific playable browser engines.
  * These are real small vertical slices, not claims of full commercial genre engines.
  */
+import { createRescueGameHtml } from "./GameRescueEngine.js";
+
 export const SPECIALIZED_GAME_MODES = Object.freeze([
+  { id: "rescue", label: "Rescue & evacuation", genreFamilies: ["rescue", "rescue-adventure", "disaster-rescue", "search-and-rescue", "emergency-rescue"] },
   { id: "racing", label: "Racing & driving", genreFamilies: ["racing", "kart-racing", "street-racing", "vehicle-simulation"] },
   { id: "puzzle", label: "Puzzle & logic", genreFamilies: ["puzzle", "logic-puzzle", "match-three", "tile-puzzle"] },
   { id: "tower-defense", label: "Tower defense", genreFamilies: ["tower-defense", "tower-offense", "strategy"] },
@@ -185,6 +188,7 @@ export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle",
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
+  if (mode === "rescue") return createRescueGameHtml({ title, instructions });
   if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
   const config = {
     title: escapeHtml(title) || "NYX Game",
