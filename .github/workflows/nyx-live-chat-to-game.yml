@@ -3,7 +3,7 @@ name: NYX Live Chat-to-Game Test
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, test/safe-anonymous-e2e-cleanup]
   push:
     branches: [main]
     paths:
