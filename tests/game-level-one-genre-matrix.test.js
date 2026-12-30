@@ -113,6 +113,27 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
   }
 });
 
+test("unlisted and invented genres enter the creator-directed hybrid design path without being dropped", () => {
+  const spec = createGameProjectSpec({
+    title: "Invented Genre",
+    brief: "Create a browser game in a genre called storm-cartographer: players chart living weather, negotiate with cloud creatures, and reshape routes through a floating world.",
+    genre: "storm-cartographer",
+    mechanics: ["living weather simulation", "negotiation with cloud creatures", "player-authored route shaping"],
+    targetPlatforms: ["browser"]
+  });
+  assert.deepEqual(spec.genres, ["storm-cartographer"]);
+  assert.equal(spec.gameMode, "custom");
+  assert.equal(spec.genreSystems.extensible, true);
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.includes("living weather simulation"));
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.includes("negotiation with cloud creatures"));
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.modeSupported, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.status, "creator-directed-browser-starter-path-available");
+});
+
 test("realistic game briefs request believable characters, worlds and creature fidelity", () => {
   const spec = createGameProjectSpec({
     title: "Prehistoric Realism",
