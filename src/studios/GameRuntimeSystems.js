@@ -1,3 +1,4 @@
+import { createGameSurvivalNeedsSystem } from "./GameSurvivalSystems.js";
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
@@ -34,6 +35,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "economy-and-trading", label: "Currency, prices, buying and selling", runtime: true },
   { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
+  { id: "survival-needs", label: "Hunger, thirst, temperature, fatigue and exposure simulation", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
   { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
@@ -59,6 +61,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
   if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
+  if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
@@ -91,8 +94,11 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     dialogue: null,
     currency: 0,
     structures: [],
-    statusEffects: {}
+    statusEffects: {},
+    survivalNeeds: null
   };
+  const survivalNeeds = createGameSurvivalNeedsSystem({ initialHealth: state.player.health });
+  state.survivalNeeds = survivalNeeds.snapshot();
   const emit = (type, detail = {}) => {
     state.events.push({ tick: state.tick, type, detail: copy(detail) });
     if (state.events.length > 100) state.events.shift();
@@ -110,6 +116,30 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createNPCPerceptionSystem(options = {}) { return createNPCPerceptionSystem(options); },
     createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
+    getSurvivalNeeds() { return survivalNeeds.snapshot(); },
+    advanceSurvivalNeeds(minutes = 1, environment = {}) {
+      const snapshot = survivalNeeds.advance(minutes, environment);
+      state.player.health = snapshot.health;
+      state.player.defeated = !snapshot.alive;
+      state.survivalNeeds = snapshot;
+      emit("survival-needs-advanced", { minutes: finite(minutes, 1), health: snapshot.health });
+      return copy(snapshot);
+    },
+    consumeSurvivalItem(item = {}) {
+      const result = survivalNeeds.consume(item);
+      if (!result.ok) return result;
+      const snapshot = result.snapshot;
+      state.player.health = snapshot.health;
+      state.player.defeated = !snapshot.alive;
+      state.survivalNeeds = snapshot;
+      emit("survival-item-consumed", { health: snapshot.health });
+      return { ok: true, snapshot: copy(snapshot) };
+    },
+    applySurvivalCondition(condition, severity = 10) {
+      const result = survivalNeeds.applyCondition(condition, severity);
+      if (result.ok) state.survivalNeeds = result.snapshot;
+      return result;
+    },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
       const validation = validateCharacterBlueprint(blueprint);
@@ -167,6 +197,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       state.inventory[item]--;
       if (!state.inventory[item]) delete state.inventory[item];
       state.player.health = Math.min(state.player.maxHealth, state.player.health + healing);
+      if (healing > 0) survivalNeeds.heal(healing);
+      state.survivalNeeds = survivalNeeds.snapshot();
       state.player.stamina = Math.min(100, state.player.stamina + stamina);
       emit("item-used", { itemId: item, healing, stamina });
       return { ok: true, player: copy(state.player) };
@@ -286,6 +318,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       const damage = clamp(finite(amount), 0, 100000);
       if (state.player.defeated || damage <= 0) return { ok: false, reason: "invalid-damage-or-defeated" };
       state.player.health = Math.max(0, state.player.health - damage);
+      survivalNeeds.damage(damage);
+      state.survivalNeeds = survivalNeeds.snapshot();
       if (state.player.health === 0) { state.player.defeated = true; emit("player-defeated"); }
       else emit("player-damaged", { damage, health: state.player.health });
       return { ok: true, health: state.player.health, defeated: state.player.defeated };
@@ -306,6 +340,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       const healing = clamp(finite(amount), 0, 100000);
       if (state.player.defeated || healing <= 0) return { ok: false, reason: "invalid-healing-or-defeated" };
       state.player.health = Math.min(state.player.maxHealth, state.player.health + healing);
+      survivalNeeds.heal(healing);
+      state.survivalNeeds = survivalNeeds.snapshot();
       emit("player-healed", { healing });
       return { ok: true, health: state.player.health };
     },
@@ -414,11 +450,15 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       emit("vehicle-moved", { x: v.x, z: v.z, speed: v.speed });
       return { ok: true, vehicle: copy(v) };
     },
-    save() { return { schemaVersion: 1, state: copy(state) }; },
+    save() { state.survivalNeeds = survivalNeeds.snapshot(); return { schemaVersion: 1, state: copy(state) }; },
     load(payload) {
       const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1 || !record(payload.state.player) || !record(payload.state.inventory)) return { ok: false, reason: "invalid-or-unsupported-save" };
       const restored = payload.state, player = restored.player;
+      if (record(restored.survivalNeeds)) {
+        const survivalResult = survivalNeeds.load({ schemaVersion: 1, state: restored.survivalNeeds });
+        if (!survivalResult.ok) return { ok: false, reason: "invalid-survival-save-state" };
+      }
       const maxHealth = finite(player.maxHealth, 0), health = finite(player.health, -1);
       if (!Number.isFinite(player.x) || !Number.isFinite(player.z) || maxHealth <= 0 || health < 0 || health > maxHealth) return { ok: false, reason: "invalid-player-save-state" };
       Object.assign(state, copy(restored));
@@ -436,6 +476,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       state.currency = Math.max(0, finite(restored.currency));
       state.structures = Array.isArray(restored.structures) ? restored.structures : [];
       state.statusEffects = record(restored.statusEffects) ? restored.statusEffects : {};
+      state.survivalNeeds = survivalNeeds.snapshot();
       emit("game-restored");
       return { ok: true, snapshot: api.snapshot() };
     },
@@ -462,6 +503,7 @@ export function buildGameRuntimeScript() {
     "const hashSeed = " + hashSeed.toString() + ";",
     "const inferGameRuntimeSystems = " + inferGameRuntimeSystems.toString() + ";",
     "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
+    "const createGameSurvivalNeedsSystem = " + createGameSurvivalNeedsSystem.toString() + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
   ].join("\n");
 }
