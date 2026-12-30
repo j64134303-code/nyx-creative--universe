@@ -130,8 +130,10 @@ test("unlisted and invented genres enter the creator-directed hybrid design path
   assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
   assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.modeSupported, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
-  assert.equal(assessment.status, "creator-directed-browser-starter-path-available");
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => /creator-defined or not-yet-implemented genres/.test(item)));
+  assert.equal(assessment.status, "prototype-scaffold-and-adapter-required");
+  assert.match(assessment.note, /genre-specific mechanics still require implementation and live verification/);
 });
 
 test("realistic game briefs request believable characters, worlds and creature fidelity", () => {
