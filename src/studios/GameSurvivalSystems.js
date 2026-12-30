@@ -91,9 +91,11 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, in
       state.thirst = clamp(state.thirst + effects.thirst, 0, 100);
       state.health = clamp(state.health + effects.health, 0, state.maxHealth);
       state.fatigue = clamp(state.fatigue - effects.fatigue, 0, 100);
-      state.bodyTemperatureC += effects.temperatureC;
+      state.bodyTemperatureC = clamp(state.bodyTemperatureC + effects.temperatureC, -80, 80);
       state.infection = clamp(state.infection + effects.infection, 0, 100);
       state.bleeding = clamp(state.bleeding + effects.bleeding, 0, 100);
+      state.conditions.infection = state.infection;
+      state.conditions.bleeding = state.bleeding;
       state.alive = state.health > 0;
       emit("survival-item-consumed", effects);
       return { ok: true, snapshot: api.snapshot() };
@@ -127,7 +129,11 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, in
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1) return { ok: false, reason: "invalid-or-unsupported-survival-save" };
       const restored = payload.state;
       const numeric = ["elapsedMinutes", "health", "maxHealth", "hunger", "thirst", "bodyTemperatureC", "fatigue", "infection", "bleeding"];
-      if (numeric.some(key => !Number.isFinite(Number(restored[key]))) || restored.maxHealth <= 0 || restored.health < 0 || restored.health > restored.maxHealth) return { ok: false, reason: "invalid-survival-state" };
+      if (numeric.some(key => !Number.isFinite(Number(restored[key]))) ||
+        restored.elapsedMinutes < 0 || restored.maxHealth <= 0 || restored.maxHealth > 100000 ||
+        restored.health < 0 || restored.health > restored.maxHealth ||
+        ["hunger", "thirst", "fatigue", "infection", "bleeding"].some(key => restored[key] < 0 || restored[key] > 100) ||
+        restored.bodyTemperatureC < -80 || restored.bodyTemperatureC > 80) return { ok: false, reason: "invalid-survival-state" };
       state = {
         ...initialState(),
         ...copy(restored),
