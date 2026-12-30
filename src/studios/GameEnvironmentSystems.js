@@ -46,6 +46,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
     precipitation: 0,
     visibility: 1,
     waterLevel: 0,
+    altitudeMeters: 0,
     flooded: false,
     scriptedWeatherRemaining: 0,
     events: []
@@ -75,7 +76,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
     const hour = state.timeOfDayMinutes / 60;
     const daylight = Math.sin((hour - 6) / 12 * Math.PI);
     const seasonOffset = state.season === "summer" ? 7 : state.season === "winter" ? -9 : state.season === "autumn" ? -2 : 0;
-    state.temperatureC = clamp(profile.base + seasonOffset + daylight * 5 + weather.temperature * state.intensity, -80, 65);
+    state.temperatureC = clamp(profile.base + seasonOffset + daylight * 5 + weather.temperature * state.intensity - state.altitudeMeters * 0.0065, -80, 65);
     state.windSpeed = clamp(weather.wind * state.intensity, 0, 1);
     state.precipitation = clamp(weather.precipitation * state.intensity, 0, 1);
     state.visibility = clamp(weather.visibility + (1 - state.intensity) * 0.15, 0.05, 1);
@@ -122,7 +123,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
         state.intensity = 0.45 + hash(state.seed, Math.floor(state.elapsedMinutes / 90) + 91) * 0.55;
       }
       if (localClimate && Number.isFinite(Number(localClimate.altitudeMeters))) {
-        state.temperatureC -= clamp(localClimate.altitudeMeters, 0, 9000) * 0.0065;
+        state.altitudeMeters = clamp(localClimate.altitudeMeters, 0, 9000);
       }
       const runoff = state.precipitation * elapsed * 0.002;
       const evaporation = (state.temperatureC > 18 ? 0.0009 : 0.00025) * elapsed;
