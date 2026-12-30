@@ -11,7 +11,17 @@ const hash = (seed, bucket) => {
   return (value >>> 0) / 4294967295;
 };
 
-const WEATHER = Object.freeze({
+export function createGameEnvironmentSystem({ seed = "nyx-environment", climate = "temperate", saveData = null } = {}) {
+  const hash = (seedValue, bucket) => {
+    const text = String(seedValue) + ":" + bucket;
+    let value = 2166136261;
+    for (let index = 0; index < text.length; index += 1) {
+      value ^= text.charCodeAt(index);
+      value = Math.imul(value, 16777619);
+    }
+    return (value >>> 0) / 4294967295;
+  };
+  const WEATHER = Object.freeze({
   clear: { precipitation: 0, wind: 0.15, visibility: 1, temperature: 2 },
   cloudy: { precipitation: 0.02, wind: 0.25, visibility: 0.9, temperature: 0 },
   rain: { precipitation: 0.55, wind: 0.45, visibility: 0.72, temperature: -2 },
@@ -21,8 +31,6 @@ const WEATHER = Object.freeze({
   heatwave: { precipitation: 0, wind: 0.1, visibility: 0.82, temperature: 12 },
   blizzard: { precipitation: 0.9, wind: 1, visibility: 0.16, temperature: -20 }
 });
-
-export function createGameEnvironmentSystem({ seed = "nyx-environment", climate = "temperate", saveData = null } = {}) {
   const climates = {
     tropical: { base: 28, rainBias: 0.28, coldBias: 0 },
     arid: { base: 32, rainBias: -0.18, coldBias: 0 },
@@ -30,7 +38,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
     temperate: { base: 17, rainBias: 0, coldBias: 0 }
   };
   const climateId = Object.hasOwn(climates, climate) ? climate : "temperate";
-  const profile = climates[climateId];
+  let profile = climates[climateId];
   const state = {
     version: 1,
     seed: String(seed || "nyx-environment").slice(0, 120),
@@ -96,7 +104,7 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
     forecast(minutesAhead = 60) {
       const futureMinute = state.elapsedMinutes + clamp(minutesAhead, 0, 10080);
       const condition = state.scriptedWeatherRemaining > minutesAhead ? state.weather : generatedWeather(futureMinute);
-      return { weather: condition, minute: futureMinute, climate: climateId };
+      return { weather: condition, minute: futureMinute, climate: state.climate };
     },
     setWeather(condition, intensity = 1, durationMinutes = 120) {
       const key = String(condition || "").toLowerCase();
@@ -143,10 +151,11 @@ export function createGameEnvironmentSystem({ seed = "nyx-environment", climate 
       const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1) return { ok: false, reason: "invalid-or-unsupported-environment-save" };
       const restored = payload.state;
-      if (!Object.hasOwn(WEATHER, restored.weather) || !Number.isFinite(Number(restored.elapsedMinutes)) ||
+      if (!Object.hasOwn(WEATHER, restored.weather) || !Object.hasOwn(climates, restored.climate) || !Number.isFinite(Number(restored.elapsedMinutes)) ||
         !Number.isFinite(Number(restored.waterLevel)) || restored.waterLevel < 0 || restored.waterLevel > 10 ||
         !Number.isFinite(Number(restored.intensity)) || restored.intensity < 0 || restored.intensity > 1 ||
         !Number.isFinite(Number(restored.timeOfDayMinutes)) || restored.timeOfDayMinutes < 0 || restored.timeOfDayMinutes >= 1440) return { ok: false, reason: "invalid-environment-state" };
+      profile = climates[restored.climate];
       Object.assign(state, copy(restored));
       recalculate();
       return { ok: true, snapshot: api.snapshot() };
