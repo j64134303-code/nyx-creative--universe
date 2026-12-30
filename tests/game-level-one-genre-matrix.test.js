@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
-import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
+import { createGameProjectSpec, assessGameBuildRequirements, resolveGameEnginePlan } from "../src/studios/GameCreationArchitecture.js";
 
 const samples = [
   ["platformer", "Create a 2D platform game with jumping and platforms."],
@@ -189,6 +189,10 @@ test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed withou
   assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "3d").availability, "browser-prototype");
   assert.equal(assessment.browser3DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
+  const enginePlan = resolveGameEnginePlan(spec, assessment);
+  for (const id of ["nyx-canvas-2d", "nyx-2-5d-composition", "webgl-3d-engine", "cinematic-audio-pipeline"]) {
+    assert.ok(enginePlan.some(adapter => adapter.id === id), "hybrid engine plan must include " + id);
+  }
   assert.ok(assessment.capabilityGaps.some(item => item.id === "survival-needs"));
   assert.ok(assessment.dimensionWorkRequired.includes("2.5d"));
   assert.ok(assessment.dimensionWorkRequired.includes("3d"));
