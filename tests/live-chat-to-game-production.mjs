@@ -493,25 +493,58 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
     }
     throw error;
   } finally {
-    if (testAccessToken && testUserId) {
-      const cleanupResponse = await fetch(`${supabaseUrl}/functions/v1/nyx-e2e-cleanup`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${testAccessToken}`,
-          apikey: supabaseAnonKey,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" }),
-        signal: AbortSignal.timeout(15000)
-      });
-      const cleanupBody = await cleanupResponse.json().catch(() => ({}));
-      if (!cleanupResponse.ok || cleanupBody.deleted !== true || cleanupBody.userId !== testUserId) {
-        throw new Error("Mandatory E2E cleanup failed; test account may remain. HTTP " + cleanupResponse.status + ": " + JSON.stringify(cleanupBody));
-      }
-      console.log(JSON.stringify({ cleanup: "VERIFIED_TEST_ACCOUNT_DELETED", testUserId, removedByBucket: cleanupBody.removedByBucket }));
-    }
+    // Stop the browser watchdog before cleanup starts. The previous ordering
+    // left an 11-minute timer armed while cleanup/teardown was awaited; if either
+    // step stalled, the watchdog closed only the page and could not unblock the
+    // pending cleanup or browser-close promise.
     clearTimeout(hardWatchdog);
-    await context.close().catch(() => {});
-    await browser.close().catch(() => {});
+    if (progressTimer) clearInterval(progressTimer);
+
+    let cleanupFailure = null;
+    try {
+      if (testAccessToken && testUserId) {
+        console.log(JSON.stringify({ cleanup: "STARTED", testUserId }));
+        const cleanupResponse = await fetch(`${supabaseUrl}/functions/v1/nyx-e2e-cleanup`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${testAccessToken}`,
+            apikey: supabaseAnonKey,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const cleanupText = await cleanupResponse.text();
+        let cleanupBody = {};
+        try { cleanupBody = cleanupText ? JSON.parse(cleanupText) : {}; } catch {}
+        if (!cleanupResponse.ok || cleanupBody.deleted !== true || cleanupBody.userId !== testUserId) {
+          throw new Error("Mandatory E2E cleanup failed; test account may remain. HTTP " + cleanupResponse.status + ": " + JSON.stringify(cleanupBody));
+        }
+        console.log(JSON.stringify({ cleanup: "VERIFIED_TEST_ACCOUNT_DELETED", testUserId, removedByBucket: cleanupBody.removedByBucket }));
+      }
+    } catch (error) {
+      cleanupFailure = error;
+      console.error("Mandatory E2E cleanup did not complete:", String(error?.stack || error));
+    }
+
+    // Teardown is bounded independently. A stuck Playwright close must fail
+    // clearly rather than keeping the GitHub Actions runner occupied forever.
+    try {
+      await Promise.race([
+        context.close(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Playwright context close exceeded 10 seconds.")), 10000))
+      ]);
+    } catch (error) {
+      console.error("Playwright context teardown warning:", String(error?.message || error));
+    }
+    try {
+      await Promise.race([
+        browser.close(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Playwright browser close exceeded 10 seconds.")), 10000))
+      ]);
+    } catch (error) {
+      console.error("Playwright browser teardown warning:", String(error?.message || error));
+    }
+    if (cleanupFailure) throw cleanupFailure;
   }
 });
