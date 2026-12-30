@@ -199,6 +199,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
+  { id: "nyx-2-5d-composition", label: "NYX layered 2.5D composition", availability: "not-connected", capabilities: ["layered-depth-camera", "parallax-depth-composition", "2d-3d-hybrid-rendering"] },
   { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
   { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
@@ -211,8 +212,12 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const caps = assessment.detectedCapabilities || spec.capabilities || {};
-  const required = new Set(["nyx-gameplay-runtime", caps.threeDimensional ? "webgl-3d-engine" : "nyx-canvas-2d"]);
-  if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
+  const dimensions = spec.capabilityPlan?.dimensionPlan?.requested || [];
+  const required = new Set(["nyx-gameplay-runtime"]);
+  if (!dimensions.length || dimensions.includes("2d")) required.add("nyx-canvas-2d");
+  if (dimensions.includes("2.5d")) required.add("nyx-2-5d-composition");
+  if (dimensions.includes("3d") || caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
+  if (spec.capabilityPlan?.dimensionPlan?.cinematicLayer) required.add("cinematic-audio-pipeline");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
