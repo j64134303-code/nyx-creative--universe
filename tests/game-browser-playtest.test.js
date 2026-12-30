@@ -728,7 +728,10 @@ test("NYX rescue engine completes a survivor evacuation and restores its progres
     await hold("s", 250);
     await page.locator("#interact").click();
     await page.waitForFunction(() => /Evacuated 1\/3/.test(document.querySelector("#objective")?.textContent || ""), null, { timeout: 5000 });
-    await page.waitForFunction(() => window.__rescueProgress?.length > 0, null, { timeout: 3000 });
+    await page.waitForFunction(() => {
+      const latest = window.__rescueProgress?.at(-1);
+      return latest?.specialistState?.survivors?.filter(person => person.evacuated).length === 1;
+    }, null, { timeout: 3000 });
     const saved = await page.evaluate(() => window.__rescueProgress.at(-1));
     assert.equal(saved.specialistState.mode, "rescue");
     assert.equal(saved.specialistState.survivors.filter(person => person.evacuated).length, 1);
