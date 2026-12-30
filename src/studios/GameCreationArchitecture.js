@@ -399,13 +399,17 @@ export function assessGameBuildRequirements(spec = {}) {
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
+  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 ||
+    !modeSupported || unsupportedGenres.length > 0 || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
-  if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
+  if (!modeSupported || unsupportedGenres.length > 0) {
+    blockers.push("specialized gameplay systems for creator-defined or not-yet-implemented genres: " +
+      (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
+  }
   if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
     blockers.push("streaming world architecture, performance budgets and persistent data services");
   }
@@ -424,7 +428,9 @@ export function assessGameBuildRequirements(spec = {}) {
     status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
     note: needsEngineAdapter
-      ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
+      ? (creatorDirectedBrowserStarterAvailable
+        ? "NYX can interpret this unlisted genre and prepare a creator-directed browser starter. Its genre-specific mechanics still require implementation and live verification before a finished build can be claimed."
+        : "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build.")
       : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
   };
 }
