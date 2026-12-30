@@ -198,6 +198,25 @@ test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed withou
   assert.ok(assessment.dimensionWorkRequired.includes("3d"));
 });
 
+
+test("an unfamiliar genre without mechanics is accepted and routed to design decomposition instead of rejection", () => {
+  const spec = createGameProjectSpec({
+    title: "Dream Weaving",
+    brief: "Create an original dream-weaving experience set in a world made from shifting dreams.",
+    genre: "dream-weaving",
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.genreAccepted, true);
+  assert.equal(assessment.genrePolicy, "open-ended");
+  assert.equal(assessment.modeSupported, true);
+  assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false, "an unfamiliar label alone must not be treated as a missing engine");
+  assert.equal(assessment.requiresDesignDecomposition, true);
+  assert.equal(assessment.gameplayCapabilityReady, false);
+  assert.equal(assessment.status, "creator-directed-design-required");
+});
+
 test("rescue capability is composed with a registered specialist engine", () => {
   const spec = createGameProjectSpec({
     title: "Coastal Evacuation",
