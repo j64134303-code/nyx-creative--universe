@@ -255,14 +255,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
-    const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
-    // The server's conversation response or a UI work-order message is not
-    // proof of production. The client may repair a weak planner result, but
-    // the durable ledger must show that the real Games executor claimed and
-    // saved the requested operation before this E2E can pass.
-    const hasPlannerGameOperation = plannerOperations.some(operation =>
-      operation?.studioId === "games" && operation?.operation === "create_game"
-    );
+    // A planner response alone is not proof of production. The durable
+    // execution ledger and its linked Project Files asset are checked below.
 
     await waitForManualPlaytest(page, 3 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
