@@ -41,7 +41,11 @@ test("custom genre projects qualify for the generic 2D browser runtime without g
  const spec=createGameProjectSpec({title:"Storm Cartographer",brief:"Chart living weather and negotiate with cloud creatures",genres:["storm-cartographer"],gameMode:"custom",targetPlatforms:["browser"]});
  const assessment=assessGameBuildRequirements(spec);
  assert.equal(assessment.browser2DStarterAvailable,true);
- assert.equal(assessment.requiresEngineAdapter,true);
+ assert.equal(assessment.genrePolicy,"open-ended");
+ assert.equal(assessment.genreAccepted,true);
+ assert.equal(assessment.requiresEngineAdapter,true,"the living-weather and negotiation mechanics need dedicated verified systems");
+ assert.ok(assessment.capabilityGaps.length>0);
+ assert.ok(assessment.capabilityPlan.designRequired);
 });
 
 
