@@ -539,6 +539,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "",
     "## Capability decomposition and coverage",
     "- Genre policy: open-ended; genres are interpreted as combinations of mechanics, not as a fixed allow-list.",
+    "- Design decomposition required: " + (spec.capabilityPlan?.designRequired ? "yes; clarify the creator's core loop and actions before implementation" : "no; gameplay intent is sufficiently decomposed for capability assessment"),
     "- Detected capabilities: " + stringList(spec.capabilityPlan?.detectedCapabilities).join(", "),
     "- Implemented capabilities: " + stringList(spec.capabilityPlan?.implementedCapabilities?.map(item => item.label)).join(", "),
     "- Build-required capabilities: " + stringList(spec.capabilityPlan?.buildRequiredCapabilities?.map(item => item.label)).join(", "),
