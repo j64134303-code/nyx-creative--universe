@@ -38,7 +38,7 @@ test("plain-language briefs populate a playable scene when no structured design 
 });
 
 test("custom genre projects qualify for the generic 2D browser runtime without genre templates",()=>{
- const spec=createGameProjectSpec({title:"Coastal Rescue",brief:"Rescue people on a stormy coast",genres:["rescue"],gameMode:"custom",targetPlatforms:["browser"]});
+ const spec=createGameProjectSpec({title:"Storm Cartographer",brief:"Chart living weather and negotiate with cloud creatures",genres:["storm-cartographer"],gameMode:"custom",targetPlatforms:["browser"]});
  const assessment=assessGameBuildRequirements(spec);
  assert.equal(assessment.browser2DStarterAvailable,true);
  assert.equal(assessment.requiresEngineAdapter,true);
