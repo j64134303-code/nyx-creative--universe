@@ -1,3 +1,4 @@
+import { createGameEnvironmentSystem } from "./GameEnvironmentSystems.js";
 import { createGameSurvivalNeedsSystem } from "./GameSurvivalSystems.js";
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
@@ -36,6 +37,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "survival-needs", label: "Hunger, thirst, temperature, fatigue and exposure simulation", runtime: true },
+  { id: "environment-and-weather", label: "Deterministic weather, climate, visibility and flood hazards", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
   { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
@@ -62,6 +64,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
   if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects", "health-and-combat");
+  if (has(/weather|climate|storm|rain|flood|snow|fog|heatwave|blizzard/)) systems.push("environment-and-weather");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
@@ -95,10 +98,13 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     currency: 0,
     structures: [],
     statusEffects: {},
-    survivalNeeds: null
+    survivalNeeds: null,
+    environment: null
   };
   const survivalNeeds = createGameSurvivalNeedsSystem({ initialHealth: state.player.health });
+  const environmentSystem = createGameEnvironmentSystem({ seed: String(seed) + ":environment", climate: spec.climate || "temperate" });
   state.survivalNeeds = survivalNeeds.snapshot();
+  state.environment = environmentSystem.snapshot();
   const emit = (type, detail = {}) => {
     state.events.push({ tick: state.tick, type, detail: copy(detail) });
     if (state.events.length > 100) state.events.shift();
@@ -117,6 +123,35 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     getSurvivalNeeds() { return survivalNeeds.snapshot(); },
+    getEnvironment() { return environmentSystem.snapshot(); },
+    getEnvironmentalHazards() { return environmentSystem.getHazards(); },
+    setWeather(condition, intensity = 1, durationMinutes = 120) {
+      const result = environmentSystem.setWeather(condition, intensity, durationMinutes);
+      if (result.ok) state.environment = result.snapshot;
+      return result;
+    },
+    advanceEnvironment(minutes = 1, localClimate = {}) {
+      const snapshot = environmentSystem.advance(minutes, localClimate);
+      state.environment = snapshot;
+      emit("environment-advanced", { minutes, weather: snapshot.weather, waterLevel: snapshot.waterLevel });
+      return { snapshot, hazards: environmentSystem.getHazards() };
+    },
+    advanceWorldTime(minutes = 1, localClimate = {}) {
+      const environment = environmentSystem.advance(minutes, localClimate);
+      const survival = survivalNeeds.advance(minutes, {
+        ambientTemperatureC: environment.temperatureC,
+        wet: environment.precipitation > 0.1,
+        heatExposure: environment.temperatureC > 32 ? Math.min(5, (environment.temperatureC - 32) / 5) : 0,
+        sheltered: localClimate.sheltered === true,
+        exertion: localClimate.exertion || 0
+      });
+      state.environment = environment;
+      state.survivalNeeds = survival;
+      state.player.health = survival.health;
+      state.player.defeated = !survival.alive;
+      emit("world-time-advanced", { minutes, weather: environment.weather, health: survival.health });
+      return { environment: copy(environment), survival: copy(survival), hazards: environmentSystem.getHazards() };
+    },
     advanceSurvivalNeeds(minutes = 1, environment = {}) {
       const snapshot = survivalNeeds.advance(minutes, environment);
       state.player.health = snapshot.health;
@@ -452,7 +487,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       emit("vehicle-moved", { x: v.x, z: v.z, speed: v.speed });
       return { ok: true, vehicle: copy(v) };
     },
-    save() { state.survivalNeeds = survivalNeeds.snapshot(); return { schemaVersion: 1, state: copy(state) }; },
+    save() { state.survivalNeeds = survivalNeeds.snapshot(); state.environment = environmentSystem.snapshot(); return { schemaVersion: 1, state: copy(state) }; },
     load(payload) {
       const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1 || !record(payload.state.player) || !record(payload.state.inventory)) return { ok: false, reason: "invalid-or-unsupported-save" };
@@ -465,6 +500,10 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
         if (!survivalResult.ok) return { ok: false, reason: "invalid-survival-save-state" };
       } else {
         survivalNeeds.setHealth(health, maxHealth);
+      }
+      if (record(restored.environment)) {
+        const environmentResult = environmentSystem.load({ schemaVersion: 1, state: restored.environment });
+        if (!environmentResult.ok) return { ok: false, reason: "invalid-environment-save-state" };
       }
       Object.assign(state, copy(restored));
       state.player = { ...state.player, ...player, maxHealth, health };
@@ -482,6 +521,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       state.structures = Array.isArray(restored.structures) ? restored.structures : [];
       state.statusEffects = record(restored.statusEffects) ? restored.statusEffects : {};
       state.survivalNeeds = survivalNeeds.snapshot();
+      state.environment = environmentSystem.snapshot();
       emit("game-restored");
       return { ok: true, snapshot: api.snapshot() };
     },
@@ -509,6 +549,7 @@ export function buildGameRuntimeScript() {
     "const inferGameRuntimeSystems = " + inferGameRuntimeSystems.toString() + ";",
     "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
     "const createGameSurvivalNeedsSystem = " + createGameSurvivalNeedsSystem.toString() + ";",
+    "const createGameEnvironmentSystem = " + createGameEnvironmentSystem.toString() + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
   ].join("\n");
 }
