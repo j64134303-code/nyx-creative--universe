@@ -61,7 +61,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
   if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
-  if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects");
+  if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects", "health-and-combat");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
