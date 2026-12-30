@@ -130,6 +130,9 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     if (genre === "escape-room") {
       assert.equal(spec.gameMode, "escape-room");
       assert.equal(assessment.requiresEngineAdapter, false, "escape room now has a dedicated built-in gameplay engine");
+    } else if (genre === "rescue-adventure") {
+      assert.equal(spec.gameMode, "rescue");
+      assert.equal(assessment.requiresEngineAdapter, false, "rescue now has a dedicated playable evacuation engine");
     } else {
       assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
       assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
