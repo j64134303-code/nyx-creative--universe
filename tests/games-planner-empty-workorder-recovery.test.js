@@ -19,7 +19,7 @@ test("an empty Games plan is semantically re-evaluated even when the first pass 
 
 test("Games recovery preserves genuinely conversational questions as empty conversation plans", () => {
   const start = core.indexOf("// Recover planner-format failures before returning an empty work order.");
-  const end = core.indexOf("// Never strand an explicit Audio recovery", start);
+  const end = core.indexOf("// Never strand an explicit Audio Production request", start);
   assert.ok(start >= 0 && end > start, "Planner recovery block is missing.");
   const recovery = core.slice(start, end);
   assert.match(recovery, /If the request is genuinely conversational[\s\S]*?return an empty operations array/);
