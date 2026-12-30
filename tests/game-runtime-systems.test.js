@@ -201,6 +201,30 @@ test("survival needs are available as deterministic gameplay systems and persist
   assert.equal(restored.snapshot().player.health, game.snapshot().player.health);
 });
 
+
+test("world time links scripted weather, flooding hazards and survival exposure into one saved game state", () => {
+  const spec = createGameProjectSpec({
+    title: "Monsoon Frontier",
+    brief: "A survival simulation with rainstorms, floods, hunger, thirst and changing weather.",
+    genre: "survival-simulation",
+    climate: "tropical",
+    targetPlatforms: ["browser"]
+  });
+  assert.ok(spec.runtimeSystems.includes("environment-and-weather"));
+  const game = createGameRuntime({ spec, seed: "monsoon-frontier" });
+  assert.equal(game.setWeather("storm", 1, 900).ok, true);
+  const result = game.advanceWorldTime(600, { exertion: 1 });
+  assert.equal(result.environment.weather, "storm");
+  assert.equal(result.environment.flooded, true);
+  assert.ok(result.hazards.some(item => item.id === "flooding"));
+  assert.ok(result.survival.thirst < 100);
+  assert.equal(game.snapshot().player.health, game.getSurvivalNeeds().health);
+  const saved = game.save();
+  const restored = createGameRuntime({ spec, seed: "different-seed", saveData: saved });
+  assert.deepEqual(restored.getEnvironment(), game.getEnvironment());
+  assert.deepEqual(restored.getSurvivalNeeds(), game.getSurvivalNeeds());
+});
+
 test("ordinary game creation language does not invent optional crafting, trading or base-building mechanics", () => {
   const systems = inferGameRuntimeSystems({ brief: "Build a game about exploring a mysterious floating island." });
   assert.ok(!systems.includes("crafting"));
