@@ -111,7 +111,11 @@ export function createGameCapabilityPlan({
     version: 1,
     genrePolicy: "open-ended",
     genres: genreList,
-    genreMapping: genreList.map(genre => ({ genre, mapped: !/^(custom|experimental)$/.test(genre), policy: "decompose-into-capabilities" })),
+    genreMapping: genreList.map(genre => {
+      const normalized = genre.replace(/-/g, " ");
+      const mapped = GAMEPLAY_CAPABILITY_CATALOG.some(item => item.id === genre || item.patterns.some(pattern => pattern.test(normalized)));
+      return { genre, mapped, mappingStatus: mapped ? "capability-family-recognized" : "creator-defined-decomposition", policy: "decompose-into-capabilities" };
+    }),
     gameMode,
     detectedCapabilities: detected.map(item => item.id),
     implementedCapabilities: implemented,
