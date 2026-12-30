@@ -67,7 +67,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
   if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects", "health-and-combat");
   if (has(/weather|climate|storm|rain|flood|snow|fog|heatwave|blizzard/)) systems.push("environment-and-weather");
-  if (has(/2\\.5d|isometric|parallax|depth.?layered|layered depth|2d with depth/)) systems.push("rendering-2-5d");
+  if (has(/2\.5d|isometric|parallax|depth.?layered|layered depth|2d with depth/)) systems.push("rendering-2-5d");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
