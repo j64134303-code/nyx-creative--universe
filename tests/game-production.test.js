@@ -202,13 +202,14 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /Playable 2D browser prototype generated and saved/);
  assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
 });
-test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
+test("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
  const assessment = assessGameBuildRequirements(spec);
  assert.equal(spec.gameMode, "custom");
- assert.equal(assessment.browser2DStarterAvailable, false);
+ assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
+ assert.equal(assessment.browser2DStarterAvailable, true);
  assert.equal(assessment.requiresEngineAdapter, true);
  assert.equal(assessment.browser3DStarterAvailable, true);
 });
