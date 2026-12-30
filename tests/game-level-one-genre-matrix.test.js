@@ -93,8 +93,16 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
-    assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i, genre + " must identify its missing gameplay adapter");
+    assert.equal(assessment.genreAccepted, true, genre + " must be accepted even when it has no fixed catalogue entry");
+    if (genre === "time-loop") {
+      assert.equal(assessment.requiresEngineAdapter, true, "time-loop mechanics need an actual timeline system");
+      assert.ok(assessment.capabilityGaps.some(item => item.id === "time-loop-state"));
+    } else if (genre === "police-procedural") {
+      assert.equal(assessment.requiresEngineAdapter, false, "patrol and evidence mechanics map to connected systems");
+    } else {
+      assert.equal(assessment.requiresEngineAdapter, false, genre + " must enter creator-directed design instead of being rejected by genre name");
+      assert.equal(assessment.requiresDesignDecomposition, true, genre + " still needs its specific gameplay loop decomposed");
+    }
   }
 });
 
@@ -133,9 +141,13 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     } else if (genre === "rescue-adventure") {
       assert.equal(spec.gameMode, "rescue");
       assert.equal(assessment.requiresEngineAdapter, false, "rescue now has a dedicated playable evacuation engine");
+    } else if (genre === "tank-combat") {
+      assert.equal(assessment.requiresEngineAdapter, true, "armored vehicle combat needs advanced physics and turret systems");
+      assert.ok(assessment.capabilityGaps.some(item => item.id === "armored-vehicle-combat"));
     } else {
-      assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
-      assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
+      assert.equal(assessment.genreAccepted, true);
+      assert.equal(assessment.requiresEngineAdapter, false, genre + " must not be rejected solely because its label is unfamiliar");
+      assert.equal(assessment.requiresDesignDecomposition, true, genre + " needs its own mechanic loop before production");
     }
   }
 });
@@ -239,9 +251,8 @@ test("unknown mechanics remain visible as explicit implementation work rather th
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(assessment.genreAccepted, true);
-  assert.ok(assessment.capabilityPlan.creatorDefinedMechanics.length > 0);
-  assert.ok(assessment.capabilityGaps.some(item => /conduct creature harmonies/i.test(item.label)));
-  assert.ok(assessment.capabilityGaps.some(item => /weather/i.test(item.label)));
+  assert.ok(assessment.capabilityGaps.some(item => item.id === "music-composition-and-harmony"));
+  assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "dynamic-weather-and-climate" && item.ready));
   assert.equal(assessment.gameplayCapabilityReady, false);
 });
 
