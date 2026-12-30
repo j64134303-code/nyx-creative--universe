@@ -6298,7 +6298,7 @@ async function generateNYXStructuredResponse(
     plannerHasGamesOwnership;
   if (
     plannerIdentifiesExecutableIntent &&
-    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id)) &&
+    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id) || plannerHasGamesOwnership) &&
     parsed.executionPlan.operations.length === 0
   ) {
     try {
