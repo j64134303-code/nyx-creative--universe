@@ -133,7 +133,7 @@ export function createGameCapabilityPlan({
       selectedComposition: hybridRequested ? "compose-compatible-renderers-and-experience-layers" : dimensionModes[0],
       status: renderers.every(renderer => renderer.ready) ? "ready" : "mixed-or-adapter-work-required"
     },
-    designRequired: genreList.some(genre => !/^(custom|experimental)$/.test(genre)) && genreList.some(genre => !GAMEPLAY_CAPABILITY_CATALOG.some(item => item.id === genre || item.patterns.some(pattern => pattern.test(genre.replace(/-/g, " "))))),
+    designRequired: genreList.some(genre => !GAMEPLAY_CAPABILITY_CATALOG.some(item => item.id === genre || item.patterns.some(pattern => pattern.test(genre.replace(/-/g, " "))))) && detected.length === 0 && mechanicList.length === 0,
     summary: {
       detected: detected.length,
       implemented: implemented.length,
