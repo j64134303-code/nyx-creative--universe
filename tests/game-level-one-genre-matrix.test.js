@@ -72,7 +72,9 @@ test("rescue-adventure uses its own playable rescue and evacuation engine", () =
   for (const marker of ["EVACUATION", "RESCUE / EVACUATE", "FLOOD SURGE", "NYX_GAME_PROGRESS", "NYX_GAME_RESTORE_PROGRESS", 'mode:"rescue"']) {
     assert.ok(html.includes(marker), "rescue build must include " + marker);
   }
-  const script = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)][0]?.[1];
+  const scriptStart = html.indexOf("<script>");
+  const scriptEnd = html.indexOf("</script>");
+  const script = scriptStart >= 0 && scriptEnd > scriptStart ? html.slice(scriptStart + 8, scriptEnd) : "";
   assert.ok(script, "rescue build must include an executable game script");
   assert.doesNotThrow(() => new Function(script), "rescue gameplay script must parse");
 });
