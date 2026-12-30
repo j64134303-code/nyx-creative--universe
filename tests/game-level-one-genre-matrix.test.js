@@ -144,6 +144,9 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     } else if (genre === "tank-combat") {
       assert.equal(assessment.requiresEngineAdapter, true, "armored vehicle combat needs advanced physics and turret systems");
       assert.ok(assessment.capabilityGaps.some(item => item.id === "armored-vehicle-combat"));
+    } else if (genre === "role-playing") {
+      assert.equal(assessment.requiresEngineAdapter, false, "quests and inventory already map to connected RPG foundations");
+      assert.equal(assessment.gameplayCapabilityReady, true);
     } else {
       assert.equal(assessment.genreAccepted, true);
       assert.equal(assessment.requiresEngineAdapter, false, genre + " must not be rejected solely because its label is unfamiliar");
