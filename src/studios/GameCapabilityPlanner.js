@@ -103,7 +103,9 @@ export function createGameCapabilityPlan({
   const hybridRequested = /\b(hybrid|mixed.?dimension|multiple renderers|combine 2d and 3d|2d and 3d)\b/i.test(dimensionSource) || dimensionModes.length > 1 || (dimensionModes.length + experienceLayers.length > 1);
   const renderers = dimensionModes.map(mode => {
     if (mode === "2d") return { mode, availability: "connected", ready: true, note: "Browser 2D renderer and touch/keyboard input are connected." };
-    if (mode === "2.5d") return { mode, availability: "composition-required", ready: false, note: "2.5D depth composition needs a tested layered camera/rendering path; it is not certified as a standalone renderer." };
+    if (mode === "2.5d") return runtimeSystems.includes("rendering-2-5d")
+      ? { mode, availability: "connected", ready: true, note: "Layered depth, parallax, perspective projection and depth sorting are available in the shared runtime." }
+      : { mode, availability: "composition-required", ready: false, note: "The shared layered depth and parallax composition runtime must be connected." };
     if (mode === "3d") return { mode, availability: targetPlatforms.includes("browser") ? "browser-prototype" : "adapter-required", ready: false, note: "A browser WebGL scene starter exists, but full asset, rigging, animation, physics and performance pipelines are not certified." };
     if (mode === "cinematic") return { mode, availability: "adapter-required", ready: false, note: "Cinematic sequencing, camera tracks, synchronized dialogue and adaptive audio need a connected production pipeline." };
     return { mode, availability: "partial-runtime", ready: false, note: "Deterministic simulation primitives exist; the requested simulation domain still needs its specific rules, validation and balancing." };
