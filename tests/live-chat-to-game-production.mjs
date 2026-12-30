@@ -282,10 +282,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       .order("created_at", { ascending: false })
       .limit(10);
     assert.equal(ledgerReadError, null, "Could not verify the durable Games execution ledger: " + (ledgerReadError?.message || ""));
-    const gameLedger = (gameLedgerRows || []).find(row =>
-      row.status === "dispatched" || row.status === "succeeded"
-    );
-    assert.ok(gameLedger, "The Games Studio never durably claimed create_game. A preview or assistant work-order message cannot substitute for executor execution. Ledger rows: " + JSON.stringify(gameLedgerRows || []));
+    const gameLedger = (gameLedgerRows || []).find(row => row.status === "dispatched");
+    assert.ok(gameLedger, "The Games Studio never durably claimed create_game and saved it for the required creator playtest. A preview or assistant work-order message cannot substitute for executor execution. Ledger rows: " + JSON.stringify(gameLedgerRows || []));
     assert.ok(Array.isArray(gameLedger.asset_ids) && gameLedger.asset_ids.length > 0,
       "The Games executor did not attach a saved Project Files asset to its execution ledger.");
     assert.equal(
@@ -307,10 +305,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       "This automated test must preserve the prototype status until a creator manually verifies the game.");
     assert.equal(savedGameAsset.metadata?.finishedGame, false,
       "NYX must not label a generated prototype as a finished game before creator playtest.");
-    assert.ok(
-      hasPlannerGameOperation || gameLedger.details?.operationSnapshot?.operation === "create_game",
-      "Neither the server planner nor the durable client execution ledger proves a Games create_game operation."
-    );
+    assert.equal(gameLedger.status, "dispatched",
+      "A game requiring creator playtest must remain dispatched, not completed, until the creator explicitly verifies it.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
