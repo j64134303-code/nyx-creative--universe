@@ -122,6 +122,27 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       progressSamples, coreRequests, coreCalls, browserErrors
     }, null, 2), "utf8");
   };
+  // The node:test timeout alone does not reliably interrupt pending Playwright waits.
+  // Close the page before the job deadline so pending waits reject, the finally block
+  // runs, and the anonymous E2E account is still removed by the mandatory cleanup.
+  page.setDefaultTimeout(30000);
+  page.setDefaultNavigationTimeout(90000);
+  const hardWatchdog = setTimeout(async () => {
+    try {
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-progress.json", JSON.stringify({
+        reason: "hard-watchdog-closed-stalled-browser", appUrl,
+        startedAt: new Date(startedAt).toISOString(),
+        elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
+        progressSamples, coreRequests, coreCalls, browserErrors,
+        outstandingCoreRequests: [...requestStarts.values()].length
+      }, null, 2), "utf8");
+    } catch (error) {
+      console.error("Could not write hard-timeout diagnostics:", String(error));
+    }
+    await page.close().catch(() => {});
+  }, 11 * 60 * 1000);
+  hardWatchdog.unref();
   page.on("request", request => {
     if (request.url().includes("/functions/v1/nyx-core")) {
       requestStarts.set(request, Date.now());
@@ -480,7 +501,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
           apikey: supabaseAnonKey,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" })
+        body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" }),
+        signal: AbortSignal.timeout(15000)
       });
       const cleanupBody = await cleanupResponse.json().catch(() => ({}));
       if (!cleanupResponse.ok || cleanupBody.deleted !== true || cleanupBody.userId !== testUserId) {
@@ -488,7 +510,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       }
       console.log(JSON.stringify({ cleanup: "VERIFIED_TEST_ACCOUNT_DELETED", testUserId, removedByBucket: cleanupBody.removedByBucket }));
     }
-    await context.close();
-    await browser.close();
+    clearTimeout(hardWatchdog);
+    await context.close().catch(() => {});
+    await browser.close().catch(() => {});
   }
 });
