@@ -7,7 +7,7 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, in
     hungerDrainPerMinute: clamp(config.hungerDrainPerMinute ?? 0.08, 0, 20),
     thirstDrainPerMinute: clamp(config.thirstDrainPerMinute ?? 0.14, 0, 20),
     fatigueGainPerMinute: clamp(config.fatigueGainPerMinute ?? 0.05, 0, 20),
-    temperatureAdjustmentPerMinute: clamp(config.temperatureAdjustmentPerMinute ?? 0.08, 0, 5),
+    temperatureAdjustmentPerMinute: clamp(config.temperatureAdjustmentPerMinute ?? 0.0015, 0, 5),
     starvationDamagePerMinute: clamp(config.starvationDamagePerMinute ?? 0.6, 0, 100),
     dehydrationDamagePerMinute: clamp(config.dehydrationDamagePerMinute ?? 1, 0, 100),
     exposureDamagePerMinute: clamp(config.exposureDamagePerMinute ?? 0.5, 0, 100),
@@ -63,7 +63,7 @@ export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, in
       state.fatigue = clamp(state.fatigue + rules.fatigueGainPerMinute * elapsed * (1 + exertion), 0, 100);
       const exposure = (sheltered ? 0.12 : 1) * (wet ? 1.8 : 1);
       state.bodyTemperatureC += (ambient - state.bodyTemperatureC) * Math.min(1, rules.temperatureAdjustmentPerMinute * elapsed * exposure);
-      state.bodyTemperatureC += heatExposure * 0.08 * elapsed;
+      state.bodyTemperatureC += heatExposure * 0.015 * elapsed;
       if (state.infection > 0) state.infection = clamp(state.infection + 0.015 * elapsed, 0, 100);
       const starvation = state.hunger <= 0 ? rules.starvationDamagePerMinute * elapsed : 0;
       const dehydration = state.thirst <= 0 ? rules.dehydrationDamagePerMinute * elapsed : 0;
