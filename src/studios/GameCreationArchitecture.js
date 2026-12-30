@@ -389,10 +389,13 @@ export function assessGameBuildRequirements(spec = {}) {
   // The instruction-driven 2D runtime has explicit adventure/puzzle support.
   // Other unfamiliar genres remain adapter-required until their full systems
   // are actually implemented; a browser prototype is not a finished engine.
-  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
+  // Any creator-defined or newly invented genre can enter the instruction-driven
+  // browser starter. This is a starter path, not proof that every requested mechanic
+  // or production feature is already implemented.
+  const creatorDirectedBrowserStarterAvailable =
+    targets.includes("browser") && spec.gameMode === "custom" && genres.length > 0;
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
-    (spec.gameMode === "custom" && genres.length > 0 &&
-      genres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) || creatorDirectedBrowserGenres.has(genre)));
+    creatorDirectedBrowserStarterAvailable;
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
@@ -411,13 +414,14 @@ export function assessGameBuildRequirements(spec = {}) {
   }
   return {
     modeSupported,
-    browser2DStarterAvailable: targets.includes("browser") && !requires3D && (modeSupported || spec.gameMode === "custom"),
+    creatorDirectedBrowserStarterAvailable,
+    browser2DStarterAvailable: targets.includes("browser") && !requires3D && modeSupported,
     browser3DStarterAvailable,
     browserAdaptationStarterAvailable,
     requiresEngineAdapter: needsEngineAdapter,
     adapterRequirements: [...new Set(blockers)],
     unsupportedTargets: nativeTargets,
-    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : "browser-prototype-path-available"),
+    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
     note: needsEngineAdapter
       ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
