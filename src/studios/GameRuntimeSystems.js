@@ -1,3 +1,4 @@
+import { createGameCinematicSequence } from "./GameCinematicSystems.js";
 import { createGame2_5DScene } from "./Game2_5DSystems.js";
 import { createGameEnvironmentSystem } from "./GameEnvironmentSystems.js";
 import { createGameSurvivalNeedsSystem } from "./GameSurvivalSystems.js";
@@ -40,6 +41,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "survival-needs", label: "Hunger, thirst, temperature, fatigue and exposure simulation", runtime: true },
   { id: "environment-and-weather", label: "Deterministic weather, climate, visibility and flood hazards", runtime: true },
   { id: "rendering-2-5d", label: "Layered depth, parallax and perspective composition", runtime: true },
+  { id: "cinematic-sequencing", label: "Timed camera, actor, subtitle, effect and branch sequences", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
   { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
@@ -126,6 +128,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     create2_5DScene(options = {}) { return createGame2_5DScene(options); },
+    createCinematicSequence(options = {}) { return createGameCinematicSequence(options); },
     getSurvivalNeeds() { return survivalNeeds.snapshot(); },
     getEnvironment() { return environmentSystem.snapshot(); },
     getEnvironmentalHazards() { return environmentSystem.getHazards(); },
@@ -555,6 +558,7 @@ export function buildGameRuntimeScript() {
     "const createGameSurvivalNeedsSystem = " + createGameSurvivalNeedsSystem.toString() + ";",
     "const createGameEnvironmentSystem = " + createGameEnvironmentSystem.toString() + ";",
     "const createGame2_5DScene = " + createGame2_5DScene.toString() + ";",
+    "const createGameCinematicSequence = " + createGameCinematicSequence.toString() + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
   ].join("\n");
 }
