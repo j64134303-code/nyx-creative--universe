@@ -398,9 +398,10 @@ export function createGameProjectSpec(input = {}) {
 export function assessGameBuildRequirements(spec = {}) {
   const targets = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const genres = Array.isArray(spec.genres) ? spec.genres : [];
-  const requires3D = Boolean(spec.requires3D || /3d|first-person|third-person|open-world|large-world/i.test(
-    [spec.brief, spec.worldScale, spec.camera, ...genres].join(" ")
-  ));
+  const requires3D = Boolean(spec.requires3D || spec.capabilityPlan?.dimensionPlan?.requested?.includes("3d") ||
+    /3d|first-person|third-person|open-world|large-world/i.test(
+      [spec.brief, spec.worldScale, spec.camera, ...genres, spec.dimension, spec.dimensions, spec.renderingMode].join(" ")
+    ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
   const unmappedGenres = genres.filter(genre =>
@@ -425,8 +426,9 @@ export function assessGameBuildRequirements(spec = {}) {
     specialistModes: SPECIALIZED_GAME_MODE_IDS
   });
   const capabilityGaps = capabilityPlan.buildRequiredCapabilities || [];
+  const dimensionGaps = (dimensionPlan.renderers || []).filter(renderer => !renderer.ready);
   const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 ||
-    !modeSupported || capabilityGaps.length > 0 || massiveWorld ||
+    !modeSupported || capabilityGaps.length > 0 || dimensionGaps.length > 0 || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
@@ -434,6 +436,9 @@ export function assessGameBuildRequirements(spec = {}) {
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   for (const gap of capabilityGaps) {
     blockers.push((gap.label || gap.id) + ": " + (gap.reason || "required gameplay system must be implemented and verified"));
+  }
+  for (const renderer of dimensionGaps) {
+    blockers.push(renderer.mode + " renderer: " + renderer.note);
   }
   if (!modeSupported) blockers.push("a compatible browser gameplay runtime for the requested execution mode");
   if (massiveWorld) blockers.push("streaming world architecture, performance budgets and persistent data services");
@@ -457,7 +462,8 @@ export function assessGameBuildRequirements(spec = {}) {
     capabilityPlan,
     capabilityGaps,
     dimensionPlan,
-    gameplayCapabilityReady: capabilityGaps.length === 0,
+    gameplayCapabilityReady: capabilityGaps.length === 0 && dimensionGaps.length === 0,
+    dimensionWorkRequired: dimensionGaps.map(renderer => renderer.mode),
     status: hasBuildGaps
       ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-capability-work-required" : "creator-directed-starter-plus-capability-work-required")
       : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
