@@ -5,6 +5,7 @@ import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studi
 
 const samples = [
   ["platformer", "Create a 2D platform game with jumping and platforms."],
+  ["rescue", "Create a rescue mission to locate stranded survivors and evacuate them safely."],
   ["puzzle", "Create a 2D sliding tile puzzle with numbered tiles."],
   ["racing", "Create a 2D arcade racing game with steering and laps."],
   ["stealth", "Create a 2D stealth game where I avoid guards and detection."],
@@ -45,7 +46,7 @@ test("every registered Level 1 browser 2D mode produces a standalone parseable g
 });
 
 test("specialist 2D modes produce distinct gameplay builds", () => {
-  const modes = ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "management", "board", "fighting", "investigation"];
+  const modes = ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "management", "board", "fighting", "investigation", "rescue"];
   const outputs = new Map(modes.map(mode => [mode, createGameHtml({ title: "Same title", mode })]));
   for (const [mode, html] of outputs) {
     assert.ok(html.length > 2500, mode + " must contain a substantive playable implementation");
@@ -54,6 +55,27 @@ test("specialist 2D modes produce distinct gameplay builds", () => {
   assert.equal(new Set(outputs.values()).size, modes.length, "each specialist mode must produce its own implementation");
 });
 
+
+test("rescue-adventure uses its own playable rescue and evacuation engine", () => {
+  const spec = createGameProjectSpec({
+    title: "Stormfront Rescue",
+    brief: "Create a rescue mission: locate three stranded survivors, escort each one to an evacuation zone, avoid flood and fire hazards, manage health and finish before the evacuation window closes.",
+    genre: "rescue-adventure",
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.gameMode, "rescue");
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.modeSupported, true);
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+  const html = createGameHtml({ title: spec.title, mode: spec.gameMode, instructions: spec.brief });
+  for (const marker of ["EVACUATION", "RESCUE / EVACUATE", "FLOOD SURGE", "NYX_GAME_PROGRESS", "NYX_GAME_RESTORE_PROGRESS", 'mode:"rescue"']) {
+    assert.ok(html.includes(marker), "rescue build must include " + marker);
+  }
+  const script = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)][0]?.[1];
+  assert.ok(script, "rescue build must include an executable game script");
+  assert.doesNotThrow(() => new Function(script), "rescue gameplay script must parse");
+});
 
 test("Level 1 recognizes horror, police, serial-killer and experimental subgenres without falsely claiming a finished engine", () => {
   const cases = [
