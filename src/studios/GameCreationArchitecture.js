@@ -56,6 +56,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "mystery-thriller": "investigation",
   "detective-thriller": "investigation",
   "crime-thriller": "investigation",
+  "serial-killer-thriller": "investigation",
   "investigation": "investigation",
   "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
   "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
