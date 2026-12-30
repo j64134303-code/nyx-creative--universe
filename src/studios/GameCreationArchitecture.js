@@ -1,6 +1,7 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
+import { createGameCapabilityPlan } from "./GameCapabilityPlanner.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
@@ -303,6 +304,17 @@ export function createGameProjectSpec(input = {}) {
   const genreSystems = resolveGameGenreSystems({ genres: inferredGenres, brief, mechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), gameMode: input.gameMode || input.mode });
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
+  const capabilityPlan = createGameCapabilityPlan({
+    brief,
+    genres: inferredGenres,
+    mechanics: stringList(input.coreMechanics || input.mechanics),
+    features: stringList(input.features),
+    gameMode: inferredMode,
+    dimensions: input.dimensions || input.dimension || input.renderingModes || input.renderingMode || [],
+    targetPlatforms: targetPlatforms.length ? targetPlatforms : ["browser"],
+    runtimeSystems,
+    specialistModes: SPECIALIZED_GAME_MODE_IDS
+  });
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
   const requestedMode = slug(input.gameMode || input.mode || "");
   const mappedModes = [...new Set(inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).filter(Boolean))];
@@ -368,6 +380,7 @@ export function createGameProjectSpec(input = {}) {
     capabilities,
     runtimeSystems,
     genreSystems,
+    capabilityPlan,
     targetPlatforms: targetPlatforms.length ? targetPlatforms : ["browser"],
     coreMechanics: stringList(input.coreMechanics || input.mechanics),
     features: stringList(input.features),
@@ -390,40 +403,45 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
-  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
-  const unsupportedGenres = genres.filter(genre =>
-    !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) && !creatorDirectedBrowserGenres.has(genre)
+  const unmappedGenres = genres.filter(genre =>
+    !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre) && !["adventure", "puzzle", "adventure-puzzle", "narrative-adventure", "custom", "experimental"].includes(genre)
   );
-  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
-  // Other unfamiliar genres remain adapter-required until their full systems
-  // are actually implemented; a browser prototype is not a finished engine.
-  // Any creator-defined or newly invented genre can enter the instruction-driven
-  // browser starter. This is a starter path, not proof that every requested mechanic
-  // or production feature is already implemented.
   const creatorDirectedBrowserStarterAvailable =
-    targets.includes("browser") && spec.gameMode === "custom" && genres.length > 0;
+    targets.includes("browser") && (spec.gameMode === "custom" || unmappedGenres.length > 0) && genres.length > 0;
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") ||
     creatorDirectedBrowserStarterAvailable;
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
+  const capabilityPlan = spec.capabilityPlan || createGameCapabilityPlan({
+    brief: spec.brief || "",
+    genres,
+    mechanics: spec.coreMechanics || spec.mechanics || [],
+    features: spec.features || [],
+    gameMode: spec.gameMode || "custom",
+    dimensions: spec.dimensions || spec.dimension || spec.renderingModes || spec.renderingMode || [],
+    targetPlatforms: targets,
+    runtimeSystems: spec.runtimeSystems || [],
+    specialistModes: SPECIALIZED_GAME_MODE_IDS
+  });
+  const capabilityGaps = capabilityPlan.buildRequiredCapabilities || [];
   const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 ||
-    !modeSupported || unsupportedGenres.length > 0 || massiveWorld ||
+    !modeSupported || capabilityGaps.length > 0 || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
-  if (!modeSupported || unsupportedGenres.length > 0) {
-    blockers.push("specialized gameplay engine/systems for creator-defined or not-yet-implemented genres: " +
-      (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
+  for (const gap of capabilityGaps) {
+    blockers.push((gap.label || gap.id) + ": " + (gap.reason || "required gameplay system must be implemented and verified"));
   }
-  if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
-    blockers.push("streaming world architecture, performance budgets and persistent data services");
-  }
+  if (!modeSupported) blockers.push("a compatible browser gameplay runtime for the requested execution mode");
+  if (massiveWorld) blockers.push("streaming world architecture, performance budgets and persistent data services");
   if (spec.sourceUniverse && !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus)) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
+  const dimensionPlan = capabilityPlan.dimensionPlan || { requested: [requires3D ? "3d" : "2d"], hybrid: false, renderers: [], status: "not-assessed" };
+  const hasBuildGaps = needsEngineAdapter;
   return {
     modeSupported,
     creatorDirectedBrowserStarterAvailable,
@@ -433,13 +451,22 @@ export function assessGameBuildRequirements(spec = {}) {
     requiresEngineAdapter: needsEngineAdapter,
     adapterRequirements: [...new Set(blockers)],
     unsupportedTargets: nativeTargets,
-    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
+    unmappedGenres,
+    genrePolicy: "open-ended",
+    genreAccepted: genres.length > 0,
+    capabilityPlan,
+    capabilityGaps,
+    dimensionPlan,
+    gameplayCapabilityReady: capabilityGaps.length === 0,
+    status: hasBuildGaps
+      ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-capability-work-required" : "creator-directed-starter-plus-capability-work-required")
+      : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : creatorDirectedBrowserStarterAvailable ? "creator-directed-browser-starter-path-available" : "browser-prototype-path-available"),
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
-    note: needsEngineAdapter
+    note: hasBuildGaps
       ? (creatorDirectedBrowserStarterAvailable
-        ? "NYX can interpret this unlisted genre and prepare a creator-directed browser starter. Its genre-specific mechanics still require implementation and live verification before a finished build can be claimed."
-        : "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build.")
-      : "The current built-in engine can produce a standalone browser prototype. Higher-fidelity features still require their corresponding production systems."
+        ? "NYX accepts unfamiliar and hybrid genres, decomposes the creator's mechanics and identifies the exact systems that still need implementation. A starter can be generated, but only verified mechanics can be claimed as playable."
+        : "The project can be designed and prepared; the listed capability, platform or world-service gaps must be implemented and tested before a finished build can be claimed.")
+      : "The requested gameplay capabilities map to connected systems. This indicates a viable browser starter path, not automatic certification; the generated game still requires real gameplay, persistence, accessibility and performance checks."
   };
 }
 
@@ -491,6 +518,14 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
       return "- " + (module?.label || id) + " — " + (module?.runtime ? "gameplay logic available" : "renderer or specialist adapter required");
     })),
     "- Runtime scope: deterministic gameplay state and rules; visual rendering, advanced physics and authoritative online services are separate adapters.",
+    "",
+    "## Capability decomposition and coverage",
+    "- Genre policy: open-ended; genres are interpreted as combinations of mechanics, not as a fixed allow-list.",
+    "- Detected capabilities: " + stringList(spec.capabilityPlan?.detectedCapabilities).join(", "),
+    "- Implemented capabilities: " + stringList(spec.capabilityPlan?.implementedCapabilities?.map(item => item.label)).join(", "),
+    "- Build-required capabilities: " + stringList(spec.capabilityPlan?.buildRequiredCapabilities?.map(item => item.label)).join(", "),
+    "- Dimension composition: " + stringList(spec.capabilityPlan?.dimensionPlan?.requested).join(" + "),
+    "- Renderer status: " + stringList(spec.capabilityPlan?.dimensionPlan?.renderers?.map(item => item.mode + " (" + item.availability + ")")).join(", "),
     "",
     "## Engine and adapter plan",
     ...enginePlan.map(adapter => "- " + adapter.label + " — " + (adapter.ready ? "connected" : "required; not connected") + " — " + adapter.capabilities.join(", ")),
