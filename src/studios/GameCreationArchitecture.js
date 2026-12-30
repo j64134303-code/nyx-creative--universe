@@ -309,6 +309,11 @@ export function createGameProjectSpec(input = {}) {
   const genreSystems = resolveGameGenreSystems({ genres: inferredGenres, brief, mechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), gameMode: input.gameMode || input.mode });
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
+  const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
+  const requestedMode = slug(input.gameMode || input.mode || "");
+  const mappedModes = [...new Set(inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).filter(Boolean))];
+  const allGenresHaveBuiltInMode = inferredGenres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
+  const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const capabilityPlan = createGameCapabilityPlan({
     brief,
     genres: inferredGenres,
@@ -320,11 +325,6 @@ export function createGameProjectSpec(input = {}) {
     runtimeSystems,
     specialistModes: SPECIALIZED_GAME_MODE_IDS
   });
-  const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
-  const requestedMode = slug(input.gameMode || input.mode || "");
-  const mappedModes = [...new Set(inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).filter(Boolean))];
-  const allGenresHaveBuiltInMode = inferredGenres.every(genre => Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  const inferredMode = requestedMode || (allGenresHaveBuiltInMode && mappedModes.length === 1 ? mappedModes[0] : "custom");
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
     ? "planetary"
     : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
