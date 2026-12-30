@@ -75,8 +75,10 @@ Deno.serve(async (request) => {
 
   const createdAt = Date.parse(user.created_at || "");
   const age = Date.now() - createdAt;
+  // Supabase documents `is_anonymous` as the authoritative user flag.
+  // `app_metadata.provider` identifies the first identity provider and is not
+  // a reliable discriminator for anonymous sign-ins.
   const isAnonymous = user.is_anonymous === true &&
-    user.app_metadata?.provider === "anonymous" &&
     !user.email &&
     Number.isFinite(createdAt) &&
     age >= 0 &&
