@@ -426,6 +426,7 @@ export function assessGameBuildRequirements(spec = {}) {
     specialistModes: SPECIALIZED_GAME_MODE_IDS
   });
   const capabilityGaps = capabilityPlan.buildRequiredCapabilities || [];
+  const dimensionPlan = capabilityPlan.dimensionPlan || { requested: [requires3D ? "3d" : "2d"], hybrid: false, renderers: [], status: "not-assessed" };
   const dimensionGaps = (dimensionPlan.renderers || []).filter(renderer => !renderer.ready);
   const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 ||
     !modeSupported || capabilityGaps.length > 0 || dimensionGaps.length > 0 || massiveWorld ||
@@ -445,7 +446,6 @@ export function assessGameBuildRequirements(spec = {}) {
   if (spec.sourceUniverse && !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus)) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
-  const dimensionPlan = capabilityPlan.dimensionPlan || { requested: [requires3D ? "3d" : "2d"], hybrid: false, renderers: [], status: "not-assessed" };
   const hasBuildGaps = needsEngineAdapter;
   return {
     modeSupported,
