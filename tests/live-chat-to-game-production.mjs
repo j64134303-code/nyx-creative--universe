@@ -368,10 +368,18 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
         const progress = await readProgress();
         const difference = target - progress.player[axis];
         if (Math.abs(difference) < 22) return;
+        const before = progress.player[axis];
+        const directionSign = Math.sign(difference);
         await control.dispatchEvent("pointerdown");
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(45);
         await control.dispatchEvent("pointerup");
-        await page.waitForTimeout(80);
+        await page.waitForFunction(({ key, axis: progressAxis, before: previous, direction }) => {
+          try {
+            const saved = JSON.parse(localStorage.getItem(key) || "null");
+            const current = saved?.player?.[progressAxis];
+            return Number.isFinite(current) && (direction > 0 ? current > previous + 1 : current < previous - 1);
+          } catch { return false; }
+        }, { key: progressKey, axis, before, direction: directionSign }, { timeout: 2500 });
       }
       throw new Error("Movement control " + direction + " could not reach " + axis + "=" + target + ". Latest save: " + JSON.stringify(await readProgress()));
     };
