@@ -158,9 +158,68 @@ test("unlisted and invented genres enter the creator-directed hybrid design path
   assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.modeSupported, true);
   assert.equal(assessment.requiresEngineAdapter, true);
-  assert.ok(assessment.adapterRequirements.some(item => /creator-defined or not-yet-implemented genres/.test(item)));
-  assert.equal(assessment.status, "prototype-scaffold-and-adapter-required");
-  assert.match(assessment.note, /genre-specific mechanics still require implementation and live verification/);
+  assert.equal(assessment.genrePolicy, "open-ended");
+  assert.equal(assessment.genreAccepted, true);
+  assert.ok(assessment.unmappedGenres.includes("storm-cartographer"));
+  assert.equal(spec.capabilityPlan.genreMapping[0].mappingStatus, "creator-defined-decomposition");
+  assert.ok(assessment.capabilityGaps.some(item => /weather/i.test(item.label)));
+  assert.ok(assessment.capabilityGaps.some(item => /negotiation/i.test(item.label)));
+  assert.equal(assessment.status, "creator-directed-starter-plus-capability-work-required");
+  assert.match(assessment.note, /accepts unfamiliar and hybrid genres/);
+});
+
+
+test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed without overstating readiness", () => {
+  const spec = createGameProjectSpec({
+    title: "Many Worlds",
+    brief: "Create a hybrid 2D and 3D cinematic survival simulation with hunger, thirst, dynamic weather, NPC companions and branching dialogue.",
+    genres: ["survival", "weather-weaving"],
+    dimensions: ["2D", "2.5D", "3D"],
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.genrePolicy, "open-ended");
+  assert.equal(assessment.genreAccepted, true);
+  assert.deepEqual(spec.capabilityPlan.dimensionPlan.requested, ["2d", "2.5d", "3d"]);
+  assert.equal(spec.capabilityPlan.dimensionPlan.hybrid, true);
+  assert.equal(spec.capabilityPlan.dimensionPlan.cinematicLayer, true);
+  assert.equal(spec.capabilityPlan.dimensionPlan.simulationLayer, true);
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2d").ready, true);
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready, false);
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "3d").availability, "browser-prototype");
+  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.capabilityGaps.some(item => item.id === "survival-needs"));
+  assert.ok(assessment.dimensionWorkRequired.includes("2.5d"));
+  assert.ok(assessment.dimensionWorkRequired.includes("3d"));
+});
+
+test("rescue capability is composed with a registered specialist engine", () => {
+  const spec = createGameProjectSpec({
+    title: "Coastal Evacuation",
+    brief: "Locate and rescue stranded people, escort them to an evacuation point before the flood arrives.",
+    genres: ["rescue-adventure"],
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "rescue-and-evacuation" && item.specialistMode === "rescue"));
+  assert.equal(assessment.capabilityGaps.some(item => item.id === "rescue-and-evacuation"), false);
+});
+
+test("unknown mechanics remain visible as explicit implementation work rather than being silently discarded", () => {
+  const spec = createGameProjectSpec({
+    title: "Cloud Choir",
+    brief: "Create an interactive world where players conduct cloud creatures through musical weather patterns.",
+    genre: "cloud-choir",
+    mechanics: ["conduct creature harmonies", "weather changes based on musical chords"],
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.genreAccepted, true);
+  assert.ok(assessment.capabilityPlan.creatorDefinedMechanics.length > 0);
+  assert.ok(assessment.capabilityGaps.some(item => /conduct creature harmonies/i.test(item.label)));
+  assert.ok(assessment.capabilityGaps.some(item => /weather/i.test(item.label)));
+  assert.equal(assessment.gameplayCapabilityReady, false);
 });
 
 test("realistic game briefs request believable characters, worlds and creature fidelity", () => {
