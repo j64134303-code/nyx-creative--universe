@@ -13,7 +13,7 @@ const brief = [
   "Please build the game now rather than just giving me ideas or a design document."
 ].join(" ");
 
-const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) => {
+const waitForAssistant = async (page, previousCount, timeout = 4 * 60 * 1000) => {
   await page.waitForFunction((count) => {
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
     const body = document.body?.innerText || "";
@@ -49,7 +49,7 @@ const waitForWorkspaceMount = async (page, timeout) => {
   });
 };
 
-const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
+const waitForManualPlaytest = async (page, timeout = 3 * 60 * 1000) => {
   await page.waitForFunction(() => {
     const workspace = document.querySelector(".nyx-game-workspace");
     const iframe = workspace?.querySelector("iframe.nyx-game-preview");
@@ -63,7 +63,7 @@ const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
   if (error) throw new Error(error);
 };
 
-test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
+test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
   assert.ok(supabaseUrl, "Missing NYX_E2E_SUPABASE_URL. Configure a dedicated preview Supabase project before running this live test.");
   assert.ok(supabaseAnonKey, "Missing NYX_E2E_SUPABASE_ANON_KEY. Configure the preview project publishable/anon key before running this live test.");
   const backendHost = new URL(supabaseUrl).hostname;
@@ -183,8 +183,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     const initialRequestStartedAt = Date.now();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
     await captureProgress("initial-message-submitted");
-    progressTimer = setInterval(() => { void captureProgress("waiting-for-initial-reply"); }, 1000);
-    const nyxReply = await waitForAssistant(page, assistantBefore, 9 * 60 * 1000);
+    progressTimer = setInterval(() => { void saveProgress("heartbeat-waiting-for-initial-reply"); }, 15000);
+    const nyxReply = await waitForAssistant(page, assistantBefore, 4 * 60 * 1000);
     clearInterval(progressTimer);
     progressTimer = null;
     const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
@@ -200,7 +200,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     let followUpReply = null;
     let followUpSent = false;
     let followUpReason = null;
-    const workspaceWait = await waitForWorkspaceMount(page, initialResponseSeconds >= 90 ? 30000 : 90000);
+    const workspaceWait = await waitForWorkspaceMount(page, initialResponseSeconds >= 90 ? 20000 : 60000);
     if (workspaceWait.error) throw new Error("NYX Core error before Game Production mounted: " + workspaceWait.error);
     if (!workspaceWait.mounted) {
       const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
@@ -208,7 +208,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       await page.waitForFunction(() => {
         const input = document.querySelector(".nyx-chat-composer textarea");
         return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
-      }, null, { timeout: 30000 });
+      }, null, { timeout: 20000 });
       const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
       await followUpComposer.fill(
         "Please continue building Signal in the Fog from where you are. Do not restart or replace work already completed. Finish the playable game and show me the actual result."
@@ -219,8 +219,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
         ? "Initial response was delayed and Game Production had not mounted."
         : "Game Production had not mounted 90 seconds after the initial response.";
       await captureProgress("delayed-follow-up-submitted");
-      progressTimer = setInterval(() => { void captureProgress("waiting-for-follow-up-reply"); }, 1000);
-      followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
+      progressTimer = setInterval(() => { void saveProgress("heartbeat-waiting-for-follow-up-reply"); }, 15000);
+      followUpReply = await waitForAssistant(page, followUpBefore, 3 * 60 * 1000);
       clearInterval(progressTimer);
       progressTimer = null;
       await saveProgress("follow-up-reply-received");
@@ -242,7 +242,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
     );
 
-    await waitForManualPlaytest(page, 6 * 60 * 1000);
+    await waitForManualPlaytest(page, 3 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
     const gameResultVisible = await page.locator(".nyx-game-chat-result").isVisible();
     const chatOnlyStillActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
