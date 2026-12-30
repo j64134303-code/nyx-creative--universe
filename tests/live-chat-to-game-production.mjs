@@ -490,7 +490,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       executionPlan: payload.executionPlan,
       plannerMode: payload.executionPlan.mode,
       plannerOperationCount: plannerOperations.length,
-      deterministicGameWorkOrderVisible,
+      plannerCreateGameOperationVerified: plannerOperations.some(operation => operation.studioId === "games" && operation.operation === "create_game"),
       gameWorkspace: gameWorkspace.slice(0, 3000),
       gameplay: {
         title: gameConfig.title,
