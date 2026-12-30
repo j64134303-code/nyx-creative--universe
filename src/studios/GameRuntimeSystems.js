@@ -1,3 +1,4 @@
+import { createGame2_5DScene } from "./Game2_5DSystems.js";
 import { createGameEnvironmentSystem } from "./GameEnvironmentSystems.js";
 import { createGameSurvivalNeedsSystem } from "./GameSurvivalSystems.js";
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
@@ -38,6 +39,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "survival-needs", label: "Hunger, thirst, temperature, fatigue and exposure simulation", runtime: true },
   { id: "environment-and-weather", label: "Deterministic weather, climate, visibility and flood hazards", runtime: true },
+  { id: "rendering-2-5d", label: "Layered depth, parallax and perspective composition", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
   { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
@@ -65,6 +67,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
   if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects", "health-and-combat");
   if (has(/weather|climate|storm|rain|flood|snow|fog|heatwave|blizzard/)) systems.push("environment-and-weather");
+  if (has(/2\\.5d|isometric|parallax|depth.?layered|layered depth|2d with depth/)) systems.push("rendering-2-5d");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
@@ -122,6 +125,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createNPCPerceptionSystem(options = {}) { return createNPCPerceptionSystem(options); },
     createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
+    create2_5DScene(options = {}) { return createGame2_5DScene(options); },
     getSurvivalNeeds() { return survivalNeeds.snapshot(); },
     getEnvironment() { return environmentSystem.snapshot(); },
     getEnvironmentalHazards() { return environmentSystem.getHazards(); },
@@ -550,6 +554,7 @@ export function buildGameRuntimeScript() {
     "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
     "const createGameSurvivalNeedsSystem = " + createGameSurvivalNeedsSystem.toString() + ";",
     "const createGameEnvironmentSystem = " + createGameEnvironmentSystem.toString() + ";",
+    "const createGame2_5DScene = " + createGame2_5DScene.toString() + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
   ].join("\n");
 }
