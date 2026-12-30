@@ -4,8 +4,8 @@ const copy = value => JSON.parse(JSON.stringify(value));
 
 export function createGameSurvivalNeedsSystem({ saveData = null, config = {}, initialHealth = 100 } = {}) {
   const rules = {
-    hungerDrainPerMinute: clamp(config.hungerDrainPerMinute ?? 0.08, 0, 20),
-    thirstDrainPerMinute: clamp(config.thirstDrainPerMinute ?? 0.14, 0, 20),
+    hungerDrainPerMinute: clamp(config.hungerDrainPerMinute ?? 0.08, 0, 100),
+    thirstDrainPerMinute: clamp(config.thirstDrainPerMinute ?? 0.14, 0, 100),
     fatigueGainPerMinute: clamp(config.fatigueGainPerMinute ?? 0.05, 0, 20),
     temperatureAdjustmentPerMinute: clamp(config.temperatureAdjustmentPerMinute ?? 0.0015, 0, 5),
     starvationDamagePerMinute: clamp(config.starvationDamagePerMinute ?? 0.6, 0, 100),
