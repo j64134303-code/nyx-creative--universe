@@ -455,12 +455,15 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1 || !record(payload.state.player) || !record(payload.state.inventory)) return { ok: false, reason: "invalid-or-unsupported-save" };
       const restored = payload.state, player = restored.player;
-      if (record(restored.survivalNeeds)) {
-        const survivalResult = survivalNeeds.load({ schemaVersion: 1, state: restored.survivalNeeds });
-        if (!survivalResult.ok) return { ok: false, reason: "invalid-survival-save-state" };
-      }
       const maxHealth = finite(player.maxHealth, 0), health = finite(player.health, -1);
       if (!Number.isFinite(player.x) || !Number.isFinite(player.z) || maxHealth <= 0 || health < 0 || health > maxHealth) return { ok: false, reason: "invalid-player-save-state" };
+      if (record(restored.survivalNeeds)) {
+        if (finite(restored.survivalNeeds.health, -1) !== health) return { ok: false, reason: "survival-player-health-mismatch" };
+        const survivalResult = survivalNeeds.load({ schemaVersion: 1, state: restored.survivalNeeds });
+        if (!survivalResult.ok) return { ok: false, reason: "invalid-survival-save-state" };
+      } else {
+        survivalNeeds.setHealth(health, maxHealth);
+      }
       Object.assign(state, copy(restored));
       state.player = { ...state.player, ...player, maxHealth, health };
       state.inventory = record(restored.inventory) ? restored.inventory : {};
