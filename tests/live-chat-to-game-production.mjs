@@ -256,11 +256,12 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
     const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
-    const assistantTranscript = (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).join("\\n");
-    const deterministicGameWorkOrderVisible = /NYX has created an executable Games Studio work order/i.test(assistantTranscript);
-    assert.ok(
-      plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game") || deterministicGameWorkOrderVisible,
-      "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
+    // The server's conversation response or a UI work-order message is not
+    // proof of production. The client may repair a weak planner result, but
+    // the durable ledger must show that the real Games executor claimed and
+    // saved the requested operation before this E2E can pass.
+    const hasPlannerGameOperation = plannerOperations.some(operation =>
+      operation?.studioId === "games" && operation?.operation === "create_game"
     );
 
     await waitForManualPlaytest(page, 3 * 60 * 1000);
@@ -271,6 +272,45 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
     assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
+
+    const { data: gameLedgerRows, error: ledgerReadError } = await testSupabase
+      .from("nyx_studio_execution_ledger")
+      .select("project_id,production_run_id,execution_id,studio_id,operation,status,asset_ids,details,created_at")
+      .eq("studio_id", "games")
+      .eq("operation", "create_game")
+      .gte("created_at", new Date(startedAt).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(10);
+    assert.equal(ledgerReadError, null, "Could not verify the durable Games execution ledger: " + (ledgerReadError?.message || ""));
+    const gameLedger = (gameLedgerRows || []).find(row =>
+      row.status === "dispatched" || row.status === "succeeded"
+    );
+    assert.ok(gameLedger, "The Games Studio never durably claimed create_game. A preview or assistant work-order message cannot substitute for executor execution. Ledger rows: " + JSON.stringify(gameLedgerRows || []));
+    assert.ok(Array.isArray(gameLedger.asset_ids) && gameLedger.asset_ids.length > 0,
+      "The Games executor did not attach a saved Project Files asset to its execution ledger.");
+    assert.equal(
+      gameLedger.details?.operationSnapshot?.operation,
+      "create_game",
+      "The saved execution record does not identify the actual create_game operation."
+    );
+    const { data: gameAssets, error: gameAssetError } = await testSupabase
+      .from("nyx_project_assets")
+      .select("id,project_id,studio_id,file_name,metadata")
+      .in("id", gameLedger.asset_ids);
+    assert.equal(gameAssetError, null, "Could not reopen the saved game asset records: " + (gameAssetError?.message || ""));
+    const savedGameAsset = (gameAssets || []).find(asset =>
+      asset.studio_id === "games" &&
+      asset.metadata?.studioExecutionId === gameLedger.details?.operationSnapshot?.executionId
+    );
+    assert.ok(savedGameAsset, "The executor ledger does not point to a saved game asset owned by this exact execution.");
+    assert.equal(savedGameAsset.metadata?.prototypeOnly, true,
+      "This automated test must preserve the prototype status until a creator manually verifies the game.");
+    assert.equal(savedGameAsset.metadata?.finishedGame, false,
+      "NYX must not label a generated prototype as a finished game before creator playtest.");
+    assert.ok(
+      hasPlannerGameOperation || gameLedger.details?.operationSnapshot?.operation === "create_game",
+      "Neither the server planner nor the durable client execution ledger proves a Games create_game operation."
+    );
     const gameFrame = page.frameLocator(".nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
