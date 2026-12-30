@@ -255,6 +255,11 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
+    const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
+    assert.ok(
+      plannerOperations.some(operation => operation.studioId === "games" && operation.operation === "create_game"),
+      "NYX's planner did not produce the canonical Games create_game operation. A downstream deterministic work order or preview cannot hide an empty planner contract. Plan: " + JSON.stringify(payload.executionPlan)
+    );
     // A planner response alone is not proof of production. The durable
     // execution ledger and its linked Project Files asset are checked below.
 
