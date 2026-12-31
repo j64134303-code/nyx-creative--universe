@@ -8,12 +8,12 @@
     *{box-sizing:border-box}
     html,body{margin:0;min-height:100%;background:#080d17;color:#eef3fa;font-family:system-ui,sans-serif}
     body{display:grid;place-items:center;gap:12px;padding:16px}
-    main{width:min(100%,960px);display:grid;gap:10px}
+    main{width:min(100%,960px);min-width:0;display:grid;gap:10px}
     header{display:flex;align-items:center;justify-content:space-between;gap:12px}
     h1{font-size:14px;letter-spacing:.14em;text-transform:uppercase;margin:0}
     #status{font-size:12px;color:#9db1c9}
-    canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#07101d;border:1px solid #28364b;border-radius:10px;touch-action:none}
-    .controls{display:flex;justify-content:center;gap:12px}
+    canvas{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/9;background:#07101d;border:1px solid #28364b;border-radius:10px;touch-action:none}
+    .controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
     .controls button{min-width:64px;min-height:48px;border:1px solid #50617a;border-radius:12px;background:#1a2b41;color:#fff;font-size:16px;font-weight:700;touch-action:none}
     .controls button:active{background:#36577b}
     #metrics{font-size:11px;color:#9db1c9;font-variant-numeric:tabular-nums}
