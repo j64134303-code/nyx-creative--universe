@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameCinematicSequence } from "../src/studios/GameCinematicSystems.js";
-import { createGameRuntime, inferGameRuntimeSystems } from "../src/studios/GameRuntimeSystems.js";
+import { createGameRuntime, inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 import { createGameProjectSpec } from "../src/studios/GameCreationArchitecture.js";
 
 test("cinematic sequence interpolates camera and actor keyframes deterministically", () => {
@@ -87,6 +87,11 @@ test("cinematic sequencing is exposed by the shared game runtime and inferred fr
   });
   assert.ok(spec.runtimeSystems.includes("cinematic-sequencing"));
   assert.ok(inferGameRuntimeSystems(spec).includes("cinematic-sequencing"));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(system => system.id === "cinematic-sequencing" && system.runtime === true));
+  const capability = spec.capabilityPlan.implementedCapabilities.find(item => item.id === "cinematic-sequences");
+  assert.equal(capability?.ready, true);
+  assert.equal(capability?.implementation, "runtime");
+
   const runtime = createGameRuntime({ spec });
   assert.ok(runtime.systems.includes("cinematic-sequencing"));
   const sequence = runtime.createCinematicSequence({
@@ -117,4 +122,11 @@ test("game-level saves persist registered cinematic definitions, branch choices 
   restoredSequence.play();
   assert.equal(restoredSequence.advance(2).events.length, 0);
   assert.equal(restoredSequence.seek(5).frame.camera.x, 50);
+});
+
+test("standalone game runtime exports the cinematic engine and capability registration", () => {
+  const script = buildGameRuntimeScript();
+  assert.match(script, /const createGameCinematicSequence =/);
+  assert.match(script, /createCinematicSequence\(options = \{\}\)/);
+  assert.match(script, /cinematic-sequencing/);
 });
