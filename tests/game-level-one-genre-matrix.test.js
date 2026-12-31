@@ -205,7 +205,7 @@ test("hybrid 2D, 2.5D, 3D, cinematic and simulation requests are composed withou
   assert.equal(assessment.browser3DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
   const enginePlan = resolveGameEnginePlan(spec, assessment);
-  for (const id of ["nyx-canvas-2d", "nyx-2-5d-composition", "webgl-3d-engine", "cinematic-audio-pipeline"]) {
+  for (const id of ["nyx-canvas-2d", "nyx-2-5d-composition", "webgl-3d-engine", "nyx-cinematic-sequencer"]) {
     assert.ok(enginePlan.some(adapter => adapter.id === id), "hybrid engine plan must include " + id);
   }
   assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "survival-needs" && item.ready));
