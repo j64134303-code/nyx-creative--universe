@@ -781,6 +781,7 @@ export function createGame2_5DScene({
       for (const [key, value] of Object.entries(patch || {})) inputState[String(key)] = Boolean(value);
       return copy(inputState);
     },
+    getInputState() { return copy(inputState); },
     clearInput() { inputState = Object.create(null); },
     attachInput(target = typeof window !== "undefined" ? window : null, bindings = {}) {
       if (disposed) return { ok: false, reason: "scene-disposed" };
