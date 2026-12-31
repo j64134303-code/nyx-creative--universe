@@ -118,6 +118,7 @@ function overlaps(a, b) {
 export function createGame2_5DScene({
   width = 960,
   height = 540,
+  projectionMode = "perspective",
   camera = {},
   layers = [],
   objects = [],
@@ -135,6 +136,7 @@ export function createGame2_5DScene({
 } = {}) {
   const scene = {
     version: 2,
+    projectionMode: ["perspective", "orthographic", "isometric"].includes(projectionMode) ? projectionMode : "perspective",
     width: Math.round(clamp(width, 1, 16384)),
     height: Math.round(clamp(height, 1, 16384)),
     camera: {
@@ -203,16 +205,19 @@ export function createGame2_5DScene({
   const project = object => {
     const layer = layerFor(object.layer);
     const depth = clamp(object.z - scene.camera.z + layer.depth, -scene.camera.focalLength + 1, 100000);
-    const perspective = scene.camera.focalLength / (scene.camera.focalLength + depth);
+    const perspective = scene.projectionMode === "orthographic" ? 1 : scene.camera.focalLength / (scene.camera.focalLength + depth);
     const scale = perspective * scene.camera.zoom;
     const dx = (object.x - scene.camera.x) * layer.parallax;
     const dy = object.y - scene.camera.y;
+    const dz = (object.z - scene.camera.z) * layer.parallax;
     const cos = Math.cos(scene.camera.rotation);
     const sin = Math.sin(scene.camera.rotation);
     const shakeX = scene.camera.shake.x;
     const shakeY = scene.camera.shake.y;
-    const rotatedX = dx * cos - dy * sin;
-    const rotatedY = dx * sin + dy * cos;
+    const baseX = scene.projectionMode === "isometric" ? (dx - dz) * Math.SQRT1_2 : dx;
+    const baseY = scene.projectionMode === "isometric" ? (dx + dz) * 0.5 - dy : dy;
+    const rotatedX = baseX * cos - baseY * sin;
+    const rotatedY = baseX * sin + baseY * cos;
     return {
       id: object.id,
       name: object.name,
@@ -828,9 +833,22 @@ export function createGame2_5DScene({
       const desiredX = target.x + lookAhead;
       const desiredY = target.y - target.height * 0.15;
       const desiredZ = target.z;
+      const deadZone = scene.camera.deadZone;
+      let followX = desiredX;
+      let followY = desiredY;
+      if (deadZone) {
+        const halfWidth = Math.max(0, number(deadZone.width)) / 2;
+        const halfHeight = Math.max(0, number(deadZone.height)) / 2;
+        if (desiredX < scene.camera.x - halfWidth) followX = desiredX + halfWidth;
+        else if (desiredX > scene.camera.x + halfWidth) followX = desiredX - halfWidth;
+        else followX = scene.camera.x;
+        if (desiredY < scene.camera.y - halfHeight) followY = desiredY + halfHeight;
+        else if (desiredY > scene.camera.y + halfHeight) followY = desiredY - halfHeight;
+        else followY = scene.camera.y;
+      }
       const smoothing = 1 - Math.pow(1 - scene.camera.smoothing, dt * 60);
-      scene.camera.x += (desiredX - scene.camera.x) * smoothing;
-      scene.camera.y += (desiredY - scene.camera.y) * smoothing;
+      scene.camera.x += (followX - scene.camera.x) * smoothing;
+      scene.camera.y += (followY - scene.camera.y) * smoothing;
       scene.camera.z += (desiredZ - scene.camera.z) * smoothing;
     }
     if (scene.camera.shake.strength > 0.05) {
