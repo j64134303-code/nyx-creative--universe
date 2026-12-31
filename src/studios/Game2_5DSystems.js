@@ -269,6 +269,7 @@ export function createGame2_5DAssetManager({
     const key = String(id || "").trim();
     if (!key || !asset) return { ok: false, reason: "asset-id-and-source-required" };
     assets.set(key, { asset, metadata: copy(metadata) || {} });
+    pending.delete(key);
     notify({ id: key, loaded: assets.size, status: "loaded" });
     return { ok: true, id: key, metadata: copy(assets.get(key).metadata) };
   };
@@ -280,14 +281,16 @@ export function createGame2_5DAssetManager({
       if (!key || !source) return { ok: false, reason: "asset-id-and-image-source-required" };
       if (assets.has(key)) return { ok: true, id: key, cached: true, metadata: copy(assets.get(key).metadata) };
       if (pending.has(key)) return pending.get(key);
-      const task = new Promise(resolve => {
+      const task = Promise.resolve().then(() => new Promise(resolve => {
         let image;
         try { image = createImage?.(); }
         catch (error) {
+          pending.delete(key);
           resolve({ ok: false, reason: "image-factory-failed", message: String(error?.message || error) });
           return;
         }
         if (!image) {
+          pending.delete(key);
           resolve({ ok: false, reason: "image-loading-unavailable" });
           return;
         }
@@ -310,7 +313,7 @@ export function createGame2_5DAssetManager({
         if ("crossOrigin" in image || options.crossOrigin) image.crossOrigin = options.crossOrigin ?? "anonymous";
         if ("decoding" in image) image.decoding = options.decoding || "async";
         image.src = String(source);
-      });
+      }));
       pending.set(key, task);
       return task;
     },
