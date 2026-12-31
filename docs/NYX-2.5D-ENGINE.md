@@ -33,7 +33,9 @@ Layers support depth, parallax, draw visibility, opacity, blend mode and tint. O
 ## Minimal runtime
 
 \`\`\`js
-import { createGame2_5DScene } from "./Game2_5DSystems.js";
+import { createGame2_5DAssetManager, createGame2_5DScene } from "./Game2_5DSystems.js";
+
+const assets = createGame2_5DAssetManager();
 
 const scene = createGame2_5DScene({
   width: 960,
@@ -67,7 +69,10 @@ scene.followCamera("player");
 const keyboard = scene.attachInput(window);
 const context = document.querySelector("canvas").getContext("2d");
 
-function frame(deltaSeconds) {
+let lastFrame = 0;
+function nextFrame(timestamp) {
+  const deltaSeconds = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 1 / 60;
+  lastFrame = timestamp;
   scene.update(deltaSeconds);
   scene.renderToCanvas(context, {
     resolveAsset: assets.resolve,
@@ -75,6 +80,7 @@ function frame(deltaSeconds) {
   });
   requestAnimationFrame(nextFrame);
 }
+requestAnimationFrame(nextFrame);
 \`\`\`
 
 Use a bounded delta from the animation-frame timestamp. The simulation uses a fixed timestep and bounded substeps; \`update()\` reports \`droppedTimeSeconds\` when it deliberately caps catch-up work to avoid a spiral of death.
