@@ -677,7 +677,9 @@ test("2.5D scene enforces object and particle memory ceilings", () => {
   }
   assert.equal(scene.addObject({ id: "overflow" }).reason, "scene-object-limit-reached");
   assert.equal(scene.objectCount, 5000);
-  assert.equal(scene.spawnParticles({ count: 500 }).count, 0);
+  for (let index = 0; index < 10; index++) assert.equal(scene.spawnParticles({ count: 500, life: 20 }).count, 500);
+  assert.equal(scene.spawnParticles({ count: 1, life: 20 }).count, 0);
+  assert.equal(scene.snapshot().particles.length, 5000);
 });
 
 
