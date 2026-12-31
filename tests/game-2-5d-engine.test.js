@@ -323,3 +323,26 @@ test("2.5D collision depth separates objects on visually distant planes", () => 
   assert.equal(scene.collisionPairCount, 1);
   assert.equal(scene.drainEvents().some(event => event.type === "collision_enter"), false);
 });
+
+
+test("2.5D character controllers move through depth and the camera tracks the third axis", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    camera: { smoothing: 1 },
+    objects: [{
+      id: "hero",
+      x: 0, y: 0, z: 0,
+      body: { type: "dynamic" },
+      controller: { speed: 180, depthSpeed: 220 }
+    }]
+  });
+  scene.followCamera("hero");
+  for (let index = 0; index < 12; index++) scene.update(1 / 60, { down: true });
+  const hero = scene.getObject("hero");
+  assert.ok(hero.z > 0);
+  assert.ok(hero.body.velocity.z > 0);
+  assert.ok(scene.snapshot().camera.z > 0);
+  const before = scene.projectPoint({ x: 0, y: 0, z: 0 }).screen.scale;
+  const after = scene.projectPoint({ x: 0, y: 0, z: 300 }).screen.scale;
+  assert.ok(after < before);
+});
