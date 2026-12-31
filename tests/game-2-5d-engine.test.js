@@ -361,6 +361,7 @@ test("2.5D engine supports isometric and orthographic projection modes", () => {
   assert.ok(points.east.x > 480);
   assert.ok(points.south.x < 480);
   assert.ok(points.east.y > 270);
+  assert.equal(points.east.scale, points.south.scale);
   const ortho = createGame2_5DScene({
     projectionMode: "orthographic",
     objects: [
@@ -491,4 +492,17 @@ test("2.5D asset manager deduplicates image loads and exposes renderer-ready sou
   assert.equal(manager.size, 0);
   assert.equal(manager.register("inline", { image: true }, { kind: "image" }).ok, true);
   assert.equal(manager.clear().removed, 1);
+});
+
+
+test("2.5D engine bounds particle memory and reports simulation time dropped by the fixed-step safety cap", () => {
+  const scene = createGame2_5DScene({ gravity: 0 });
+  for (let index = 0; index < 10; index++) {
+    assert.equal(scene.spawnParticles({ count: 500, life: 20 }).count, 500);
+  }
+  assert.equal(scene.spawnParticles({ count: 500, life: 20 }).count, 0);
+  assert.equal(scene.snapshot().particles.length, 5000);
+  const update = scene.update(0.25);
+  assert.equal(update.steps, 8);
+  assert.ok(update.droppedTimeSeconds > 0.1);
 });
