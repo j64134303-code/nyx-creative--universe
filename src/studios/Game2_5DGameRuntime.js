@@ -1,5 +1,6 @@
 import runtimeSource from "./Game2_5DSystems.js?raw";
 import { validateGame2_5DBlueprint } from "./Game2_5DBlueprint.js";
+import { validateGame2_5DProductionQuality } from "./Game2_5DProductionQuality.js";
 
 function safeJson(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -10,6 +11,8 @@ export function createGame2_5DHtml(options = {}) {
   const assetManifest = options.assetManifest || {};
   const validation = validateGame2_5DBlueprint(blueprint, assetManifest);
   if (!validation.ok) throw new Error("NYX 2.5D build blocked by scene validation: " + validation.errors.join(" "));
+  const productionQuality = options.productionQuality === true ? validateGame2_5DProductionQuality(blueprint, assetManifest) : null;
+  if (productionQuality && !productionQuality.ok) throw new Error("NYX 2.5D production quality gate blocked this build: " + productionQuality.errors.join(" "));
   const gameInstanceId = String(options.gameInstanceId || options.title || "nyx-game").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100) || "nyx-game";
   const config = {
     title: String(options.title || "NYX 2.5D Game").slice(0, 100),
@@ -17,7 +20,8 @@ export function createGame2_5DHtml(options = {}) {
     gameInstanceId,
     blueprint,
     assetManifest,
-    validation
+    validation,
+    productionQuality
   };
   const runtime = runtimeSource.replace(/\r\n/g, "\n");
   return `<!doctype html>
