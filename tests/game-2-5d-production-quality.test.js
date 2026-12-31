@@ -52,6 +52,7 @@ test("production acceptance catches missing objective targets, animations and re
   scene.objects[0].animations = { idle: {} };
   scene.objectives[0].targetId = "missing-radio";
   const manifest = manifestFor(scene);
+  manifest.assets = manifest.assets.filter(asset => asset.id !== "explorer");
   manifest.audioAssets = [{ id: "empty-audio-config" }];
   const result = validateGame2_5DProductionQuality(scene, manifest);
   assert.equal(result.ok, false);
