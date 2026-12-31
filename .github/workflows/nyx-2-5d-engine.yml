@@ -6,6 +6,16 @@ on:
       - main
     paths:
       - "src/studios/Game2_5DSystems.js"
+      - "src/studios/Game2_5DGameRuntime.js"
+      - "src/studios/Game2_5DBlueprint.js"
+      - "src/studios/GameProductionWorkspace.jsx"
+      - "src/studios/GameCreationArchitecture.js"
+      - "tests/game-2-5d-blueprint.test.js"
+      - "tests/game-2-5d-runtime.test.js"
+      - "tests/game-2-5d-runtime-browser.test.js"
+      - "tests/game-creation-architecture.test.js"
+      - "tests/game-studio-engine.test.js"
+      - ".github/workflows/nyx-game-studio-quality.yml"
       - "tests/game-2-5d-engine.test.js"
       - "tests/game-2-5d-engine-browser.test.js"
       - "tests/fixtures/game-2-5d-engine.html"
@@ -68,6 +78,13 @@ jobs:
       - name: Verify required engine and test files
         run: |
           test -s src/studios/Game2_5DSystems.js
+          test -s src/studios/Game2_5DBlueprint.js
+          test -s src/studios/Game2_5DGameRuntime.js
+          test -s src/studios/GameProductionWorkspace.jsx
+          test -s src/studios/GameCreationArchitecture.js
+          test -s tests/game-2-5d-blueprint.test.js
+          test -s tests/game-2-5d-runtime.test.js
+          test -s tests/game-2-5d-runtime-browser.test.js
           test -s tests/game-2-5d-engine.test.js
           test -s tests/game-2-5d-engine-browser.test.js
           test -s tests/fixtures/game-2-5d-engine.html
