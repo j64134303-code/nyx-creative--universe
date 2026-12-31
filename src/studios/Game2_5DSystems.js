@@ -1,0 +1,797 @@
+const clamp = (value, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(value)) ? Number(value) : min));
+const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const pairKey = (a, b) => [a, b].sort().join("::");
+const DEFAULT_LAYERS = [
+  { id: "background", depth: 900, parallax: 0.12, order: 0 },
+  { id: "far", depth: 420, parallax: 0.38, order: 1 },
+  { id: "world", depth: 0, parallax: 1, order: 2 },
+  { id: "foreground", depth: -140, parallax: 1.08, order: 3 }
+];
+
+function normalizeLayer(layer = {}, index = 0) {
+  return {
+    id: String(layer.id || "layer-" + index).slice(0, 100),
+    depth: clamp(layer.depth, -100000, 100000),
+    parallax: clamp(layer.parallax ?? 1, 0, 4),
+    order: number(layer.order, index),
+    visible: layer.visible !== false,
+    opacity: clamp(layer.opacity ?? 1, 0, 1),
+    blendMode: String(layer.blendMode || "source-over"),
+    tint: layer.tint ? String(layer.tint) : null
+  };
+}
+
+function normalizeCollider(collider) {
+  if (collider === false || collider == null) return null;
+  if (collider === true) collider = {};
+  return {
+    enabled: collider.enabled !== false,
+    sensor: collider.sensor === true,
+    offsetX: number(collider.offsetX),
+    offsetY: number(collider.offsetY),
+    width: Math.max(0, number(collider.width ?? collider.w, 32)),
+    height: Math.max(0, number(collider.height ?? collider.h, 48)),
+    depthTolerance: clamp(collider.depthTolerance ?? 180, 0, 100000),
+    category: clamp(collider.category ?? 1, 1, 0x7fffffff),
+    mask: clamp(collider.mask ?? 0x7fffffff, 0, 0x7fffffff)
+  };
+}
+
+function normalizeBody(body) {
+  if (!body) return null;
+  const type = ["static", "dynamic", "kinematic"].includes(body.type) ? body.type : "dynamic";
+  return {
+    type,
+    enabled: body.enabled !== false,
+    velocity: { x: number(body.velocity?.x), y: number(body.velocity?.y), z: number(body.velocity?.z) },
+    acceleration: { x: number(body.acceleration?.x), y: number(body.acceleration?.y), z: number(body.acceleration?.z) },
+    gravityScale: clamp(body.gravityScale ?? 1, -10, 10),
+    mass: clamp(body.mass ?? 1, 0.001, 100000),
+    friction: clamp(body.friction ?? 0.82, 0, 1),
+    restitution: clamp(body.restitution ?? 0, 0, 1),
+    maxSpeed: clamp(body.maxSpeed ?? 1800, 1, 100000),
+    grounded: body.grounded === true,
+    fixedRotation: body.fixedRotation !== false
+  };
+}
+
+function normalizeObject(object = {}, index = 0) {
+  const width = clamp(object.width ?? object.w ?? 32, 0, 10000);
+  const height = clamp(object.height ?? object.h ?? 32, 0, 10000);
+  return {
+    id: String(object.id || "object-" + index).slice(0, 120),
+    name: String(object.name || object.id || "Object " + (index + 1)).slice(0, 120),
+    x: clamp(object.x, -1000000, 1000000),
+    y: clamp(object.y, -1000000, 1000000),
+    z: clamp(object.z, -100000, 100000),
+    width,
+    height,
+    scaleX: clamp(object.scaleX ?? object.scale ?? 1, 0.01, 100),
+    scaleY: clamp(object.scaleY ?? object.scale ?? 1, 0.01, 100),
+    rotation: number(object.rotation),
+    anchorX: clamp(object.anchorX ?? 0.5, 0, 1),
+    anchorY: clamp(object.anchorY ?? 0.5, 0, 1),
+    layer: String(object.layer || "world").slice(0, 100),
+    zIndex: number(object.zIndex),
+    visible: object.visible !== false,
+    opacity: clamp(object.opacity ?? 1, 0, 1),
+    tags: Array.isArray(object.tags) ? object.tags.map(tag => String(tag).slice(0, 60)).slice(0, 40) : [],
+    payload: object.payload && typeof object.payload === "object" ? copy(object.payload) : {},
+    collider: normalizeCollider(object.collider),
+    body: normalizeBody(object.body),
+    controller: object.controller ? {
+      enabled: object.controller.enabled !== false,
+      speed: clamp(object.controller.speed ?? 260, 0, 5000),
+      jumpVelocity: clamp(object.controller.jumpVelocity ?? 560, 0, 5000),
+      airControl: clamp(object.controller.airControl ?? 0.65, 0, 1)
+    } : null,
+    animations: object.animations && typeof object.animations === "object" ? copy(object.animations) : {},
+    animation: object.animation ? {
+      name: String(object.animation.name || "idle"),
+      time: Math.max(0, number(object.animation.time)),
+      frameIndex: Math.max(0, number(object.animation.frameIndex)),
+      playing: object.animation.playing !== false,
+      loop: object.animation.loop !== false
+    } : null,
+    light: object.light ? copy(object.light) : null,
+    shadow: object.shadow === false ? null : copy(object.shadow || { opacity: 0.24, scaleX: 0.8, scaleY: 0.22 }),
+    interactable: object.interactable === true,
+    userData: object.userData && typeof object.userData === "object" ? copy(object.userData) : {}
+  };
+}
+
+function objectBounds(object) {
+  const collider = object.collider;
+  const width = collider?.width ?? object.width * object.scaleX;
+  const height = collider?.height ?? object.height * object.scaleY;
+  const x = object.x + (collider?.offsetX || 0);
+  const y = object.y + (collider?.offsetY || 0);
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2, width, height };
+}
+
+function overlaps(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+export function createGame2_5DScene({
+  width = 960,
+  height = 540,
+  camera = {},
+  layers = [],
+  objects = [],
+  gravity = 1500,
+  worldBounds = null,
+  ambientLight = 1,
+  fog = null,
+  fixedTimeStep = 1 / 60,
+  maxSubSteps = 8,
+  seed = 1729,
+  time = 0,
+  particles: initialParticles = [],
+  randomState: initialRandomState = null,
+  audio = null
+} = {}) {
+  const scene = {
+    version: 2,
+    width: Math.round(clamp(width, 1, 16384)),
+    height: Math.round(clamp(height, 1, 16384)),
+    camera: {
+      x: number(camera.x),
+      y: number(camera.y),
+      focalLength: clamp(camera.focalLength ?? 760, 80, 100000),
+      zoom: clamp(camera.zoom ?? 1, 0.05, 20),
+      rotation: number(camera.rotation),
+      smoothing: clamp(camera.smoothing ?? 0.12, 0, 1),
+      followId: camera.followId ? String(camera.followId) : null,
+      lookAhead: clamp(camera.lookAhead ?? 0.12, 0, 2),
+      shake: { x: 0, y: 0, strength: 0, decay: 0.9 },
+      deadZone: camera.deadZone ? copy(camera.deadZone) : null
+    },
+    layers: (Array.isArray(layers) && layers.length ? layers : DEFAULT_LAYERS).map(normalizeLayer),
+    objects: [],
+    gravity: clamp(gravity, -10000, 10000),
+    worldBounds: worldBounds ? {
+      left: number(worldBounds.left, -1000000),
+      right: number(worldBounds.right, 1000000),
+      top: number(worldBounds.top, -1000000),
+      bottom: number(worldBounds.bottom, 1000000)
+    } : null,
+    ambientLight: clamp(ambientLight, 0, 1),
+    fog: fog ? { color: String(fog.color || "#8b98a8"), opacity: clamp(fog.opacity ?? 0.12, 0, 1), depth: clamp(fog.depth ?? 0.3, 0, 1) } : null
+  };
+  const ids = new Set();
+  for (const [index, input] of (Array.isArray(objects) ? objects : []).entries()) {
+    const object = normalizeObject(input, index);
+    if (ids.has(object.id)) throw new Error("Duplicate 2.5D scene object id: " + object.id);
+    ids.add(object.id);
+    scene.objects.push(object);
+  }
+
+  const stepSeconds = clamp(fixedTimeStep, 1 / 240, 1 / 15);
+  const subStepLimit = Math.round(clamp(maxSubSteps, 1, 32));
+  let accumulator = 0;
+  let disposed = false;
+  let randomState = (Number(initialRandomState ?? seed) >>> 0) || 1;
+  let particles = Array.isArray(initialParticles) ? copy(initialParticles) : [];
+  let inputState = Object.create(null);
+  let activeContacts = new Set();
+  let audioEvents = [];
+  const listeners = new Map();
+  const audioAdapter = audio;
+  const layerFor = id => scene.layers.find(layer => layer.id === id) || scene.layers.find(layer => layer.id === "world") || scene.layers[0];
+  const random = () => {
+    randomState = (1664525 * randomState + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  };
+  const emit = (type, detail = {}) => {
+    const event = { type, time: sceneTime, ...copy(detail) };
+    eventQueue.push(event);
+    for (const listener of listeners.get(type) || []) {
+      try { listener(copy(event)); } catch { /* A game listener must not break the simulation loop. */ }
+    }
+    return event;
+  };
+  let sceneTime = Math.max(0, number(time));
+  const eventQueue = [];
+  const findObject = id => scene.objects.find(object => object.id === String(id)) || null;
+
+  const project = object => {
+    const layer = layerFor(object.layer);
+    const depth = clamp(object.z + layer.depth, -scene.camera.focalLength + 1, 100000);
+    const perspective = scene.camera.focalLength / (scene.camera.focalLength + depth);
+    const scale = perspective * scene.camera.zoom;
+    const dx = (object.x - scene.camera.x) * layer.parallax;
+    const dy = object.y - scene.camera.y;
+    const cos = Math.cos(scene.camera.rotation);
+    const sin = Math.sin(scene.camera.rotation);
+    const shakeX = scene.camera.shake.x;
+    const shakeY = scene.camera.shake.y;
+    const rotatedX = dx * cos - dy * sin;
+    const rotatedY = dx * sin + dy * cos;
+    return {
+      id: object.id,
+      name: object.name,
+      layer: layer.id,
+      world: { x: object.x, y: object.y, z: object.z },
+      screen: {
+        x: scene.width / 2 + rotatedX * scale + shakeX,
+        y: scene.height / 2 + rotatedY * scale - depth * 0.12 + shakeY,
+        scale
+      },
+      width: object.width * object.scaleX * scale,
+      height: object.height * object.scaleY * scale,
+      rotation: object.rotation + scene.camera.rotation,
+      depth,
+      opacity: object.opacity * layer.opacity,
+      visible: object.visible && layer.visible,
+      payload: object.payload,
+      light: object.light,
+      shadow: object.shadow,
+      zIndex: object.zIndex,
+      anchorX: object.anchorX,
+      anchorY: object.anchorY
+    };
+  };
+
+  const api = {
+    get version() { return 2; },
+    get time() { return sceneTime; },
+    get objectCount() { return scene.objects.length; },
+    snapshot() {
+      return {
+        ...copy(scene),
+        time: sceneTime,
+        objects: scene.objects.map(copy),
+        particles: particles.map(copy),
+        randomState
+      };
+    },
+    getObject(id) { return copy(findObject(id)); },
+    getObjectsByTag(tag) { return scene.objects.filter(object => object.tags.includes(String(tag))).map(copy); },
+    addObject(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, reason: "invalid-object" };
+      const object = normalizeObject(input, scene.objects.length);
+      if (findObject(object.id)) return { ok: false, reason: "duplicate-object-id" };
+      scene.objects.push(object);
+      emit("object_added", { objectId: object.id });
+      return { ok: true, object: copy(object) };
+    },
+    removeObject(id) {
+      const index = scene.objects.findIndex(object => object.id === String(id));
+      if (index < 0) return { ok: false, reason: "unknown-object" };
+      scene.objects.splice(index, 1);
+      emit("object_removed", { objectId: String(id) });
+      if (scene.camera.followId === String(id)) scene.camera.followId = null;
+      return { ok: true };
+    },
+    projectPoint(point = {}) {
+      return project(normalizeObject({ ...point, id: point.id || "point", width: point.width ?? 0, height: point.height ?? 0 }));
+    },
+    renderFrame() {
+      return scene.objects.filter(object => object.visible && layerFor(object.layer)?.visible)
+        .map(project)
+        .sort((a, b) => b.depth - a.depth || a.zIndex - b.zIndex || a.screen.y - b.screen.y || a.id.localeCompare(b.id));
+    },
+    renderToCanvas(context, {
+      resolveAsset = () => null,
+      clear = true,
+      background = "#080a12",
+      drawShadows = true,
+      drawLighting = true,
+      drawFog = true
+    } = {}) {
+      if (!context || typeof context.save !== "function" || typeof context.restore !== "function" || typeof context.fillRect !== "function") {
+        return { ok: false, reason: "2-5d-renderer-requires-canvas-2d-context" };
+      }
+      const canvas = context.canvas;
+      if (!canvas) return { ok: false, reason: "2-5d-renderer-requires-canvas" };
+      const scaleX = canvas.width / scene.width;
+      const scaleY = canvas.height / scene.height;
+      const frame = api.renderFrame();
+      let drawn = 0;
+      context.save();
+      if (typeof context.setTransform === "function") context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      if (clear) {
+        context.fillStyle = background;
+        context.fillRect(0, 0, scene.width, scene.height);
+      }
+      for (const item of frame) {
+        const visual = item.payload?.visual || item.payload || {};
+        const x = item.screen.x - item.width * item.anchorX;
+        const y = item.screen.y - item.height * item.anchorY;
+        const image = visual.assetId ? resolveAsset(visual.assetId, item) : null;
+        context.save();
+        context.globalAlpha = item.opacity;
+        context.globalCompositeOperation = String(visual.blendMode || "source-over");
+        if (typeof context.translate === "function") context.translate(item.screen.x, item.screen.y);
+        if (typeof context.rotate === "function" && item.rotation) context.rotate(item.rotation);
+        if (drawShadows && item.shadow) {
+          const shadow = item.shadow;
+          context.save();
+          context.globalAlpha = clamp(shadow.opacity ?? 0.24, 0, 1) * item.opacity;
+          context.fillStyle = String(shadow.color || "#000000");
+          if (typeof context.beginPath === "function" && typeof context.ellipse === "function") {
+            context.beginPath();
+            context.ellipse(0, item.height * 0.38, Math.max(1, item.width * (shadow.scaleX ?? 0.8) / 2), Math.max(1, item.height * (shadow.scaleY ?? 0.22) / 2), 0, 0, Math.PI * 2);
+            context.fill();
+          }
+          context.restore();
+        }
+        if (image && typeof context.drawImage === "function") {
+          const frameRect = visual.frame || item.payload?.animationFrame?.rect;
+          if (frameRect && frameRect.width > 0 && frameRect.height > 0) {
+            context.drawImage(image, frameRect.x, frameRect.y, frameRect.width, frameRect.height, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
+          } else {
+            context.drawImage(image, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
+          }
+        } else {
+          const kind = String(visual.kind || visual.type || "rect").toLowerCase();
+          context.fillStyle = String(visual.color || "#9aa4b2");
+          context.strokeStyle = String(visual.stroke || "transparent");
+          context.lineWidth = clamp(visual.lineWidth ?? 1, 0, 100);
+          const left = -item.width * item.anchorX;
+          const top = -item.height * item.anchorY;
+          if (kind === "ellipse" || kind === "circle" || kind === "character") {
+            context.beginPath();
+            context.ellipse(0, 0, Math.max(1, item.width / 2), Math.max(1, item.height / 2), 0, 0, Math.PI * 2);
+            context.fill();
+            if (visual.stroke) context.stroke();
+          } else if (kind === "polygon" && Array.isArray(visual.points) && visual.points.length >= 3) {
+            context.beginPath();
+            visual.points.forEach((point, index) => {
+              const px = number(point.x) * item.screen.scale;
+              const py = number(point.y) * item.screen.scale;
+              if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+            });
+            context.closePath();
+            context.fill();
+            if (visual.stroke) context.stroke();
+          } else if (kind === "line") {
+            context.beginPath();
+            context.moveTo(left, top);
+            context.lineTo(left + item.width, top + item.height);
+            context.strokeStyle = String(visual.stroke || visual.color || "#ffffff");
+            context.stroke();
+          } else {
+            context.fillRect(left, top, Math.max(1, item.width), Math.max(1, item.height));
+            if (visual.stroke && typeof context.strokeRect === "function") context.strokeRect(left, top, item.width, item.height);
+          }
+          if (visual.label && typeof context.fillText === "function") {
+            context.fillStyle = String(visual.labelColor || "#ffffff");
+            context.font = String(visual.font || "14px sans-serif");
+            context.textAlign = "center";
+            context.fillText(String(visual.label).slice(0, 100), 0, top - 6);
+          }
+        }
+        context.restore();
+        if (drawLighting && item.light && Number(item.light.radius) > 0 && typeof context.createRadialGradient === "function") {
+          const radius = clamp(item.light.radius * item.screen.scale, 1, 3000);
+          const glow = context.createRadialGradient(item.screen.x, item.screen.y, 0, item.screen.x, item.screen.y, radius);
+          glow.addColorStop(0, String(item.light.color || "rgba(255,220,150,.3)"));
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          context.save();
+          context.globalCompositeOperation = String(item.light.blendMode || "screen");
+          context.fillStyle = glow;
+          context.beginPath();
+          context.arc(item.screen.x, item.screen.y, radius, 0, Math.PI * 2);
+          context.fill();
+          context.restore();
+        }
+        drawn++;
+      }
+      for (const particle of particles) {
+        const projected = project({ ...normalizeObject({ ...particle, id: particle.id, width: particle.size, height: particle.size }), shadow: null, light: null });
+        context.save();
+        context.globalAlpha = clamp(particle.opacity, 0, 1);
+        context.fillStyle = String(particle.color || "#ffffff");
+        context.beginPath();
+        context.arc(projected.screen.x, projected.screen.y, Math.max(0.5, projected.width / 2), 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+        drawn++;
+      }
+      if (drawLighting && scene.ambientLight < 1) {
+        context.save();
+        context.globalAlpha = 1 - scene.ambientLight;
+        context.fillStyle = "#07101d";
+        context.fillRect(0, 0, scene.width, scene.height);
+        context.restore();
+      }
+      if (drawFog && scene.fog?.opacity > 0) {
+        context.save();
+        context.globalAlpha = scene.fog.opacity;
+        context.fillStyle = scene.fog.color;
+        context.fillRect(0, 0, scene.width, scene.height);
+        context.restore();
+      }
+      context.restore();
+      return { ok: true, drawn, objectCount: frame.length, particleCount: particles.length, width: canvas.width, height: canvas.height, dimension: "2.5d", sceneVersion: 2 };
+    },
+    moveCamera(x, y, zoom = scene.camera.zoom) {
+      scene.camera.x = clamp(x, -1000000, 1000000);
+      scene.camera.y = clamp(y, -1000000, 1000000);
+      scene.camera.zoom = clamp(zoom, 0.05, 20);
+      return copy(scene.camera);
+    },
+    setCamera(patch = {}) {
+      for (const key of ["x", "y", "rotation"]) if (key in patch) scene.camera[key] = number(patch[key], scene.camera[key]);
+      if ("zoom" in patch) scene.camera.zoom = clamp(patch.zoom, 0.05, 20);
+      if ("focalLength" in patch) scene.camera.focalLength = clamp(patch.focalLength, 80, 100000);
+      if ("smoothing" in patch) scene.camera.smoothing = clamp(patch.smoothing, 0, 1);
+      if ("followId" in patch) scene.camera.followId = patch.followId == null ? null : String(patch.followId);
+      return copy(scene.camera);
+    },
+    followCamera(objectId, options = {}) {
+      const object = findObject(objectId);
+      if (!object) return { ok: false, reason: "unknown-follow-target" };
+      scene.camera.followId = object.id;
+      if ("smoothing" in options) scene.camera.smoothing = clamp(options.smoothing, 0, 1);
+      if ("lookAhead" in options) scene.camera.lookAhead = clamp(options.lookAhead, 0, 2);
+      return { ok: true, camera: copy(scene.camera) };
+    },
+    shakeCamera(strength = 8, decay = 0.88) {
+      scene.camera.shake.strength = clamp(strength, 0, 100);
+      scene.camera.shake.decay = clamp(decay, 0, 0.999);
+      return { ok: true };
+    },
+    setLayerVisibility(layerId, visible) {
+      const layer = scene.layers.find(layer => layer.id === String(layerId));
+      if (!layer) return { ok: false, reason: "unknown-layer" };
+      layer.visible = Boolean(visible);
+      return { ok: true, layer: copy(layer) };
+    },
+    updateObject(id, patch = {}) {
+      const object = findObject(id);
+      if (!object || !patch || typeof patch !== "object" || Array.isArray(patch)) return { ok: false, reason: "unknown-object-or-invalid-patch" };
+      const merged = normalizeObject({ ...object, ...patch, id: object.id }, scene.objects.indexOf(object));
+      Object.assign(object, merged);
+      emit("object_updated", { objectId: object.id, fields: Object.keys(patch) });
+      return { ok: true, object: copy(object) };
+    },
+    setInputState(patch = {}) {
+      for (const [key, value] of Object.entries(patch || {})) inputState[String(key)] = Boolean(value);
+      return copy(inputState);
+    },
+    clearInput() { inputState = Object.create(null); },
+    attachInput(target = typeof window !== "undefined" ? window : null, bindings = {}) {
+      if (!target?.addEventListener || !target?.removeEventListener) return { ok: false, reason: "keyboard-event-target-unavailable" };
+      const map = {
+        ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+        ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+        Space: "jump", KeyE: "interact", KeyF: "attack",
+        ...bindings
+      };
+      const down = event => {
+        const action = map[event.code] || map[event.key];
+        if (!action) return;
+        inputState[action] = true;
+        if (["left", "right", "up", "down", "jump", "interact", "attack"].includes(action)) event.preventDefault?.();
+      };
+      const up = event => {
+        const action = map[event.code] || map[event.key];
+        if (action) inputState[action] = false;
+      };
+      const blur = () => api.clearInput();
+      target.addEventListener("keydown", down);
+      target.addEventListener("keyup", up);
+      target.addEventListener("blur", blur);
+      return {
+        ok: true,
+        detach() {
+          target.removeEventListener("keydown", down);
+          target.removeEventListener("keyup", up);
+          target.removeEventListener("blur", blur);
+          api.clearInput();
+        }
+      };
+    },
+    on(type, listener) {
+      if (typeof listener !== "function") return () => {};
+      const key = String(type);
+      if (!listeners.has(key)) listeners.set(key, new Set());
+      listeners.get(key).add(listener);
+      return () => listeners.get(key)?.delete(listener);
+    },
+    drainEvents() { return eventQueue.splice(0).map(copy); },
+    drainAudioEvents() { return audioEvents.splice(0).map(copy); },
+    playSound(name, options = {}) {
+      const event = { name: String(name), options: copy(options), time: sceneTime };
+      audioEvents.push(event);
+      try { audioAdapter?.play?.(event); } catch { /* Audio adapters are isolated from game simulation. */ }
+      emit("audio", event);
+      return { ok: true, event: copy(event) };
+    },
+    playAnimation(objectId, name, { restart = true, loop } = {}) {
+      const object = findObject(objectId);
+      if (!object) return { ok: false, reason: "unknown-object" };
+      const clip = object.animations?.[name];
+      if (!clip) return { ok: false, reason: "unknown-animation" };
+      if (!object.animation || object.animation.name !== name || restart) {
+        object.animation = { name: String(name), time: 0, frameIndex: 0, playing: true, loop: loop ?? clip.loop !== false };
+        emit("animation_started", { objectId: object.id, animation: name });
+      }
+      return { ok: true, animation: copy(object.animation) };
+    },
+    spawnParticles({ x = 0, y = 0, z = 0, count = 8, color = "#ffffff", size = 5, life = 0.6, speed = 100, spread = Math.PI * 2, gravityScale = 0, layer = "world" } = {}) {
+      const safeCount = Math.round(clamp(count, 0, 500));
+      for (let index = 0; index < safeCount; index++) {
+        const angle = random() * spread;
+        const magnitude = random() * speed;
+        particles.push({
+          id: "particle-" + randomState.toString(36) + "-" + index,
+          x: number(x), y: number(y), z: number(z),
+          vx: Math.cos(angle) * magnitude,
+          vy: Math.sin(angle) * magnitude,
+          vz: (random() - 0.5) * magnitude * 0.25,
+          color: String(color),
+          size: clamp(size * (0.55 + random() * 0.9), 0.5, 100),
+          life: clamp(life, 0.01, 30),
+          remaining: clamp(life, 0.01, 30),
+          gravityScale: clamp(gravityScale, -10, 10),
+          opacity: 1,
+          layer: String(layer)
+        });
+      }
+      return { ok: true, count: safeCount };
+    },
+    interact(objectId, radius = 90) {
+      const actor = findObject(objectId);
+      if (!actor) return { ok: false, reason: "unknown-actor" };
+      const candidates = scene.objects.filter(object => object.id !== actor.id && object.visible && object.interactable)
+        .map(object => ({ object, distance: Math.hypot(object.x - actor.x, object.y - actor.y, (object.z - actor.z) * 0.5) }))
+        .filter(item => item.distance <= clamp(radius, 0, 10000))
+        .sort((a, b) => a.distance - b.distance);
+      const target = candidates[0]?.object;
+      if (!target) return { ok: false, reason: "no-interactable-in-range" };
+      emit("interaction", { actorId: actor.id, targetId: target.id });
+      return { ok: true, target: copy(target), distance: candidates[0].distance };
+    },
+    update(deltaSeconds, input = null) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
+      const dt = clamp(deltaSeconds, 0, 0.25);
+      if (input) api.setInputState(input);
+      accumulator = Math.min(accumulator + dt, stepSeconds * subStepLimit);
+      let steps = 0;
+      while (accumulator >= stepSeconds && steps < subStepLimit) {
+        simulate(stepSeconds);
+        accumulator -= stepSeconds;
+        steps++;
+      }
+      return { ok: true, steps, alpha: accumulator / stepSeconds, time: sceneTime };
+    },
+    save() {
+      return { schemaVersion: 2, scene: api.snapshot() };
+    },
+    load(payload) {
+      if (!payload || ![1, 2].includes(payload.schemaVersion) || !payload.scene ||
+        !Array.isArray(payload.scene.layers) || !Array.isArray(payload.scene.objects) ||
+        !Number.isFinite(Number(payload.scene.width)) || !Number.isFinite(Number(payload.scene.height))) {
+        return { ok: false, reason: "invalid-or-unsupported-2-5d-scene-save" };
+      }
+      try {
+        const restored = createGame2_5DScene(payload.scene);
+        const restoredState = restored.snapshot();
+        Object.assign(scene, copy(restoredState));
+        delete scene.time;
+        delete scene.particles;
+        delete scene.randomState;
+        particles = copy(restoredState.particles || []);
+        randomState = restoredState.randomState || randomState;
+        sceneTime = number(restoredState.time, 0);
+        accumulator = 0;
+        activeContacts = new Set();
+        audioEvents = [];
+        return { ok: true, snapshot: api.snapshot() };
+      } catch (error) {
+        return { ok: false, reason: "invalid-2-5d-scene-save", message: String(error?.message || error) };
+      }
+    },
+    dispose() {
+      disposed = true;
+      api.clearInput();
+      listeners.clear();
+      particles = [];
+      activeContacts.clear();
+      return { ok: true };
+    }
+  };
+
+  function applyController(object, dt, wasGrounded) {
+    if (!object.controller?.enabled || !object.body?.enabled) return;
+    const horizontal = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
+    const control = wasGrounded ? 1 : object.controller.airControl;
+    const desired = horizontal * object.controller.speed;
+    object.body.velocity.x += (desired - object.body.velocity.x) * clamp(control * 14 * dt, 0, 1);
+    if (inputState.jump && wasGrounded) {
+      object.body.velocity.y = -object.controller.jumpVelocity;
+      object.body.grounded = false;
+      emit("jump", { objectId: object.id });
+      api.playSound("jump", { objectId: object.id });
+    }
+  }
+
+  function integrateBodies(dt) {
+    for (const object of scene.objects) {
+      const body = object.body;
+      if (!body?.enabled || body.type === "static") continue;
+      const wasGrounded = body.grounded;
+      applyController(object, dt, wasGrounded);
+      body.grounded = false;
+      if (body.type === "dynamic") body.velocity.y += scene.gravity * body.gravityScale * dt;
+      body.velocity.x += body.acceleration.x * dt;
+      body.velocity.y += body.acceleration.y * dt;
+      body.velocity.z += body.acceleration.z * dt;
+      const speed = Math.hypot(body.velocity.x, body.velocity.y, body.velocity.z);
+      if (speed > body.maxSpeed) {
+        const ratio = body.maxSpeed / speed;
+        body.velocity.x *= ratio; body.velocity.y *= ratio; body.velocity.z *= ratio;
+      }
+      object.x += body.velocity.x * dt;
+      object.y += body.velocity.y * dt;
+      object.z += body.velocity.z * dt;
+      body.velocity.x *= Math.pow(body.friction, dt * 60);
+      if (body.type === "dynamic") body.velocity.y *= Math.pow(Math.max(body.friction, 0.98), dt * 60);
+      if (scene.worldBounds) clampToWorld(object);
+    }
+  }
+
+  function clampToWorld(object) {
+    const bounds = objectBounds(object);
+    const world = scene.worldBounds;
+    if (bounds.left < world.left) { object.x += world.left - bounds.left; if (object.body) object.body.velocity.x = Math.max(0, object.body.velocity.x); }
+    if (bounds.right > world.right) { object.x -= bounds.right - world.right; if (object.body) object.body.velocity.x = Math.min(0, object.body.velocity.x); }
+    if (bounds.top < world.top) { object.y += world.top - bounds.top; if (object.body) object.body.velocity.y = Math.max(0, object.body.velocity.y); }
+    if (bounds.bottom > world.bottom) {
+      object.y -= bounds.bottom - world.bottom;
+      if (object.body) { object.body.velocity.y = Math.min(0, object.body.velocity.y); object.body.grounded = true; }
+    }
+  }
+
+  function resolveCollisions() {
+    const currentContacts = new Set();
+    const collidable = scene.objects.filter(object => object.visible && object.collider?.enabled);
+    for (let i = 0; i < collidable.length; i++) {
+      const a = collidable[i];
+      for (let j = i + 1; j < collidable.length; j++) {
+        const b = collidable[j];
+        if (Math.abs(a.z - b.z) > Math.min(a.collider.depthTolerance, b.collider.depthTolerance)) continue;
+        if (!(a.collider.mask & b.collider.category) || !(b.collider.mask & a.collider.category)) continue;
+        const ba = objectBounds(a);
+        const bb = objectBounds(b);
+        if (!overlaps(ba, bb)) continue;
+        const key = pairKey(a.id, b.id);
+        currentContacts.add(key);
+        const sensor = a.collider.sensor || b.collider.sensor;
+        if (!sensor) resolvePair(a, b, ba, bb);
+        if (!activeContacts.has(key)) emit("collision_enter", { a: a.id, b: b.id, sensor });
+        emit(sensor ? "trigger_stay" : "collision_stay", { a: a.id, b: b.id });
+      }
+    }
+    for (const key of currentContacts) {
+      if (!activeContacts.has(key)) {
+        const [a, b] = key.split("::");
+        if (findObject(a)?.collider?.sensor || findObject(b)?.collider?.sensor) emit("trigger_enter", { a, b });
+      }
+    }
+    for (const key of activeContacts) {
+      if (!currentContacts.has(key)) {
+        const [a, b] = key.split("::");
+        emit("collision_exit", { a, b });
+        emit("trigger_exit", { a, b });
+      }
+    }
+    activeContacts = currentContacts;
+  }
+
+  function resolvePair(a, b, ba, bb) {
+    const overlapX = Math.min(ba.right - bb.left, bb.right - ba.left);
+    const overlapY = Math.min(ba.bottom - bb.top, bb.bottom - ba.top);
+    const bodyA = a.body;
+    const bodyB = b.body;
+    const dynamicA = bodyA?.enabled && bodyA.type !== "static";
+    const dynamicB = bodyB?.enabled && bodyB.type !== "static";
+    if (!dynamicA && !dynamicB) return;
+    const shareA = dynamicA && dynamicB ? 0.5 : dynamicA ? 1 : 0;
+    const shareB = dynamicA && dynamicB ? 0.5 : dynamicB ? 1 : 0;
+    const restitution = Math.max(bodyA?.restitution || 0, bodyB?.restitution || 0);
+    if (overlapX < overlapY) {
+      const direction = a.x < b.x ? -1 : 1;
+      a.x += direction * overlapX * shareA;
+      b.x -= direction * overlapX * shareB;
+      if (bodyA && dynamicA) bodyA.velocity.x = Math.abs(bodyA.velocity.x) * direction * restitution;
+      if (bodyB && dynamicB) bodyB.velocity.x = -Math.abs(bodyB.velocity.x) * direction * restitution;
+    } else {
+      const direction = a.y < b.y ? -1 : 1;
+      a.y += direction * overlapY * shareA;
+      b.y -= direction * overlapY * shareB;
+      if (bodyA && dynamicA) {
+        if (direction < 0 && bodyA.velocity.y > 0) bodyA.grounded = true;
+        bodyA.velocity.y = direction * Math.abs(bodyA.velocity.y) * restitution;
+      }
+      if (bodyB && dynamicB) {
+        if (direction > 0 && bodyB.velocity.y > 0) bodyB.grounded = true;
+        bodyB.velocity.y = -direction * Math.abs(bodyB.velocity.y) * restitution;
+      }
+    }
+  }
+
+  function updateAnimations(dt) {
+    for (const object of scene.objects) {
+      const state = object.animation;
+      const clip = state && object.animations?.[state.name];
+      if (!state?.playing || !clip) continue;
+      state.time += dt;
+      const frames = Array.isArray(clip.frames) ? clip.frames : [];
+      const totalDuration = frames.reduce((sum, frame) => sum + Math.max(0.001, number(frame.duration, 1 / Math.max(1, number(clip.frameRate, 8)))), 0);
+      if (frames.length) {
+        let time = state.time;
+        if (state.loop && totalDuration > 0) time %= totalDuration;
+        else if (time >= totalDuration) {
+          state.time = totalDuration;
+          state.playing = false;
+          emit("animation_finished", { objectId: object.id, animation: state.name });
+          continue;
+        }
+        let elapsed = 0;
+        let frameIndex = 0;
+        for (; frameIndex < frames.length - 1; frameIndex++) {
+          elapsed += Math.max(0.001, number(frames[frameIndex].duration, 1 / Math.max(1, number(clip.frameRate, 8))));
+          if (time < elapsed) break;
+        }
+        state.frameIndex = frameIndex;
+        const frame = frames[frameIndex];
+        object.payload.animationFrame = copy(frame);
+        if (frame.assetId) object.payload.visual = { ...(object.payload.visual || {}), assetId: frame.assetId, frame: frame.rect || null };
+      } else if (clip.frameCount) {
+        const fps = clamp(clip.frameRate ?? 8, 0.1, 120);
+        state.frameIndex = Math.floor(state.time * fps) % Math.max(1, Math.floor(clip.frameCount));
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (const particle of particles) {
+      particle.remaining -= dt;
+      particle.vy += scene.gravity * particle.gravityScale * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.z += particle.vz * dt;
+      particle.opacity = clamp(particle.remaining / particle.life, 0, 1);
+    }
+    particles = particles.filter(particle => particle.remaining > 0);
+  }
+
+  function updateCamera(dt) {
+    const target = scene.camera.followId && findObject(scene.camera.followId);
+    if (target) {
+      const lookAhead = target.body?.velocity?.x * scene.camera.lookAhead || 0;
+      const desiredX = target.x + lookAhead;
+      const desiredY = target.y - target.height * 0.15;
+      const smoothing = 1 - Math.pow(1 - scene.camera.smoothing, dt * 60);
+      scene.camera.x += (desiredX - scene.camera.x) * smoothing;
+      scene.camera.y += (desiredY - scene.camera.y) * smoothing;
+    }
+    if (scene.camera.shake.strength > 0.05) {
+      const amount = scene.camera.shake.strength;
+      scene.camera.shake.x = (random() * 2 - 1) * amount;
+      scene.camera.shake.y = (random() * 2 - 1) * amount;
+      scene.camera.shake.strength *= scene.camera.shake.decay;
+    } else {
+      scene.camera.shake.x = 0;
+      scene.camera.shake.y = 0;
+      scene.camera.shake.strength = 0;
+    }
+  }
+
+  function simulate(dt) {
+    sceneTime += dt;
+    integrateBodies(dt);
+    resolveCollisions();
+    updateAnimations(dt);
+    updateParticles(dt);
+    updateCamera(dt);
+  }
+
+  return api;
+}
