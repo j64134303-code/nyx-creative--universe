@@ -83,13 +83,13 @@ function nextFrame(timestamp) {
 requestAnimationFrame(nextFrame);
 ```
 
-Use a bounded delta from the animation-frame timestamp. The simulation uses a fixed timestep and bounded substeps; `update()` reports `droppedTimeSeconds` when it deliberately caps catch-up work to avoid a spiral of death.
+Use a bounded delta from the animation-frame timestamp. The simulation uses a fixed timestep and bounded substeps; `update()` reports `droppedTimeSeconds` for both oversized frame deltas and capped catch-up work to avoid a spiral of death. Disposing a scene detaches its keyboard adapters and rejects subsequent state mutations.
 
 ## Physics and collision
 
 Bodies support `static`, `dynamic` and `kinematic` types; velocity and acceleration on all three axes; gravity scale; mass; friction; restitution; maximum speed; and grounded state.
 
-Colliders support width, height and depth extents, x/y/z offsets, depth tolerance, category/mask filtering and sensor mode. Solid contacts resolve along the least-penetration axis in x, y or z; dynamic bodies separate according to inverse mass. A spatial-hash broadphase reduces unnecessary all-pairs checks. Sensor contacts emit trigger enter/stay/exit events; solid contacts emit collision enter/stay/exit events. Optional world bounds can constrain the depth interval with `near` and `far`.
+Colliders support width, height and depth extents, x/y/z offsets, depth tolerance, category/mask filtering and sensor mode. Solid contacts resolve along the least-penetration axis in x, y or z; dynamic bodies separate according to inverse mass. A spatial-hash broadphase reduces unnecessary all-pairs checks. Sensor contacts emit trigger enter/stay/exit events; solid contacts emit collision enter/stay/exit events. Scenes cap the runtime at 5,000 objects, 64 layers and 5,000 live particles; restored particle data is normalized before use. Optional world bounds can constrain the depth interval with `near` and `far`.
 
 World bounds constrain moving bodies. The built-in character controller supports left/right movement, up/down depth movement and jump. Custom controls can call `setInputState()`.
 
@@ -115,7 +115,7 @@ await assets.loadImage("hero-idle", "/assets/hero-idle.png");
 scene.renderToCanvas(context, { resolveAsset: assets.resolve });
 ```
 
-Concurrent requests for the same asset ID share one load. The manager exposes `register`, `loadImage`, `resolve`, `getMetadata`, `remove`, `snapshot` and `clear`.
+Concurrent requests for the same asset ID share one load. Failed or cancelled loads resolve with structured errors, and removed/replaced requests cannot later overwrite a newer asset. The manager exposes `register`, `loadImage`, `resolve`, `getMetadata`, `remove`, `snapshot` and `clear`.
 
 ## Audio
 
@@ -126,7 +126,7 @@ const scene = createGame2_5DScene({ audio });
 scene.playSound("footstep", { objectId: "player", volume: 0.7 });
 ```
 
-The audio engine uses Web Audio when available. It supports registered buffers, optional stereo panning, distance attenuation, looping, playback rate, master volume, mute, resume and voice stopping. The scene tracks the audio listener with the camera. Sound files must be supplied by the project; no commercial sound library is bundled.
+The audio engine uses Web Audio when available. It supports fetched/decoded sound assets, registered buffers, optional stereo panning, distance attenuation, looping, playback rate, master volume, mute, resume and voice stopping. Ended voices release their audio graph nodes. The scene tracks the audio listener with the camera. Sound files must be supplied by the project; no commercial sound library is bundled.
 
 ## Input, interaction and events
 
