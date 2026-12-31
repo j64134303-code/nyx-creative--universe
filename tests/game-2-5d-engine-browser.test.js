@@ -25,7 +25,7 @@ test("standalone 2.5D engine renders, animates, collides and responds to desktop
     const pageErrors = [];
     desktop.on("pageerror", error => pageErrors.push(error.message));
     const url = "http://127.0.0.1:" + address.port + "/tests/fixtures/game-2-5d-engine.html";
-    await desktop.goto(url, { waitUntil: "networkidle" });
+    await desktop.goto(url, { waitUntil: "domcontentloaded" });
     await desktop.waitForFunction(() => window.__NYX_2_5D__?.ready && window.__NYX_2_5D__?.render?.ok, { timeout: 20000 });
     await desktop.waitForFunction(() => window.__NYX_2_5D__?.scene?.getObject("hero")?.body?.grounded, { timeout: 12000 });
 
