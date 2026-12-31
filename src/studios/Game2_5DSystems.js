@@ -32,6 +32,8 @@ function normalizeCollider(collider) {
     offsetY: number(collider.offsetY),
     width: Math.max(0, number(collider.width ?? collider.w, 32)),
     height: Math.max(0, number(collider.height ?? collider.h, 48)),
+    offsetZ: number(collider.offsetZ),
+    depth: clamp(collider.depth ?? collider.depthSize ?? 64, 0.1, 100000),
     depthTolerance: clamp(collider.depthTolerance ?? 180, 0, 100000),
     category: clamp(collider.category ?? 1, 1, 0x7fffffff),
     mask: clamp(collider.mask ?? 0x7fffffff, 0, 0x7fffffff)
@@ -108,11 +110,13 @@ function objectBounds(object) {
   const height = collider?.height ?? object.height * object.scaleY;
   const x = object.x + (collider?.offsetX || 0);
   const y = object.y + (collider?.offsetY || 0);
-  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2, width, height };
+  const z = object.z + (collider?.offsetZ || 0);
+  const depth = collider?.depth ?? 64;
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2, near: z - depth / 2, far: z + depth / 2, width, height, depth };
 }
 
 function overlaps(a, b) {
-  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top && a.near < b.far && a.far > b.near;
 }
 
 export function createGame2_5DAudioEngine({
@@ -457,6 +461,8 @@ export function createGame2_5DScene({
       depth,
       opacity: object.opacity * layer.opacity,
       visible: object.visible && layer.visible,
+      blendMode: object.payload?.visual?.blendMode || layer.blendMode,
+      tint: object.payload?.visual?.tint || layer.tint,
       payload: object.payload,
       light: object.light,
       shadow: object.shadow,
@@ -992,32 +998,32 @@ export function createGame2_5DScene({
   function resolvePair(a, b, ba, bb) {
     const overlapX = Math.min(ba.right - bb.left, bb.right - ba.left);
     const overlapY = Math.min(ba.bottom - bb.top, bb.bottom - ba.top);
+    const overlapZ = Math.min(ba.far - bb.near, bb.far - ba.near);
     const bodyA = a.body;
     const bodyB = b.body;
     const dynamicA = bodyA?.enabled && bodyA.type !== "static";
     const dynamicB = bodyB?.enabled && bodyB.type !== "static";
     if (!dynamicA && !dynamicB) return;
-    const shareA = dynamicA && dynamicB ? 0.5 : dynamicA ? 1 : 0;
-    const shareB = dynamicA && dynamicB ? 0.5 : dynamicB ? 1 : 0;
+    const inverseMassA = dynamicA ? 1 / Math.max(0.001, bodyA.mass) : 0;
+    const inverseMassB = dynamicB ? 1 / Math.max(0.001, bodyB.mass) : 0;
+    const inverseMassTotal = inverseMassA + inverseMassB || 1;
+    const shareA = inverseMassA / inverseMassTotal;
+    const shareB = inverseMassB / inverseMassTotal;
+    const axis = overlapX <= overlapY && overlapX <= overlapZ ? "x" : overlapY <= overlapZ ? "y" : "z";
+    const direction = a[axis] < b[axis] ? -1 : 1;
+    const penetration = axis === "x" ? overlapX : axis === "y" ? overlapY : overlapZ;
     const restitution = Math.max(bodyA?.restitution || 0, bodyB?.restitution || 0);
-    if (overlapX < overlapY) {
-      const direction = a.x < b.x ? -1 : 1;
-      a.x += direction * overlapX * shareA;
-      b.x -= direction * overlapX * shareB;
-      if (bodyA && dynamicA) bodyA.velocity.x = Math.abs(bodyA.velocity.x) * direction * restitution;
-      if (bodyB && dynamicB) bodyB.velocity.x = -Math.abs(bodyB.velocity.x) * direction * restitution;
-    } else {
-      const direction = a.y < b.y ? -1 : 1;
-      a.y += direction * overlapY * shareA;
-      b.y -= direction * overlapY * shareB;
-      if (bodyA && dynamicA) {
-        if (direction < 0 && bodyA.velocity.y > 0) bodyA.grounded = true;
-        bodyA.velocity.y = direction * Math.abs(bodyA.velocity.y) * restitution;
-      }
-      if (bodyB && dynamicB) {
-        if (direction > 0 && bodyB.velocity.y > 0) bodyB.grounded = true;
-        bodyB.velocity.y = -direction * Math.abs(bodyB.velocity.y) * restitution;
-      }
+    a[axis] += direction * penetration * shareA;
+    b[axis] -= direction * penetration * shareB;
+    if (bodyA && dynamicA) {
+      if (axis === "y" && direction < 0 && bodyA.velocity.y > 0) bodyA.grounded = true;
+      if (bodyA.velocity[axis] * direction < 0) bodyA.velocity[axis] = 0;
+      else bodyA.velocity[axis] = Math.abs(bodyA.velocity[axis]) * direction * restitution;
+    }
+    if (bodyB && dynamicB) {
+      if (axis === "y" && direction > 0 && bodyB.velocity.y > 0) bodyB.grounded = true;
+      if (bodyB.velocity[axis] * direction > 0) bodyB.velocity[axis] = 0;
+      else bodyB.velocity[axis] = -Math.abs(bodyB.velocity[axis]) * direction * restitution;
     }
   }
 
