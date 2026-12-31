@@ -40,7 +40,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "survival-needs", label: "Hunger, thirst, temperature, fatigue and exposure simulation", runtime: true },
   { id: "environment-and-weather", label: "Deterministic weather, climate, visibility and flood hazards", runtime: true },
-  { id: "rendering-2-5d", label: "Layered depth, parallax and perspective composition", runtime: true },
+  { id: "rendering-2-5d", label: "Layered depth, parallax and perspective composition", runtime: false },
   { id: "cinematic-sequencing", label: "Timed camera, actor, subtitle, effect and branch sequences", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
@@ -69,7 +69,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
   if (has(/hunger|thirst|starvation|dehydration|body temperature|hypothermia|heatstroke|fatigue|sleep deprivation|survival needs/)) systems.push("survival-needs", "status-effects", "health-and-combat");
   if (has(/weather|climate|storm|rain|flood|snow|fog|heatwave|blizzard/)) systems.push("environment-and-weather");
-  if (has(/2\.5d|isometric|parallax|depth.?layered|layered depth|2d with depth/)) systems.push("rendering-2-5d");
+  // 2.5D projection primitives exist, but the renderer is not connected to the generated-game production pipeline. Do not advertise it as a ready runtime system.
   if (has(/cinematic|cutscene|camera track|subtitle track|film.?like sequence|voice.?over cue/)) systems.push("cinematic-sequencing");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
