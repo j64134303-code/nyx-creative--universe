@@ -57,7 +57,9 @@ test("generated 2.5D game plays, completes objectives and restores saved progres
     await page.keyboard.down("ArrowRight");
     await page.waitForTimeout(700);
     await page.keyboard.up("ArrowRight");
-    await page.keyboard.press("e");
+    await page.keyboard.down("e");
+    await page.waitForTimeout(160);
+    await page.keyboard.up("e");
     await page.waitForSelector(".objective.done", { timeout: 8000 });
     const saved = await page.evaluate(() => Object.keys(localStorage).some(key => key.includes("browser-acceptance")));
     assert.equal(saved, true, "Completing an objective should persist the game state.");
