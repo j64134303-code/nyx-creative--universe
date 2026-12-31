@@ -225,7 +225,12 @@ export function createGame2_5DAudioEngine({
         }
         const voice = { name, source, gain, panner };
         voices.add(voice);
-        source.onended = () => voices.delete(voice);
+        source.onended = () => {
+          voices.delete(voice);
+          try { source.disconnect?.(); } catch {}
+          try { gain.disconnect?.(); } catch {}
+          try { panner?.disconnect?.(); } catch {}
+        };
         source.start(0);
         return { ok: true, name, pan: panner?.pan.value ?? 0, attenuation, stop: () => {
           try { source.stop(); } catch { /* The voice may already have ended. */ }
