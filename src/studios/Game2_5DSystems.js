@@ -12,7 +12,7 @@ const DEFAULT_LAYERS = [
 function normalizeLayer(layer = {}, index = 0) {
   return {
     id: String(layer.id || "layer-" + index).slice(0, 100),
-    depth: clamp(layer.depth, -100000, 100000),
+    depth: clamp(layer.depth ?? 0, -100000, 100000),
     parallax: clamp(layer.parallax ?? 1, 0, 4),
     order: number(layer.order, index),
     visible: layer.visible !== false,
@@ -176,6 +176,8 @@ export function createGame2_5DScene({
   let particles = Array.isArray(initialParticles) ? copy(initialParticles) : [];
   let inputState = Object.create(null);
   let activeContacts = new Set();
+  let activeContactDetails = new Map();
+  let lastCollisionPairCount = 0;
   let audioEvents = [];
   const listeners = new Map();
   const audioAdapter = audio;
@@ -238,6 +240,7 @@ export function createGame2_5DScene({
     get version() { return 2; },
     get time() { return sceneTime; },
     get objectCount() { return scene.objects.length; },
+    get collisionPairCount() { return lastCollisionPairCount; },
     snapshot() {
       return {
         ...copy(scene),
@@ -587,6 +590,7 @@ export function createGame2_5DScene({
         sceneTime = number(restoredState.time, 0);
         accumulator = 0;
         activeContacts = new Set();
+        activeContactDetails = new Map();
         audioEvents = [];
         return { ok: true, snapshot: api.snapshot() };
       } catch (error) {
@@ -656,38 +660,81 @@ export function createGame2_5DScene({
 
   function resolveCollisions() {
     const currentContacts = new Set();
+    const currentDetails = new Map();
     const collidable = scene.objects.filter(object => object.visible && object.collider?.enabled);
-    for (let i = 0; i < collidable.length; i++) {
-      const a = collidable[i];
-      for (let j = i + 1; j < collidable.length; j++) {
-        const b = collidable[j];
-        if (Math.abs(a.z - b.z) > Math.min(a.collider.depthTolerance, b.collider.depthTolerance)) continue;
-        if (!(a.collider.mask & b.collider.category) || !(b.collider.mask & a.collider.category)) continue;
-        const ba = objectBounds(a);
-        const bb = objectBounds(b);
-        if (!overlaps(ba, bb)) continue;
-        const key = pairKey(a.id, b.id);
-        currentContacts.add(key);
-        const sensor = a.collider.sensor || b.collider.sensor;
-        if (!sensor) resolvePair(a, b, ba, bb);
-        if (!activeContacts.has(key)) emit("collision_enter", { a: a.id, b: b.id, sensor });
-        emit(sensor ? "trigger_stay" : "collision_stay", { a: a.id, b: b.id });
+    const buckets = new Map();
+    const candidatePairs = new Map();
+    const overflow = [];
+    const cellSize = 128;
+    const maxCellsPerObject = 256;
+
+    // Spatial hashing keeps broad-phase work proportional to occupied world cells
+    // instead of comparing every object against every other object.
+    for (const object of collidable) {
+      const bounds = objectBounds(object);
+      const minCellX = Math.floor(bounds.left / cellSize);
+      const maxCellX = Math.floor((bounds.right - 0.001) / cellSize);
+      const minCellY = Math.floor(bounds.top / cellSize);
+      const maxCellY = Math.floor((bounds.bottom - 0.001) / cellSize);
+      const cellCount = (maxCellX - minCellX + 1) * (maxCellY - minCellY + 1);
+      if (cellCount > maxCellsPerObject) {
+        overflow.push(object);
+        continue;
+      }
+      for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+        for (let cellY = minCellY; cellY <= maxCellY; cellY++) {
+          const cellKey = cellX + "," + cellY;
+          const bucket = buckets.get(cellKey) || [];
+          for (const other of bucket) {
+            const key = pairKey(object.id, other.id);
+            if (!candidatePairs.has(key)) candidatePairs.set(key, [other, object]);
+          }
+          bucket.push(object);
+          buckets.set(cellKey, bucket);
+        }
       }
     }
-    for (const key of currentContacts) {
-      if (!activeContacts.has(key)) {
-        const [a, b] = key.split("::");
-        if (findObject(a)?.collider?.sensor || findObject(b)?.collider?.sensor) emit("trigger_enter", { a, b });
+    for (const large of overflow) {
+      for (const other of collidable) {
+        if (large === other) continue;
+        const key = pairKey(large.id, other.id);
+        if (!candidatePairs.has(key)) candidatePairs.set(key, [large, other]);
       }
     }
-    for (const key of activeContacts) {
+
+    const pairs = [...candidatePairs.values()].sort((left, right) =>
+      left[0].id.localeCompare(right[0].id) || left[1].id.localeCompare(right[1].id)
+    );
+    lastCollisionPairCount = pairs.length;
+
+    for (const [a, b] of pairs) {
+      const depthA = a.z + (layerFor(a.layer)?.depth || 0);
+      const depthB = b.z + (layerFor(b.layer)?.depth || 0);
+      if (Math.abs(depthA - depthB) > Math.min(a.collider.depthTolerance, b.collider.depthTolerance)) continue;
+      if (!(a.collider.mask & b.collider.category) || !(b.collider.mask & a.collider.category)) continue;
+      const ba = objectBounds(a);
+      const bb = objectBounds(b);
+      if (!overlaps(ba, bb)) continue;
+
+      const key = pairKey(a.id, b.id);
+      const sensor = a.collider.sensor || b.collider.sensor;
+      currentContacts.add(key);
+      currentDetails.set(key, { a: a.id, b: b.id, sensor });
+      if (!sensor) resolvePair(a, b, ba, bb);
+      if (!activeContacts.has(key)) emit("collision_enter", { a: a.id, b: b.id, sensor });
+      if (sensor) emit("trigger_stay", { a: a.id, b: b.id });
+      else emit("collision_stay", { a: a.id, b: b.id });
+      if (sensor && !activeContacts.has(key)) emit("trigger_enter", { a: a.id, b: b.id });
+    }
+
+    for (const [key, detail] of activeContactDetails) {
       if (!currentContacts.has(key)) {
-        const [a, b] = key.split("::");
-        emit("collision_exit", { a, b });
-        emit("trigger_exit", { a, b });
+        emit("collision_exit", { a: detail.a, b: detail.b });
+        if (detail.sensor) emit("trigger_exit", { a: detail.a, b: detail.b });
       }
     }
     activeContacts = currentContacts;
+    activeContactDetails = currentDetails;
   }
 
   function resolvePair(a, b, ba, bb) {
