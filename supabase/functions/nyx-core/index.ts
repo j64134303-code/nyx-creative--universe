@@ -4,7 +4,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegist
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
 import { buildCloudflareChatCompletionRequest } from "../_shared/nyx-cloudflare-chat-request.js";
-import { resolveExplicitGameCreation } from "./game-creation-intent.js";
+import { createLocalGamePlannerResult, resolveExplicitGameCreation } from "./game-creation-intent.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6188,6 +6188,20 @@ async function generateNYXStructuredResponse(
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)),
       failure: safeFailure
     });
+    const localGamePlan = createLocalGamePlannerResult({
+      message: context.message,
+      studioId: context.studio.id,
+      universalMode: context.universalMode,
+      contractVersion: PRODUCTION_CONTRACT_VERSION
+    });
+    if (localGamePlan) {
+      console.warn("NYX is using the constrained local Games planner because all configured AI providers are unavailable.", {
+        model: localGamePlan.model,
+        leadStudio: "games",
+        operation: "create_game"
+      });
+      return localGamePlan;
+    }
     throw new Error(
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
@@ -6269,6 +6283,20 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
+      const localGamePlan = createLocalGamePlannerResult({
+        message: context.message,
+        studioId: context.studio.id,
+        universalMode: context.universalMode,
+        contractVersion: PRODUCTION_CONTRACT_VERSION
+      });
+      if (localGamePlan) {
+        console.warn("NYX is using the constrained local Games planner because structured AI repair failed.", {
+          model: localGamePlan.model,
+          leadStudio: "games",
+          operation: "create_game"
+        });
+        return localGamePlan;
+      }
       throw new Error(
         "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
         (safeFailure || "No valid structured plan was returned.") +
