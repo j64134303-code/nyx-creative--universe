@@ -274,23 +274,42 @@ export function createGame2_5DAssetManager({
   const notify = detail => {
     try { onProgress?.(copy(detail)); } catch { /* Progress observers cannot interrupt asset loading. */ }
   };
+  const cancelRequest = (key, reason = "asset-load-cancelled") => {
+    const request = pending.get(key);
+    if (!request) return false;
+    request.cancelled = true;
+    pending.delete(key);
+    if (request.image) {
+      request.image.onload = null;
+      request.image.onerror = null;
+      try { request.image.src = ""; } catch {}
+    }
+    request.resolve?.({ ok: false, reason, id: key });
+    notify({ id: key, loaded: assets.size, status: "cancelled" });
+    return true;
+  };
   const register = (id, asset, metadata = {}) => {
     const key = String(id || "").trim();
     if (!key || !asset) return { ok: false, reason: "asset-id-and-source-required" };
-    assets.set(key, { asset, metadata: copy(metadata) || {} });
-    pending.delete(key);
+    cancelRequest(key, "asset-load-replaced-by-registration");
+    const safeMetadata = copy(metadata) || {};
+    assets.set(key, { asset, metadata: safeMetadata });
     notify({ id: key, loaded: assets.size, status: "loaded" });
-    return { ok: true, id: key, metadata: copy(assets.get(key).metadata) };
+    return { ok: true, id: key, metadata: copy(safeMetadata) };
   };
   return {
     get size() { return assets.size; },
+    get pendingCount() { return pending.size; },
     register,
     async loadImage(id, source, options = {}) {
       const key = String(id || "").trim();
       if (!key || !source) return { ok: false, reason: "asset-id-and-image-source-required" };
       if (assets.has(key)) return { ok: true, id: key, cached: true, metadata: copy(assets.get(key).metadata) };
-      if (pending.has(key)) return pending.get(key);
-      const task = Promise.resolve().then(() => new Promise(resolve => {
+      if (pending.has(key)) return pending.get(key).promise;
+      const request = { image: null, resolve: null, promise: null, cancelled: false };
+      pending.set(key, request);
+      request.promise = new Promise(resolve => {
+        request.resolve = resolve;
         let image;
         try { image = createImage?.(); }
         catch (error) {
@@ -303,45 +322,51 @@ export function createGame2_5DAssetManager({
           resolve({ ok: false, reason: "image-loading-unavailable" });
           return;
         }
+        request.image = image;
         image.onload = () => {
+          if (request.cancelled || pending.get(key) !== request) {
+            resolve({ ok: false, reason: "asset-load-cancelled", id: key });
+            return;
+          }
           const metadata = {
             kind: "image",
             source: String(source),
             width: number(image.naturalWidth || image.width),
             height: number(image.naturalHeight || image.height)
           };
-          const result = register(key, image, metadata);
+          assets.set(key, { asset: image, metadata });
           pending.delete(key);
-          resolve(result);
+          notify({ id: key, loaded: assets.size, status: "loaded" });
+          resolve({ ok: true, id: key, metadata: copy(metadata) });
         };
         image.onerror = error => {
-          pending.delete(key);
+          if (pending.get(key) === request) pending.delete(key);
           notify({ id: key, loaded: assets.size, status: "failed" });
           resolve({ ok: false, reason: "image-load-failed", message: String(error?.message || error || "Image could not be loaded.") });
         };
         if ("crossOrigin" in image || options.crossOrigin) image.crossOrigin = options.crossOrigin ?? "anonymous";
         if ("decoding" in image) image.decoding = options.decoding || "async";
         image.src = String(source);
-      }));
-      pending.set(key, task);
-      return task;
+      });
+      return request.promise;
     },
     resolve(id) { return assets.get(String(id))?.asset || null; },
     getMetadata(id) { return copy(assets.get(String(id))?.metadata || null); },
     remove(id) {
       const key = String(id);
       const removed = assets.delete(key);
-      pending.delete(key);
-      return { ok: removed };
+      const cancelled = cancelRequest(key);
+      return { ok: removed || cancelled, removed, cancelled };
     },
     snapshot() {
       return [...assets.entries()].map(([id, entry]) => ({ id, metadata: copy(entry.metadata) }));
     },
     clear() {
       const count = assets.size;
+      const pendingCount = pending.size;
+      for (const key of [...pending.keys()]) cancelRequest(key);
       assets.clear();
-      pending.clear();
-      return { ok: true, removed: count };
+      return { ok: true, removed: count, cancelled: pendingCount };
     }
   };
 }
