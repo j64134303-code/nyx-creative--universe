@@ -58,4 +58,5 @@ test("every Game Creation 2.5D preview and save path enforces production accepta
     const call = workspace.slice(match.index, match.index + 400);
     assert.match(call, /productionQuality:true/, "A 2.5D build path bypasses the production quality gate.");
   }
+  assert.match(workspace, /buildGame2_5DFile\(\{\.\.\.options,sceneBlueprint:twoFiveDBlueprint,assetManifest:twoFiveDAssetManifest,productionQuality:true/);
 });
