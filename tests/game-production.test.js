@@ -189,8 +189,8 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);\n assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);\n assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
  assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
@@ -202,7 +202,7 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /Playable 2D browser prototype generated and saved/);
  assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
 });
-test("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
+\ntest("2.5D requests are never routed to the generic 2D prototype fallback", async () => {\n const { readFile } = await import("node:fs/promises");\n const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");\n assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\\.dimensionPlan\\?\\.requested\\|\\|\\[\\]\\)\\.includes\\("2\\.5d"\\)/);\n assert.match(workspace, /!requiresLayered2D5D&&projectSpec\\.targetPlatforms\\.includes\\("browser"\\)/);\n assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\\?createGameHtml/);\n});\n\ntest("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
