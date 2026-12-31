@@ -693,6 +693,6 @@ test("2.5D renderer falls back safely when an image is incomplete or its resolve
     const { context, calls } = createCanvasContext();
     const result = scene.renderToCanvas(context, { resolveAsset });
     assert.equal(result.ok, true);
-    assert.ok(calls.some(call => call[0] === "fillRect"), "A safe procedural fallback must render when sprite assets are unavailable.");
+    assert.ok(calls.filter(call => call[0] === "fillRect").length >= 2, "A safe procedural fallback must render when sprite assets are unavailable.");
   }
 });
