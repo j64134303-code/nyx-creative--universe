@@ -385,7 +385,9 @@ export function createGame2_5DScene({
       left: number(worldBounds.left, -1000000),
       right: number(worldBounds.right, 1000000),
       top: number(worldBounds.top, -1000000),
-      bottom: number(worldBounds.bottom, 1000000)
+      bottom: number(worldBounds.bottom, 1000000),
+      near: number(worldBounds.near, -100000),
+      far: number(worldBounds.far, 100000)
     } : null,
     ambientLight: clamp(ambientLight, 0, 1),
     fog: fog ? { color: String(fog.color || "#8b98a8"), opacity: clamp(fog.opacity ?? 0.12, 0, 1), depth: clamp(fog.depth ?? 0.3, 0, 1) } : null
@@ -914,6 +916,8 @@ export function createGame2_5DScene({
       object.y -= bounds.bottom - world.bottom;
       if (object.body) { object.body.velocity.y = Math.min(0, object.body.velocity.y); object.body.grounded = true; }
     }
+    if (bounds.near < world.near) { object.z += world.near - bounds.near; if (object.body) object.body.velocity.z = Math.max(0, object.body.velocity.z); }
+    if (bounds.far > world.far) { object.z -= bounds.far - world.far; if (object.body) object.body.velocity.z = Math.min(0, object.body.velocity.z); }
   }
 
   function resolveCollisions() {
@@ -1053,10 +1057,30 @@ export function createGame2_5DScene({
         state.frameIndex = frameIndex;
         const frame = frames[frameIndex];
         object.payload.animationFrame = copy(frame);
-        if (frame.assetId) object.payload.visual = { ...(object.payload.visual || {}), assetId: frame.assetId, frame: frame.rect || null };
+        const assetId = frame.assetId || clip.assetId || object.payload?.visual?.assetId;
+        if (assetId) object.payload.visual = { ...(object.payload.visual || {}), assetId, frame: frame.rect || frame.sourceRect || null };
+        else if (frame.visual && typeof frame.visual === "object") object.payload.visual = { ...(object.payload.visual || {}), ...copy(frame.visual) };
       } else if (clip.frameCount) {
         const fps = clamp(clip.frameRate ?? 8, 0.1, 120);
-        state.frameIndex = Math.floor(state.time * fps) % Math.max(1, Math.floor(clip.frameCount));
+        const frameCount = Math.max(1, Math.floor(clip.frameCount));
+        state.frameIndex = state.loop ? Math.floor(state.time * fps) % frameCount : Math.min(frameCount - 1, Math.floor(state.time * fps));
+        const frameWidth = number(clip.frameWidth ?? clip.width);
+        const frameHeight = number(clip.frameHeight ?? clip.height);
+        const columns = Math.max(1, Math.floor(number(clip.columns, frameCount)));
+        if (clip.assetId && frameWidth > 0 && frameHeight > 0) {
+          const column = state.frameIndex % columns;
+          const row = Math.floor(state.frameIndex / columns);
+          const spacing = Math.max(0, number(clip.spacing));
+          const margin = Math.max(0, number(clip.margin));
+          const rect = {
+            x: margin + column * (frameWidth + spacing),
+            y: margin + row * (frameHeight + spacing),
+            width: frameWidth,
+            height: frameHeight
+          };
+          object.payload.animationFrame = { assetId: clip.assetId, rect };
+          object.payload.visual = { ...(object.payload.visual || {}), assetId: clip.assetId, frame: rect };
+        }
       }
     }
   }
