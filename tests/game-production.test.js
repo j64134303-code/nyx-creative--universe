@@ -352,9 +352,9 @@ test("2.5D hybrid briefs preserve both rendering dimensions and remain blocked f
  assert.match(workspace, /dimensions:p\.dimensions\|\|p\.dimension\|\|p\.renderingModes\|\|p\.renderingMode/);
  assert.match(workspace, /!\/\\b\(\?:3d\|2\\\.5d\)\b\|isometric\|depth\.\?layered\|2d with depth/);
  assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
- const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
- assert.match(core, /requires3D: \/\\\\b\(\?:3d\|three\[- \]dimensional/);
- assert.match(core, /dimension: \/\\\\b2\\\\\.5d/);
+ const gameIntent = await readFile(new URL("../supabase/functions/nyx-core/game-creation-intent.js", import.meta.url), "utf8");
+ assert.match(gameIntent, /const is25D = \/\\\\b2\\\\\.5d/);
+ assert.match(gameIntent, /const is3D = !is25D/);
 });
 
 test("NYX 2.5D canvas renderer draws generated depth-layered scene objects", async () => {
