@@ -213,7 +213,7 @@ test("2.5D requests are never routed to the generic 2D prototype fallback", asyn
  assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
 });
 
-ntest("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
+test("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
