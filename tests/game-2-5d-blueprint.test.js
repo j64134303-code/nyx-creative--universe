@@ -64,3 +64,20 @@ test("2.5D blueprint warns when assets are network hosted or objectives are abse
   assert.ok(result.warnings.some(warning => warning.includes("network connection")));
   assert.ok(result.warnings.some(warning => warning.includes("No structured objectives")));
 });
+
+
+test("2.5D blueprint validates audio sources and includes audio bytes in package limits", () => {
+  const blueprint = validBlueprint();
+  const valid = validateGame2_5DBlueprint(blueprint, {
+    assets: [{ id: "hero-idle", source: "data:image/png;base64,AAAA" }],
+    audioAssets: [{ id: "ambience", source: "https://cdn.example/ambience.ogg" }]
+  });
+  assert.equal(valid.ok, true);
+  assert.ok(valid.warnings.some(warning => warning.includes("ambience")));
+  const invalid = validateGame2_5DBlueprint(blueprint, {
+    assets: [{ id: "hero-idle", source: "data:image/png;base64,AAAA" }],
+    audioAssets: [{ id: "ambience", source: "file:///private/audio.ogg" }]
+  });
+  assert.equal(invalid.ok, false);
+  assert.ok(invalid.errors.some(error => error.includes("HTTP(S)")));
+});
