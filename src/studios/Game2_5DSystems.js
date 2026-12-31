@@ -408,7 +408,7 @@ export function createGame2_5DScene({
       shake: { x: number(camera.shake?.x), y: number(camera.shake?.y), strength: clamp(camera.shake?.strength ?? 0, 0, 100), decay: clamp(camera.shake?.decay ?? 0.9, 0, 0.999) },
       deadZone: camera.deadZone ? copy(camera.deadZone) : null
     },
-    layers: (Array.isArray(layers) && layers.length ? layers : DEFAULT_LAYERS).map(normalizeLayer),
+    layers: (Array.isArray(layers) && layers.length ? layers : DEFAULT_LAYERS).slice(0, 64).map(normalizeLayer),
     objects: [],
     gravity: clamp(gravity, -10000, 10000),
     worldBounds: worldBounds ? {
@@ -423,7 +423,7 @@ export function createGame2_5DScene({
     fog: fog ? { color: String(fog.color || "#8b98a8"), opacity: clamp(fog.opacity ?? 0.12, 0, 1), depth: clamp(fog.depth ?? 0.3, 0, 1) } : null
   };
   const ids = new Set();
-  for (const [index, input] of (Array.isArray(objects) ? objects : []).entries()) {
+  for (const [index, input] of (Array.isArray(objects) ? objects.slice(0, 5000) : []).entries()) {
     const object = normalizeObject(input, index);
     if (ids.has(object.id)) throw new Error("Duplicate 2.5D scene object id: " + object.id);
     ids.add(object.id);
@@ -435,13 +435,14 @@ export function createGame2_5DScene({
   let accumulator = 0;
   let disposed = false;
   let randomState = (Number(initialRandomState ?? seed) >>> 0) || 1;
-  let particles = Array.isArray(initialParticles) ? copy(initialParticles) : [];
+  let particles = Array.isArray(initialParticles) ? copy(initialParticles.slice(0, 5000)) : [];
   let inputState = Object.create(null);
   let activeContacts = new Set();
   let activeContactDetails = new Map();
   let lastCollisionPairCount = 0;
   let audioEvents = [];
   const listeners = new Map();
+  const inputDetachers = new Set();
   const audioAdapter = audio;
   const layerFor = id => scene.layers.find(layer => layer.id === id) || scene.layers.find(layer => layer.id === "world") || scene.layers[0];
   const random = () => {
@@ -524,6 +525,7 @@ export function createGame2_5DScene({
       if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, reason: "invalid-object" };
       const object = normalizeObject(input, scene.objects.length);
       if (findObject(object.id)) return { ok: false, reason: "duplicate-object-id" };
+      if (scene.objects.length >= 5000) return { ok: false, reason: "scene-object-limit-reached", limit: 5000 };
       scene.objects.push(object);
       emit("object_added", { objectId: object.id });
       return { ok: true, object: copy(object) };
@@ -743,6 +745,7 @@ export function createGame2_5DScene({
     },
     clearInput() { inputState = Object.create(null); },
     attachInput(target = typeof window !== "undefined" ? window : null, bindings = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       if (!target?.addEventListener || !target?.removeEventListener) return { ok: false, reason: "keyboard-event-target-unavailable" };
       const map = {
         ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
@@ -764,15 +767,15 @@ export function createGame2_5DScene({
       target.addEventListener("keydown", down);
       target.addEventListener("keyup", up);
       target.addEventListener("blur", blur);
-      return {
-        ok: true,
-        detach() {
-          target.removeEventListener("keydown", down);
-          target.removeEventListener("keyup", up);
-          target.removeEventListener("blur", blur);
-          api.clearInput();
-        }
+      const detach = () => {
+        target.removeEventListener("keydown", down);
+        target.removeEventListener("keyup", up);
+        target.removeEventListener("blur", blur);
+        inputDetachers.delete(detach);
+        api.clearInput();
       };
+      inputDetachers.add(detach);
+      return { ok: true, detach };
     },
     on(type, listener) {
       if (typeof listener !== "function") return () => {};
@@ -860,6 +863,7 @@ export function createGame2_5DScene({
       return { schemaVersion: 2, scene: api.snapshot() };
     },
     load(payload) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       if (!payload || ![1, 2].includes(payload.schemaVersion) || !payload.scene ||
         !Array.isArray(payload.scene.layers) || !Array.isArray(payload.scene.objects) ||
         !Number.isFinite(Number(payload.scene.width)) || !Number.isFinite(Number(payload.scene.height))) {
@@ -886,6 +890,8 @@ export function createGame2_5DScene({
     },
     dispose() {
       disposed = true;
+      for (const detach of [...inputDetachers]) detach();
+      inputDetachers.clear();
       api.clearInput();
       listeners.clear();
       particles = [];
