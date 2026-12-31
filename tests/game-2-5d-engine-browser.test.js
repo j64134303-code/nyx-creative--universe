@@ -75,7 +75,7 @@ test("standalone 2.5D engine renders, animates, collides and responds to desktop
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     mobile.on("pageerror", error => pageErrors.push(error.message));
-    await mobile.goto(url, { waitUntil: "networkidle" });
+    await mobile.goto(url, { waitUntil: "domcontentloaded" });
     await mobile.waitForFunction(() => window.__NYX_2_5D__?.ready && window.__NYX_2_5D__?.scene?.getObject("hero")?.body?.grounded, { timeout: 20000 });
     const mobileStart = await mobile.evaluate(() => window.__NYX_2_5D__.scene.getObject("hero").x);
     await mobile.locator('[data-action="right"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
