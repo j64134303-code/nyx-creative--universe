@@ -105,7 +105,7 @@ export function createGameCinematicSequence({ duration = 30, tracks = [], cues =
       evaluate();
       return { snapshot: api.snapshot(), events };
     },
-    save() { return { schemaVersion: 1, state: api.snapshot() }; },
+    save() { return { schemaVersion: 1, definition: { duration: state.duration, tracks: copy(cleanTracks), cues: copy(cleanCues), branches: copy(branches) }, state: api.snapshot() }; },
     load(payload) {
       if (!payload || payload.schemaVersion !== 1 || !payload.state || payload.state.version !== 1 ||
         !Number.isFinite(Number(payload.state.duration)) || !Number.isFinite(Number(payload.state.time)) ||
