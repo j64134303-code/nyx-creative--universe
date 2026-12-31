@@ -139,7 +139,7 @@ test("2.5D collision sensors emit enter, stay and exit events without blocking m
   assert.ok(scene.drainEvents().some(event => event.type === "trigger_enter"));
   scene.update(1 / 60);
   assert.ok(scene.drainEvents().some(event => event.type === "trigger_stay"));
-  scene.update(1 / 60, { right: true });
+  scene.updateObject("hero", { x: 100 });
   scene.update(1 / 60);
   assert.ok(scene.drainEvents().some(event => event.type === "trigger_exit"));
 });
