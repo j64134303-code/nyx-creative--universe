@@ -50,6 +50,7 @@ test("production acceptance passes a fully authored depth-world contract", () =>
 test("production acceptance catches missing objective targets, animations and real assets", () => {
   const scene = productionScene();
   scene.objects[0].animations = { idle: {} };
+  scene.objects.find(object => object.id === "radio-beacon").light = null;
   scene.objectives[0].targetId = "missing-radio";
   const manifest = manifestFor(scene);
   manifest.assets = manifest.assets.filter(asset => asset.id !== "explorer");
@@ -60,4 +61,5 @@ test("production acceptance catches missing objective targets, animations and re
   assert.ok(result.errors.some(error => error.includes("resolved authored image")));
   assert.ok(result.errors.some(error => error.includes("interactable target")));
   assert.ok(result.errors.some(error => error.includes("ambience")));
+  assert.ok(result.errors.some(error => error.includes("authored radial light source")));
 });
