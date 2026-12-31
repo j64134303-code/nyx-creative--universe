@@ -105,21 +105,21 @@ function normalizeObject(object = {}, index = 0) {
 }
 
 function normalizeParticle(particle = {}, index = 0) {
-  const life = clamp(particle.life ?? 0.6, 0.01, 30);
+  const life = clamp(number(particle.life, 0.6), 0.01, 30);
   return {
     id: String(particle.id || "particle-" + index).slice(0, 120),
-    x: clamp(particle.x ?? 0, -1000000, 1000000),
-    y: clamp(particle.y ?? 0, -1000000, 1000000),
-    z: clamp(particle.z ?? 0, -100000, 100000),
-    vx: clamp(particle.vx ?? 0, -100000, 100000),
-    vy: clamp(particle.vy ?? 0, -100000, 100000),
-    vz: clamp(particle.vz ?? 0, -100000, 100000),
+    x: clamp(number(particle.x, 0), -1000000, 1000000),
+    y: clamp(number(particle.y, 0), -1000000, 1000000),
+    z: clamp(number(particle.z, 0), -100000, 100000),
+    vx: clamp(number(particle.vx, 0), -100000, 100000),
+    vy: clamp(number(particle.vy, 0), -100000, 100000),
+    vz: clamp(number(particle.vz, 0), -100000, 100000),
     color: String(particle.color || "#ffffff").slice(0, 80),
-    size: clamp(particle.size ?? 5, 0.5, 100),
+    size: clamp(number(particle.size, 5), 0.5, 100),
     life,
     remaining: clamp(particle.remaining ?? life, 0, life),
-    gravityScale: clamp(particle.gravityScale ?? 0, -10, 10),
-    opacity: clamp(particle.opacity ?? 1, 0, 1),
+    gravityScale: clamp(number(particle.gravityScale, 0), -10, 10),
+    opacity: clamp(number(particle.opacity, 1), 0, 1),
     layer: String(particle.layer || "world").slice(0, 100)
   };
 }
