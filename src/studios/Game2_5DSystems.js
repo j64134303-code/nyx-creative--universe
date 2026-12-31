@@ -422,7 +422,7 @@ export function createGame2_5DScene({
         context.restore();
       }
       context.restore();
-      return { ok: true, drawn, objectCount: frame.length, particleCount: particles.length, width: canvas.width, height: canvas.height, dimension: "2.5d", sceneVersion: 2 };
+      return { ok: true, drawn, objectCount: frame.length, particleCount: particles.length, width: canvas.width, height: canvas.height, dimension: "2.5d", projectionMode: scene.projectionMode, sceneVersion: 2 };
     },
     moveCamera(x, y, zoom = scene.camera.zoom) {
       scene.camera.x = clamp(x, -1000000, 1000000);
