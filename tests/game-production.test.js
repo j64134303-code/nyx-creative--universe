@@ -317,3 +317,17 @@ test("ordinary phone-and-computer game requests use the shared responsive browse
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
 });
+
+
+test("Subway Escape renders through the connected 2.5D scene projection with perspective geometry and human actors", async () => {
+ const { createSubwayEscapeGameHtml } = await import("../src/studios/SubwayEscapeGame.js");
+ const html = createSubwayEscapeGameHtml({ title:"Subway Escape: Night Shift", gameInstanceId:"nyx-2-5d-render-test" });
+ assert.match(html, /createGame2_5DScene/);
+ assert.match(html, /focalLength:610/);
+ assert.match(html, /scene\.projectPoint/);
+ assert.match(html, /function person\(/);
+ assert.match(html, /polygon\(\[farL,farR,nearR,nearL\]/);
+ assert.match(html, /function draw\(\)/);
+ assert.match(html, /data-move=/);
+ assert.match(html, /nyx\.subway-escape-night-shift/);
+});
