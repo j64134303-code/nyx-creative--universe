@@ -191,7 +191,7 @@ test("timed status effects apply periodic damage or healing and expire", () => {
 
 
 
-test("the shared runtime exposes a connected 2.5D composition scene to browser game bundles", () => {
+test("2.5D projection helpers remain available without claiming a connected production renderer", () => {
   const spec = createGameProjectSpec({
     title: "Depth Garden",
     brief: "Create an isometric 2.5D world with layered parallax scenery and depth-aware characters.",
@@ -199,7 +199,7 @@ test("the shared runtime exposes a connected 2.5D composition scene to browser g
     targetPlatforms: ["browser"]
   });
   assert.equal(spec.runtimeSystems.includes("rendering-2-5d"), false, "projection helpers are not a connected production renderer");
-  assert.ok(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready);
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready, false);
   const game = createGameRuntime({ spec });
   const scene = game.create2_5DScene({ objects: [{ id: "player", x: 0, y: 0, z: 2 }] });
   assert.equal(scene.renderFrame()[0].id, "player");
