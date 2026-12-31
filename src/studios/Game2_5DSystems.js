@@ -256,6 +256,84 @@ export function createGame2_5DAudioEngine({
   };
 }
 
+export function createGame2_5DAssetManager({
+  createImage = () => typeof Image !== "undefined" ? new Image() : null,
+  onProgress = null
+} = {}) {
+  const assets = new Map();
+  const pending = new Map();
+  const notify = detail => {
+    try { onProgress?.(copy(detail)); } catch { /* Progress observers cannot interrupt asset loading. */ }
+  };
+  const register = (id, asset, metadata = {}) => {
+    const key = String(id || "").trim();
+    if (!key || !asset) return { ok: false, reason: "asset-id-and-source-required" };
+    assets.set(key, { asset, metadata: copy(metadata) || {} });
+    notify({ id: key, loaded: assets.size, status: "loaded" });
+    return { ok: true, id: key, metadata: copy(assets.get(key).metadata) };
+  };
+  return {
+    get size() { return assets.size; },
+    register,
+    async loadImage(id, source, options = {}) {
+      const key = String(id || "").trim();
+      if (!key || !source) return { ok: false, reason: "asset-id-and-image-source-required" };
+      if (assets.has(key)) return { ok: true, id: key, cached: true, metadata: copy(assets.get(key).metadata) };
+      if (pending.has(key)) return pending.get(key);
+      const task = new Promise(resolve => {
+        let image;
+        try { image = createImage?.(); }
+        catch (error) {
+          resolve({ ok: false, reason: "image-factory-failed", message: String(error?.message || error) });
+          return;
+        }
+        if (!image) {
+          resolve({ ok: false, reason: "image-loading-unavailable" });
+          return;
+        }
+        image.onload = () => {
+          const metadata = {
+            kind: "image",
+            source: String(source),
+            width: number(image.naturalWidth || image.width),
+            height: number(image.naturalHeight || image.height)
+          };
+          const result = register(key, image, metadata);
+          pending.delete(key);
+          resolve(result);
+        };
+        image.onerror = error => {
+          pending.delete(key);
+          notify({ id: key, loaded: assets.size, status: "failed" });
+          resolve({ ok: false, reason: "image-load-failed", message: String(error?.message || error || "Image could not be loaded.") });
+        };
+        if ("crossOrigin" in image || options.crossOrigin) image.crossOrigin = options.crossOrigin ?? "anonymous";
+        if ("decoding" in image) image.decoding = options.decoding || "async";
+        image.src = String(source);
+      });
+      pending.set(key, task);
+      return task;
+    },
+    resolve(id) { return assets.get(String(id))?.asset || null; },
+    getMetadata(id) { return copy(assets.get(String(id))?.metadata || null); },
+    remove(id) {
+      const key = String(id);
+      const removed = assets.delete(key);
+      pending.delete(key);
+      return { ok: removed };
+    },
+    snapshot() {
+      return [...assets.entries()].map(([id, entry]) => ({ id, metadata: copy(entry.metadata) }));
+    },
+    clear() {
+      const count = assets.size;
+      assets.clear();
+      pending.clear();
+      return { ok: true, removed: count };
+    }
+  };
+}
+
 export function createGame2_5DScene({
   width = 960,
   height = 540,
