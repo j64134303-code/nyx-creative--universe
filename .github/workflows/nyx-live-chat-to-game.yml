@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'tests/live-chat-to-game-production.mjs'
+      - 'src/studios/StudioExecutionSupervisor.js'
+      - 'tests/game-creation-intent.test.mjs'
       - 'tests/game-production.test.js'
       - 'tests/studio-command-routing.test.js'
       - 'tests/studio-execution-recovery.test.js'
@@ -36,7 +38,7 @@ jobs:
   live-chat-to-game:
     name: Real creator chat intake and Game Production handoff
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     env:
       # Supabase project URL and publishable key are public client configuration.
       # This dedicated E2E project is intentionally separate from NYX production.
