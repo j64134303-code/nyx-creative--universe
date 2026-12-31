@@ -82,6 +82,79 @@ export function createGame2_5DScene({
         .map(project)
         .sort((a, b) => b.depth - a.depth || a.screen.y - b.screen.y || a.id.localeCompare(b.id));
     },
+    renderToCanvas(context, { resolveAsset = () => null, clear = true, background = "#080a12" } = {}) {
+      if (!context || typeof context.save !== "function" || typeof context.drawImage !== "function") {
+        return { ok: false, reason: "2-5d-renderer-requires-canvas-2d-context" };
+      }
+      const canvas = context.canvas;
+      if (!canvas) return { ok: false, reason: "2-5d-renderer-requires-canvas" };
+      const scaleX = canvas.width / scene.width;
+      const scaleY = canvas.height / scene.height;
+      const frame = api.renderFrame();
+      context.save();
+      context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      if (clear) {
+        context.fillStyle = background;
+        context.fillRect(0, 0, scene.width, scene.height);
+      }
+      let drawn = 0;
+      for (const item of frame) {
+        const visual = item.payload?.visual || item.payload || {};
+        const x = item.screen.x - item.width / 2;
+        const y = item.screen.y - item.height / 2;
+        const image = visual.assetId ? resolveAsset(visual.assetId, item) : null;
+        context.save();
+        context.globalAlpha = clamp(visual.opacity ?? 1, 0, 1);
+        if (image && typeof context.drawImage === "function") {
+          context.drawImage(image, x, y, item.width, item.height);
+        } else {
+          const kind = String(visual.kind || visual.type || "rect").toLowerCase();
+          context.fillStyle = String(visual.color || "#9aa4b2");
+          context.strokeStyle = String(visual.stroke || "transparent");
+          context.lineWidth = clamp(visual.lineWidth ?? 1, 0, 100);
+          if (kind === "ellipse" || kind === "circle" || kind === "character") {
+            context.beginPath();
+            context.ellipse(item.screen.x, item.screen.y, Math.max(1, item.width / 2), Math.max(1, item.height / 2), 0, 0, Math.PI * 2);
+            context.fill();
+            if (visual.stroke) context.stroke();
+          } else if (kind === "polygon" && Array.isArray(visual.points) && visual.points.length >= 3) {
+            context.beginPath();
+            visual.points.forEach((point, index) => {
+              const px = item.screen.x + clamp(point.x, -10000, 10000) * item.screen.scale;
+              const py = item.screen.y + clamp(point.y, -10000, 10000) * item.screen.scale;
+              if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+            });
+            context.closePath();
+            context.fill();
+            if (visual.stroke) context.stroke();
+          } else {
+            context.fillRect(x, y, Math.max(1, item.width), Math.max(1, item.height));
+            if (visual.stroke) context.strokeRect(x, y, item.width, item.height);
+          }
+          if (visual.label) {
+            context.fillStyle = String(visual.labelColor || "#ffffff");
+            context.font = String(visual.font || "14px sans-serif");
+            context.textAlign = "center";
+            context.fillText(String(visual.label).slice(0, 100), item.screen.x, y - 6);
+          }
+        }
+        if (visual.light && Number(visual.light.radius) > 0) {
+          const radius = clamp(visual.light.radius * item.screen.scale, 1, 2000);
+          const glow = context.createRadialGradient(item.screen.x, item.screen.y, 0, item.screen.x, item.screen.y, radius);
+          glow.addColorStop(0, String(visual.light.color || "rgba(255,220,150,.3)"));
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          context.globalCompositeOperation = "screen";
+          context.fillStyle = glow;
+          context.beginPath();
+          context.arc(item.screen.x, item.screen.y, radius, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+        drawn++;
+      }
+      context.restore();
+      return { ok: true, drawn, width: canvas.width, height: canvas.height, dimension: "2.5d" };
+    },
     moveCamera(x, y, zoom = scene.camera.zoom) {
       scene.camera.x = clamp(x, -1000000, 1000000);
       scene.camera.y = clamp(y, -1000000, 1000000);
