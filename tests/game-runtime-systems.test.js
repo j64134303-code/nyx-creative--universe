@@ -13,6 +13,7 @@ test("runtime system inference adapts to mixed creative briefs without fixed gen
   }
   assert.ok(buildGameProductionPlan(spec).includes("gameplay logic available"));
   assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "online-authority" && item.runtime === false));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "rendering-2-5d" && item.runtime === false));
 });
 
 test("2.5D projection primitives are not advertised as a connected production renderer", async () => {
@@ -197,7 +198,7 @@ test("the shared runtime exposes a connected 2.5D composition scene to browser g
     dimensions: ["2.5D"],
     targetPlatforms: ["browser"]
   });
-  assert.ok(spec.runtimeSystems.includes("rendering-2-5d"));
+  assert.equal(spec.runtimeSystems.includes("rendering-2-5d"), false, "projection helpers are not a connected production renderer");
   assert.ok(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready);
   const game = createGameRuntime({ spec });
   const scene = game.create2_5DScene({ objects: [{ id: "player", x: 0, y: 0, z: 2 }] });
