@@ -624,3 +624,30 @@ test("2.5D audio engine decodes fetched audio assets and reports failed asset lo
     audio.dispose();
   }
 });
+
+
+test("2.5D asset manager cancels stale loads, resolves pending promises and permits clean retries", async () => {
+  const images = [];
+  const manager = createGame2_5DAssetManager({
+    createImage: () => {
+      const image = { naturalWidth: 16, naturalHeight: 16, source: "" };
+      Object.defineProperty(image, "src", { set(value) { this.source = value; } });
+      images.push(image);
+      return image;
+    }
+  });
+  const stale = manager.loadImage("door", "/old-door.png");
+  assert.equal(manager.pendingCount, 1);
+  assert.equal(manager.remove("door").cancelled, true);
+  assert.equal((await stale).reason, "asset-load-cancelled");
+  assert.equal(manager.pendingCount, 0);
+  const retry = manager.loadImage("door", "/new-door.png");
+  images[1].onload();
+  assert.equal((await retry).ok, true);
+  assert.equal(manager.resolve("door"), images[1]);
+  const pending = manager.loadImage("window", "/window.png");
+  assert.equal(manager.clear().cancelled, 1);
+  assert.equal((await pending).reason, "asset-load-cancelled");
+  assert.equal(manager.size, 0);
+  assert.equal(manager.pendingCount, 0);
+});
