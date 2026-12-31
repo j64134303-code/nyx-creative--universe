@@ -95,3 +95,26 @@ test("cinematic sequencing is exposed by the shared game runtime and inferred fr
   });
   assert.equal(sequence.seek(1).frame.camera.x, 10);
 });
+
+test("game-level saves persist registered cinematic definitions, branch choices and playback position", () => {
+  const spec = createGameProjectSpec({ brief: "A branching cinematic mystery with timed camera scenes.", targetPlatforms: ["browser"] });
+  const game = createGameRuntime({ spec, seed: "cinematic-save" });
+  const sequence = game.createCinematicSequence({
+    id: "opening-scene",
+    duration: 10,
+    branches: ["rescue"],
+    tracks: [{ id: "camera", type: "camera", keyframes: [{ time: 0, value: { x: 0 } }, { time: 10, value: { x: 100 } }] }],
+    cues: [{ id: "alarm", at: 3, type: "audio", branch: "rescue" }]
+  });
+  sequence.chooseBranch("rescue");
+  sequence.play();
+  sequence.advance(4);
+  const restored = createGameRuntime({ spec, seed: "different-seed", saveData: game.save() });
+  const restoredSequence = restored.getCinematicSequence("opening-scene");
+  assert.ok(restoredSequence);
+  assert.equal(restoredSequence.snapshot().time, 4);
+  assert.equal(restoredSequence.snapshot().activeBranch, "rescue");
+  restoredSequence.play();
+  assert.equal(restoredSequence.advance(2).events.length, 0);
+  assert.equal(restoredSequence.seek(5).frame.camera.x, 50);
+});
