@@ -43,7 +43,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan, shouldSuppressSemanticReplan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
@@ -546,8 +546,7 @@ export default function StudioWorkspace({
       }
     }
     if (!sourceOperation) {
-      const capabilityBlocker = (queue.failedOperations || []).find(item => item.errorCode === "capability_unavailable");
-      if (capabilityBlocker) {
+      if (shouldSuppressSemanticReplan(queue)) {
         const blockerMessage = queue.errors?.find(message => String(message).includes("capability_unavailable")) ||
           "A required game engine or platform adapter is not connected. NYX stopped without substituting a different renderer or claiming a finished game.";
         setStudioExecution(null);
