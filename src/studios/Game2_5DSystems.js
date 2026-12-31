@@ -83,6 +83,7 @@ function normalizeObject(object = {}, index = 0) {
     controller: object.controller ? {
       enabled: object.controller.enabled !== false,
       speed: clamp(object.controller.speed ?? 260, 0, 5000),
+      depthSpeed: clamp(object.controller.depthSpeed ?? object.controller.speed ?? 260, 0, 5000),
       jumpVelocity: clamp(object.controller.jumpVelocity ?? 560, 0, 5000),
       airControl: clamp(object.controller.airControl ?? 0.65, 0, 1)
     } : null,
@@ -139,6 +140,7 @@ export function createGame2_5DScene({
     camera: {
       x: number(camera.x),
       y: number(camera.y),
+      z: number(camera.z),
       focalLength: clamp(camera.focalLength ?? 760, 80, 100000),
       zoom: clamp(camera.zoom ?? 1, 0.05, 20),
       rotation: number(camera.rotation),
@@ -200,7 +202,7 @@ export function createGame2_5DScene({
 
   const project = object => {
     const layer = layerFor(object.layer);
-    const depth = clamp(object.z + layer.depth, -scene.camera.focalLength + 1, 100000);
+    const depth = clamp(object.z - scene.camera.z + layer.depth, -scene.camera.focalLength + 1, 100000);
     const perspective = scene.camera.focalLength / (scene.camera.focalLength + depth);
     const scale = perspective * scene.camera.zoom;
     const dx = (object.x - scene.camera.x) * layer.parallax;
@@ -424,7 +426,7 @@ export function createGame2_5DScene({
       return copy(scene.camera);
     },
     setCamera(patch = {}) {
-      for (const key of ["x", "y", "rotation"]) if (key in patch) scene.camera[key] = number(patch[key], scene.camera[key]);
+      for (const key of ["x", "y", "z", "rotation"]) if (key in patch) scene.camera[key] = number(patch[key], scene.camera[key]);
       if ("zoom" in patch) scene.camera.zoom = clamp(patch.zoom, 0.05, 20);
       if ("focalLength" in patch) scene.camera.focalLength = clamp(patch.focalLength, 80, 100000);
       if ("smoothing" in patch) scene.camera.smoothing = clamp(patch.smoothing, 0, 1);
@@ -612,7 +614,10 @@ export function createGame2_5DScene({
     const horizontal = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
     const control = wasGrounded ? 1 : object.controller.airControl;
     const desired = horizontal * object.controller.speed;
+    const depthAxis = (inputState.down ? 1 : 0) - (inputState.up ? 1 : 0);
+    const desiredDepth = depthAxis * object.controller.depthSpeed;
     object.body.velocity.x += (desired - object.body.velocity.x) * clamp(control * 14 * dt, 0, 1);
+    object.body.velocity.z += (desiredDepth - object.body.velocity.z) * clamp(control * 14 * dt, 0, 1);
     if (inputState.jump && wasGrounded) {
       object.body.velocity.y = -object.controller.jumpVelocity;
       object.body.grounded = false;
@@ -641,6 +646,7 @@ export function createGame2_5DScene({
       object.y += body.velocity.y * dt;
       object.z += body.velocity.z * dt;
       body.velocity.x *= Math.pow(body.friction, dt * 60);
+      body.velocity.z *= Math.pow(body.friction, dt * 60);
       if (body.type === "dynamic") body.velocity.y *= Math.pow(Math.max(body.friction, 0.98), dt * 60);
       if (scene.worldBounds) clampToWorld(object);
     }
@@ -821,9 +827,11 @@ export function createGame2_5DScene({
       const lookAhead = target.body?.velocity?.x * scene.camera.lookAhead || 0;
       const desiredX = target.x + lookAhead;
       const desiredY = target.y - target.height * 0.15;
+      const desiredZ = target.z;
       const smoothing = 1 - Math.pow(1 - scene.camera.smoothing, dt * 60);
       scene.camera.x += (desiredX - scene.camera.x) * smoothing;
       scene.camera.y += (desiredY - scene.camera.y) * smoothing;
+      scene.camera.z += (desiredZ - scene.camera.z) * smoothing;
     }
     if (scene.camera.shake.strength > 0.05) {
       const amount = scene.camera.shake.strength;
