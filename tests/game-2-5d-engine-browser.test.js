@@ -87,6 +87,12 @@ test("standalone 2.5D engine renders, animates, collides and responds to desktop
       viewportWidth: window.innerWidth
     }));
     assert.ok(mobileEnd.x > mobileStart + 20, "Touch controls must move the character on a phone-sized viewport.");
+    const mobileDepthStart = await mobile.evaluate(() => window.__NYX_2_5D__.scene.getObject("hero").z);
+    await mobile.locator('[data-action="down"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+    await mobile.waitForTimeout(240);
+    await mobile.locator('[data-action="down"]').dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+    const mobileDepthEnd = await mobile.evaluate(() => window.__NYX_2_5D__.scene.getObject("hero").z);
+    assert.ok(mobileDepthEnd > mobileDepthStart + 15, "Touch controls must move the character through the depth plane.");
     assert.ok(mobileEnd.canvasWidth <= mobileEnd.viewportWidth, "The 2.5D canvas must fit a narrow mobile viewport.");
     assert.deepEqual(pageErrors, [], "The browser scene must not produce uncaught JavaScript errors.");
     await mobile.close();
