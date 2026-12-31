@@ -1005,8 +1005,8 @@ export function createGame2_5DScene({
     const overlapZ = Math.min(ba.far - bb.near, bb.far - ba.near);
     const bodyA = a.body;
     const bodyB = b.body;
-    const dynamicA = bodyA?.enabled && bodyA.type !== "static";
-    const dynamicB = bodyB?.enabled && bodyB.type !== "static";
+    const dynamicA = bodyA?.enabled && bodyA.type === "dynamic";
+    const dynamicB = bodyB?.enabled && bodyB.type === "dynamic";
     if (!dynamicA && !dynamicB) return;
     const inverseMassA = dynamicA ? 1 / Math.max(0.001, bodyA.mass) : 0;
     const inverseMassB = dynamicB ? 1 / Math.max(0.001, bodyB.mass) : 0;
@@ -1021,13 +1021,11 @@ export function createGame2_5DScene({
     b[axis] -= direction * penetration * shareB;
     if (bodyA && dynamicA) {
       if (axis === "y" && direction < 0 && bodyA.velocity.y > 0) bodyA.grounded = true;
-      if (bodyA.velocity[axis] * direction < 0) bodyA.velocity[axis] = 0;
-      else bodyA.velocity[axis] = Math.abs(bodyA.velocity[axis]) * direction * restitution;
+      if (bodyA.velocity[axis] * direction < 0) bodyA.velocity[axis] = Math.abs(bodyA.velocity[axis]) * direction * restitution;
     }
     if (bodyB && dynamicB) {
       if (axis === "y" && direction > 0 && bodyB.velocity.y > 0) bodyB.grounded = true;
-      if (bodyB.velocity[axis] * direction > 0) bodyB.velocity[axis] = 0;
-      else bodyB.velocity[axis] = -Math.abs(bodyB.velocity[axis]) * direction * restitution;
+      if (bodyB.velocity[axis] * direction > 0) bodyB.velocity[axis] = -Math.abs(bodyB.velocity[axis]) * direction * restitution;
     }
   }
 
