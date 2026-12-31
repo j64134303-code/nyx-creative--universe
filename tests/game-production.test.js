@@ -303,5 +303,5 @@ test("ordinary phone-and-computer game requests use the shared responsive browse
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?\["browser"\]/);
  assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
  assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?false/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;if\(explicit2_5DRequest\)/);
 });
