@@ -8714,7 +8714,9 @@ async function handleNYXRequest(
             targetPlatforms: /\\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\\b/i.test(creatorGameBrief) ? ["browser"] : ["browser"],
             enginePreference: "html5",
             platforms: ["mobile", "desktop"],
-            requires3D: /\\b(?:3d|2\\.5d|isometric|depth[- ]layered)\\b/i.test(creatorGameBrief),
+            requires3D: /\\b(?:3d|three[- ]dimensional|first[- ]person|third[- ]person|open[- ]world)\\b/i.test(creatorGameBrief) && !/\\b2\\.5d\\b/i.test(creatorGameBrief),
+            dimension: /\\b2\\.5d\\b|\\bisometric\\b|\\bdepth[- ]layered\\b|\\b2d with depth\\b/i.test(creatorGameBrief) ? "2.5d" : (/\\b(?:3d|three[- ]dimensional|first[- ]person|third[- ]person|open[- ]world)\\b/i.test(creatorGameBrief) ? "3d" : "2d"),
+            dimensions: /\\b2\\.5d\\b|\\bisometric\\b|\\bdepth[- ]layered\\b|\\b2d with depth\\b/i.test(creatorGameBrief) ? ["2d", "2.5d"] : undefined,
             creatorDirected: true
           },
           dependsOn: []
