@@ -720,9 +720,19 @@ export function createGame2_5DScene({
       }
       if (drawFog && scene.fog?.opacity > 0) {
         context.save();
-        context.globalAlpha = scene.fog.opacity;
-        context.fillStyle = scene.fog.color;
         const fogStart = scene.height * (1 - scene.fog.depth);
+        const fogGradient = typeof context.createLinearGradient === "function"
+          ? context.createLinearGradient(0, fogStart, 0, scene.height)
+          : null;
+        if (fogGradient?.addColorStop) {
+          fogGradient.addColorStop(0, "rgba(0,0,0,0)");
+          fogGradient.addColorStop(1, scene.fog.color);
+          context.globalAlpha = scene.fog.opacity;
+          context.fillStyle = fogGradient;
+        } else {
+          context.globalAlpha = scene.fog.opacity;
+          context.fillStyle = scene.fog.color;
+        }
         context.fillRect(0, fogStart, scene.width, scene.height - fogStart);
         context.restore();
       }
