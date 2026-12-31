@@ -574,7 +574,11 @@ export function createGame2_5DScene({
         const visual = item.payload?.visual || item.payload || {};
         const x = item.screen.x - item.width * item.anchorX;
         const y = item.screen.y - item.height * item.anchorY;
-        const image = visual.assetId ? resolveAsset(visual.assetId, item) : null;
+        let image = null;
+        if (visual.assetId) {
+          try { image = resolveAsset(visual.assetId, item); }
+          catch { image = null; }
+        }
         context.save();
         context.globalAlpha = item.opacity * clamp(visual.opacity ?? 1, 0, 1);
         context.globalCompositeOperation = String(visual.blendMode || item.blendMode || "source-over");
@@ -592,14 +596,19 @@ export function createGame2_5DScene({
           }
           context.restore();
         }
-        if (image && typeof context.drawImage === "function") {
-          const frameRect = visual.frame || item.payload?.animationFrame?.rect;
-          if (frameRect && frameRect.width > 0 && frameRect.height > 0) {
-            context.drawImage(image, frameRect.x, frameRect.y, frameRect.width, frameRect.height, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
-          } else {
-            context.drawImage(image, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
-          }
-        } else {
+        let imageDrawn = false;
+        if (image && typeof context.drawImage === "function" && image.complete !== false && (image.naturalWidth == null || image.naturalWidth > 0)) {
+          try {
+            const frameRect = visual.frame || item.payload?.animationFrame?.rect;
+            if (frameRect && frameRect.width > 0 && frameRect.height > 0) {
+              context.drawImage(image, frameRect.x, frameRect.y, frameRect.width, frameRect.height, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
+            } else {
+              context.drawImage(image, -item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
+            }
+            imageDrawn = true;
+          } catch { imageDrawn = false; }
+        }
+        if (!imageDrawn) {
           const kind = String(visual.kind || visual.type || "rect").toLowerCase();
           context.fillStyle = String(visual.color || "#9aa4b2");
           context.strokeStyle = String(visual.stroke || "transparent");
