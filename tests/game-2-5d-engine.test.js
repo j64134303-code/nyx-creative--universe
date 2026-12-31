@@ -597,3 +597,30 @@ test("2.5D update reports time lost to both substep and frame-delta safety caps"
   assert.ok(update.droppedTimeSeconds > 0.8);
   assert.equal(update.steps, 8);
 });
+
+
+test("2.5D audio engine decodes fetched audio assets and reports failed asset loads", async () => {
+  const decoded = { duration: 0.4 };
+  const context = {
+    destination: {},
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; },
+    async decodeAudioData(bytes) {
+      assert.equal(bytes.byteLength, 4);
+      return decoded;
+    },
+    createBufferSource() { return { connect() {}, start() {}, stop() {}, disconnect() {} }; }
+  };
+  const audio = createGame2_5DAudioEngine({ context });
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async source => source === "/sound.ogg"
+      ? { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer }
+      : { ok: false, status: 404 };
+    assert.equal((await audio.loadSound("step", "/sound.ogg", { volume: 0.6 })).ok, true);
+    assert.equal(audio.soundCount, 1);
+    assert.equal((await audio.loadSound("missing", "/missing.ogg")).reason, "audio-asset-fetch-failed");
+  } finally {
+    globalThis.fetch = originalFetch;
+    audio.dispose();
+  }
+});
