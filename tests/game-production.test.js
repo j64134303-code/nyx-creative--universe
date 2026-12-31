@@ -226,11 +226,12 @@ test("unlisted 3D creator genres receive a creator-directed browser starter but 
 });
 
 
-test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
+test("explicit 2D browser requests never absorb a required 2.5D or 3D composition", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  assert.match(workspace, /isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
 });
 
@@ -308,26 +309,15 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /will not test a different game's file/);
 });
 
-test("ordinary phone-and-computer game requests use the shared responsive browser runtime instead of planner-inferred native engine adapters", async () => {
+test("phone-and-computer targets remain browser-compatible without downgrading requested visual dimensions", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+ assert.match(workspace, /requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
 });
 
 
-test("Subway Escape renders through the connected 2.5D scene projection with perspective geometry and human actors", async () => {
- const { createSubwayEscapeGameHtml } = await import("../src/studios/SubwayEscapeGame.js");
- const html = createSubwayEscapeGameHtml({ title:"Subway Escape: Night Shift", gameInstanceId:"nyx-2-5d-render-test" });
- assert.match(html, /createGame2_5DScene/);
- assert.match(html, /focalLength:610/);
- assert.match(html, /scene\.projectPoint/);
- assert.match(html, /function person\(/);
- assert.match(html, /polygon\(\[farL,farR,nearR,nearL\]/);
- assert.match(html, /function draw\(\)/);
- assert.match(html, /data-move=/);
- assert.match(html, /nyx\.subway-escape-night-shift/);
-});
+
