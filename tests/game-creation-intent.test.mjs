@@ -20,12 +20,14 @@ test("explicit creation works with natural-language variants", () => {
     "Make me a playable adventure game",
     "Build a racing game with custom tracks",
     "Develop a strategy game with resource management",
-    "Generate a puzzle game called Clockwork Garden"
+    "Generate a puzzle game called Clockwork Garden",
+    "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island. Find three pieces of a broken radio signal, solve a puzzle, and open the lighthouse gate."
   ]) assert.ok(resolveExplicitGameCreation({ studioId: "games", message }), message);
 });
 
 test("questions, negations and unrelated studio requests do not dispatch game creation", () => {
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Can you create a game?" }), null);
+  assert.ok(resolveExplicitGameCreation({ studioId: "games", message: "Can you create a game for me?" }));
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Do not create a game." }), null);
   assert.equal(resolveExplicitGameCreation({ studioId: "music", message: "Create a game soundtrack." }), null);
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "What engines can create games?" }), null);
