@@ -416,6 +416,16 @@ test("a new game brief mentioning pause, resume, restart and saved progress is n
   assert.equal(resolveDeterministicConversationContinuation({ message: newGameBrief, history: [] }), null);
 });
 
+
+test("a long explicit new game creation brief is never misclassified as a continuation of stale chat history", () => {
+  const newGameBrief = "Create a real playable 2.5D isometric adventure called Signal in the Fog. The player is a stranded human explorer on a misty island. Build a layered world with visible background, far, world and foreground depth planes, perspective/isometric depth, atmospheric fog, a lighthouse, shoreline, rocks, trees and a radio beacon. The player must move left and right and move nearer and deeper on the Z axis, with responsive keyboard and touch controls. Include a working interact action, a clear objective tracker, and a meaningful objective to reach and activate the radio beacon. This must use NYX's actual 2.5D scene blueprint and standalone 2.5D runtime, not a flat 2D canvas, a 3D placeholder, a design document, or a generic template. Build and save the playable game now for Android phone and desktop browser. Include pause, resume, restart and saved progress.";
+  const staleHistory = [
+    { role: "user", content: "Create a different game with levels and saved progress." },
+    { role: "assistant", content: "I can continue the earlier game production if you want." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: newGameBrief, history: staleHistory })?.intent ?? null, null);
+});
+
 test("new project requests are not mistaken for saved-run recovery", () => {
   for (const message of [
     "Create a new game project called Coin Quest.",
