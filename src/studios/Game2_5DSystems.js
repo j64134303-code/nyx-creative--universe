@@ -156,6 +156,19 @@ export function createGame2_5DAudioEngine({
       sounds.set(String(name), { buffer, volume: clamp(options.volume ?? 1, 0, 2), loop: options.loop === true });
       return { ok: true, name: String(name) };
     },
+    async loadSound(name, source, options = {}) {
+      if (!audioContext?.decodeAudioData || typeof globalThis.fetch !== "function") {
+        return { ok: false, reason: "audio-buffer-decoder-or-fetch-unavailable" };
+      }
+      try {
+        const response = await globalThis.fetch(source);
+        if (!response.ok) return { ok: false, reason: "audio-asset-fetch-failed", status: response.status };
+        const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+        return this.registerSound(name, buffer, options);
+      } catch (error) {
+        return { ok: false, reason: "audio-asset-decode-failed", message: String(error?.message || error) };
+      }
+    },
     removeSound(name) {
       return { ok: sounds.delete(String(name)) };
     },
@@ -232,7 +245,12 @@ export function createGame2_5DAudioEngine({
       this.stop();
       sounds.clear();
       try { masterGain?.disconnect?.(); } catch {}
-      if (ownsContext) audioContext?.close?.().catch?.(() => {});
+      if (ownsContext) {
+        try {
+          const closing = audioContext?.close?.();
+          closing?.catch?.(() => {});
+        } catch { /* Closing an already closed context is harmless. */ }
+      }
       return { ok: true };
     }
   };
@@ -639,9 +657,11 @@ export function createGame2_5DScene({
       const position = options.position || (sourceObject ? { x: sourceObject.x, y: sourceObject.y, z: sourceObject.z } : null);
       const event = { name: String(name), options: copy(options), ...(position ? { position: copy(position) } : {}), time: sceneTime };
       audioEvents.push(event);
-      try { audioAdapter?.play?.(event); } catch { /* Audio adapters are isolated from game simulation. */ }
+      let playback = null;
+      try { playback = audioAdapter?.play?.(event) ?? null; }
+      catch (error) { playback = { ok: false, reason: "audio-adapter-error", message: String(error?.message || error) }; }
       emit("audio", event);
-      return { ok: true, event: copy(event) };
+      return { ok: true, event: copy(event), playback: copy(playback) };
     },
     playAnimation(objectId, name, { restart = true, loop } = {}) {
       const object = findObject(objectId);
