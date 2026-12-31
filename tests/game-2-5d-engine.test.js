@@ -165,6 +165,8 @@ test("2.5D animation clips advance frames and finish non-looping sequences", () 
   assert.equal(scene.playAnimation("hero", "hit").ok, true);
   scene.update(0.12);
   assert.equal(scene.getObject("hero").animation.playing, false);
+  assert.equal(scene.getObject("hero").animation.frameIndex, 1);
+  assert.equal(scene.getObject("hero").payload.visual.assetId, "hit-2");
   assert.ok(scene.drainEvents().some(event => event.type === "animation_finished"));
 });
 
