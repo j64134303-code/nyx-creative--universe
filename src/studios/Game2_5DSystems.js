@@ -1070,18 +1070,19 @@ export function createGame2_5DScene({
       const totalDuration = frames.reduce((sum, frame) => sum + Math.max(0.001, number(frame.duration, 1 / Math.max(1, number(clip.frameRate, 8)))), 0);
       if (frames.length) {
         let time = state.time;
+        const finished = !state.loop && time >= totalDuration;
         if (state.loop && totalDuration > 0) time %= totalDuration;
-        else if (time >= totalDuration) {
+        let elapsed = 0;
+        let frameIndex = finished ? frames.length - 1 : 0;
+        if (!finished) {
+          for (; frameIndex < frames.length - 1; frameIndex++) {
+            elapsed += Math.max(0.001, number(frames[frameIndex].duration, 1 / Math.max(1, number(clip.frameRate, 8))));
+            if (time < elapsed) break;
+          }
+        } else {
           state.time = totalDuration;
           state.playing = false;
           emit("animation_finished", { objectId: object.id, animation: state.name });
-          continue;
-        }
-        let elapsed = 0;
-        let frameIndex = 0;
-        for (; frameIndex < frames.length - 1; frameIndex++) {
-          elapsed += Math.max(0.001, number(frames[frameIndex].duration, 1 / Math.max(1, number(clip.frameRate, 8))));
-          if (time < elapsed) break;
         }
         state.frameIndex = frameIndex;
         const frame = frames[frameIndex];
