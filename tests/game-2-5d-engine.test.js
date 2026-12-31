@@ -653,3 +653,29 @@ test("2.5D asset manager cancels stale loads, resolves pending promises and perm
   assert.equal(manager.size, 0);
   assert.equal(manager.pendingCount, 0);
 });
+
+
+test("2.5D scene disposal detaches all keyboard adapters and prevents new input bindings", () => {
+  const handlers = new Map();
+  const target = {
+    addEventListener: (name, handler) => handlers.set(name, handler),
+    removeEventListener: name => handlers.delete(name)
+  };
+  const scene = createGame2_5DScene();
+  assert.equal(scene.attachInput(target).ok, true);
+  assert.equal(handlers.size, 3);
+  assert.equal(scene.dispose().ok, true);
+  assert.equal(handlers.size, 0);
+  assert.equal(scene.attachInput(target).reason, "scene-disposed");
+  assert.equal(scene.load({ schemaVersion: 1, scene: { width: 10, height: 10, layers: [], objects: [] } }).reason, "scene-disposed");
+});
+
+test("2.5D scene enforces object and particle memory ceilings", () => {
+  const scene = createGame2_5DScene();
+  for (let index = 0; index < 5000; index++) {
+    assert.equal(scene.addObject({ id: "bounded-" + index }).ok, true);
+  }
+  assert.equal(scene.addObject({ id: "overflow" }).reason, "scene-object-limit-reached");
+  assert.equal(scene.objectCount, 5000);
+  assert.equal(scene.spawnParticles({ count: 500 }).count, 0);
+});
