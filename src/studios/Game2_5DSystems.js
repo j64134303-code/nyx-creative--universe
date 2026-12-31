@@ -115,6 +115,129 @@ function overlaps(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
+export function createGame2_5DAudioEngine({
+  context = null,
+  masterVolume = 1,
+  muted = false,
+  listenerPosition = { x: 0, z: 0 },
+  stereoRange = 500
+} = {}) {
+  let audioContext = context;
+  let ownsContext = false;
+  if (!audioContext && typeof globalThis !== "undefined") {
+    const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (AudioContextClass) {
+      try {
+        audioContext = new AudioContextClass();
+        ownsContext = true;
+      } catch { audioContext = null; }
+    }
+  }
+  const sounds = new Map();
+  const voices = new Set();
+  let currentVolume = clamp(masterVolume, 0, 1);
+  let isMuted = Boolean(muted);
+  let listener = { x: number(listenerPosition.x), z: number(listenerPosition.z) };
+  let masterGain = null;
+
+  if (audioContext?.createGain) {
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = isMuted ? 0 : currentVolume;
+    masterGain.connect(audioContext.destination);
+  }
+
+  const output = () => masterGain || audioContext?.destination || null;
+  return {
+    get available() { return Boolean(audioContext && output()); },
+    get soundCount() { return sounds.size; },
+    get activeVoiceCount() { return voices.size; },
+    registerSound(name, buffer, options = {}) {
+      if (!name || !buffer) return { ok: false, reason: "sound-name-and-audio-buffer-required" };
+      sounds.set(String(name), { buffer, volume: clamp(options.volume ?? 1, 0, 2), loop: options.loop === true });
+      return { ok: true, name: String(name) };
+    },
+    removeSound(name) {
+      return { ok: sounds.delete(String(name)) };
+    },
+    setListenerPosition(position = {}) {
+      listener = { x: number(position.x), z: number(position.z) };
+      return copy(listener);
+    },
+    setMasterVolume(nextVolume) {
+      currentVolume = clamp(nextVolume, 0, 1);
+      if (masterGain) masterGain.gain.value = isMuted ? 0 : currentVolume;
+      return currentVolume;
+    },
+    setMuted(nextMuted) {
+      isMuted = Boolean(nextMuted);
+      if (masterGain) masterGain.gain.value = isMuted ? 0 : currentVolume;
+      return isMuted;
+    },
+    async resume() {
+      if (!audioContext?.resume) return { ok: false, reason: "web-audio-unavailable" };
+      try { await audioContext.resume(); return { ok: true }; }
+      catch (error) { return { ok: false, reason: "audio-context-resume-failed", message: String(error?.message || error) }; }
+    },
+    play(event = {}) {
+      const name = String(event.name || "");
+      const sound = sounds.get(name);
+      if (!audioContext || !sound || typeof audioContext.createBufferSource !== "function" || !output()) {
+        return { ok: false, reason: !audioContext ? "web-audio-unavailable" : "sound-not-registered", name };
+      }
+      try {
+        const options = event.options || {};
+        const position = event.position || options.position || listener;
+        const dx = number(position.x) - listener.x;
+        const dz = number(position.z) - listener.z;
+        const distance = Math.hypot(dx, dz);
+        const attenuation = 1 / (1 + distance / Math.max(1, stereoRange));
+        const source = audioContext.createBufferSource();
+        const gain = audioContext.createGain();
+        const panner = audioContext.createStereoPanner ? audioContext.createStereoPanner() : null;
+        source.buffer = sound.buffer;
+        source.loop = options.loop ?? sound.loop;
+        if (source.playbackRate) source.playbackRate.value = clamp(options.playbackRate ?? 1, 0.25, 4);
+        gain.gain.value = clamp(sound.volume * clamp(options.volume ?? 1, 0, 2) * attenuation, 0, 2);
+        source.connect(gain);
+        if (panner) {
+          panner.pan.value = clamp(dx / Math.max(1, stereoRange), -1, 1);
+          gain.connect(panner);
+          panner.connect(output());
+        } else {
+          gain.connect(output());
+        }
+        const voice = { name, source, gain, panner };
+        voices.add(voice);
+        source.onended = () => voices.delete(voice);
+        source.start(0);
+        return { ok: true, name, pan: panner?.pan.value ?? 0, attenuation, stop: () => {
+          try { source.stop(); } catch { /* The voice may already have ended. */ }
+          voices.delete(voice);
+        } };
+      } catch (error) {
+        return { ok: false, reason: "audio-playback-failed", name, message: String(error?.message || error) };
+      }
+    },
+    stop(name = null) {
+      let stopped = 0;
+      for (const voice of [...voices]) {
+        if (name != null && voice.name !== String(name)) continue;
+        try { voice.source.stop(); } catch { /* A completed source cannot be stopped twice. */ }
+        voices.delete(voice);
+        stopped++;
+      }
+      return { ok: true, stopped };
+    },
+    dispose() {
+      this.stop();
+      sounds.clear();
+      try { masterGain?.disconnect?.(); } catch {}
+      if (ownsContext) audioContext?.close?.().catch?.(() => {});
+      return { ok: true };
+    }
+  };
+}
+
 export function createGame2_5DScene({
   width = 960,
   height = 540,
@@ -512,7 +635,9 @@ export function createGame2_5DScene({
     drainEvents() { return eventQueue.splice(0).map(copy); },
     drainAudioEvents() { return audioEvents.splice(0).map(copy); },
     playSound(name, options = {}) {
-      const event = { name: String(name), options: copy(options), time: sceneTime };
+      const sourceObject = options.objectId ? findObject(options.objectId) : null;
+      const position = options.position || (sourceObject ? { x: sourceObject.x, y: sourceObject.y, z: sourceObject.z } : null);
+      const event = { name: String(name), options: copy(options), ...(position ? { position: copy(position) } : {}), time: sceneTime };
       audioEvents.push(event);
       try { audioAdapter?.play?.(event); } catch { /* Audio adapters are isolated from game simulation. */ }
       emit("audio", event);
