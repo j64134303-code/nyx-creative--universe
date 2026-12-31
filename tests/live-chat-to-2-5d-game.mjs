@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
@@ -87,6 +88,44 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     assert.match(srcdoc, /"dimension":"2\.5d"/, "NYX did not preserve a versioned 2.5D scene blueprint in the saved build.");
     assert.match(srcdoc, /Signal in the Fog/i, "The saved 2.5D game lost the creator's title.");
 
+    const configMatch = srcdoc.match(/const CONFIG=(\{[\s\S]*?\});\s*const canvas=/);
+    assert.ok(configMatch, "The saved game did not embed its structured runtime configuration.");
+    const config = JSON.parse(configMatch[1]);
+    const blueprint = config.blueprint;
+    const objects = blueprint.objects || [];
+    const imageAssets = config.assetManifest?.assets || [];
+    const audioAssets = config.assetManifest?.audioAssets || [];
+    const assetIds = new Set(imageAssets.map(asset => String(asset.id)));
+    const player = objects.find(object => object.id === blueprint.playerId);
+    const objectives = blueprint.objectives || [];
+    const objective = objectives.find(item => item.type === "interact");
+    const target = objective && objects.find(object => object.id === objective.targetId);
+    const environment = objects.map(object => [object.id, object.name, ...(object.tags || [])].join(" ").toLowerCase()).join(" ");
+    assert.equal(config.productionQuality?.ok, true, "The actual saved game did not pass NYX's production quality gate.");
+    assert.equal(blueprint.version, 1);
+    assert.equal(blueprint.dimension, "2.5d");
+    for (const layer of ["background", "far", "world", "foreground"]) {
+      assert.ok((blueprint.layers || []).some(item => item.id === layer), "Missing required depth plane: " + layer);
+    }
+    assert.ok(objects.length >= 10, "The generated world is too sparse for production.");
+    assert.ok(player?.body?.type === "dynamic" && player?.controller?.enabled !== false, "The human player is missing a working body/controller.");
+    assert.ok(player?.payload?.visual?.assetId && assetIds.has(player.payload.visual.assetId), "The human player has no resolved sprite asset.");
+    assert.ok(player?.animations?.idle && (player.animations.walk || player.animations.run), "The human player is missing idle/movement animation clips.");
+    for (const term of ["lighthouse", "shore", "rock", "tree", "beacon"]) {
+      assert.ok(environment.includes(term), "The actual generated world is missing " + term + ".");
+    }
+    assert.ok(imageAssets.length >= 5, "The world is missing authored image assets.");
+    assert.ok(objects.filter(object => object.payload?.visual?.assetId && assetIds.has(object.payload.visual.assetId)).length >= 5, "Too few world objects use resolved authored artwork.");
+    assert.ok(audioAssets.length >= 2, "The world is missing its real audio layers.");
+    assert.ok(audioAssets.some(asset => /ambience|ambient|music|wind|rain|ocean/i.test(String(asset.id))), "The world is missing its ambience/music asset.");
+    assert.ok(audioAssets.some(asset => /footstep|step/i.test(String(asset.id))), "The world is missing footstep audio.");
+    assert.ok(blueprint.fog?.opacity > 0, "Atmospheric fog is not configured.");
+    assert.ok(objects.some(object => object.light?.radius > 0), "The world has no authored radial light source.");
+    assert.ok(target?.interactable === true, "The objective does not target a real interactable object.");
+    assert.ok(imageAssets.every(asset => asset.id && asset.source), "An image asset has no resolved source.");
+    await mkdir("artifacts", { recursive: true });
+
+
     const game = page.frameLocator("iframe.nyx-game-preview");
     await game.locator("canvas#world").waitFor({ state: "visible", timeout: 30000 });
     await game.locator("#objectives").waitFor({ state: "visible" });
@@ -109,16 +148,30 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     const initialStatus = await game.locator("#status").innerText();
     assert.doesNotMatch(initialStatus, /Render error/i, "The 2.5D renderer reported an error.");
 
-    await game.locator('[data-action="right"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
-    await page.waitForTimeout(650);
-    await game.locator('[data-action="right"]').dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
-    await game.locator('[data-action="up"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
-    await page.waitForTimeout(450);
-    await game.locator('[data-action="up"]').dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+    await game.locator("canvas#world").screenshot({ path: "artifacts/signal-in-the-fog.png" });
     await game.locator("#pause").click();
-    await page.waitForFunction(() => document.querySelector("iframe.nyx-game-preview")?.contentWindow);
     await game.locator("#pause").click();
     await game.locator("#restart").click();
+
+    const playerStart = { x: Number(player.x) || 0, z: Number(player.z) || 0 };
+    const targetPosition = { x: Number(target.x) || 0, z: Number(target.z) || 0 };
+    const horizontalDelta = targetPosition.x - playerStart.x;
+    const depthDelta = targetPosition.z - playerStart.z;
+    const holdControl = async (action, durationMs) => {
+      if (durationMs < 80) return;
+      const button = game.locator('[data-action="' + action + '"]');
+      await button.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, pointerId: 1 });
+      await page.waitForTimeout(Math.min(10000, durationMs));
+      await button.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true, pointerId: 1 });
+    };
+    const horizontalSpeed = Math.max(80, Number(player.controller?.speed) || 260);
+    const depthSpeed = Math.max(80, Number(player.controller?.depthSpeed) || horizontalSpeed);
+    await holdControl(horizontalDelta >= 0 ? "right" : "left", Math.abs(horizontalDelta) / horizontalSpeed * 1000 * 1.35);
+    await holdControl(depthDelta >= 0 ? "down" : "up", Math.abs(depthDelta) / depthSpeed * 1000 * 1.35);
+    await game.locator('[data-action="interact"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, pointerId: 1 });
+    await page.waitForTimeout(250);
+    await game.locator('[data-action="interact"]').dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true, pointerId: 1 });
+    await game.locator(".objective.done").waitFor({ state: "visible", timeout: 10000 });
 
     await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
     const saved = await page.evaluate(() => {
@@ -128,10 +181,13 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     });
     assert.ok(saved.value?.scene?.scene?.objects?.length >= 2, "NYX did not persist a structured 2.5D scene save through its project storage bridge.");
     assert.ok(saved.value?.objectives && Array.isArray(saved.value.objectives), "NYX did not persist the 2.5D objective state.");
+    assert.ok(saved.value.objectives.some(item => item.completed === true), "Completing the beacon objective did not persist its completed state.");
+    await frameElement.evaluate((frame, html) => { frame.srcdoc = html; }, srcdoc);
+    await game.locator(".objective.done").waitFor({ state: "visible", timeout: 15000 });
     assert.deepEqual(browserErrors, [], "The live 2.5D creator flow produced uncaught browser errors.");
     const confirmation = workspace.getByRole("button", { name: "I played it from start to finish and it passed" });
     assert.ok(await confirmation.isVisible(), "NYX did not expose the required manual-playtest gate for the exact saved 2.5D build.");
-    const diagnostics = { title: "Signal in the Fog", runtime: "NYX Standalone 2.5D", coreCalls: coreCalls.map(call => ({ status: call.status })), layout, savedSceneObjects: saved.value.scene.scene.objects.length, objectives: saved.value.objectives.length, browserErrors };
+    const diagnostics = { title: "Signal in the Fog", runtime: "NYX Standalone 2.5D", coreCalls: coreCalls.map(call => ({ status: call.status })), layout, savedSceneObjects: saved.value.scene.scene.objects.length, objectives: saved.value.objectives.length, completedObjectives: saved.value.objectives.filter(item => item.completed).length, imageAssets: imageAssets.length, audioAssets: audioAssets.length, browserErrors };
     await page.evaluate(value => localStorage.setItem("nyx.e2e.2_5d.diagnostics", JSON.stringify(value)), diagnostics);
   } finally {
     await browser.close();
