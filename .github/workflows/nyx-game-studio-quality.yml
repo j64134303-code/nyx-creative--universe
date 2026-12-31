@@ -46,6 +46,9 @@ jobs:
       - name: Run the complete repository regression suite
         run: npm test -- --test-concurrency=1
 
+      - name: Run the standalone 2.5D real-browser acceptance test explicitly
+        run: node --test --test-concurrency=1 tests/game-2-5d-engine-browser.test.js
+
       - name: Run generated-game desktop and Android-sized browser gameplay checks
         run: node --test --test-concurrency=1 tests/game-studio-browser-smoke.mjs
 
