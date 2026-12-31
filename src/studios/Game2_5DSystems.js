@@ -127,6 +127,9 @@ export function createGame2_5DScene({
   fixedTimeStep = 1 / 60,
   maxSubSteps = 8,
   seed = 1729,
+  time = 0,
+  particles: initialParticles = [],
+  randomState: initialRandomState = null,
   audio = null
 } = {}) {
   const scene = {
@@ -165,10 +168,12 @@ export function createGame2_5DScene({
     scene.objects.push(object);
   }
 
+  const stepSeconds = clamp(fixedTimeStep, 1 / 240, 1 / 15);
+  const subStepLimit = Math.round(clamp(maxSubSteps, 1, 32));
   let accumulator = 0;
   let disposed = false;
-  let randomState = (Number(seed) >>> 0) || 1;
-  let particles = [];
+  let randomState = (Number(initialRandomState ?? seed) >>> 0) || 1;
+  let particles = Array.isArray(initialParticles) ? copy(initialParticles) : [];
   let inputState = Object.create(null);
   let activeContacts = new Set();
   let audioEvents = [];
@@ -187,7 +192,7 @@ export function createGame2_5DScene({
     }
     return event;
   };
-  let sceneTime = 0;
+  let sceneTime = Math.max(0, number(time));
   const eventQueue = [];
   const findObject = id => scene.objects.find(object => object.id === String(id)) || null;
 
@@ -236,6 +241,7 @@ export function createGame2_5DScene({
     snapshot() {
       return {
         ...copy(scene),
+        time: sceneTime,
         objects: scene.objects.map(copy),
         particles: particles.map(copy),
         randomState
@@ -359,7 +365,7 @@ export function createGame2_5DScene({
           }
         }
         context.restore();
-        if (drawLighting && item.light && typeof context.createRadialGradient === "function") {
+        if (drawLighting && item.light && Number(item.light.radius) > 0 && typeof context.createRadialGradient === "function") {
           const radius = clamp(item.light.radius * item.screen.scale, 1, 3000);
           const glow = context.createRadialGradient(item.screen.x, item.screen.y, 0, item.screen.x, item.screen.y, radius);
           glow.addColorStop(0, String(item.light.color || "rgba(255,220,150,.3)"));
@@ -545,14 +551,14 @@ export function createGame2_5DScene({
       if (disposed) return { ok: false, reason: "scene-disposed" };
       const dt = clamp(deltaSeconds, 0, 0.25);
       if (input) api.setInputState(input);
-      accumulator = Math.min(accumulator + dt, fixedTimeStep * maxSubSteps);
+      accumulator = Math.min(accumulator + dt, stepSeconds * subStepLimit);
       let steps = 0;
-      while (accumulator >= fixedTimeStep && steps < maxSubSteps) {
-        simulate(fixedTimeStep);
-        accumulator -= fixedTimeStep;
+      while (accumulator >= stepSeconds && steps < subStepLimit) {
+        simulate(stepSeconds);
+        accumulator -= stepSeconds;
         steps++;
       }
-      return { ok: true, steps, alpha: accumulator / fixedTimeStep, time: sceneTime };
+      return { ok: true, steps, alpha: accumulator / stepSeconds, time: sceneTime };
     },
     save() {
       return { schemaVersion: 2, scene: api.snapshot() };
@@ -565,10 +571,14 @@ export function createGame2_5DScene({
       }
       try {
         const restored = createGame2_5DScene(payload.scene);
-        Object.assign(scene, restored.snapshot());
-        particles = copy(restored.snapshot().particles || []);
-        randomState = restored.snapshot().randomState || randomState;
-        sceneTime = number(payload.scene.time, 0);
+        const restoredState = restored.snapshot();
+        Object.assign(scene, copy(restoredState));
+        delete scene.time;
+        delete scene.particles;
+        delete scene.randomState;
+        particles = copy(restoredState.particles || []);
+        randomState = restoredState.randomState || randomState;
+        sceneTime = number(restoredState.time, 0);
         accumulator = 0;
         activeContacts = new Set();
         audioEvents = [];
