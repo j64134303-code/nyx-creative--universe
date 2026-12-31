@@ -1,0 +1,32 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { resolveExplicitGameCreation } from "../supabase/functions/nyx-core/game-creation-intent.js";
+
+test("explicit Games request creates a canonical work order from ordinary language", () => {
+  const result = resolveExplicitGameCreation({
+    studioId: "games",
+    message: "Create Subway Escape: Night Shift as a complete playable premium 2.5D horror-survival game for Android phones and desktop browsers."
+  });
+  assert.ok(result);
+  assert.equal(result.parameters.title, "Subway Escape: Night Shift");
+  assert.equal(result.parameters.dimension, "2.5d");
+  assert.deepEqual(result.parameters.dimensions, ["2d", "2.5d"]);
+  assert.deepEqual(result.parameters.platforms, ["mobile", "desktop"]);
+  assert.match(result.parameters.originalBrief, /horror-survival/i);
+});
+
+test("explicit creation works with natural-language variants", () => {
+  for (const message of [
+    "Make me a playable adventure game",
+    "Build a racing game with custom tracks",
+    "Develop a strategy game with resource management",
+    "Generate a puzzle game called Clockwork Garden"
+  ]) assert.ok(resolveExplicitGameCreation({ studioId: "games", message }), message);
+});
+
+test("questions, negations and unrelated studio requests do not dispatch game creation", () => {
+  assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Can you create a game?" }), null);
+  assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Do not create a game." }), null);
+  assert.equal(resolveExplicitGameCreation({ studioId: "music", message: "Create a game soundtrack." }), null);
+  assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "What engines can create games?" }), null);
+});
