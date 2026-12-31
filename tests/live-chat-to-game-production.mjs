@@ -320,8 +320,8 @@ test("real NYX chat builds and verifies Subway Escape: Night Shift", { timeout: 
     for (const marker of ["ABANDONED STATION", "SERVICE BATON", "BRASS KEY", "GUARD · PATROL", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "YOU ESCAPED", "NYX_GAME_STORAGE_SAVE", "NYX_GAME_STORAGE_LOAD"]) {
       assert.ok(gameSource.includes(marker), "The generated subway build is missing required runtime feature marker: " + marker);
     }
-    assert.match(gameSource, /command:\s*"guard"|command:"guard"/, "The guard does not have a guard/pursuit AI configuration.");
-    assert.match(gameSource, /S\.g\.alert=true/, "The guard never transitions into an alerted pursuit state.");
+    assert.match(gameSource, /g:\{x:.*?hp:4,alert:false/s, "The guard is missing its initialized pursuit state.");
+    assert.match(gameSource, /if\(d<320\)g\.alert=true/, "The guard never transitions into an alerted pursuit state.");
     assert.match(gameSource, /S\.hp=Math\.max\(0,S\.hp-1\)/, "The guard cannot damage the player's health.");
     assert.match(gameSource, /S\.g\.hp--/, "The baton cannot damage the guard.");
     assert.match(gameSource, /S\.hasKey=true/, "Collecting the brass key is not implemented.");
