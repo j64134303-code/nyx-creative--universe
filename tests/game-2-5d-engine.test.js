@@ -438,6 +438,17 @@ test("2.5D Web Audio engine loads registered buffers, pans, attenuates, mutes an
   assert.equal(context.resumed, true);
   assert.equal(audio.stop("footstep").stopped, 1);
   assert.equal(audio.activeVoiceCount, 0);
+  const scene = createGame2_5DScene({
+    camera: { x: 100, z: 20 },
+    audio,
+    gravity: 0,
+    objects: [{ id: "hero", x: 300, y: 0, z: 120 }]
+  });
+  scene.update(1 / 60);
+  const positional = scene.playSound("footstep", { objectId: "hero" });
+  assert.equal(positional.playback.ok, true);
+  assert.equal(positional.playback.pan, 0.4);
+  assert.deepEqual(positional.event.position, { x: 300, y: 0, z: 120 });
   audio.dispose();
   assert.equal(audio.soundCount, 0);
 });
