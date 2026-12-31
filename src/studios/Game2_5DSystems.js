@@ -1063,7 +1063,15 @@ export function createGame2_5DScene({
       } else if (clip.frameCount) {
         const fps = clamp(clip.frameRate ?? 8, 0.1, 120);
         const frameCount = Math.max(1, Math.floor(clip.frameCount));
-        state.frameIndex = state.loop ? Math.floor(state.time * fps) % frameCount : Math.min(frameCount - 1, Math.floor(state.time * fps));
+        const totalDuration = frameCount / fps;
+        if (!state.loop && state.time >= totalDuration) {
+          state.time = totalDuration;
+          state.frameIndex = frameCount - 1;
+          state.playing = false;
+          emit("animation_finished", { objectId: object.id, animation: state.name });
+        } else {
+          state.frameIndex = state.loop ? Math.floor(state.time * fps) % frameCount : Math.min(frameCount - 1, Math.floor(state.time * fps));
+        }
         const frameWidth = number(clip.frameWidth ?? clip.width);
         const frameHeight = number(clip.frameHeight ?? clip.height);
         const columns = Math.max(1, Math.floor(number(clip.columns, frameCount)));
