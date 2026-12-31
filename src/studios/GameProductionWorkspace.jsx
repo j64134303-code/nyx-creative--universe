@@ -198,10 +198,10 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   else if(briefTitle&&(!p.title&&!p.gameTitle&&!p.game_title&&!p.projectTitle&&!p.project_name&&!p.projectName&&!p.game_name&&!p.name||/^(?:my nyx game|nyx game|game campaign|untitled game)$/i.test(String(next.title||"").trim())))next.title=briefTitle;
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
-  const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
+  const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b(?:3d|2\.5d)\b|isometric|depth.?layered|2d with depth|first-person|third-person|open-world|large-world/i.test(creatorBrief);
   // Use the shared responsive HTML5 runtime for simple original games requested on phone and computer. Advanced 3D and open-world requests remain adapter-gated; planner-added native engine labels must not block supported browser games.
-  const crossDeviceBrowserRequest=/\b(phone|mobile|android|iphone|ipad|computer|desktop)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
-  const browserPlatformerRequest=explicitPlatformer&&!p.multiplayer&&!p.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&dimension!=="3d"&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
+  const crossDeviceBrowserRequest=/\b(phone|mobile|android|iphone|ipad|computer|desktop)\b/i.test(creatorBrief)&&!/\b(?:3d|2\.5d)\b|isometric|depth.?layered|2d with depth|first-person|third-person|open-world|large-world/i.test(creatorBrief);
+  const browserPlatformerRequest=explicitPlatformer&&!p.multiplayer&&!p.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&dimension!=="3d"&&!/\b(?:3d|2\.5d)\b|isometric|depth.?layered|2d with depth|first-person|third-person|open-world|large-world/i.test(creatorBrief);
   // A responsive HTML5 platformer is the shared desktop + Android browser
   // target. Planner labels such as ["desktop", "android"] describe devices,
   // not separate native engine adapters.
