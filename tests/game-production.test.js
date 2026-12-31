@@ -356,3 +356,33 @@ test("2.5D hybrid briefs preserve both rendering dimensions and remain blocked f
  assert.match(core, /requires3D: \/\\\\b\(\?:3d\|three\[- \]dimensional/);
  assert.match(core, /dimension: \/\\\\b2\\\\\.5d/);
 });
+
+test("NYX 2.5D canvas renderer draws generated depth-layered scene objects", async () => {
+ const { createGame2_5DScene } = await import("../src/studios/Game2_5DSystems.js");
+ const scene = createGame2_5DScene({
+  width: 960, height: 540,
+  objects: [{ id: "station-wall", x: 0, y: 0, z: 20, width: 300, height: 180, layer: "world", payload: { visual: { kind: "rect", color: "#263241" } } }]
+ });
+ const calls = [];
+ const context = {
+  canvas: { width: 960, height: 540 },
+  save() { calls.push("save"); }, restore() { calls.push("restore"); },
+  setTransform() { calls.push("transform"); }, fillRect() { calls.push("fillRect"); },
+  drawImage() { calls.push("drawImage"); }, strokeRect() {}
+ };
+ const result = scene.renderToCanvas(context);
+ assert.equal(result.ok, true);
+ assert.equal(result.dimension, "2.5d");
+ assert.equal(result.drawn, 1);
+ assert.ok(calls.includes("fillRect"));
+});
+
+test("2.5D depth wording is not misclassified as a full 3D renderer request", async () => {
+ const { createGameCapabilityPlan } = await import("../src/studios/GameCapabilityPlanner.js");
+ const plan = createGameCapabilityPlan({
+  brief: "Create a 2.5D hybrid game with layered 2D characters and 3D-depth environments, parallax and perspective camera.",
+  dimensions: ["2d", "2.5d"]
+ });
+ assert.deepEqual(plan.dimensionPlan.requested, ["2d", "2.5d"]);
+ assert.equal(plan.dimensionPlan.hybrid, true);
+});
