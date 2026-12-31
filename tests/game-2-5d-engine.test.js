@@ -506,3 +506,61 @@ test("2.5D engine bounds particle memory and reports simulation time dropped by 
   assert.equal(update.steps, 8);
   assert.ok(update.droppedTimeSeconds > 0.1);
 });
+
+
+test("2.5D collision solver separates bodies along the depth axis with mass weighting", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    objects: [
+      { id: "heavy", x: 0, y: 0, z: 0, collider: { width: 40, height: 40, depth: 30 }, body: { type: "dynamic", mass: 4, velocity: { z: 100 } } },
+      { id: "light", x: 0, y: 0, z: 20, collider: { width: 40, height: 40, depth: 30 }, body: { type: "dynamic", mass: 1 } }
+    ]
+  });
+  scene.update(1 / 60);
+  const heavy = scene.getObject("heavy");
+  const light = scene.getObject("light");
+  assert.ok(heavy.z < 0, "The heavier body should move less but still separate.");
+  assert.ok(light.z > 20, "The lighter body should absorb more of the correction.");
+  assert.ok(heavy.body.velocity.z <= 0);
+  assert.ok(light.body.velocity.z >= 0);
+  const heavyBounds = { near: heavy.z - 15, far: heavy.z + 15 };
+  const lightBounds = { near: light.z - 15, far: light.z + 15 };
+  assert.ok(heavyBounds.far <= lightBounds.near + 0.001, "Depth colliders must no longer overlap.");
+});
+
+test("2.5D world bounds constrain depth and emit layer tint and blend metadata", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    worldBounds: { left: -100, right: 100, top: -100, bottom: 100, near: -50, far: 50 },
+    layers: [{ id: "world", depth: 0, parallax: 1, tint: "rgba(20,30,40,.2)", blendMode: "multiply" }],
+    objects: [{ id: "hero", z: 90, body: { type: "dynamic", velocity: { z: 120 } } }]
+  });
+  scene.update(1 / 60);
+  const hero = scene.getObject("hero");
+  assert.ok(hero.z <= 50 - 32 + 0.001);
+  const rendered = scene.renderFrame()[0];
+  assert.equal(rendered.tint, "rgba(20,30,40,.2)");
+  assert.equal(rendered.blendMode, "multiply");
+});
+
+test("2.5D sprite-sheet clips calculate frame rectangles and finish once", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    objects: [{
+      id: "hero",
+      animations: {
+        attack: { assetId: "hero-sheet", frameCount: 4, frameRate: 10, columns: 2, frameWidth: 32, frameHeight: 48, margin: 2, spacing: 1, loop: false }
+      }
+    }]
+  });
+  scene.playAnimation("hero", "attack");
+  scene.update(0.21);
+  let hero = scene.getObject("hero");
+  assert.deepEqual(hero.payload.animationFrame.rect, { x: 35, y: 2, width: 32, height: 48 });
+  assert.equal(hero.payload.visual.assetId, "hero-sheet");
+  scene.update(0.21);
+  hero = scene.getObject("hero");
+  assert.equal(hero.animation.playing, false);
+  assert.equal(hero.animation.frameIndex, 3);
+  assert.equal(scene.drainEvents().filter(event => event.type === "animation_finished").length, 1);
+});
