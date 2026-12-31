@@ -1,4 +1,5 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
+import { validateGame2_5DBlueprint } from "./Game2_5DBlueprint.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
@@ -324,11 +325,16 @@ export function createGameProjectSpec(input = {}) {
   };
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, quality: input.threeDProfile?.quality || (realismRequested ? "high" : undefined), camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
-  const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
+  const is2_5DScene = String(input.sceneBlueprint?.dimension || "").toLowerCase() === "2.5d";
+  const sceneBlueprint = input.sceneBlueprint ? (is2_5DScene ? JSON.parse(JSON.stringify(input.sceneBlueprint)) : normalizeGameSceneBlueprint(input.sceneBlueprint)) : null;
+  const assetManifest = is2_5DScene ? JSON.parse(JSON.stringify(input.assetManifest || { assets: [], audioAssets: [] })) : createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []);
+  const sceneBlueprintValidation = is2_5DScene ? validateGame2_5DBlueprint(sceneBlueprint, assetManifest) : null;
+  if (sceneBlueprintValidation && !sceneBlueprintValidation.ok) throw new Error("Invalid 2.5D scene blueprint: " + sceneBlueprintValidation.errors.join(" "));
+  const graphNodes = is2_5DScene ? [] : (input.sceneGraph?.nodes || (sceneBlueprint?.objects || []).map(object => ({
     id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh",
     transform: { position: { x: object.x, y: object.y, z: object.z }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } },
     components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: "box" }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null }
-  }));
+  })));
   const threeDSceneGraph = createGame3DSceneGraph({ name: input.title || "NYX 3D Scene", nodes: graphNodes });
   const skeletons = (Array.isArray(input.skeletons) ? input.skeletons : []).slice(0,128).map(raw => createGame3DSkeleton(raw));
   const skeletonValidation = skeletons.map(skeleton => ({ skeletonId: skeleton.id, ...validateGame3DSkeleton(skeleton) }));
@@ -346,12 +352,13 @@ export function createGameProjectSpec(input = {}) {
     levelCampaignValidation,
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
-    sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
+    sceneBlueprint,
+    sceneBlueprintValidation,
     threeDProfile,
     threeDSceneGraph,
     skeletons,
     skeletonValidation,
-    assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
+    assetManifest,
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     visualFidelity,
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
