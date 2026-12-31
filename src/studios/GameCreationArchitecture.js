@@ -206,7 +206,8 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
   { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
   { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
-  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
+  { id: "nyx-cinematic-sequencer", label: "NYX cinematic timeline sequencer", availability: "connected", capabilities: ["cutscenes", "camera-tracks", "actor-tracks", "subtitle-tracks", "branching-cues", "timeline-save-restore"] },
+  { id: "cinematic-audio-pipeline", label: "Advanced synchronized cinematic audio adapters", availability: "not-connected", capabilities: ["voice-sync", "lip-sync", "adaptive-music", "spatial-audio"] },
   { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
 ]);
 
@@ -217,13 +218,13 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   if (!dimensions.length || dimensions.includes("2d")) required.add("nyx-canvas-2d");
   if (dimensions.includes("2.5d")) required.add("nyx-2-5d-composition");
   if (dimensions.includes("3d") || caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
-  if (spec.capabilityPlan?.dimensionPlan?.cinematicLayer) required.add("cinematic-audio-pipeline");
+  if (spec.capabilityPlan?.dimensionPlan?.cinematicLayer) required.add("nyx-cinematic-sequencer");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
   if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
   if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
-  if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
+  if (caps.rhythm || /\b(voice.?sync|lip.?sync|spatial audio|adaptive music)\b/i.test(spec.brief || "")) required.add("cinematic-audio-pipeline");
   if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && !assessment.modeSupported)) required.add("custom-gameplay-systems");
   return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
     ...adapter,
