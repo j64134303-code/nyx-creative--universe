@@ -41,3 +41,49 @@ export function resolveExplicitGameCreation({ message = "", studioId = "", unive
     }
   };
 }
+
+
+/**
+ * Offline-safe planner fallback for explicit game creation. It creates only
+ * the canonical Games work order; it never claims that a game was built.
+ */
+export function createLocalGamePlannerResult({
+  message = "",
+  studioId = "",
+  universalMode = false,
+  contractVersion = 3
+} = {}) {
+  const intent = resolveExplicitGameCreation({ message, studioId, universalMode });
+  if (!intent) return null;
+
+  const response = "AI planning providers are unavailable. NYX used its local Games request planner to preserve your brief and dispatch the creation work order. The game will only be marked finished after a real build is saved and gameplay verification passes.";
+  return {
+    parsed: {
+      response,
+      summary: response,
+      deliverables: [],
+      sources: [],
+      followUpQuestion: null,
+      productionStatus: "preparing",
+      memoryUpdate: null,
+      projectCanon: null,
+      executionPlan: {
+        contractVersion,
+        mode: "create",
+        leadStudio: "games",
+        supportingStudios: [],
+        preserveExistingAssets: true,
+        researchRequired: false,
+        operations: [{
+          studioId: "games",
+          operation: "create_game",
+          parameters: intent.parameters,
+          dependsOn: []
+        }],
+        clarification: null
+      }
+    },
+    provider: "local",
+    model: "nyx-local-explicit-game-router-v1"
+  };
+}
