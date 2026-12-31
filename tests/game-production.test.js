@@ -335,3 +335,24 @@ test("2.5D composition is not advertised as connected until a playable renderer 
  assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  assert.match(workspace, /requiresLayered2D5D/);
 });
+
+test("2.5D hybrid briefs preserve both rendering dimensions and remain blocked from 2D fallback", async () => {
+ const { createGameProjectSpec, assessGameBuildRequirements, resolveGameEnginePlan } = await import("../src/studios/GameCreationArchitecture.js");
+ const brief = "Create Subway Escape: Night Shift as a 2.5D hybrid horror survival game for Android and desktop browsers, combining layered 2D characters with 3D-depth environments, parallax, perspective camera and cinematic lighting.";
+ const spec = createGameProjectSpec({ title: "Subway Escape: Night Shift", brief, dimensions: ["2d", "2.5d"], targetPlatforms: ["browser"] });
+ const assessment = assessGameBuildRequirements(spec);
+ assert.deepEqual(assessment.dimensionPlan.requested, ["2d", "2.5d"]);
+ assert.equal(assessment.dimensionPlan.hybrid, true);
+ assert.equal(assessment.requiresEngineAdapter, true);
+ assert.ok(assessment.dimensionWorkRequired.includes("2.5d"));
+ const enginePlan = resolveGameEnginePlan(spec, assessment);
+ assert.equal(enginePlan.find(item => item.id === "nyx-2-5d-composition")?.ready, false);
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /dimensions:p\.dimensions\|\|p\.dimension\|\|p\.renderingModes\|\|p\.renderingMode/);
+ assert.match(workspace, /!\/\\b\(\?:3d\|2\\\.5d\)\b\|isometric\|depth\.\?layered\|2d with depth/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+ const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+ assert.match(core, /requires3D: \/\\\\b\(\?:3d\|three\[- \]dimensional/);
+ assert.match(core, /dimension: \/\\\\b2\\\\\.5d/);
+});
