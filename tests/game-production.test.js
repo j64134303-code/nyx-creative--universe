@@ -202,7 +202,16 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /Playable 2D browser prototype generated and saved/);
  assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
 });
-\ntest("2.5D requests are never routed to the generic 2D prototype fallback", async () => {\n const { readFile } = await import("node:fs/promises");\n const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");\n assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\\.dimensionPlan\\?\\.requested\\|\\|\\[\\]\\)\\.includes\\("2\\.5d"\\)/);\n assert.match(workspace, /!requiresLayered2D5D&&projectSpec\\.targetPlatforms\\.includes\\("browser"\\)/);\n assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\\?createGameHtml/);\n});\n\ntest("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
+
+test("2.5D requests are never routed to the generic 2D prototype fallback", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /!requiresLayered2D5D&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+});
+
+ntest("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
