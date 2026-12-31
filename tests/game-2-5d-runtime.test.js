@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
+import { readFile } from "node:fs/promises";
 
 const blueprint = {
   version: 1,
@@ -40,4 +41,10 @@ test("2.5D HTML runtime embeds the real engine and requires a valid creator scen
   } finally {
     await server.close();
   }
+});
+
+
+test("NYX production playtest discovery includes saved 2.5D builds", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /deliverableType===\"playable-html5-2\.5d-prototype\"/);
 });
