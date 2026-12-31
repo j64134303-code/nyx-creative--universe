@@ -69,7 +69,7 @@ test("adapter-required game scaffolds never report a finished playable game", as
  assert.ok(workspace.includes("buildStatus:assessment.status"));
  assert.ok(branch.includes("No playable build is available yet"));
  assert.ok(branch.includes("onOperationFailed?.("));
- assert.match(branch,/if\((isBrowserGameCandidate\|\|is2_5D)&&prototypeAsset\)/,"only a validated complete 2D game may report completion");
+ assert.match(branch,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/,"only a validated complete 2D game may report completion");
  assert.match(branch,/onOperationCompleted\?\.\(/,"the complete 2D game path must report successful completion");
  assert.match(branch,/verifyGeneratedGame\(prototypeHtml/);
  assert.match(branch,/const prototypeSave=prototypeHtml\?/);
@@ -82,7 +82,7 @@ test("simple browser game candidates remain prototypes until gameplay verificati
  assert.match(workspace,/const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
  assert.match(workspace,/prototypeType=is2_5D\?"playable-html5-2\.5d-prototype"/);
  assert.match(workspace,/prototypeOnly:true,finishedGame:false/);
- assert.match(workspace,/if\((isBrowserGameCandidate\|\|is2_5D)&&prototypeAsset\)/);
+ assert.match(workspace,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/);
  assert.match(workspace,/finishedGame:false,prototypeOnly:true/);
 });
 
@@ -200,7 +200,7 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
  assert.match(workspace, /deliverableType:prototypeType/);
  assert.match(workspace, /Playable .* browser prototype generated and saved/);
- assert.match(workspace, /if\((isBrowserGameCandidate\|\|is2_5D)&&prototypeAsset\)/);
+ assert.match(workspace, /if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/);
 });
 test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
