@@ -104,6 +104,26 @@ function normalizeObject(object = {}, index = 0) {
   };
 }
 
+function normalizeParticle(particle = {}, index = 0) {
+  const life = clamp(particle.life ?? 0.6, 0.01, 30);
+  return {
+    id: String(particle.id || "particle-" + index).slice(0, 120),
+    x: clamp(particle.x ?? 0, -1000000, 1000000),
+    y: clamp(particle.y ?? 0, -1000000, 1000000),
+    z: clamp(particle.z ?? 0, -100000, 100000),
+    vx: clamp(particle.vx ?? 0, -100000, 100000),
+    vy: clamp(particle.vy ?? 0, -100000, 100000),
+    vz: clamp(particle.vz ?? 0, -100000, 100000),
+    color: String(particle.color || "#ffffff").slice(0, 80),
+    size: clamp(particle.size ?? 5, 0.5, 100),
+    life,
+    remaining: clamp(particle.remaining ?? life, 0, life),
+    gravityScale: clamp(particle.gravityScale ?? 0, -10, 10),
+    opacity: clamp(particle.opacity ?? 1, 0, 1),
+    layer: String(particle.layer || "world").slice(0, 100)
+  };
+}
+
 function objectBounds(object) {
   const collider = object.collider;
   const width = collider?.width ?? object.width * object.scaleX;
@@ -435,7 +455,7 @@ export function createGame2_5DScene({
   let accumulator = 0;
   let disposed = false;
   let randomState = (Number(initialRandomState ?? seed) >>> 0) || 1;
-  let particles = Array.isArray(initialParticles) ? copy(initialParticles.slice(0, 5000)) : [];
+  let particles = Array.isArray(initialParticles) ? initialParticles.slice(0, 5000).map(normalizeParticle) : [];
   let inputState = Object.create(null);
   let activeContacts = new Set();
   let activeContactDetails = new Map();
