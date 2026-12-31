@@ -15,6 +15,20 @@ test("runtime system inference adapts to mixed creative briefs without fixed gen
   assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "online-authority" && item.runtime === false));
 });
 
+test("2.5D projection primitives are not advertised as a connected production renderer", async () => {
+  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+  const spec = createGameProjectSpec({
+    title: "Depth Test",
+    brief: "Create a 2.5D hybrid game with parallax and layered depth.",
+    dimensions: ["2d", "2.5d"],
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.runtimeSystems.includes("rendering-2-5d"), false);
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.dimensionPlan.renderers.find(renderer => renderer.mode === "2.5d")?.ready, false);
+});
+
 test("procedural world regions are deterministic for a seed and movement discovers regions", () => {
   const a = createGameRuntime({ seed: "same-world" });
   const b = createGameRuntime({ seed: "same-world" });
