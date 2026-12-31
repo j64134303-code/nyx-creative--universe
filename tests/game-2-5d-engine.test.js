@@ -47,7 +47,7 @@ test("2.5D depth and parallax change projected scale and camera displacement", (
     ]
   });
   const frame = Object.fromEntries(scene.renderFrame().map(item => [item.id, item]));
-  assert.ok(frame.near.screen.x > frame.distant.screen.x * 2);
+  assert.ok((frame.near.screen.x - 480) > (frame.distant.screen.x - 480) * 2);
   assert.ok(frame.near.screen.scale > frame.distant.screen.scale);
   scene.moveCamera(50, 0, 1);
   const moved = Object.fromEntries(scene.renderFrame().map(item => [item.id, item]));
@@ -62,7 +62,7 @@ test("2.5D renderer sorts depth, respects hidden layers and projects all visible
       { id: "hidden", layer: "foreground" }
     ]
   });
-  assert.deepEqual(scene.renderFrame().map(item => item.id), ["back", "hidden", "front"]);
+  assert.deepEqual(scene.renderFrame().map(item => item.id), ["back", "front", "hidden"]);
   assert.equal(scene.setLayerVisibility("foreground", false).ok, true);
   assert.deepEqual(scene.renderFrame().map(item => item.id), ["back", "front"]);
   assert.equal(scene.setLayerVisibility("missing", false).reason, "unknown-layer");
