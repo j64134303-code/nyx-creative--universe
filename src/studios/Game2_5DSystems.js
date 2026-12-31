@@ -1006,6 +1006,8 @@ export function createGame2_5DScene({
       scene.camera.shake.y = 0;
       scene.camera.shake.strength = 0;
     }
+    try { audioAdapter?.setListenerPosition?.({ x: scene.camera.x, z: scene.camera.z }); }
+    catch { /* Spatial audio tracking must never interrupt simulation. */ }
   }
 
   function simulate(dt) {
