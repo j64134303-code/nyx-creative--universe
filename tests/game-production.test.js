@@ -350,7 +350,8 @@ test("2.5D hybrid briefs preserve both rendering dimensions and remain blocked f
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /dimensions:p\.dimensions\|\|p\.dimension\|\|p\.renderingModes\|\|p\.renderingMode/);
- assert.match(workspace, /requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);\n assert.match(workspace, /!requiresLayered2D5D/);
+ assert.match(workspace, /requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /!requiresLayered2D5D/);
  assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  const gameIntent = await readFile(new URL("../supabase/functions/nyx-core/game-creation-intent.js", import.meta.url), "utf8");
  assert.ok(gameIntent.includes(String.raw`const is25D = /\b2\.5d`));
