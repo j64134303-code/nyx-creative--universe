@@ -696,3 +696,19 @@ test("2.5D renderer falls back safely when an image is incomplete or its resolve
     assert.ok(calls.filter(call => call[0] === "fillRect").length >= 2, "A safe procedural fallback must render when sprite assets are unavailable.");
   }
 });
+
+
+test("2.5D engine sanitizes restored particle state before rendering and simulation", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    particles: [{ id: "bad", x: "invalid", y: 4, z: 2, size: 900, life: 1, remaining: 2, opacity: 4, color: "x".repeat(500) }]
+  });
+  const particle = scene.snapshot().particles[0];
+  assert.equal(particle.x, 0);
+  assert.equal(particle.size, 100);
+  assert.equal(particle.remaining, 1);
+  assert.equal(particle.opacity, 1);
+  assert.equal(particle.color.length, 80);
+  assert.equal(scene.update(1 / 60).ok, true);
+  assert.equal(scene.renderToCanvas(createCanvasContext().context).ok, true);
+});
