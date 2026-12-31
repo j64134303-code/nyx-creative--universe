@@ -1248,7 +1248,8 @@ export function updateGame2_5DPlayerAnimation(scene, playerId, input = {}) {
     Number(player.body?.velocity?.x) || 0,
     Number(player.body?.velocity?.z) || 0
   ) > 18 || Boolean(input.left || input.right || input.up || input.down);
-  const airborne = Boolean(player.body?.enabled && player.body.type === "dynamic" && !player.body.grounded);
+  const verticalSpeed = Math.abs(Number(player.body?.velocity?.y) || 0);
+  const airborne = Boolean(player.body?.enabled && player.body.type === "dynamic" && !player.body.grounded && verticalSpeed > 30);
   const candidates = input.attack ? ["attack", "strike", "combat"]
     : input.jump || airborne ? ["jump", "fall", "air", "idle"]
     : moving ? ["run", "walk", "move", "idle"]
