@@ -89,7 +89,7 @@ Use a bounded delta from the animation-frame timestamp. The simulation uses a fi
 
 Bodies support \`static\`, \`dynamic\` and \`kinematic\` types; velocity and acceleration on all three axes; gravity scale; mass; friction; restitution; maximum speed; and grounded state.
 
-Colliders support dimensions, offsets, depth tolerance, category/mask filtering and sensor mode. A spatial-hash broadphase reduces unnecessary all-pairs checks. Sensor contacts emit trigger enter/stay/exit events; solid contacts resolve overlap and emit collision events.
+Colliders support width, height and depth extents, x/y/z offsets, depth tolerance, category/mask filtering and sensor mode. Solid contacts resolve along the least-penetration axis in x, y or z; dynamic bodies separate according to inverse mass. A spatial-hash broadphase reduces unnecessary all-pairs checks. Sensor contacts emit trigger enter/stay/exit events; solid contacts emit collision enter/stay/exit events. Optional world bounds can constrain the depth interval with `near` and `far`.
 
 World bounds constrain moving bodies. The built-in character controller supports left/right movement, up/down depth movement and jump. Custom controls can call \`setInputState()\`.
 
@@ -101,7 +101,7 @@ The Canvas 2D renderer supports:
 
 - Asset-backed sprites and sprite-sheet source rectangles.
 - Rectangles, ellipses, characters, lines and polygons.
-- Depth sorting, parallax, camera rotation and perspective scale.
+- Depth sorting, parallax, camera rotation, perspective scale, layer blend modes and tint.
 - Object shadows, ambient darkness, radial lights, layer tint/blending and depth fog.
 - Deterministic particles with bounded particle storage.
 
