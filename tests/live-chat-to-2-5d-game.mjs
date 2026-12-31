@@ -32,13 +32,32 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
   const anonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
   assert.ok(supabaseUrl && anonKey, "Requires isolated E2E Supabase URL and anon key; production credentials are not accepted.");
   const isolatedHost = new URL(supabaseUrl).hostname;
+  // The deployed frontend's Supabase URL is intentionally hard-coded to the
+  // production project. Redirect that browser traffic to the isolated E2E
+  // project and replace the publishable key; never let this test touch prod.
+  const appProjectRef = "wjlhqrzaihtsuhuyqcau";
+  const appSupabaseHost = appProjectRef + ".supabase.co";
+  const networkFailures = [];
   await page.route(/^https:\/\/[^/]+\.supabase\.co\//, route => {
-    const host = new URL(route.request().url()).hostname;
-    return host === isolatedHost ? route.continue() : route.abort("blockedbyclient");
+    const requestUrl = route.request().url();
+    const host = new URL(requestUrl).hostname;
+    if (host === appSupabaseHost) {
+      const headers = { ...route.request().headers(), apikey: anonKey };
+      const redirectedUrl = requestUrl.replace(appSupabaseHost, isolatedHost);
+      return route.continue({ url: redirectedUrl, headers });
+    }
+    if (host === isolatedHost) return route.continue();
+    return route.abort("blockedbyclient");
   });
   const coreCalls = [];
   const browserErrors = [];
+  page.on("requestfailed", request => networkFailures.push({
+    url: request.url(), error: request.failure()?.errorText || "unknown"
+  }));
   page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") browserErrors.push("console: " + message.text());
+  });
   page.on("response", async response => {
     if (!response.url().includes("/functions/v1/nyx-core")) return;
     let body = null;
@@ -49,7 +68,9 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     const client = createClient(supabaseUrl, anonKey);
     const { data, error } = await client.auth.signInAnonymously();
     assert.equal(Boolean(data?.session?.access_token), true, "Isolated anonymous E2E authentication failed: " + (error?.message || ""));
-    const storageKey = "sb-" + isolatedHost.split(".")[0] + "-auth-token";
+    // supabase-js derives its browser storage key from the frontend's
+    // configured (production) project ref even though requests are redirected.
+    const storageKey = "sb-" + appProjectRef + "-auth-token";
     await page.addInitScript(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), { key: storageKey, session: data.session });
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.locator(".nyx-bottom-nav button").filter({ hasText: /^Studios$/i }).click();
@@ -60,7 +81,19 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     const before = await page.locator(".nyx-chat-message.assistant").count();
     await composer.fill(brief);
     await page.locator(".nyx-chat-composer button[type='submit']").click();
-    const reply = await waitForAssistant(page, before);
+    let reply;
+    try {
+      reply = await waitForAssistant(page, before);
+    } catch (waitError) {
+      const visibleState = (await page.locator("body").innerText().catch(() => "")).slice(-5000);
+      throw new Error("NYX chat did not answer. Exact diagnostics: " + JSON.stringify({
+        waitError: waitError.message,
+        coreCalls: coreCalls.map(call => ({ status: call.status, error: call.body?.error, message: call.body?.message })),
+        browserErrors: browserErrors.slice(-30),
+        networkFailures: networkFailures.slice(-30),
+        visibleState
+      }));
+    }
     assert.doesNotMatch(reply, /NYX CORE request failed:|no connected studio executor/i, "NYX rejected the creator's 2.5D request: " + reply);
     assert.ok(coreCalls.length && coreCalls.every(call => call.status >= 200 && call.status < 300),
       "The real NYX Core request did not succeed: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
