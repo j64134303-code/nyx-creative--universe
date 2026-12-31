@@ -72,7 +72,7 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
   if (!hasAny(environment, ["beacon", "radio", "transmitter"])) errors.push("The world is missing a radio beacon.");
   if (!environmentHasAuthoredArt) errors.push("At least four major environment features need resolved authored visual assets.");
   if (!fog) errors.push("Atmospheric fog must be configured with visible opacity.");
-  if (!(Number(blueprint?.ambientLight) < 1) && lightObjects.length === 0) errors.push("The scene needs environmental lighting: reduced ambient light or authored light sources.");
+  if (lightObjects.length === 0) errors.push("The scene needs at least one authored radial light source; ambient darkness alone is not a lighting system.");
   if (audioAssets.length < 2 || !ambience || !footstep) errors.push("Production audio needs at least two real audio assets, including ambience/music and footstep feedback.");
   if (!linkedObjective) errors.push("An interact objective must resolve to an existing interactable target.");
   return {
