@@ -415,6 +415,7 @@ export function createGame2_5DScene({
   const emit = (type, detail = {}) => {
     const event = { type, time: sceneTime, ...copy(detail) };
     eventQueue.push(event);
+    if (eventQueue.length > 2000) eventQueue.shift();
     for (const listener of listeners.get(type) || []) {
       try { listener(copy(event)); } catch { /* A game listener must not break the simulation loop. */ }
     }
@@ -427,7 +428,7 @@ export function createGame2_5DScene({
   const project = object => {
     const layer = layerFor(object.layer);
     const depth = clamp(object.z - scene.camera.z + layer.depth, -scene.camera.focalLength + 1, 100000);
-    const perspective = scene.projectionMode === "orthographic" ? 1 : scene.camera.focalLength / (scene.camera.focalLength + depth);
+    const perspective = scene.projectionMode === "perspective" ? scene.camera.focalLength / (scene.camera.focalLength + depth) : 1;
     const scale = perspective * scene.camera.zoom;
     const dx = (object.x - scene.camera.x) * layer.parallax;
     const dy = object.y - scene.camera.y;
@@ -521,6 +522,7 @@ export function createGame2_5DScene({
       const scaleX = canvas.width / scene.width;
       const scaleY = canvas.height / scene.height;
       const frame = api.renderFrame();
+      const lightSources = [];
       let drawn = 0;
       context.save();
       if (typeof context.setTransform === "function") context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
@@ -534,7 +536,7 @@ export function createGame2_5DScene({
         const y = item.screen.y - item.height * item.anchorY;
         const image = visual.assetId ? resolveAsset(visual.assetId, item) : null;
         context.save();
-        context.globalAlpha = item.opacity;
+        context.globalAlpha = item.opacity * clamp(visual.opacity ?? 1, 0, 1);
         context.globalCompositeOperation = String(visual.blendMode || item.blendMode || "source-over");
         if (typeof context.translate === "function") context.translate(item.screen.x, item.screen.y);
         if (typeof context.rotate === "function" && item.rotation) context.rotate(item.rotation);
@@ -602,18 +604,14 @@ export function createGame2_5DScene({
           context.fillRect(-item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
         }
         context.restore();
-        if (drawLighting && item.light && Number(item.light.radius) > 0 && typeof context.createRadialGradient === "function") {
-          const radius = clamp(item.light.radius * item.screen.scale, 1, 3000);
-          const glow = context.createRadialGradient(item.screen.x, item.screen.y, 0, item.screen.x, item.screen.y, radius);
-          glow.addColorStop(0, String(item.light.color || "rgba(255,220,150,.3)"));
-          glow.addColorStop(1, "rgba(0,0,0,0)");
-          context.save();
-          context.globalCompositeOperation = String(item.light.blendMode || "screen");
-          context.fillStyle = glow;
-          context.beginPath();
-          context.arc(item.screen.x, item.screen.y, radius, 0, Math.PI * 2);
-          context.fill();
-          context.restore();
+        if (drawLighting && item.light && Number(item.light.radius) > 0) {
+          lightSources.push({
+            x: item.screen.x,
+            y: item.screen.y,
+            radius: clamp(item.light.radius * item.screen.scale, 1, 3000),
+            color: String(item.light.color || "rgba(255,220,150,.3)"),
+            blendMode: String(item.light.blendMode || "screen")
+          });
         }
         drawn++;
       }
@@ -634,6 +632,20 @@ export function createGame2_5DScene({
         context.fillStyle = "#07101d";
         context.fillRect(0, 0, scene.width, scene.height);
         context.restore();
+      }
+      if (drawLighting && typeof context.createRadialGradient === "function") {
+        for (const light of lightSources) {
+          const glow = context.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.radius);
+          glow.addColorStop(0, light.color);
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          context.save();
+          context.globalCompositeOperation = light.blendMode;
+          context.fillStyle = glow;
+          context.beginPath();
+          context.arc(light.x, light.y, light.radius, 0, Math.PI * 2);
+          context.fill();
+          context.restore();
+        }
       }
       if (drawFog && scene.fog?.opacity > 0) {
         context.save();
@@ -738,6 +750,7 @@ export function createGame2_5DScene({
       const position = options.position || (sourceObject ? { x: sourceObject.x, y: sourceObject.y, z: sourceObject.z } : null);
       const event = { name: String(name), options: copy(options), ...(position ? { position: copy(position) } : {}), time: sceneTime };
       audioEvents.push(event);
+      if (audioEvents.length > 512) audioEvents.shift();
       let playback = null;
       try { playback = audioAdapter?.play?.(event) ?? null; }
       catch (error) { playback = { ok: false, reason: "audio-adapter-error", message: String(error?.message || error) }; }
@@ -756,7 +769,7 @@ export function createGame2_5DScene({
       return { ok: true, animation: copy(object.animation) };
     },
     spawnParticles({ x = 0, y = 0, z = 0, count = 8, color = "#ffffff", size = 5, life = 0.6, speed = 100, spread = Math.PI * 2, gravityScale = 0, layer = "world" } = {}) {
-      const safeCount = Math.round(clamp(count, 0, 500));
+      const safeCount = Math.min(Math.round(clamp(count, 0, 500)), Math.max(0, 5000 - particles.length));
       for (let index = 0; index < safeCount; index++) {
         const angle = random() * spread;
         const magnitude = random() * speed;
@@ -793,14 +806,16 @@ export function createGame2_5DScene({
       if (disposed) return { ok: false, reason: "scene-disposed" };
       const dt = clamp(deltaSeconds, 0, 0.25);
       if (input) api.setInputState(input);
-      accumulator = Math.min(accumulator + dt, stepSeconds * subStepLimit);
+      const requestedAccumulator = accumulator + dt;
+      const droppedTimeSeconds = Math.max(0, requestedAccumulator - stepSeconds * subStepLimit);
+      accumulator = Math.min(requestedAccumulator, stepSeconds * subStepLimit);
       let steps = 0;
       while (accumulator >= stepSeconds && steps < subStepLimit) {
         simulate(stepSeconds);
         accumulator -= stepSeconds;
         steps++;
       }
-      return { ok: true, steps, alpha: accumulator / stepSeconds, time: sceneTime };
+      return { ok: true, steps, alpha: accumulator / stepSeconds, time: sceneTime, droppedTimeSeconds };
     },
     save() {
       return { schemaVersion: 2, scene: api.snapshot() };
