@@ -2,6 +2,7 @@ import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGam
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
 import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
 import { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
+export { createGame2_5DScene } from "./Game2_5DSystems.js";
 export { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
