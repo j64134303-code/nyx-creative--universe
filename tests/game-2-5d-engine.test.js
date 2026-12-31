@@ -24,7 +24,8 @@ function createCanvasContext(width = 960, height = 540) {
     fill: () => calls.push(["fill"]),
     stroke: () => calls.push(["stroke"]),
     fillText: (...args) => calls.push(["fillText", ...args]),
-    createRadialGradient: (...args) => { calls.push(["createRadialGradient", ...args]); return gradient; }
+    createRadialGradient: (...args) => { calls.push(["createRadialGradient", ...args]); return gradient; },
+    createLinearGradient: (...args) => { calls.push(["createLinearGradient", ...args]); return gradient; }
   };
   return { context, calls };
 }
@@ -187,6 +188,7 @@ test("2.5D canvas renderer draws sprites, geometry, shadows, light and atmospher
   assert.ok(calls.some(call => call[0] === "drawImage"));
   assert.ok(calls.some(call => call[0] === "closePath"));
   assert.ok(calls.some(call => call[0] === "createRadialGradient"));
+  assert.ok(calls.some(call => call[0] === "createLinearGradient"), "Atmospheric fog must fade smoothly instead of appearing as a flat overlay.");
   assert.ok(calls.filter(call => call[0] === "fillRect").length >= 3);
 });
 
