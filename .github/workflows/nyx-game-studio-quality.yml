@@ -57,3 +57,7 @@ jobs:
           test -s tests/game-studio-browser-smoke.mjs
           test -s tests/game-studio-engine.test.js
           test -s tests/subway-escape-game.test.js
+          test -s src/studios/Game2_5DSystems.js
+          test -s tests/game-2-5d-engine.test.js
+          test -s tests/game-2-5d-engine-browser.test.js
+          test -s tests/fixtures/game-2-5d-engine.html
