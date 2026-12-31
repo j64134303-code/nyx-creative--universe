@@ -597,13 +597,13 @@ export function createGame2_5DScene({
     }
   };
 
-  function applyController(object, dt) {
+  function applyController(object, dt, wasGrounded) {
     if (!object.controller?.enabled || !object.body?.enabled) return;
     const horizontal = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
-    const control = object.body.grounded ? 1 : object.controller.airControl;
+    const control = wasGrounded ? 1 : object.controller.airControl;
     const desired = horizontal * object.controller.speed;
     object.body.velocity.x += (desired - object.body.velocity.x) * clamp(control * 14 * dt, 0, 1);
-    if (inputState.jump && object.body.grounded) {
+    if (inputState.jump && wasGrounded) {
       object.body.velocity.y = -object.controller.jumpVelocity;
       object.body.grounded = false;
       emit("jump", { objectId: object.id });
@@ -615,8 +615,9 @@ export function createGame2_5DScene({
     for (const object of scene.objects) {
       const body = object.body;
       if (!body?.enabled || body.type === "static") continue;
+      const wasGrounded = body.grounded;
+      applyController(object, dt, wasGrounded);
       body.grounded = false;
-      applyController(object, dt);
       if (body.type === "dynamic") body.velocity.y += scene.gravity * body.gravityScale * dt;
       body.velocity.x += body.acceleration.x * dt;
       body.velocity.y += body.acceleration.y * dt;
