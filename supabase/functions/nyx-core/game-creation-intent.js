@@ -12,7 +12,7 @@ export function resolveExplicitGameCreation({ message = "", studioId = "", unive
     /^\s*(?:please\s+)?(?:i want you to\s+)?(?:create|build|make|develop|generate|design)\s+(?:me\s+)?(?:a|an|the|my|our)?\s*(?:playable\s+)?(?:game|platformer|puzzle(?:\s+game)?|rpg|adventure\s+game|racing\s+game|simulation\s+game|strategy\s+game|shooter|runner|sandbox\s+game|arcade\s+game)\b/i.test(brief) ||
     /^\s*(?:please\s+)?(?:i want you to\s+)?(?:create|build|make|develop|generate|design)\s+.{2,100}?\s+as\s+(?:a|an)\s+.{0,160}\bgame\b/i.test(brief);
   const isSupportingGameAssetRequest = /\b(?:soundtrack|game music|theme music|character|asset|assets|level|map|world|script|story|trailer|logo|cover|guide|document|concept art)\b[\s\S]{0,80}\bfor\s+(?:the\s+)?game\b/i.test(brief)
-    || /\bgame\s+(?:soundtrack|music|theme|assets?|character|logo|trailer|guide|document)\b/i.test(brief);
+    || /\bgame\s+(?:soundtrack|music|theme|assets?|character|logo|trailer|guide|document|concept|idea|plan|pitch|design|level|map)\b/i.test(brief);
   if (isNegated || isCapabilityQuestion || !gameAction || !explicitGameTarget || isSupportingGameAssetRequest) return null;
 
   const namedGame = brief.match(/^\s*(?:please\s+)?(?:create|build|make|develop|generate|design)\s+(?:a\s+)?(.{2,100}?)\s+(?:as|into|with|including)\b/i);
