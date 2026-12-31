@@ -667,6 +667,13 @@ test("2.5D scene disposal detaches all keyboard adapters and prevents new input 
   assert.equal(scene.dispose().ok, true);
   assert.equal(handlers.size, 0);
   assert.equal(scene.attachInput(target).reason, "scene-disposed");
+  assert.equal(scene.addObject({ id: "after-dispose" }).reason, "scene-disposed");
+  assert.equal(scene.updateObject("hero", { x: 1 }).reason, "scene-disposed");
+  assert.equal(scene.removeObject("hero").reason, "scene-disposed");
+  assert.equal(scene.setCamera({ x: 1 }).reason, "scene-disposed");
+  assert.equal(scene.spawnParticles({ count: 1 }).reason, "scene-disposed");
+  assert.equal(scene.playSound("late").reason, "scene-disposed");
+  assert.equal(scene.interact("hero").reason, "scene-disposed");
   assert.equal(scene.load({ schemaVersion: 1, scene: { width: 10, height: 10, layers: [], objects: [] } }).reason, "scene-disposed");
 });
 
