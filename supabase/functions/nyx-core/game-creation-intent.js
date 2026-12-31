@@ -7,8 +7,10 @@ export function resolveExplicitGameCreation({ message = "", studioId = "", unive
   const isNegated = /\b(?:do not|don't|dont|never|must not|should not)\s+(?:create|build|make|develop|generate|design)\b/i.test(brief);
   const isCapabilityQuestion = /^\s*(?:can|could|would|will|does|is|are)\b[\s\S]{0,180}\b(?:create|build|make|develop|generate|design)\b/i.test(brief)
     || /^\s*(?:how|when|why|what)\b[\s\S]{0,180}\b(?:create|build|make|develop|generate|design)\b/i.test(brief);
-  const gameAction = /^\s*(?:please\s+)?(?:i want you to\s+)?(?:create|build|make|develop|generate|design)\b/i.test(brief);
+  const gameAction = /^\s*(?:please\s+)?(?:(?:i want|i'd like|i would like)\s+to|i want you to)?\s*(?:create|build|make|develop|generate|design)\b/i.test(brief);
   const explicitGameTarget =
+    /^\s*(?:please\s+)?(?:(?:i want|i'd like|i would like)\s+to|i want you to)?\s*(?:create|build|make|develop|generate|design)\s+(?:me\s+)?(?:a|an|the|my|our)?\s*(?:[\w'’-]+\s+){0,6}(?:game|platformer|puzzle|rpg|adventure|racing|simulation|strategy|shooter|runner|sandbox|arcade)\b/i.test(brief) ||
+    /^\s*(?:please\s+)?(?:(?:i want|i'd like|i would like)\s+to|i want you to)?\s*(?:create|build|make|develop|generate|design)\s+.{2,100}?\s+as\s+(?:a|an)\s+.{0,160}\bgame\b/i.test(brief);
     /^\s*(?:please\s+)?(?:i want you to\s+)?(?:create|build|make|develop|generate|design)\s+(?:me\s+)?(?:a|an|the|my|our)?\s*(?:playable\s+)?(?:game|platformer|puzzle(?:\s+game)?|rpg|adventure\s+game|racing\s+game|simulation\s+game|strategy\s+game|shooter|runner|sandbox\s+game|arcade\s+game)\b/i.test(brief) ||
     /^\s*(?:please\s+)?(?:i want you to\s+)?(?:create|build|make|develop|generate|design)\s+.{2,100}?\s+as\s+(?:a|an)\s+.{0,160}\bgame\b/i.test(brief);
   const isSupportingGameAssetRequest = /\b(?:soundtrack|game music|theme music|character|asset|assets|level|map|world|script|story|trailer|logo|cover|guide|document|concept art)\b[\s\S]{0,80}\bfor\s+(?:the\s+)?game\b/i.test(brief)
