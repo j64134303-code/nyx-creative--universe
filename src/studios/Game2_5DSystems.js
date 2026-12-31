@@ -62,9 +62,9 @@ function normalizeObject(object = {}, index = 0) {
   return {
     id: String(object.id || "object-" + index).slice(0, 120),
     name: String(object.name || object.id || "Object " + (index + 1)).slice(0, 120),
-    x: clamp(object.x, -1000000, 1000000),
-    y: clamp(object.y, -1000000, 1000000),
-    z: clamp(object.z, -100000, 100000),
+    x: clamp(object.x ?? 0, -1000000, 1000000),
+    y: clamp(object.y ?? 0, -1000000, 1000000),
+    z: clamp(object.z ?? 0, -100000, 100000),
     width,
     height,
     scaleX: clamp(object.scaleX ?? object.scale ?? 1, 0.01, 100),
@@ -145,7 +145,7 @@ export function createGame2_5DScene({
       smoothing: clamp(camera.smoothing ?? 0.12, 0, 1),
       followId: camera.followId ? String(camera.followId) : null,
       lookAhead: clamp(camera.lookAhead ?? 0.12, 0, 2),
-      shake: { x: 0, y: 0, strength: 0, decay: 0.9 },
+      shake: { x: number(camera.shake?.x), y: number(camera.shake?.y), strength: clamp(camera.shake?.strength ?? 0, 0, 100), decay: clamp(camera.shake?.decay ?? 0.9, 0, 0.999) },
       deadZone: camera.deadZone ? copy(camera.deadZone) : null
     },
     layers: (Array.isArray(layers) && layers.length ? layers : DEFAULT_LAYERS).map(normalizeLayer),
@@ -303,7 +303,7 @@ export function createGame2_5DScene({
         const image = visual.assetId ? resolveAsset(visual.assetId, item) : null;
         context.save();
         context.globalAlpha = item.opacity;
-        context.globalCompositeOperation = String(visual.blendMode || "source-over");
+        context.globalCompositeOperation = String(visual.blendMode || item.blendMode || "source-over");
         if (typeof context.translate === "function") context.translate(item.screen.x, item.screen.y);
         if (typeof context.rotate === "function" && item.rotation) context.rotate(item.rotation);
         if (drawShadows && item.shadow) {
@@ -364,6 +364,11 @@ export function createGame2_5DScene({
             context.fillText(String(visual.label).slice(0, 100), 0, top - 6);
           }
         }
+        if (item.tint && typeof context.fillRect === "function") {
+          context.globalCompositeOperation = "source-atop";
+          context.fillStyle = item.tint;
+          context.fillRect(-item.width * item.anchorX, -item.height * item.anchorY, item.width, item.height);
+        }
         context.restore();
         if (drawLighting && item.light && Number(item.light.radius) > 0 && typeof context.createRadialGradient === "function") {
           const radius = clamp(item.light.radius * item.screen.scale, 1, 3000);
@@ -402,7 +407,8 @@ export function createGame2_5DScene({
         context.save();
         context.globalAlpha = scene.fog.opacity;
         context.fillStyle = scene.fog.color;
-        context.fillRect(0, 0, scene.width, scene.height);
+        const fogStart = scene.height * (1 - scene.fog.depth);
+        context.fillRect(0, fogStart, scene.width, scene.height - fogStart);
         context.restore();
       }
       context.restore();
