@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nyx-2-5d-engine-\${{ github.event.pull_request.number || github.ref }}
+  group: nyx-2-5d-engine-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
