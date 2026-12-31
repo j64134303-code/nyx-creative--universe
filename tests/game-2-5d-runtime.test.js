@@ -48,3 +48,11 @@ test("NYX production playtest discovery includes saved 2.5D builds", async () =>
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /deliverableType===\"playable-html5-2\.5d-prototype\"/);
 });
+
+
+test("every Game Creation 2.5D preview and save path enforces production acceptance", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const calls = [...workspace.matchAll(/createGame2_5DHtml\\(\\{([^}]+)\\}\\)/g)];
+  assert.ok(calls.length >= 4, "Expected chat, retry and manual preview/save 2.5D build paths.");
+  for (const call of calls) assert.match(call[1], /productionQuality:true/, "A 2.5D build path bypasses the production quality gate.");
+});
