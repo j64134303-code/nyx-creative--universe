@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame2_5DScene } from "../src/studios/Game2_5DSystems.js";
+import { createGame2_5DAudioEngine, createGame2_5DScene } from "../src/studios/Game2_5DSystems.js";
 
 function createCanvasContext(width = 960, height = 540) {
   const calls = [];
@@ -382,4 +382,61 @@ test("2.5D camera dead zone holds framing until the target exits its bounds", ()
   scene.updateObject("hero", { x: 120 });
   scene.update(1 / 60);
   assert.equal(scene.snapshot().camera.x, 70);
+});
+
+
+test("2.5D Web Audio engine loads registered buffers, pans, attenuates, mutes and stops voices", async () => {
+  const gains = [];
+  const sources = [];
+  const panners = [];
+  const context = {
+    destination: {},
+    createGain() {
+      const node = { gain: { value: 1 }, connect() {}, disconnect() {} };
+      gains.push(node);
+      return node;
+    },
+    createBufferSource() {
+      const source = {
+        playbackRate: { value: 1 },
+        connect() {},
+        start() { this.started = true; },
+        stop() { this.stopped = true; this.onended?.(); }
+      };
+      sources.push(source);
+      return source;
+    },
+    createStereoPanner() {
+      const node = { pan: { value: 0 }, connect() {} };
+      panners.push(node);
+      return node;
+    },
+    async resume() { this.resumed = true; },
+    async close() { this.closed = true; }
+  };
+  const audio = createGame2_5DAudioEngine({ context, masterVolume: 0.8, stereoRange: 500 });
+  assert.equal(audio.available, true);
+  assert.equal(audio.registerSound("footstep", { sample: true }, { volume: 0.5 }).ok, true);
+  const played = audio.play({
+    name: "footstep",
+    options: { volume: 0.5, playbackRate: 1.25 },
+    position: { x: 250, z: 0 }
+  });
+  assert.equal(played.ok, true);
+  assert.equal(played.pan, 0.5);
+  assert.ok(Math.abs(played.attenuation - 2 / 3) < 0.001);
+  assert.equal(sources[0].started, true);
+  assert.equal(sources[0].playbackRate.value, 1.25);
+  assert.equal(panners[0].pan.value, 0.5);
+  assert.equal(audio.activeVoiceCount, 1);
+  audio.setMuted(true);
+  assert.equal(gains[0].gain.value, 0);
+  audio.setMuted(false);
+  assert.equal(gains[0].gain.value, 0.8);
+  assert.equal((await audio.resume()).ok, true);
+  assert.equal(context.resumed, true);
+  assert.equal(audio.stop("footstep").stopped, 1);
+  assert.equal(audio.activeVoiceCount, 0);
+  audio.dispose();
+  assert.equal(audio.soundCount, 0);
 });
