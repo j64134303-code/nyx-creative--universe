@@ -87,6 +87,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
   const radius = clamp(Math.floor(finite(worldRadius, 64)), 8, 4096);
   const runtimeSystems = inferGameRuntimeSystems(spec);
   const dialogueTrees = new Map();
+  const cinematicSequences = new Map();
   const state = {
     version: 1,
     seed: clean(seed, 120) || "nyx-world",
@@ -105,7 +106,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     structures: [],
     statusEffects: {},
     survivalNeeds: null,
-    environment: null
+    environment: null,
+    cinematics: {}
   };
   const survivalNeeds = createGameSurvivalNeedsSystem({ initialHealth: state.player.health });
   const environmentSystem = createGameEnvironmentSystem({ seed: String(seed) + ":environment", climate: spec.climate || "temperate" });
@@ -129,7 +131,15 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     create2_5DScene(options = {}) { return createGame2_5DScene(options); },
-    createCinematicSequence(options = {}) { return createGameCinematicSequence(options); },
+    createCinematicSequence(options = {}) {
+      const id = clean(options.id || "cinematic-" + (cinematicSequences.size + 1), 120);
+      if (!id) throw new Error("A cinematic sequence requires a valid id.");
+      const sequence = createGameCinematicSequence(options);
+      cinematicSequences.set(id, sequence);
+      state.cinematics[id] = sequence.save();
+      return sequence;
+    },
+    getCinematicSequence(id) { return cinematicSequences.get(clean(id, 120)) || null; },
     getSurvivalNeeds() { return survivalNeeds.snapshot(); },
     getEnvironment() { return environmentSystem.snapshot(); },
     getEnvironmentalHazards() { return environmentSystem.getHazards(); },
@@ -495,7 +505,12 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       emit("vehicle-moved", { x: v.x, z: v.z, speed: v.speed });
       return { ok: true, vehicle: copy(v) };
     },
-    save() { state.survivalNeeds = survivalNeeds.snapshot(); state.environment = environmentSystem.snapshot(); return { schemaVersion: 1, state: copy(state) }; },
+    save() {
+      state.survivalNeeds = survivalNeeds.snapshot();
+      state.environment = environmentSystem.snapshot();
+      state.cinematics = Object.fromEntries([...cinematicSequences.entries()].map(([id, sequence]) => [id, sequence.save()]));
+      return { schemaVersion: 1, state: copy(state) };
+    },
     load(payload) {
       const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
       if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1 || !record(payload.state.player) || !record(payload.state.inventory)) return { ok: false, reason: "invalid-or-unsupported-save" };
@@ -514,6 +529,18 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
         if (!environmentResult.ok) return { ok: false, reason: "invalid-environment-save-state" };
       }
       Object.assign(state, copy(restored));
+      cinematicSequences.clear();
+      state.cinematics = {};
+      if (record(restored.cinematics)) {
+        for (const [id, savedSequence] of Object.entries(restored.cinematics).slice(0, 100)) {
+          if (!record(savedSequence) || !record(savedSequence.definition) || !savedSequence.state) return { ok: false, reason: "invalid-cinematic-save-state" };
+          const sequence = createGameCinematicSequence(savedSequence.definition);
+          const sequenceResult = sequence.load(savedSequence);
+          if (!sequenceResult.ok) return { ok: false, reason: "invalid-cinematic-save-state" };
+          cinematicSequences.set(clean(id, 120), sequence);
+          state.cinematics[clean(id, 120)] = sequence.save();
+        }
+      }
       state.player = { ...state.player, ...player, maxHealth, health };
       state.inventory = record(restored.inventory) ? restored.inventory : {};
       state.equipment = record(restored.equipment) ? restored.equipment : {};
