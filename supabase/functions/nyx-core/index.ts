@@ -8681,28 +8681,21 @@ async function handleNYXRequest(
     );
     const plannedExecution = planningResult.parsed.executionPlan;
 
-    // The active Games Studio must not strand an explicit creation request
-    // when a provider returns a conversation-only plan. Recover the missing
-    // executor assignment server-side so the API response, task plan and UI
-    // all share the same canonical operation. This is deliberately limited to
-    // direct creation language in Games Studio (or an explicit universal    const gameCreation = resolveExplicitGameCreation({
+    // Restore an explicit Games creation request when the semantic planner
+    // selects Games but omits its canonical executor operation. This guard
+    // rejects questions and negations, and preserves the complete creator brief.
+    const gameCreation = resolveExplicitGameCreation({
       message: context.message,
       studioId: context.studio.id,
       universalMode: context.universalMode
     });
-    const plannedExecution = planningResult.parsed.executionPlan;
     const hasGameCreationOperation = plannedExecution.operations.some(operation =>
       operation.studioId === "games" && ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
     );
     if (gameCreation && !hasGameCreationOperation) {
       plannedExecution.operations = [
         ...plannedExecution.operations,
-        {
-          studioId: "games",
-          operation: "create_game",
-          parameters: gameCreation.parameters,
-          dependsOn: []
-        }
+        { studioId: "games", operation: "create_game", parameters: gameCreation.parameters, dependsOn: [] }
       ];
       plannedExecution.mode = "create";
       plannedExecution.leadStudio = "games";
@@ -8710,14 +8703,7 @@ async function handleNYXRequest(
       planningResult.parsed.response = "NYX has accepted your game brief and dispatched it to Game Creation. The game will only be marked finished after its generated build is saved and gameplay verification passes.";
       planningResult.parsed.summary = planningResult.parsed.response;
       console.info("NYX restored the canonical Games create_game work order from the explicit creator request", {
-        studioId: context.studio.id,
-        operation: "create_game",
-        title: gameCreation.parameters.title || null
-      });
-    }
-
-    on: "create_game",
-        title: gameTitle || null
+        studioId: context.studio.id, operation: "create_game", title: gameCreation.parameters.title || null
       });
     }
 
