@@ -812,10 +812,11 @@ export function createGame2_5DScene({
     },
     update(deltaSeconds, input = null) {
       if (disposed) return { ok: false, reason: "scene-disposed" };
-      const dt = clamp(deltaSeconds, 0, 0.25);
+      const rawDelta = Math.max(0, number(deltaSeconds));
+      const dt = clamp(rawDelta, 0, 0.25);
       if (input) api.setInputState(input);
       const requestedAccumulator = accumulator + dt;
-      const droppedTimeSeconds = Math.max(0, requestedAccumulator - stepSeconds * subStepLimit);
+      const droppedTimeSeconds = Math.max(0, rawDelta - dt) + Math.max(0, requestedAccumulator - stepSeconds * subStepLimit);
       accumulator = Math.min(requestedAccumulator, stepSeconds * subStepLimit);
       let steps = 0;
       while (accumulator >= stepSeconds && steps < subStepLimit) {
