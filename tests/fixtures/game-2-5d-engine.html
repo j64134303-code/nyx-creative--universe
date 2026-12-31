@@ -85,9 +85,7 @@
     function frame(timestamp) {
       const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 1 / 60;
       lastFrame = timestamp;
-      const input = scene.snapshot();
       const hero = scene.getObject("hero");
-      const moving = Math.abs(hero.body.velocity.x) > 25 || input.objects.find(object => object.id === "hero")?.body?.velocity?.x > 25;
       const leftOrRight = hero.body.velocity.x;
       scene.playAnimation("hero", Math.abs(leftOrRight) > 30 ? "run" : "idle", { restart: false });
       scene.update(dt);
