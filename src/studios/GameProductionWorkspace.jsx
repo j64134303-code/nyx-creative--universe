@@ -159,7 +159,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const assets=await listProjectAssets({projectId,studioId:"games"});
      const savedCandidates=assets.filter(asset=>asset.asset_type==="document"&&
        String(asset.metadata?.productionRunId||"")===productionRunId&&
-       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-2d-prototype"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"));
+       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-2d-prototype"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-2.5d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"));
      const requestedAssetId=String(p.existingGameAssetId||"");
      const savedGame=requestedAssetId
        ? savedCandidates.find(asset=>String(asset.id)===requestedAssetId)
