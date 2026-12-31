@@ -559,8 +559,41 @@ test("2.5D sprite-sheet clips calculate frame rectangles and finish once", () =>
   assert.deepEqual(hero.payload.animationFrame.rect, { x: 35, y: 2, width: 32, height: 48 });
   assert.equal(hero.payload.visual.assetId, "hero-sheet");
   scene.update(0.23);
+  scene.update(0.23);
+  scene.update(0.23);
   hero = scene.getObject("hero");
   assert.equal(hero.animation.playing, false);
   assert.equal(hero.animation.frameIndex, 3);
   assert.equal(scene.drainEvents().filter(event => event.type === "animation_finished").length, 1);
+});
+
+
+test("2.5D collision solver treats kinematic bodies as immovable and preserves separating velocity", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    objects: [
+      { id: "kinematic", x: 0, y: 0, body: { type: "kinematic", velocity: { x: 0, y: 0, z: 0 } }, collider: { width: 40, height: 40, depth: 40 } },
+      { id: "dynamic", x: 0, y: 0, body: { type: "dynamic", velocity: { x: 0, y: 0, z: 0 } }, collider: { width: 40, height: 40, depth: 40 } }
+    ]
+  });
+  scene.update(1 / 60);
+  assert.equal(scene.getObject("kinematic").x, 0);
+  assert.equal(scene.getObject("kinematic").z, 0);
+  assert.ok(Math.abs(scene.getObject("dynamic").z) > 0 || Math.abs(scene.getObject("dynamic").x) > 0 || Math.abs(scene.getObject("dynamic").y) > 0);
+  const outward = createGame2_5DScene({
+    gravity: 0,
+    objects: [
+      { id: "left", x: -10, y: 0, body: { type: "dynamic", velocity: { x: -80 } }, collider: { width: 40, height: 40 } },
+      { id: "right", x: 10, y: 0, body: { type: "static" }, collider: { width: 40, height: 40 } }
+    ]
+  });
+  outward.update(1 / 60);
+  assert.ok(outward.getObject("left").body.velocity.x < 0, "Velocity moving away from a contact must be preserved.");
+});
+
+test("2.5D update reports time lost to both substep and frame-delta safety caps", () => {
+  const scene = createGame2_5DScene({ gravity: 0 });
+  const update = scene.update(1);
+  assert.ok(update.droppedTimeSeconds > 0.8);
+  assert.equal(update.steps, 8);
 });
