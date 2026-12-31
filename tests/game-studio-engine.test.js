@@ -186,7 +186,7 @@ test("Game Studio exposes a selectable 3D world mode and routes previews through
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /nyx-game-dimension/);
   assert.match(workspace, /option value="3d">3D \/ WebGL/);
-  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):dimension==="2\.5d"\?createGame2_5DHtml\(\{\.\.\.options,sceneBlueprint:twoFiveDBlueprint,assetManifest:twoFiveDAssetManifest,gameInstanceId:projectId\|\|title\}\):createGameHtml\(options\)/);
+  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):dimension==="2\.5d"\?createGame2_5DHtml\(\{\.\.\.options,sceneBlueprint:twoFiveDBlueprint,assetManifest:twoFiveDAssetManifest,productionQuality:true,gameInstanceId:projectId\|\|title\}\):createGameHtml\(options\)/);
   assert.match(workspace, /requires3D:dimension==="3d"/);
   assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
 });
