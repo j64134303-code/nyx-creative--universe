@@ -69,8 +69,8 @@ test("adapter-required game scaffolds never report a finished playable game", as
  assert.ok(workspace.includes("buildStatus:assessment.status"));
  assert.ok(branch.includes("No playable build is available yet"));
  assert.ok(branch.includes("onOperationFailed?.("));
- assert.match(branch,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/,"only a validated complete 2D game may report completion");
- assert.match(branch,/onOperationCompleted\?\.\(/,"the complete 2D game path must report successful completion");
+ assert.match(branch,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/,"only a saved browser prototype enters the incomplete adapter branch");
+ assert.doesNotMatch(branch,/onOperationCompleted\?\.\(/,"an adapter-required scaffold must never complete the production operation");
  assert.match(branch,/verifyGeneratedGame\(prototypeHtml/);
  assert.match(branch,/const prototypeSave=prototypeHtml\?/);
 });
