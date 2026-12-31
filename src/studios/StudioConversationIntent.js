@@ -99,10 +99,12 @@ export function resolveDeterministicConversationContinuation({
   // Explicit recovery language is studio- and project-agnostic. The saved
   // ledger, not a hard-coded project name or the currently loaded chat window,
   // is authoritative for locating the original brief and production run.
+  // Treat recovery as an explicit relationship between an action and a
+  // saved/existing target. Do not combine unrelated words across a new brief:
+  // e.g. "pause, resume, restart ... saved progress" describes game features,
+  // not a request to resume an old production.
   const explicitSavedProductionRequest =
-    /\b(?:resume|recover|continue|pick\s+up)\b/i.test(normalized) &&
-    /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
-    /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
+    /\b(?:resume|recover|continue|pick\s+up)\s+(?:(?:with|on)\s+)?(?:(?:the|my|our)\s+)?(?:existing|saved|earlier|previous|original)\b[\s\S]{0,120}\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build|recovery)\b/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
 
   const hasEarlierSubwayContext = entries.some(item =>
