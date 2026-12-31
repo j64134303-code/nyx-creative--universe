@@ -43,20 +43,25 @@ export function validateGame2_5DBlueprint(blueprint, assetManifest = {}) {
   }
 
   const assets = Array.isArray(assetManifest.assets) ? assetManifest.assets : [];
-  if (assets.length > 1000) errors.push("An asset manifest cannot exceed 1,000 assets.");
+  if (assets.length > 1000) errors.push("An asset manifest cannot exceed 1,000 image assets.");
+  const audioAssets = Array.isArray(assetManifest.audioAssets) ? assetManifest.audioAssets : [];
+  if (audioAssets.length > 200) errors.push("An audio manifest cannot exceed 200 sound assets.");
   const assetIds = new Set();
   let totalInlineBytes = 0;
-  for (const asset of assets) {
-    if (!isRecord(asset) || !asset.id || !asset.source) {
-      errors.push("Every 2.5D asset needs a stable id and a source.");
-      continue;
+  for (const [kind, collection] of [["image", assets], ["audio", audioAssets]]) {
+    for (const asset of collection) {
+      if (!isRecord(asset) || !asset.id || !asset.source) {
+        errors.push("Every 2.5D " + kind + " asset needs a stable id and a source.");
+        continue;
+      }
+      const id = String(asset.id);
+      if (assetIds.has(id)) errors.push("Asset id is duplicated: " + id + ".");
+      assetIds.add(id);
+      const source = String(asset.source);
+      if (source.startsWith("data:")) totalInlineBytes += source.length;
+      else if (/^https?:\/\//i.test(source)) warnings.push("Asset " + id + " is externally hosted and may require a network connection.");
+      else errors.push("Asset " + id + " must use a data URI or an HTTP(S) source.");
     }
-    const id = String(asset.id);
-    if (assetIds.has(id)) errors.push("Asset id is duplicated: " + id + ".");
-    assetIds.add(id);
-    const source = String(asset.source);
-    if (source.startsWith("data:")) totalInlineBytes += source.length;
-    else warnings.push("Asset " + id + " is externally hosted and may require a network connection.");
   }
   if (totalInlineBytes > 25_000_000) errors.push("Inline image and audio assets exceed the 25 MB standalone package limit.");
 
