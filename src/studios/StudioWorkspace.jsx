@@ -546,6 +546,15 @@ export default function StudioWorkspace({
       }
     }
     if (!sourceOperation) {
+      const capabilityBlocker = (queue.failedOperations || []).find(item => item.errorCode === "capability_unavailable");
+      if (capabilityBlocker) {
+        const blockerMessage = queue.errors?.find(message => String(message).includes("capability_unavailable")) ||
+          "A required game engine or platform adapter is not connected. NYX stopped without substituting a different renderer or claiming a finished game.";
+        setStudioExecution(null);
+        studioExecutionQueueRef.current = null;
+        setError(blockerMessage);
+        return;
+      }
       // Once every approved independent stage has finished, let NYX's semantic
       // planner reconsider only the remaining unmet parts of the original brief.
       // The recovery pass is bounded to one attempt per run and never replays
@@ -1357,9 +1366,14 @@ export default function StudioWorkspace({
         operation: result.operation,
         executionId: active.executionId,
         ledgerExecutionId: active.ledgerExecutionId,
-        reason: retryDecision.reason
+        reason: retryDecision.reason,
+        errorCode: failureEvidence.errorCode,
+        failureType: result.failureType || null,
+        blockedCapabilities: Array.isArray(result.blockedCapabilities) ? result.blockedCapabilities : []
       }];
-      queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
+      queue.errors = [...(queue.errors || []), failureEvidence.errorCode === "capability_unavailable"
+        ? "capability_unavailable: " + String(result.error || "Required engine capability is not connected.").slice(0, 300)
+        : result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
       const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
         status: "failed", error_code: failureEvidence.errorCode,
