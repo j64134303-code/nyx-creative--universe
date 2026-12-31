@@ -4,35 +4,35 @@
 
 This module is a standalone 2.5D runtime. It is deliberately separate from NYX Game Production until the engine's own acceptance checks pass. The runtime does not claim that the NYX production workspace is connected to it.
 
-Source: \`src/studios/Game2_5DSystems.js\`
+Source: `src/studios/Game2_5DSystems.js`
 
 Exports:
 
-- \`createGame2_5DScene(options)\` — scene, simulation, camera, rendering, animation, input, collisions, events and persistence.
-- \`createGame2_5DAssetManager(options)\` — deduplicated image loading and asset lookup.
-- \`createGame2_5DAudioEngine(options)\` — Web Audio buffer playback, spatial panning, attenuation, master volume and voice lifecycle.
+- `createGame2_5DScene(options)` — scene, simulation, camera, rendering, animation, input, collisions, events and persistence.
+- `createGame2_5DAssetManager(options)` — deduplicated image loading and asset lookup.
+- `createGame2_5DAudioEngine(options)` — Web Audio buffer playback, spatial panning, attenuation, master volume and voice lifecycle.
 
 ## Coordinate system and projection
 
 World coordinates use:
 
-- \`x\`: horizontal movement.
-- \`y\`: vertical position (positive is downward).
-- \`z\`: depth movement toward/away from the camera.
+- `x`: horizontal movement.
+- `y`: vertical position (positive is downward).
+- `z`: depth movement toward/away from the camera.
 
-The camera has independent \`x\`, \`y\`, \`z\`, zoom, focal length, rotation, follow smoothing, look-ahead, dead zone and shake.
+The camera has independent `x`, `y`, `z`, zoom, focal length, rotation, follow smoothing, look-ahead, dead zone and shake.
 
 Supported projection modes:
 
-- \`perspective\`: depth changes projected scale.
-- \`orthographic\`: depth does not change projected scale.
-- \`isometric\`: ground-plane x/z axes project diagonally, with y as vertical height.
+- `perspective`: depth changes projected scale.
+- `orthographic`: depth does not change projected scale.
+- `isometric`: ground-plane x/z axes project diagonally, with y as vertical height.
 
 Layers support depth, parallax, draw visibility, opacity, blend mode and tint. Objects are depth-sorted before drawing.
 
 ## Minimal runtime
 
-\`\`\`js
+```js
 import { createGame2_5DAssetManager, createGame2_5DScene } from "./Game2_5DSystems.js";
 
 const assets = createGame2_5DAssetManager();
@@ -81,21 +81,21 @@ function nextFrame(timestamp) {
   requestAnimationFrame(nextFrame);
 }
 requestAnimationFrame(nextFrame);
-\`\`\`
+```
 
-Use a bounded delta from the animation-frame timestamp. The simulation uses a fixed timestep and bounded substeps; \`update()\` reports \`droppedTimeSeconds\` when it deliberately caps catch-up work to avoid a spiral of death.
+Use a bounded delta from the animation-frame timestamp. The simulation uses a fixed timestep and bounded substeps; `update()` reports `droppedTimeSeconds` when it deliberately caps catch-up work to avoid a spiral of death.
 
 ## Physics and collision
 
-Bodies support \`static\`, \`dynamic\` and \`kinematic\` types; velocity and acceleration on all three axes; gravity scale; mass; friction; restitution; maximum speed; and grounded state.
+Bodies support `static`, `dynamic` and `kinematic` types; velocity and acceleration on all three axes; gravity scale; mass; friction; restitution; maximum speed; and grounded state.
 
 Colliders support width, height and depth extents, x/y/z offsets, depth tolerance, category/mask filtering and sensor mode. Solid contacts resolve along the least-penetration axis in x, y or z; dynamic bodies separate according to inverse mass. A spatial-hash broadphase reduces unnecessary all-pairs checks. Sensor contacts emit trigger enter/stay/exit events; solid contacts emit collision enter/stay/exit events. Optional world bounds can constrain the depth interval with `near` and `far`.
 
-World bounds constrain moving bodies. The built-in character controller supports left/right movement, up/down depth movement and jump. Custom controls can call \`setInputState()\`.
+World bounds constrain moving bodies. The built-in character controller supports left/right movement, up/down depth movement and jump. Custom controls can call `setInputState()`.
 
 ## Animation and rendering
 
-Objects can define named animation clips. Clips may contain frames with per-frame durations, asset IDs and source rectangles, or a frame count and frame rate. Use \`playAnimation(objectId, clipName)\` to start a clip.
+Objects can define named animation clips. Clips may contain frames with per-frame durations, asset IDs and source rectangles, or a frame count and frame rate. Use `playAnimation(objectId, clipName)` to start a clip.
 
 The Canvas 2D renderer supports:
 
@@ -105,47 +105,47 @@ The Canvas 2D renderer supports:
 - Object shadows, ambient darkness, radial lights, layer tint/blending and depth fog.
 - Deterministic particles with bounded particle storage.
 
-Pass \`resolveAsset(id, object)\` to \`renderToCanvas\` to resolve sprite asset IDs.
+Pass `resolveAsset(id, object)` to `renderToCanvas` to resolve sprite asset IDs.
 
 ## Asset loading
 
-\`\`\`js
+```js
 const assets = createGame2_5DAssetManager();
 await assets.loadImage("hero-idle", "/assets/hero-idle.png");
 scene.renderToCanvas(context, { resolveAsset: assets.resolve });
-\`\`\`
+```
 
-Concurrent requests for the same asset ID share one load. The manager exposes \`register\`, \`loadImage\`, \`resolve\`, \`getMetadata\`, \`remove\`, \`snapshot\` and \`clear\`.
+Concurrent requests for the same asset ID share one load. The manager exposes `register`, `loadImage`, `resolve`, `getMetadata`, `remove`, `snapshot` and `clear`.
 
 ## Audio
 
-\`\`\`js
+```js
 const audio = createGame2_5DAudioEngine({ masterVolume: 0.8 });
 await audio.loadSound("footstep", "/assets/footstep.ogg");
 const scene = createGame2_5DScene({ audio });
 scene.playSound("footstep", { objectId: "player", volume: 0.7 });
-\`\`\`
+```
 
 The audio engine uses Web Audio when available. It supports registered buffers, optional stereo panning, distance attenuation, looping, playback rate, master volume, mute, resume and voice stopping. The scene tracks the audio listener with the camera. Sound files must be supplied by the project; no commercial sound library is bundled.
 
 ## Input, interaction and events
 
-- Keyboard: \`attachInput(target, bindings)\` maps arrows/WASD, Space, E and F by default.
-- Touch/gamepad/custom UI: \`setInputState({ left, right, up, down, jump, interact, attack })\`.
-- Interactions: \`interact(actorId, radius)\` finds the nearest visible interactable.
-- Events: \`on(eventName, listener)\` returns an unsubscribe function; \`drainEvents()\` and \`drainAudioEvents()\` retrieve queued events.
-- Particles: \`spawnParticles(options)\`.
+- Keyboard: `attachInput(target, bindings)` maps arrows/WASD, Space, E and F by default.
+- Touch/gamepad/custom UI: `setInputState({ left, right, up, down, jump, interact, attack })`.
+- Interactions: `interact(actorId, radius)` finds the nearest visible interactable.
+- Events: `on(eventName, listener)` returns an unsubscribe function; `drainEvents()` and `drainAudioEvents()` retrieve queued events.
+- Particles: `spawnParticles(options)`.
 
 ## Persistence
 
-\`save()\` returns schema version 2 with scene, objects, animation state, camera state, simulation time, particles and deterministic random state. \`load()\` validates the payload and also accepts the earlier version-1 scene format. Invalid saves fail with a structured result instead of partially applying a scene.
+`save()` returns schema version 2 with scene, objects, animation state, camera state, simulation time, particles and deterministic random state. `load()` validates the payload and also accepts the earlier version-1 scene format. Invalid saves fail with a structured result instead of partially applying a scene.
 
 ## Verification
 
-- Unit suite: \`tests/game-2-5d-engine.test.js\`
-- Real Chromium desktop/touch test: \`tests/game-2-5d-engine-browser.test.js\`
-- Browser scene fixture: \`tests/fixtures/game-2-5d-engine.html\`
-- Dedicated workflow: \`.github/workflows/nyx-game-studio-quality.yml\`
+- Unit suite: `tests/game-2-5d-engine.test.js`
+- Real Chromium desktop/touch test: `tests/game-2-5d-engine-browser.test.js`
+- Browser scene fixture: `tests/fixtures/game-2-5d-engine.html`
+- Dedicated workflow: `.github/workflows/nyx-game-studio-quality.yml`
 
 The Chromium test checks actual canvas pixels, scene draw calls, desktop movement, grounded jumping, audio-adapter events, world interaction, phone-width layout, touch movement and depth movement.
 
