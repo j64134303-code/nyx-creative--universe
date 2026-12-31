@@ -721,3 +721,13 @@ test("2.5D engine sanitizes restored particle state before rendering and simulat
   assert.equal(scene.update(1 / 60).ok, true);
   assert.equal(scene.renderToCanvas(createCanvasContext().context).ok, true);
 });
+
+
+test("2.5D engine exposes a defensive input snapshot without leaking mutable state", () => {
+  const scene = createGame2_5DScene();
+  scene.setInputState({ right: true, jump: false });
+  const input = scene.getInputState();
+  assert.equal(input.right, true);
+  input.right = false;
+  assert.equal(scene.getInputState().right, true);
+});
