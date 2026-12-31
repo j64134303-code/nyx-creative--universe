@@ -870,7 +870,10 @@ test("manual Subway Escape playtest evidence is required before the saved protot
   assert.match(gameWorkspace, /import \{ getCreatorManualGameplayChecks \} from "\.\/StudioProductionContract\.js"/);
   assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(creatorBrief\)/);
   assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(String\(execution\.message/);
-  assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
+  assert.match(gameWorkspace, /requiredChecks:manualTestChecks/);
+  assert.match(gameWorkspace, /disabled=\{manualTestChecks\.length!==\(manualTestSession\.requiredChecks\|\|\[\]\)\.length\}/);
+  assert.match(gameWorkspace, /Confirm every feature you personally tested/);
+  assert.match(gameWorkspace, /requiredChecks:getCreatorManualGameplayChecks\(creatorBrief\)\}\);/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
   assert.match(workspace, /finishedGame: false/);
   assert.match(workspace, /prototypeOnly: true/);
