@@ -404,3 +404,40 @@ test("combined thriller and mystery genre labels route to investigation", () => 
   assert.equal(spec.gameMode, "investigation");
   assert.equal(assessGameBuildRequirements(spec).browser2DStarterAvailable, true);
 });
+
+
+test("2.5D project specs preserve their scene contract, select the 2.5D engine and document depth controls", () => {
+  const sceneBlueprint = {
+    version: 1,
+    dimension: "2.5d",
+    width: 960,
+    height: 540,
+    projectionMode: "isometric",
+    playerId: "hero",
+    layers: [{ id: "world", depth: 0, parallax: 1 }],
+    objects: [
+      { id: "hero", x: 0, y: 0, z: 0, body: { type: "dynamic" }, controller: { enabled: true }, payload: { visual: { assetId: "hero-sprite" } } },
+      { id: "floor", x: 0, y: 120, z: 0, body: { type: "static" }, payload: { visual: { kind: "rect", color: "#444444" } } }
+    ],
+    objectives: [{ id: "exit", title: "Reach exit", type: "interact", targetId: "exit" }]
+  };
+  const assetManifest = { assets: [{ id: "hero-sprite", source: "data:image/png;base64,AAAA" }], audioAssets: [] };
+  const spec = createGameProjectSpec({
+    title: "Depth Runner",
+    brief: "A 2.5D isometric exploration game for browser.",
+    requires3D: false,
+    targetPlatforms: ["browser"],
+    sceneBlueprint,
+    assetManifest
+  });
+  assert.equal(spec.sceneBlueprint.dimension, "2.5d");
+  assert.equal(spec.sceneBlueprint.playerId, "hero");
+  assert.equal(spec.sceneBlueprintValidation.ok, true);
+  assert.deepEqual(spec.assetManifest, assetManifest);
+  const plan = resolveGameEnginePlan(spec, assessGameBuildRequirements(spec));
+  assert.ok(plan.some(adapter => adapter.id === "nyx-2-5d-engine"));
+  assert.ok(!plan.some(adapter => adapter.id === "webgl-3d-engine"));
+  assert.ok(!plan.some(adapter => adapter.id === "nyx-canvas-2d"));
+  assert.match(buildGameProductionPlan(spec), /2.5D depth-layered browser runtime/);
+  assert.match(buildGamePlayerGuide(spec), /Move in depth/);
+});
