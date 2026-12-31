@@ -4,6 +4,7 @@ import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegist
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
 import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
 import { buildCloudflareChatCompletionRequest } from "../_shared/nyx-cloudflare-chat-request.js";
+import { resolveExplicitGameCreation } from "./game-creation-intent.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -8684,54 +8685,38 @@ async function handleNYXRequest(
     // when a provider returns a conversation-only plan. Recover the missing
     // executor assignment server-side so the API response, task plan and UI
     // all share the same canonical operation. This is deliberately limited to
-    // direct creation language in Games Studio (or an explicit universal run);
-    // questions, edits and status requests remain read-only.
-    const creatorGameBrief = String(context.message || "").trim();
-    const explicitGameCreationRequest =
-      /\\b(?:create|build|make|develop)\\b[\\s\\S]{0,240}\\b(?:game|gameplay|playable)\\b/i.test(creatorGameBrief) &&
-      !/\\b(?:do not|don't|dont|never)\\s+(?:create|build|make|develop)\\b/i.test(creatorGameBrief);
-    const isGamesCreationContext = context.studio.id === "games" || context.universalMode === true;
+    // direct creation language in Games Studio (or an explicit universal    const gameCreation = resolveExplicitGameCreation({
+      message: context.message,
+      studioId: context.studio.id,
+      universalMode: context.universalMode
+    });
+    const plannedExecution = planningResult.parsed.executionPlan;
     const hasGameCreationOperation = plannedExecution.operations.some(operation =>
       operation.studioId === "games" && ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
     );
-    if (isGamesCreationContext && explicitGameCreationRequest && !hasGameCreationOperation) {
-      const namedGame = creatorGameBrief.match(/^\\s*(?:please\\s+)?(?:create|build|make|develop)\\s+(.{2,100}?)\\s+(?:as|into|with|including)\\b/i);
-      const calledGame = creatorGameBrief.match(/\\b(?:called|named|titled)\\s+["“']?([^"”'.,!?]{2,100})/i);
-      const gameTitle = String(namedGame?.[1] || calledGame?.[1] || "").trim().replace(/[.\\s]+$/, "");
+    if (gameCreation && !hasGameCreationOperation) {
       plannedExecution.operations = [
         ...plannedExecution.operations,
         {
           studioId: "games",
           operation: "create_game",
-          parameters: {
-            ...(gameTitle ? { title: gameTitle } : {}),
-            brief: creatorGameBrief,
-            prompt: creatorGameBrief,
-            originalBrief: creatorGameBrief,
-            gameMode: "custom",
-            mode: "custom",
-            genre: "custom",
-            targetPlatforms: /\\b(?:phone|phones|mobile|android|computer|computers|desktop|cross[- ]platform)\\b/i.test(creatorGameBrief) ? ["browser"] : ["browser"],
-            enginePreference: "html5",
-            platforms: ["mobile", "desktop"],
-            requires3D: /\\b(?:3d|three[- ]dimensional|first[- ]person|third[- ]person|open[- ]world)\\b/i.test(creatorGameBrief) && !/\\b2\\.5d\\b/i.test(creatorGameBrief),
-            dimension: /\\b2\\.5d\\b|\\bisometric\\b|\\bdepth[- ]layered\\b|\\b2d with depth\\b/i.test(creatorGameBrief) ? "2.5d" : (/\\b(?:3d|three[- ]dimensional|first[- ]person|third[- ]person|open[- ]world)\\b/i.test(creatorGameBrief) ? "3d" : "2d"),
-            dimensions: /\\b2\\.5d\\b|\\bisometric\\b|\\bdepth[- ]layered\\b|\\b2d with depth\\b/i.test(creatorGameBrief) ? ["2d", "2.5d"] : undefined,
-            creatorDirected: true
-          },
+          parameters: gameCreation.parameters,
           dependsOn: []
         }
       ];
       plannedExecution.mode = "create";
       plannedExecution.leadStudio = "games";
-      plannedExecution.supportingStudios = [...new Set(
-        plannedExecution.supportingStudios.filter(studioId => studioId !== "games")
-      )];
+      plannedExecution.supportingStudios = plannedExecution.supportingStudios.filter(studioId => studioId !== "games");
       planningResult.parsed.response = "NYX has accepted your game brief and dispatched it to Game Creation. The game will only be marked finished after its generated build is saved and gameplay verification passes.";
       planningResult.parsed.summary = planningResult.parsed.response;
-      console.info("NYX recovered missing Games create_game operation from an explicit creator brief", {
+      console.info("NYX restored the canonical Games create_game work order from the explicit creator request", {
         studioId: context.studio.id,
         operation: "create_game",
+        title: gameCreation.parameters.title || null
+      });
+    }
+
+    on: "create_game",
         title: gameTitle || null
       });
     }
