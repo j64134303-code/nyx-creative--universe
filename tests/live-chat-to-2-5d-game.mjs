@@ -166,8 +166,8 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     };
     const horizontalSpeed = Math.max(80, Number(player.controller?.speed) || 260);
     const depthSpeed = Math.max(80, Number(player.controller?.depthSpeed) || horizontalSpeed);
-    await holdControl(horizontalDelta >= 0 ? "right" : "left", Math.abs(horizontalDelta) / horizontalSpeed * 1000 * 1.35);
-    await holdControl(depthDelta >= 0 ? "down" : "up", Math.abs(depthDelta) / depthSpeed * 1000 * 1.35);
+    await holdControl(horizontalDelta >= 0 ? "right" : "left", Math.abs(horizontalDelta) / horizontalSpeed * 1000);
+    await holdControl(depthDelta >= 0 ? "down" : "up", Math.abs(depthDelta) / depthSpeed * 1000);
     await game.locator('[data-action="interact"]').dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, pointerId: 1 });
     await page.waitForTimeout(250);
     await game.locator('[data-action="interact"]').dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true, pointerId: 1 });
