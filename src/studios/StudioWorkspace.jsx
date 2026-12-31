@@ -547,7 +547,8 @@ export default function StudioWorkspace({
     }
     if (!sourceOperation) {
       if (shouldSuppressSemanticReplan(queue)) {
-        const blockerMessage = queue.errors?.find(message => String(message).includes("capability_unavailable")) ||
+        const blockerMessage = String(queue.errors?.find(message => String(message).includes("capability_unavailable")) || "")
+          .replace(/^capability_unavailable:\s*/, "") ||
           "A required game engine or platform adapter is not connected. NYX stopped without substituting a different renderer or claiming a finished game.";
         setStudioExecution(null);
         studioExecutionQueueRef.current = null;
