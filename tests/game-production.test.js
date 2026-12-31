@@ -319,5 +319,19 @@ test("phone-and-computer targets remain browser-compatible without downgrading r
  assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
 });
 
-
-
+test("2.5D composition is not advertised as connected until a playable renderer consumes generated scene data", async () => {
+ const { GAME_ENGINE_ADAPTER_CATALOG, resolveGameEnginePlan, createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+ const adapter = GAME_ENGINE_ADAPTER_CATALOG.find(item => item.id === "nyx-2-5d-composition");
+ assert.equal(adapter?.availability, "not-connected");
+ assert.match(adapter?.readinessReason || "", /no connected scene renderer/i);
+ const spec = createGameProjectSpec({ title: "Depth Test", brief: "Create a layered 2.5D adventure with parallax environments and a perspective camera.", targetPlatforms: ["browser"] });
+ const assessment = assessGameBuildRequirements(spec);
+ const plan = resolveGameEnginePlan(spec, assessment);
+ const composition = plan.find(item => item.id === "nyx-2-5d-composition");
+ assert.equal(composition?.ready, false);
+ assert.equal(composition?.availability, "not-connected");
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+ assert.match(workspace, /requiresLayered2D5D/);
+});
