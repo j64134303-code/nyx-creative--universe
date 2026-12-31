@@ -679,3 +679,20 @@ test("2.5D scene enforces object and particle memory ceilings", () => {
   assert.equal(scene.objectCount, 5000);
   assert.equal(scene.spawnParticles({ count: 500 }).count, 0);
 });
+
+
+test("2.5D renderer falls back safely when an image is incomplete or its resolver throws", () => {
+  for (const resolveAsset of [
+    () => ({ complete: false, naturalWidth: 0 }),
+    () => { throw new Error("asset registry unavailable"); }
+  ]) {
+    const scene = createGame2_5DScene({
+      gravity: 0,
+      objects: [{ id: "fallback", width: 50, height: 60, payload: { visual: { assetId: "not-ready", kind: "rect", color: "#ff00aa" } } }]
+    });
+    const { context, calls } = createCanvasContext();
+    const result = scene.renderToCanvas(context, { resolveAsset });
+    assert.equal(result.ok, true);
+    assert.ok(calls.some(call => call[0] === "fillRect"), "A safe procedural fallback must render when sprite assets are unavailable.");
+  }
+});
