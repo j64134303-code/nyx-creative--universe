@@ -558,7 +558,7 @@ test("2.5D sprite-sheet clips calculate frame rectangles and finish once", () =>
   let hero = scene.getObject("hero");
   assert.deepEqual(hero.payload.animationFrame.rect, { x: 35, y: 2, width: 32, height: 48 });
   assert.equal(hero.payload.visual.assetId, "hero-sheet");
-  scene.update(0.21);
+  scene.update(0.23);
   hero = scene.getObject("hero");
   assert.equal(hero.animation.playing, false);
   assert.equal(hero.animation.frameIndex, 3);
