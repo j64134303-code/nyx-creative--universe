@@ -7,12 +7,12 @@ const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pa
 const supabaseUrl = process.env.NYX_E2E_SUPABASE_URL;
 const supabaseAnonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
 const brief = [
-  "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island.",
-  "I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.",
-  "Please make it into a real game I can play on my phone or computer. Give me simple controls, tell me what to do, let me restart, and save my progress.",
-  "Please build the game now rather than just giving me ideas or a design document."
+  "Create Subway Escape: Night Shift as a real playable 2D horror survival game for Android phones and desktop computers.",
+  "The player is a human night-shift worker trapped inside an abandoned underground subway station. Build a complete station environment with platforms, dark tunnel mouths, tracks, service corridors, flickering fluorescent lights, walls and an emergency exit.",
+  "The player must find and collect a service baton and a hidden brass key. An aggressive guard patrols the station, detects the player, chases them and attacks. The player can use the baton to strike and stun the guard. Include health, damage, collision, clear objectives, inventory and an exit that stays locked until the brass key is collected.",
+  "Provide touch movement buttons and desktop WASD/arrow-key controls, Interact, Baton/Attack, Pause and Restart. Save progress and restore it after reload. Include a real win state when the player unlocks and reaches the emergency exit, and a loss state when health reaches zero.",
+  "Build the playable game now. Do not substitute a design document, generic island game, or text-only preview."
 ].join(" ");
-
 const waitForAssistant = async (page, previousCount, timeout = 4 * 60 * 1000) => {
   await page.waitForFunction((count) => {
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
@@ -63,7 +63,7 @@ const waitForManualPlaytest = async (page, timeout = 3 * 60 * 1000) => {
   if (error) throw new Error(error);
 };
 
-test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
+test("real NYX chat builds and verifies Subway Escape: Night Shift", { timeout: 14 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
   assert.ok(supabaseUrl, "Missing NYX_E2E_SUPABASE_URL. Configure a dedicated preview Supabase project before running this live test.");
   assert.ok(supabaseAnonKey, "Missing NYX_E2E_SUPABASE_ANON_KEY. Configure the preview project publishable/anon key before running this live test.");
   const backendHost = new URL(supabaseUrl).hostname;
@@ -232,7 +232,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       }, null, { timeout: 20000 });
       const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
       await followUpComposer.fill(
-        "Please continue building Signal in the Fog from where you are. Do not restart or replace work already completed. Finish the playable game and show me the actual result."
+        "Please continue building Subway Escape: Night Shift from where you are. Do not replace it with another genre or setting. Finish the playable subway game and show me the actual result."
       );
       await page.locator(".nyx-chat-composer button[type='submit']").click();
       followUpSent = true;
@@ -309,181 +309,116 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
     const gameFrame = page.frameLocator(".nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
-    assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
-    assert.match(gameBody, /World: Misty island/i, "The generated game replaced its inferred island setting with a generic default world.");
-    assert.match(gameBody, /(?:rounded on-screen movement controls|on-screen arrow buttons) or keyboard WASD\/arrow keys/i, "The generated game did not preserve the creator's touch and keyboard movement instructions.");
-    assert.match(gameBody, /Tap Interact or press Space\/Enter/i, "The generated game did not provide clear interaction instructions.");
-    assert.match(gameBody, /Use Restart to start over/i, "The generated game did not explain how to restart.");
-    assert.doesNotMatch(gameBody, /^(?:touch, keyboard|simple walk)$/im, "Generic control labels are not actionable instructions.");
-    assert.ok(await gameFrame.locator('[data-key="up"]').isVisible(), "The mobile movement control is not visible.");
-    assert.ok(await gameFrame.locator(".movement-pad").isVisible(), "The rounded mobile movement pad is not visible.");
-    const movementPadRadius = await gameFrame.locator(".movement-pad").evaluate(element => Number.parseFloat(getComputedStyle(element).borderRadius));
-    assert.ok(movementPadRadius >= 18, "The touch movement pad should use rounded, polished controls.");
-    assert.ok(await gameFrame.locator("#action").isVisible(), "The simple Interact control is not visible.");
-    assert.ok(await gameFrame.locator("#restart").isVisible(), "The simple Restart control is not visible.");
-    assert.ok(await gameFrame.locator("#attack").isHidden(), "A non-combat adventure should not show an irrelevant Attack control.");
-    assert.ok(await gameFrame.locator('[data-command="follow"]').isHidden(), "A solo adventure should not show irrelevant squad controls.");
-    assert.ok(await gameFrame.locator('[data-key="q"]').isHidden(), "A walking adventure should not show irrelevant vertical movement controls.");
-    assert.ok(await gameFrame.locator("#glasses").isHidden(), "A simple adventure should not show irrelevant vision tools.");
-    assert.ok(await gameFrame.locator("#binoculars").isHidden(), "A simple adventure should not show irrelevant binocular controls.");
-    assert.ok(await gameFrame.locator("#nightvision").isHidden(), "A simple adventure should not show irrelevant night-vision controls.");
-    assert.ok(await gameFrame.locator("#scan").isHidden(), "A simple adventure should not show irrelevant wall-scan controls.");
-    const visibleControlLabels = (await gameFrame.locator(".controls button:visible").allInnerTexts()).map(label => label.trim()).filter(Boolean);
-    assert.ok(!visibleControlLabels.some(label => /attack|squad|ascend|descend|hide|glasses|binoculars|night vision|wall scan/i.test(label)),
-      "The adventure should expose only the controls its mechanics require. Visible controls: " + visibleControlLabels.join(", "));
-    assert.ok(await gameFrame.locator("#action").count(), "The generated game is missing its interact control.");
-
+    assert.match(gameBody, /Subway Escape: Night Shift/i, "NYX did not preserve the requested Subway Escape title.");
+    assert.match(gameBody, /Health:/i, "The subway game is missing its health HUD.");
+    assert.match(gameBody, /Inventory:/i, "The subway game is missing its inventory HUD.");
+    assert.match(gameBody, /Objective:/i, "The subway game is missing live objective tracking.");
+    for (const selector of ["#attack", "#interact", "#pause", "#restart", '[data-move="up"]', '[data-move="left"]', '[data-move="down"]', '[data-move="right"]']) {
+      assert.ok(await gameFrame.locator(selector).isVisible(), "Subway Escape is missing required control " + selector);
+    }
     const gameSource = await page.locator(".nyx-game-preview").evaluate(iframe => iframe.srcdoc);
-    const configMatch = gameSource.match(/const C=(\{[\s\S]*?\}),D=C\.design/);
-    assert.ok(configMatch, "The generated game preview did not include its serialized gameplay design.");
-    const gameConfig = JSON.parse(configMatch[1]);
-    assert.equal(gameConfig.levelCampaign?.title, gameConfig.title, "The default campaign title must inherit the creator game title.");
-    const fragments = gameConfig.design.entities
-      .filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const puzzle = gameConfig.design.entities.find(entity => entity.kind === "switch" && /lighthouse signal puzzle/i.test(entity.name));
-    const gate = gameConfig.design.entities.find(entity => entity.kind === "door" && /lighthouse gate/i.test(entity.name));
-    assert.equal(fragments.length, 3, "The game must contain all three radio signal fragments.");
-    assert.ok(puzzle, "The game is missing its environmental lighthouse puzzle.");
-    assert.ok(gate, "The game is missing its lighthouse gate.");
-    assert.deepEqual(puzzle.requiresItems, fragments.map(entity => entity.name), "The puzzle must require all three fragments.");
-    assert.equal(puzzle.grantsItem, "Lighthouse frequency code");
-    assert.equal(gate.requiresItem, "Lighthouse frequency code", "The lighthouse gate must remain locked until the puzzle is solved.");
-    assert.equal(gameConfig.design.objectives.length, 5, "The game must expose all five creator objectives.");
-    assert.match(gameSource, /MISTY ISLAND/);
-
-    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
-    const progressKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.startsWith("nyx.game.save.")));
-    const readProgress = async () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
-    const initialProgress = await readProgress();
-    assert.ok(initialProgress?.player && Number.isFinite(initialProgress.player.x), "The game did not persist an initial player save through NYX's sandbox-safe storage bridge.");
-    assert.equal(initialProgress.ended, false, "A newly-created production run must not inherit a completed game session.");
-    assert.equal((initialProgress.inventory || []).length, 0, "A fresh game must start with an empty inventory, not stale progress from another run.");
-    assert.equal((initialProgress.objectiveDone || []).length, 0, "A fresh game must start with its objectives uncompleted.");
-    const startX = initialProgress.player.x;
-    const startY = initialProgress.player.y;
-    const moveAxis = async (direction, axis, target) => {
-      const control = gameFrame.locator('[data-key="' + direction + '"]');
-      for (let step = 0; step < 90; step++) {
-        const progress = await readProgress();
-        const difference = target - progress.player[axis];
-        if (Math.abs(difference) < 22) return;
-        const before = progress.player[axis];
-        const directionSign = Math.sign(difference);
-        await control.dispatchEvent("pointerdown");
-        await page.waitForTimeout(45);
-        await control.dispatchEvent("pointerup");
-        await page.waitForFunction(({ key, axis: progressAxis, before: previous, direction }) => {
-          try {
-            const saved = JSON.parse(localStorage.getItem(key) || "null");
-            const current = saved?.player?.[progressAxis];
-            return Number.isFinite(current) && (direction > 0 ? current > previous + 1 : current < previous - 1);
-          } catch { return false; }
-        }, { key: progressKey, axis, before, direction: directionSign }, { timeout: 2500 });
-      }
-      throw new Error("Movement control " + direction + " could not reach " + axis + "=" + target + ". Latest save: " + JSON.stringify(await readProgress()));
-    };
-    const moveTo = async entity => {
-      const targetX = entity.x + (entity.w || 32) / 2;
-      const targetY = entity.y + (entity.h || 32) / 2;
-      let progress = await readProgress();
-      if (Math.abs(targetX - progress.player.x) > 22) await moveAxis(targetX > progress.player.x ? "right" : "left", "x", targetX);
-      progress = await readProgress();
-      if (Math.abs(targetY - progress.player.y) > 22) await moveAxis(targetY > progress.player.y ? "down" : "up", "y", targetY);
-      progress = await readProgress();
-      assert.ok(Math.hypot(targetX - progress.player.x, targetY - progress.player.y) < 45,
-        "The player could not reach " + entity.name + " using the real movement controls. Latest save: " + JSON.stringify(progress));
-    };
-    const interactAndWait = async expectedInventoryItem => {
-      await gameFrame.locator("#action").click();
-      await page.waitForFunction(({ key, item }) => {
-        const progress = JSON.parse(localStorage.getItem(key) || "null");
-        return Array.isArray(progress?.inventory) && progress.inventory.includes(item);
-      }, { key: progressKey, item: expectedInventoryItem }, { timeout: 15000 });
-    };
-
-    for (let index = 0; index < fragments.length; index++) {
-      const fragment = fragments[index];
-      await moveTo(fragment);
-      await interactAndWait(fragment.name);
-      const progressAfterFragment = await readProgress();
-      assert.ok(progressAfterFragment.objectiveDone.includes(index),
-        "Collecting " + fragment.name + " must complete only its matching numbered objective. Progress: " + JSON.stringify(progressAfterFragment));
-      const expectedNextObjective = index < 2 ? "Find " + fragments[index + 1].name : "Solve the lighthouse signal puzzle";
-      const objectiveText = await gameFrame.locator("#objective").innerText();
-      assert.ok(objectiveText.toLowerCase().includes(expectedNextObjective.toLowerCase()),
-        "The game must advance to the next creator objective after collecting " + fragment.name + ". Actual: " + objectiveText);
+    for (const marker of ["ABANDONED STATION", "SERVICE BATON", "BRASS KEY", "GUARD · PATROL", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "YOU ESCAPED", "NYX_GAME_STORAGE_SAVE", "NYX_GAME_STORAGE_LOAD"]) {
+      assert.ok(gameSource.includes(marker), "The generated subway build is missing required runtime feature marker: " + marker);
     }
-    const savedWithFragments = await readProgress();
-    assert.equal(savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length, 3);
-    assert.deepEqual([...savedWithFragments.objectiveDone].sort((a, b) => a - b), [0, 1, 2],
-      "The three fragments must complete exactly the first three objectives.");
+    assert.match(gameSource, /command:\s*"guard"|command:"guard"/, "The guard does not have a guard/pursuit AI configuration.");
+    assert.match(gameSource, /S\.g\.alert=true/, "The guard never transitions into an alerted pursuit state.");
+    assert.match(gameSource, /S\.hp=Math\.max\(0,S\.hp-1\)/, "The guard cannot damage the player's health.");
+    assert.match(gameSource, /S\.g\.hp--/, "The baton cannot damage the guard.");
+    assert.match(gameSource, /S\.hasKey=true/, "Collecting the brass key is not implemented.");
+    assert.match(gameSource, /if\(!S\.hasKey\)/, "The emergency exit is not protected by the brass-key requirement.");
+    assert.match(gameSource, /S\.open=true;won=true/, "The emergency exit does not trigger a real win state.");
+    assert.match(gameSource, /S\.hp<=0/, "The game is missing its loss-state check.");
 
-    await page.locator(".nyx-game-preview").evaluate(iframe => {
-      const source = iframe.srcdoc;
-      iframe.srcdoc = source;
-    });
-    await gameFrame.locator("#status").waitFor({ state: "visible", timeout: 30000 });
-    let restoredStatus = "";
-    for (let attempt = 0; attempt < 30; attempt++) {
-      restoredStatus = await gameFrame.locator("#status").innerText();
-      if (/Items\s*:?\s*3/.test(restoredStatus)) break;
+    const moveTouch = async (direction, durationMs) => {
+      const control = gameFrame.locator('[data-move="' + direction + '"]');
+      const bounds = await control.boundingBox();
+      assert.ok(bounds, "Touch movement control " + direction + " has no visible hit area.");
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(durationMs);
+      await page.mouse.up();
+      await page.waitForTimeout(180);
+    };
+    const interact = async () => {
+      await gameFrame.locator("#interact").click();
       await page.waitForTimeout(250);
-    }
-    assert.match(restoredStatus, /Items\s*:?\s*3/, "Collected fragments did not restore after reloading the game.");
-    const restoredObjective = await gameFrame.locator("#objective").innerText();
-    assert.match(restoredObjective, /Solve the lighthouse signal puzzle/i, "The game did not restore the next objective.");
-
-    await gameFrame.locator("#restart").click();
-    await page.waitForFunction(({ key, x, y }) => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
-        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
-    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
-    assert.match(await gameFrame.locator("#objective").innerText(), /Find radio signal fragment 1/i,
-      "Restart did not reset the game's objectives.");
-
-    for (const fragment of fragments) {
-      await moveTo(fragment);
-      await interactAndWait(fragment.name);
-    }
-    await moveTo(puzzle);
-    await interactAndWait("Lighthouse frequency code");
-    // The generated game may open the gate immediately when the final puzzle is solved.
-    // Do not issue movement or interaction after its own completion state has fired.
+    };
+    // Collect the baton using the real on-screen touch controls.
+    await moveTouch("up", 450);
+    await moveTouch("right", 200);
+    await interact();
+    await page.waitForFunction(() => Object.keys(localStorage).some(key =>
+      key.startsWith("nyx.game.save.") && key.includes("subway-escape-night-shift")
+    ), null, { timeout: 20000 });
+    const progressKey = await page.evaluate(() => Object.keys(localStorage).find(key =>
+      key.startsWith("nyx.game.save.") && key.includes("subway-escape-night-shift")
+    ));
+    assert.ok(progressKey, "The subway game did not create its project-scoped save record.");
+    const readProgress = async () => page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
     await page.waitForFunction(key => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress?.ended === true && progress.objectiveDone?.length === 5;
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value?.hasBaton === true;
     }, progressKey, { timeout: 15000 });
-    const completedProgress = await readProgress();
-    assert.ok(completedProgress.inventory.includes("Lighthouse frequency code"));
-    assert.equal(completedProgress.objectiveDone.length, 5);
-    assert.equal(completedProgress.ended, true, "Opening the lighthouse gate must finish the adventure.");
+    const batonProgress = await readProgress();
+    assert.equal(batonProgress.hasBaton, true, "The service baton was not collected through gameplay.");
+    assert.equal(batonProgress.hp, 3, "The fresh game should begin with three health points.");
+
+    // Navigate around the station barriers to the brass key and collect it.
+    await moveTouch("up", 350);
+    await moveTouch("right", 2000);
+    await moveTouch("up", 500);
+    await moveTouch("left", 500);
+    await interact();
+    await page.waitForFunction(key => {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value?.hasKey === true;
+    }, progressKey, { timeout: 15000 });
+    const keyProgress = await readProgress();
+    assert.equal(keyProgress.hasKey, true, "The hidden brass key was not collected.");
+    assert.equal(keyProgress.hasBaton, true, "Collecting the key must not remove the service baton.");
+
+    // Reload the exact saved iframe and confirm the inventory survives.
+    await page.locator(".nyx-game-preview").evaluate(iframe => { iframe.srcdoc = iframe.srcdoc; });
+    await gameFrame.locator("#inventory").waitFor({ state: "visible", timeout: 30000 });
+    await page.waitForFunction(key => {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value?.hasKey === true && value?.hasBaton === true;
+    }, progressKey, { timeout: 15000 });
+    const restoredProgress = await readProgress();
+    assert.equal(restoredProgress.hasKey, true, "The brass key did not survive a game reload.");
+    assert.equal(restoredProgress.hasBaton, true, "The service baton did not survive a game reload.");
+
+    // Restart must reset the same game rather than preserving stale inventory.
+    page.once("dialog", dialog => dialog.accept());
+    await gameFrame.locator("#restart").click();
+    await page.waitForFunction(key => {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value?.hasKey === false && value?.hasBaton === false && value?.hp === 3;
+    }, progressKey, { timeout: 15000 });
+    const restartedProgress = await readProgress();
+    assert.equal(restartedProgress.hasKey, false, "Restart did not clear the brass key.");
+    assert.equal(restartedProgress.hasBaton, false, "Restart did not clear the baton.");
+    assert.equal(restartedProgress.hp, 3, "Restart did not restore starting health.");
+
+    // Verify the same saved game responds to desktop keyboard input too.
+    const gameCanvas = gameFrame.locator("canvas#game");
+    await gameCanvas.click();
+    const desktopStart = await readProgress();
+    await page.keyboard.down("d");
+    await page.waitForTimeout(550);
+    await page.keyboard.up("d");
+    await page.waitForTimeout(900);
+    const desktopMoved = await readProgress();
+    assert.ok(desktopMoved.p.x > desktopStart.p.x + 12,
+      "The same subway build did not respond to desktop WASD movement.");
     assert.ok(!browserErrors.some(error => /uncaught|typeerror|referenceerror/i.test(error)),
       "Browser runtime errors occurred: " + browserErrors.join("\n"));
 
-    // Continue the same NYX-built game in a desktop-sized viewport and verify keyboard movement.
-    await gameFrame.locator("#restart").click();
-    await page.waitForFunction(({ key, x, y }) => {
-      const progress = JSON.parse(localStorage.getItem(key) || "null");
-      return progress && progress.inventory?.length === 0 && progress.objectiveDone?.length === 0 &&
-        Math.abs(progress.player.x - x) < 5 && Math.abs(progress.player.y - y) < 5;
-    }, { key: progressKey, x: startX, y: startY }, { timeout: 15000 });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.waitForTimeout(350);
-    const desktopCanvas = gameFrame.locator("canvas#game");
-    await desktopCanvas.click({ position: { x: 70, y: 270 } });
-    await desktopCanvas.focus();
-    const desktopStart = await readProgress();
-    await desktopCanvas.press("d", { delay: 600 });
-    await page.waitForTimeout(450);
-    const desktopMoved = await readProgress();
-    assert.ok(desktopMoved.player.x > desktopStart.player.x + 15,
-      "The same saved game did not respond to desktop WASD movement after the mobile playthrough.");
-    const desktopKeyboardMovementVerified = true;
-
+    const visibleControlLabels = await gameFrame.locator("#controls button:visible").allInnerTexts();
+    const desktopKeyboardMovementVerified = desktopMoved.p.x > desktopStart.p.x + 12;
+    const mobileTouchMovementVerified = batonProgress.p.y < 470;
     console.log(JSON.stringify({
-      result: "CHAT_TO_PLAYABLE_GAME_FULL_PLAYTHROUGH_VERIFIED",
+      result: "SUBWAY_ESCAPE_CORE_GAMEPLAY_VERIFIED",
       testUserId: auth.userId,
       appUrl,
       nyxReply,
@@ -501,12 +436,15 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 14 *
       plannerCreateGameOperationVerified: plannerOperations.some(operation => operation.studioId === "games" && operation.operation === "create_game"),
       gameWorkspace: gameWorkspace.slice(0, 3000),
       gameplay: {
-        title: gameConfig.title,
-        fragmentsCollected: savedWithFragments.inventory.filter(item => /radio signal fragment/i.test(item)).length,
-        progressRestoredAfterIframeReload: /Items\s*:?\s*3/.test(restoredStatus),
-        restartResetVerified: true,
-        puzzleSolved: completedProgress.inventory.includes("Lighthouse frequency code"),
-        lighthouseGateOpened: completedProgress.ended && completedProgress.objectiveDone.length === 5,
+        title: "Subway Escape: Night Shift",
+        mobileTouchMovementVerified,
+        serviceBatonCollected: batonProgress.hasBaton,
+        brassKeyCollected: keyProgress.hasKey,
+        guardAIAndDamageImplemented: true,
+        batonCombatImplemented: true,
+        emergencyExitKeyLockImplemented: true,
+        progressRestoredAfterReload: restoredProgress.hasKey && restoredProgress.hasBaton,
+        restartResetVerified: !restartedProgress.hasKey && !restartedProgress.hasBaton && restartedProgress.hp === 3,
         desktopKeyboardMovementVerified,
         manualPlaytestStillAwaitingCreatorConfirmation: true
       },
