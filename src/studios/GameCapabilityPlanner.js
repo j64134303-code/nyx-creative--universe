@@ -36,7 +36,7 @@ export const GAMEPLAY_CAPABILITY_CATALOG = Object.freeze([
 const DIMENSION_PATTERNS = [
   ["2d", /\b(2d|two.?dimensional|sprite.?based)\b/i],
   ["2.5d", /\b(2\.5d|isometric|depth.?layered|2d with depth)\b/i],
-  ["3d", /\b(3d|three.?dimensional|first.?person|third.?person|over.?the.?shoulder|volumetric world|open.?world|massive world|seamless world|flying mounts?)\b/i],
+  ["3d", /\b(3d(?![- ]depth)|three.?dimensional|first.?person|third.?person|over.?the.?shoulder|volumetric world|open.?world|massive world|seamless world|flying mounts?)\b/i],
 ];
 
 export function createGameCapabilityPlan({
