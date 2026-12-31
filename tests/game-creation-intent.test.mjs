@@ -31,4 +31,6 @@ test("questions, negations and unrelated studio requests do not dispatch game cr
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "What engines can create games?" }), null);
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Create a soundtrack for a game." }), null);
   assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Make a game soundtrack." }), null);
+  assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Create a game concept document." }), null);
+  assert.equal(resolveExplicitGameCreation({ studioId: "games", message: "Create a level for my game." }), null);
 });
