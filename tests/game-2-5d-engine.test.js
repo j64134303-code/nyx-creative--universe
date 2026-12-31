@@ -82,6 +82,9 @@ test("2.5D camera follows targets smoothly and supports cinematic shake", () => 
   scene.update(1 / 60);
   assert.ok(Math.abs(scene.snapshot().camera.shake.x) <= 12);
   assert.ok(Math.abs(scene.snapshot().camera.shake.y) <= 12);
+  const restored = createGame2_5DScene();
+  restored.load(scene.save());
+  assert.deepEqual(restored.snapshot().camera.shake, scene.snapshot().camera.shake);
   assert.equal(scene.followCamera("missing").ok, false);
 });
 
@@ -289,4 +292,34 @@ test("2.5D object lifecycle, collision filters and disposal fail safely", () => 
   assert.equal(scene.updateObject("missing", { x: 1 }).ok, false);
   assert.equal(scene.dispose().ok, true);
   assert.equal(scene.update(1 / 60).reason, "scene-disposed");
+});
+
+
+test("2.5D spatial-hash broadphase avoids all-pairs checks for distant world objects", () => {
+  const objects = Array.from({ length: 240 }, (_, index) => ({
+    id: "prop-" + index,
+    x: index * 420,
+    y: (index % 3) * 420,
+    collider: true,
+    body: { type: "static" }
+  }));
+  const scene = createGame2_5DScene({ gravity: 0, objects });
+  scene.update(1 / 60);
+  assert.equal(scene.collisionPairCount, 0);
+  scene.addObject({ id: "overlap-prop", x: 0, y: 0, collider: true, body: { type: "static" } });
+  scene.update(1 / 60);
+  assert.equal(scene.collisionPairCount, 1);
+});
+
+test("2.5D collision depth separates objects on visually distant planes", () => {
+  const scene = createGame2_5DScene({
+    gravity: 0,
+    objects: [
+      { id: "foreground-actor", x: 0, y: 0, layer: "foreground", collider: true, body: { type: "dynamic" } },
+      { id: "distant-wall", x: 0, y: 0, layer: "background", collider: true, body: { type: "static" } }
+    ]
+  });
+  scene.update(1 / 60);
+  assert.equal(scene.collisionPairCount, 1);
+  assert.equal(scene.drainEvents().some(event => event.type === "collision_enter"), false);
 });
