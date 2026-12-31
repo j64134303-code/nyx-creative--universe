@@ -542,6 +542,7 @@ export function createGame2_5DScene({
     getObject(id) { return copy(findObject(id)); },
     getObjectsByTag(tag) { return scene.objects.filter(object => object.tags.includes(String(tag))).map(copy); },
     addObject(input) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, reason: "invalid-object" };
       const object = normalizeObject(input, scene.objects.length);
       if (findObject(object.id)) return { ok: false, reason: "duplicate-object-id" };
@@ -551,6 +552,7 @@ export function createGame2_5DScene({
       return { ok: true, object: copy(object) };
     },
     removeObject(id) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const index = scene.objects.findIndex(object => object.id === String(id));
       if (index < 0) return { ok: false, reason: "unknown-object" };
       scene.objects.splice(index, 1);
@@ -728,12 +730,14 @@ export function createGame2_5DScene({
       return { ok: true, drawn, objectCount: frame.length, particleCount: particles.length, width: canvas.width, height: canvas.height, dimension: "2.5d", projectionMode: scene.projectionMode, sceneVersion: 2 };
     },
     moveCamera(x, y, zoom = scene.camera.zoom) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       scene.camera.x = clamp(x, -1000000, 1000000);
       scene.camera.y = clamp(y, -1000000, 1000000);
       scene.camera.zoom = clamp(zoom, 0.05, 20);
       return copy(scene.camera);
     },
     setCamera(patch = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       for (const key of ["x", "y", "z", "rotation"]) if (key in patch) scene.camera[key] = number(patch[key], scene.camera[key]);
       if ("zoom" in patch) scene.camera.zoom = clamp(patch.zoom, 0.05, 20);
       if ("focalLength" in patch) scene.camera.focalLength = clamp(patch.focalLength, 80, 100000);
@@ -742,6 +746,7 @@ export function createGame2_5DScene({
       return copy(scene.camera);
     },
     followCamera(objectId, options = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const object = findObject(objectId);
       if (!object) return { ok: false, reason: "unknown-follow-target" };
       scene.camera.followId = object.id;
@@ -750,17 +755,20 @@ export function createGame2_5DScene({
       return { ok: true, camera: copy(scene.camera) };
     },
     shakeCamera(strength = 8, decay = 0.88) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       scene.camera.shake.strength = clamp(strength, 0, 100);
       scene.camera.shake.decay = clamp(decay, 0, 0.999);
       return { ok: true };
     },
     setLayerVisibility(layerId, visible) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const layer = scene.layers.find(layer => layer.id === String(layerId));
       if (!layer) return { ok: false, reason: "unknown-layer" };
       layer.visible = Boolean(visible);
       return { ok: true, layer: copy(layer) };
     },
     updateObject(id, patch = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const object = findObject(id);
       if (!object || !patch || typeof patch !== "object" || Array.isArray(patch)) return { ok: false, reason: "unknown-object-or-invalid-patch" };
       const merged = normalizeObject({ ...object, ...patch, id: object.id }, scene.objects.indexOf(object));
@@ -769,6 +777,7 @@ export function createGame2_5DScene({
       return { ok: true, object: copy(object) };
     },
     setInputState(patch = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       for (const [key, value] of Object.entries(patch || {})) inputState[String(key)] = Boolean(value);
       return copy(inputState);
     },
@@ -807,7 +816,7 @@ export function createGame2_5DScene({
       return { ok: true, detach };
     },
     on(type, listener) {
-      if (typeof listener !== "function") return () => {};
+      if (disposed || typeof listener !== "function") return () => {};
       const key = String(type);
       if (!listeners.has(key)) listeners.set(key, new Set());
       listeners.get(key).add(listener);
@@ -816,6 +825,7 @@ export function createGame2_5DScene({
     drainEvents() { return eventQueue.splice(0).map(copy); },
     drainAudioEvents() { return audioEvents.splice(0).map(copy); },
     playSound(name, options = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const sourceObject = options.objectId ? findObject(options.objectId) : null;
       const position = options.position || (sourceObject ? { x: sourceObject.x, y: sourceObject.y, z: sourceObject.z } : null);
       const event = { name: String(name), options: copy(options), ...(position ? { position: copy(position) } : {}), time: sceneTime };
@@ -828,6 +838,7 @@ export function createGame2_5DScene({
       return { ok: true, event: copy(event), playback: copy(playback) };
     },
     playAnimation(objectId, name, { restart = true, loop } = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const object = findObject(objectId);
       if (!object) return { ok: false, reason: "unknown-object" };
       const clip = object.animations?.[name];
@@ -839,6 +850,7 @@ export function createGame2_5DScene({
       return { ok: true, animation: copy(object.animation) };
     },
     spawnParticles({ x = 0, y = 0, z = 0, count = 8, color = "#ffffff", size = 5, life = 0.6, speed = 100, spread = Math.PI * 2, gravityScale = 0, layer = "world" } = {}) {
+      if (disposed) return { ok: false, reason: "scene-disposed", count: 0 };
       const safeCount = Math.min(Math.round(clamp(count, 0, 500)), Math.max(0, 5000 - particles.length));
       for (let index = 0; index < safeCount; index++) {
         const angle = random() * spread;
@@ -861,6 +873,7 @@ export function createGame2_5DScene({
       return { ok: true, count: safeCount };
     },
     interact(objectId, radius = 90) {
+      if (disposed) return { ok: false, reason: "scene-disposed" };
       const actor = findObject(objectId);
       if (!actor) return { ok: false, reason: "unknown-actor" };
       const candidates = scene.objects.filter(object => object.id !== actor.id && object.visible && object.interactable)
