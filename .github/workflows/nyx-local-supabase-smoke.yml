@@ -1,0 +1,107 @@
+name: NYX Local Supabase Smoke Test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-local-supabase-smoke
+  cancel-in-progress: true
+
+jobs:
+  local-supabase:
+    name: Local migrations and anonymous auth
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up supported Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Supabase CLI v3
+        uses: supabase/setup-cli@v3
+        with:
+          version: ^3
+
+      - name: Validate local Supabase configuration
+        run: |
+          supabase --version
+          supabase config validate
+
+      - name: Start isolated local Supabase services
+        run: |
+          docker info
+          supabase start -x studio,mailpit,logflare,vector,postgres-meta,imgproxy,realtime,supavisor,edge-runtime
+
+      - name: Apply every committed database migration
+        run: supabase db reset
+
+      - name: Verify anonymous sign-in and safe account cleanup
+        run: |
+          set -euo pipefail
+          set -a
+          eval "$(supabase status -o env)"
+          set +a
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { createClient } from "@supabase/supabase-js";
+
+          const url = process.env.API_URL;
+          const anonKey = process.env.ANON_KEY;
+          const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
+          assert.ok(url && anonKey && serviceRoleKey, "Local Supabase URL and keys must be available.");
+
+          const client = createClient(url, anonKey, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+          const admin = createClient(url, serviceRoleKey, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+
+          let userId;
+          try {
+            const { data, error } = await client.auth.signInAnonymously();
+            assert.ifError(error);
+            assert.ok(data.user?.id);
+            assert.equal(data.user.is_anonymous, true);
+            userId = data.user.id;
+
+            const { data: verified, error: verifyError } = await client.auth.getUser(data.session.access_token);
+            assert.ifError(verifyError);
+            assert.equal(verified.user.id, userId);
+            assert.equal(verified.user.is_anonymous, true);
+            console.log("PASS: local anonymous sign-in and JWT verification.");
+
+          } finally {
+            if (userId) {
+              const { error } = await admin.auth.admin.deleteUser(userId);
+              assert.ifError(error);
+              const { data: remaining, error: lookupError } = await admin.auth.admin.getUserById(userId);
+              assert.ok(lookupError, "Deleted local test user should no longer be retrievable.");
+              assert.equal(remaining.user, null);
+              console.log("PASS: temporary local test account was deleted and verified.");
+            }
+          }
+          NODE
+
+      - name: Stop and discard the temporary local stack
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          else
+            echo "Supabase CLI was not installed; no local stack exists to stop."
+          fi

@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'tests/live-chat-to-game-production.mjs'
+      - 'src/studios/StudioExecutionSupervisor.js'
+      - 'tests/game-creation-intent.test.mjs'
       - 'tests/game-production.test.js'
       - 'tests/studio-command-routing.test.js'
       - 'tests/studio-execution-recovery.test.js'
@@ -18,8 +20,10 @@ on:
       - 'src/studios/StudioExecutionPipeline.js'
       - 'src/studios/StudioExecutionRecovery.js'
       - 'src/App.jsx'
+      - 'src/lib/supabase.js'
       - 'src/studios/StudioWorkspace.jsx'
       - 'supabase/functions/nyx-core/index.ts'
+      - 'supabase/functions/nyx-core/game-creation-intent.js'
       - 'supabase/functions/nyx-core/studio-operation-registry.js'
       - '.github/workflows/nyx-live-chat-to-game.yml'
 
@@ -34,8 +38,25 @@ jobs:
   live-chat-to-game:
     name: Real creator chat intake and Game Production handoff
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    env:
+      # Supabase project URL and publishable key are public client configuration.
+      # This dedicated E2E project is intentionally separate from NYX production.
+      NYX_E2E_PROJECT_REF: sqqntcxrpwvoitqavyoo
+      NYX_E2E_SUPABASE_URL: https://sqqntcxrpwvoitqavyoo.supabase.co
+      NYX_E2E_SUPABASE_ANON_KEY: sb_publishable_jojzGvpIhdMWythofWqJlg_qSRSIwMJ
     steps:
+      - name: Verify isolated E2E backend configuration
+        run: |
+          if [ -z "$NYX_E2E_SUPABASE_URL" ] || [ -z "$NYX_E2E_SUPABASE_ANON_KEY" ]; then
+            echo "Dedicated E2E Supabase configuration is missing."
+            exit 1
+          fi
+          if [ "$NYX_E2E_SUPABASE_URL" = "https://wjlhqrzaihtsuhuyqcau.supabase.co" ]; then
+            echo "Refusing to run the E2E app against NYX production Supabase."
+            exit 1
+          fi
+          echo "Dedicated non-production E2E backend verified."
       - name: Check out exact commit
         uses: actions/checkout@v4
       - name: Set up Node.js
@@ -47,31 +68,34 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-save --no-package-lock --no-audit --no-fund playwright
           npx playwright install --with-deps chromium
-      - name: Build production frontend
-        run: npm run build
-      - name: Wait for the matching Cloudflare Pages preview
-        if: github.event_name == 'pull_request'
+      # The isolated E2E nyx-core is deployed through the connected Supabase project integration.
+      # The GitHub CLI token is read-only for this project; never fall back to production.
+      - name: Build against the isolated E2E Supabase project
         env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+          VITE_SUPABASE_URL: ${{ env.NYX_E2E_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ env.NYX_E2E_SUPABASE_ANON_KEY }}
         run: |
-          for attempt in $(seq 1 60); do
-            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
-            if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
-                exit 0
-              fi
-            elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
-              echo "Cloudflare Pages deployment failed: $deployment_state"
-              exit 1
+          if [ "$VITE_SUPABASE_URL" = "https://wjlhqrzaihtsuhuyqcau.supabase.co" ]; then
+            echo "Refusing to build the E2E app against NYX production Supabase."
+            exit 1
+          fi
+          npm run build
+      - name: Serve the exact isolated frontend build
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/nyx-e2e-preview.log 2>&1 &
+          echo $! > /tmp/nyx-e2e-preview.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
             fi
-            sleep 5
+            sleep 2
           done
-          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
+          cat /tmp/nyx-e2e-preview.log
+          echo "Isolated NYX frontend did not start."
           exit 1
       - name: Exercise the real NYX chat and Game Production workspace
         env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_APP_URL: http://127.0.0.1:4173
         run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
 
       - name: Upload live chat diagnostics
@@ -83,8 +107,7 @@ jobs:
             /tmp/nyx-live-chat-failure.png
             /tmp/nyx-live-chat-failure.html
             /tmp/nyx-live-chat-failure.json
+            /tmp/nyx-live-chat-progress.json
+            /tmp/nyx-e2e-preview.log
           if-no-files-found: ignore
           retention-days: 7
-# Re-run production chat-to-game checks whenever the shared studio loader changes.
-
-# Keep the live creator workflow aligned with the iframe keyboard-input regression check.

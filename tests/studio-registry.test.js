@@ -75,6 +75,10 @@ test("all studio label variants normalize to the canonical IDs across Core, depe
   }
   assert.equal(normalizeRegisteredStudioOperation("game_creation_studio", "continue_development"), "create_game");
   assert.equal(normalizeRegisteredStudioOperation("game development studio", "create_game"), "create_game");
+  assert.equal(normalizeRegisteredStudioOperation("games", "initialize_unity_project"), "create_game");
+  assert.equal(normalizeRegisteredStudioOperation("games", "initialise_unity_project"), "create_game");
+  assert.equal(normalizeRegisteredStudioOperation("games", "initiate_game_project"), "create_game");
+  assert.equal(normalizeRegisteredStudioOperation("games", "initiate_project"), "create_game");
   assert.deepEqual(
     normalizePlannerDependencies([{ studioId: "game_creation_studio", operation: "continue_development" }]),
     ["games:create_game"]

@@ -4,6 +4,9 @@ import { chromium } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
+const supabaseUrl = process.env.NYX_E2E_SUPABASE_URL;
+const supabaseAnonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
+const projectRef = "sqqntcxrpwvoitqavyoo";
 const brief = [
   "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island.",
   "I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.",
@@ -11,11 +14,11 @@ const brief = [
   "Please build the game now rather than just giving me ideas or a design document."
 ].join(" ");
 
-const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) => {
+const waitForAssistant = async (page, previousCount, timeout = 4 * 60 * 1000) => {
   await page.waitForFunction((count) => {
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
     const body = document.body?.innerText || "";
-    const coreFailure = /NYX CORE request failed:|no connected studio executor/i.test(body);
+    const coreFailure = /NYX CORE request failed:|no connected studio executor|capability_unavailable/i.test(body);
     return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) || coreFailure;
   }, previousCount, { timeout });
   const assistantCount = await page.locator(".nyx-chat-message.assistant").count();
@@ -32,7 +35,7 @@ const waitForWorkspaceMount = async (page, timeout) => {
       const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
       const mounted = Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest);
       const body = document.body?.innerText || "";
-      return mounted || /NYX CORE request failed:|no connected studio executor/i.test(body);
+      return mounted || /NYX CORE request failed:|no connected studio executor|capability_unavailable/i.test(body);
     }, null, { timeout });
   } catch {}
   return page.evaluate(() => {
@@ -54,16 +57,16 @@ const waitForManualPlaytest = async (page, timeout = 6 * 60 * 1000) => {
     const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
     const body = document.body?.innerText || "";
     return Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest) ||
-      /NYX CORE request failed:|no connected studio executor/i.test(body);
+      /NYX CORE request failed:|no connected studio executor|capability_unavailable/i.test(body);
   }, null, { timeout });
   const body = await page.locator("body").innerText();
   const error = body.match(/NYX CORE request failed:[^\n]*/i)?.[0];
   if (error) throw new Error(error);
 };
 
-test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000 }, async () => {
+test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 * 60 * 1000, skip: !supabaseUrl || !supabaseAnonKey }, async () => {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const coreCalls = [];
   const coreRequests = [];
@@ -72,6 +75,8 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   const requestStarts = new Map();
   let progressTimer = null;
   const startedAt = Date.now();
+  let testAccessToken = null;
+  let testUserId = null;
   const captureProgress = async (label = "poll") => {
     try {
       const snapshot = await page.evaluate((label) => {
@@ -113,6 +118,24 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       progressSamples, coreRequests, coreCalls, browserErrors
     }, null, 2), "utf8");
   };
+  page.setDefaultTimeout(30000);
+  page.setDefaultNavigationTimeout(90000);
+  const hardWatchdog = setTimeout(async () => {
+    try {
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-progress.json", JSON.stringify({
+        reason: "hard-watchdog-closed-stalled-browser", appUrl,
+        startedAt: new Date(startedAt).toISOString(),
+        elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
+        progressSamples, coreRequests, coreCalls, browserErrors,
+        outstandingCoreRequests: [...requestStarts.values()].length
+      }, null, 2), "utf8");
+    } catch (error) {
+      console.error("Could not write hard-timeout diagnostics:", String(error));
+    }
+    await page.close().catch(() => {});
+  }, 20 * 60 * 1000);
+  hardWatchdog.unref();
   page.on("request", request => {
     if (request.url().includes("/functions/v1/nyx-core")) {
       requestStarts.set(request, Date.now());
@@ -142,15 +165,19 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   });
 
   try {
-    const testSupabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
-    );
+    assert.ok(supabaseUrl && supabaseAnonKey, "Dedicated E2E Supabase URL and anon key are required.");
+    assert.equal(projectRef, "sqqntcxrpwvoitqavyoo", "The live test must use the isolated E2E project.");
+    assert.notEqual(projectRef, "wjlhqrzaihtsuhuyqcau", "Refusing to run live E2E against production.");
+    const testSupabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
     const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
     assert.equal(Boolean(authData?.session?.access_token), true,
       "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
+    testAccessToken = authData.session.access_token;
+    testUserId = authData.user.id;
     const auth = { ok: true, userId: authData.user.id };
-    const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
+    const authStorageKey = "sb-" + projectRef + "-auth-token";
     await page.addInitScript(({ key, session }) => {
       localStorage.setItem(key, JSON.stringify(session));
     }, { key: authStorageKey, session: authData.session });
@@ -176,7 +203,7 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     progressTimer = null;
     const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
     await saveProgress("initial-reply-received");
-    if (/NYX CORE request failed:|no connected studio executor/i.test(nyxReply)) {
+    if (/NYX CORE request failed:|no connected studio executor|capability_unavailable/i.test(nyxReply)) {
       throw new Error("NYX Core rejected the creator request before studio execution: " + nyxReply);
     }
     await page.waitForTimeout(300);
@@ -184,50 +211,21 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
       "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
 
-    let followUpReply = null;
-    let followUpSent = false;
-    let followUpReason = null;
-    const workspaceWait = await waitForWorkspaceMount(page, initialResponseSeconds >= 90 ? 30000 : 90000);
-    if (workspaceWait.error) throw new Error("NYX Core error before Game Production mounted: " + workspaceWait.error);
-    if (!workspaceWait.mounted) {
-      const followUpComposer = page.locator(".nyx-chat-composer textarea").first();
-      await followUpComposer.waitFor({ state: "visible", timeout: 30000 });
-      await page.waitForFunction(() => {
-        const input = document.querySelector(".nyx-chat-composer textarea");
-        return input && !input.disabled && !document.querySelector(".nyx-chat-typing");
-      }, null, { timeout: 30000 });
-      const followUpBefore = await page.locator(".nyx-chat-message.assistant").count();
-      await followUpComposer.fill(
-        "Please continue building Signal in the Fog from where you are. Do not restart or replace work already completed. Finish the playable game and show me the actual result."
-      );
-      await page.locator(".nyx-chat-composer button[type='submit']").click();
-      followUpSent = true;
-      followUpReason = initialResponseSeconds >= 90
-        ? "Initial response was delayed and Game Production had not mounted."
-        : "Game Production had not mounted 90 seconds after the initial response.";
-      await captureProgress("delayed-follow-up-submitted");
-      progressTimer = setInterval(() => { void captureProgress("waiting-for-follow-up-reply"); }, 1000);
-      followUpReply = await waitForAssistant(page, followUpBefore, 4 * 60 * 1000);
-      clearInterval(progressTimer);
-      progressTimer = null;
-      await saveProgress("follow-up-reply-received");
-      if (/NYX CORE request failed:|no connected studio executor/i.test(followUpReply)) {
-        throw new Error("NYX Core rejected the Game Studio follow-up: " + followUpReply);
-      }
-    }
-
+    const workspaceWait = await waitForWorkspaceMount(page, 90000);
+    assert.ok(workspaceWait.mounted, "The first creator request did not mount Game Production. " + (workspaceWait.error || ""));
     assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
     assert.ok(coreCalls.every(call => call.status >= 200 && call.status < 300),
       "NYX CORE returned a failed response: " + JSON.stringify(coreCalls.map(call => ({ status: call.status, error: call.body?.error }))));
+
     const payload = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(data => data?.executionPlan);
     assert.ok(payload?.executionPlan, "NYX's actual response did not include an execution plan.");
     const plannerOperations = Array.isArray(payload.executionPlan.operations) ? payload.executionPlan.operations : [];
-    const assistantTranscript = (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).join("\\n");
-    const deterministicGameWorkOrderVisible = /NYX has created an executable Games Studio work order/i.test(assistantTranscript);
     assert.ok(
-      plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game") || deterministicGameWorkOrderVisible,
-      "A complete creator brief must become an executable Games Studio work order even if the AI planner asks an unnecessary platform question."
+      plannerOperations.some(operation => operation?.studioId === "games" && operation?.operation === "create_game"),
+      "The real planner response must contain the canonical Games create_game operation; a chat message or downstream preview cannot substitute for it."
     );
+    assert.equal(plannerOperations.find(operation => operation.studioId === "games" && operation.operation === "create_game")?.parameters?.dimension, "2d",
+      "This Phase 1 live execution test must route to the connected 2D engine, not silently request or claim 2.5D.");
 
     await waitForManualPlaytest(page, 6 * 60 * 1000);
     const chatOnlyWasActive = await page.locator(".nyx-studio-workspace").evaluate(element => element.classList.contains("nyx-chat-only"));
@@ -237,6 +235,37 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     assert.ok(gameResultVisible, "The playable game result should be visible without leaving chat-only mode.");
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
     assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
+
+    const { data: gameLedgerRows, error: ledgerReadError } = await testSupabase
+      .from("nyx_studio_execution_ledger")
+      .select("project_id,production_run_id,execution_id,studio_id,operation,status,asset_ids,details,created_at")
+      .eq("studio_id", "games")
+      .eq("operation", "create_game")
+      .gte("created_at", new Date(startedAt).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(10);
+    assert.equal(ledgerReadError, null, "Could not verify the durable Games execution ledger: " + (ledgerReadError?.message || ""));
+    const gameLedger = (gameLedgerRows || []).find(row => row.status === "dispatched");
+    assert.ok(gameLedger, "The Games executor never durably dispatched create_game. Ledger rows: " + JSON.stringify(gameLedgerRows || []));
+    assert.ok(Array.isArray(gameLedger.asset_ids) && gameLedger.asset_ids.length > 0,
+      "The Games executor did not attach a saved Project Files asset to its execution ledger.");
+    assert.equal(gameLedger.details?.operationSnapshot?.operation, "create_game");
+    assert.equal(gameLedger.details?.operationSnapshot?.parameters?.dimension, "2d");
+    const { data: gameAssets, error: gameAssetError } = await testSupabase
+      .from("nyx_project_assets")
+      .select("id,project_id,studio_id,file_name,metadata")
+      .in("id", gameLedger.asset_ids);
+    assert.equal(gameAssetError, null, "Could not reopen saved game asset records: " + (gameAssetError?.message || ""));
+    const savedGameAsset = (gameAssets || []).find(asset =>
+      asset.studio_id === "games" &&
+      asset.project_id === gameLedger.project_id &&
+      asset.metadata?.studioExecutionId === gameLedger.details?.operationSnapshot?.executionId
+    );
+    assert.ok(savedGameAsset, "The execution ledger does not point to a saved game asset owned by this exact execution.");
+    assert.equal(savedGameAsset.metadata?.gameDimension, "2d", "The saved game asset must be a real 2D build for this Phase 1 supported-engine test.");
+    assert.equal(savedGameAsset.metadata?.prototypeOnly, true, "Creator confirmation must still be required before certification.");
+    assert.equal(savedGameAsset.metadata?.finishedGame, false, "NYX must not mark a build finished before creator playtest.");
+    assert.equal(gameLedger.status, "dispatched", "A game awaiting creator confirmation must remain dispatched, not falsely completed.");
     const gameFrame = page.frameLocator(".nyx-game-preview");
     await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
     const gameBody = await gameFrame.locator("body").innerText();
@@ -411,17 +440,13 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
       appUrl,
       nyxReply,
       initialResponseSeconds,
-      delayedFollowUpSent: followUpSent,
-      followUpReason,
       chatOnlyWasActive,
       chatOnlyStillActive,
       gameResultVisibleInChatOnlyMode: gameResultVisible,
       visibleControlLabels,
-      followUpReply,
       executionPlan: payload.executionPlan,
       plannerMode: payload.executionPlan.mode,
       plannerOperationCount: plannerOperations.length,
-      deterministicGameWorkOrderVisible,
       gameWorkspace: gameWorkspace.slice(0, 3000),
       gameplay: {
         title: gameConfig.title,
@@ -433,6 +458,10 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
         desktopKeyboardMovementVerified,
         manualPlaytestStillAwaitingCreatorConfirmation: true
       },
+      provider: payload.provider,
+      model: payload.model,
+      projectId: gameLedger.project_id,
+      savedGameAssetId: savedGameAsset.id,
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
       browserErrors,
       coreRequests,
@@ -459,7 +488,34 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
     }
     throw error;
   } finally {
-    await context.close();
-    await browser.close();
+    clearTimeout(hardWatchdog);
+    if (progressTimer) clearInterval(progressTimer);
+    let cleanupFailure = null;
+    try {
+      if (testAccessToken && testUserId) {
+        console.log(JSON.stringify({ cleanup: "STARTED", testUserId }));
+        const cleanupResponse = await fetch(supabaseUrl + "/functions/v1/nyx-e2e-cleanup", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + testAccessToken, apikey: supabaseAnonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: "DELETE_THIS_ANONYMOUS_TEST_ACCOUNT" }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const cleanupText = await cleanupResponse.text();
+        let cleanupBody = {};
+        try { cleanupBody = cleanupText ? JSON.parse(cleanupText) : {}; } catch {}
+        if (!cleanupResponse.ok || cleanupBody.deleted !== true || cleanupBody.userId !== testUserId) {
+          throw new Error("Mandatory E2E cleanup failed; test account may remain. HTTP " + cleanupResponse.status + ": " + JSON.stringify(cleanupBody));
+        }
+        console.log(JSON.stringify({ cleanup: "VERIFIED_TEST_ACCOUNT_DELETED", testUserId, removedByBucket: cleanupBody.removedByBucket }));
+      }
+    } catch (error) {
+      cleanupFailure = error;
+      console.error("Mandatory E2E cleanup did not complete:", String(error?.stack || error));
+    }
+    try { await Promise.race([context.close(), new Promise((_, reject) => setTimeout(() => reject(new Error("Playwright context close exceeded 10 seconds.")), 10000))]); }
+    catch (error) { console.error("Playwright context teardown warning:", String(error?.message || error)); }
+    try { await Promise.race([browser.close(), new Promise((_, reject) => setTimeout(() => reject(new Error("Playwright browser close exceeded 10 seconds.")), 10000))]); }
+    catch (error) { console.error("Playwright browser teardown warning:", String(error?.message || error)); }
+    if (cleanupFailure) throw cleanupFailure;
   }
 });

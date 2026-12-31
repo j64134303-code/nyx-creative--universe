@@ -189,8 +189,10 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D/);
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
  assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
@@ -202,23 +204,34 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /Playable 2D browser prototype generated and saved/);
  assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
 });
-test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
+
+test("2.5D requests are never routed to the generic 2D prototype fallback", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /!requiresLayered2D5D&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+});
+
+test("unlisted 3D creator genres receive a creator-directed browser starter but remain adapter-required", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
  const assessment = assessGameBuildRequirements(spec);
  assert.equal(spec.gameMode, "custom");
+ assert.equal(assessment.creatorDirectedBrowserStarterAvailable, true);
  assert.equal(assessment.browser2DStarterAvailable, false);
  assert.equal(assessment.requiresEngineAdapter, true);
  assert.equal(assessment.browser3DStarterAvailable, true);
 });
 
 
-test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
+test("explicit 2D browser requests never absorb a required 2.5D or 3D composition", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /const requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
  assert.match(workspace, /isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
 });
 
@@ -296,12 +309,81 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(game, /will not test a different game's file/);
 });
 
-test("ordinary phone-and-computer game requests use the shared responsive browser runtime instead of planner-inferred native engine adapters", async () => {
+test("phone-and-computer targets remain browser-compatible without downgrading requested visual dimensions", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+ assert.match(workspace, /requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&!requiresLayered2D5D/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+});
+
+test("2.5D composition is not advertised as connected until a playable renderer consumes generated scene data", async () => {
+ const { GAME_ENGINE_ADAPTER_CATALOG, resolveGameEnginePlan, createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+ const adapter = GAME_ENGINE_ADAPTER_CATALOG.find(item => item.id === "nyx-2-5d-composition");
+ assert.equal(adapter?.availability, "not-connected");
+ assert.match(adapter?.readinessReason || "", /no connected scene renderer/i);
+ const spec = createGameProjectSpec({ title: "Depth Test", brief: "Create a layered 2.5D adventure with parallax environments and a perspective camera.", targetPlatforms: ["browser"] });
+ const assessment = assessGameBuildRequirements(spec);
+ const plan = resolveGameEnginePlan(spec, assessment);
+ const composition = plan.find(item => item.id === "nyx-2-5d-composition");
+ assert.equal(composition?.ready, false);
+ assert.equal(composition?.availability, "not-connected");
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+ assert.match(workspace, /requiresLayered2D5D/);
+});
+
+test("2.5D hybrid briefs preserve both rendering dimensions and remain blocked from 2D fallback", async () => {
+ const { createGameProjectSpec, assessGameBuildRequirements, resolveGameEnginePlan } = await import("../src/studios/GameCreationArchitecture.js");
+ const brief = "Create Subway Escape: Night Shift as a 2.5D hybrid horror survival game for Android and desktop browsers, combining layered 2D characters with 3D-depth environments, parallax, perspective camera and cinematic lighting.";
+ const spec = createGameProjectSpec({ title: "Subway Escape: Night Shift", brief, dimensions: ["2d", "2.5d"], targetPlatforms: ["browser"] });
+ const assessment = assessGameBuildRequirements(spec);
+ assert.deepEqual(assessment.dimensionPlan.requested, ["2d", "2.5d"]);
+ assert.equal(assessment.dimensionPlan.hybrid, true);
+ assert.equal(assessment.requiresEngineAdapter, true);
+ assert.ok(assessment.dimensionWorkRequired.includes("2.5d"));
+ const enginePlan = resolveGameEnginePlan(spec, assessment);
+ assert.equal(enginePlan.find(item => item.id === "nyx-2-5d-composition")?.ready, false);
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /dimensions:p\.dimensions\|\|p\.dimension\|\|p\.renderingModes\|\|p\.renderingMode/);
+ assert.match(workspace, /requiresLayered2D5D=\(buildAssessment\.dimensionPlan\?\.requested\|\|\[\]\)\.includes\("2\.5d"\)/);
+ assert.match(workspace, /!requiresLayered2D5D/);
+ assert.match(workspace, /browser2DStarterAvailable&&!requiresLayered2D5D\?createGameHtml/);
+ const gameIntent = await readFile(new URL("../supabase/functions/nyx-core/game-creation-intent.js", import.meta.url), "utf8");
+ assert.ok(gameIntent.includes(String.raw`const is25D = /\b2\.5d`));
+ assert.ok(gameIntent.includes("const is3D = !is25D"));
+});
+
+test("NYX 2.5D canvas renderer draws generated depth-layered scene objects", async () => {
+ const { createGame2_5DScene } = await import("../src/studios/Game2_5DSystems.js");
+ const scene = createGame2_5DScene({
+  width: 960, height: 540,
+  objects: [{ id: "station-wall", x: 0, y: 0, z: 20, width: 300, height: 180, layer: "world", payload: { visual: { kind: "rect", color: "#263241" } } }]
+ });
+ const calls = [];
+ const context = {
+  canvas: { width: 960, height: 540 },
+  save() { calls.push("save"); }, restore() { calls.push("restore"); },
+  setTransform() { calls.push("transform"); }, fillRect() { calls.push("fillRect"); },
+  drawImage() { calls.push("drawImage"); }, strokeRect() {}
+ };
+ const result = scene.renderToCanvas(context);
+ assert.equal(result.ok, true);
+ assert.equal(result.dimension, "2.5d");
+ assert.equal(result.drawn, 1);
+ assert.ok(calls.includes("fillRect"));
+});
+
+test("2.5D depth wording is not misclassified as a full 3D renderer request", async () => {
+ const { createGameCapabilityPlan } = await import("../src/studios/GameCapabilityPlanner.js");
+ const plan = createGameCapabilityPlan({
+  brief: "Create a 2.5D hybrid game with layered 2D characters and 3D-depth environments, parallax and perspective camera.",
+  dimensions: ["2d", "2.5d"]
+ });
+ assert.deepEqual(plan.dimensionPlan.requested, ["2d", "2.5d"]);
+ assert.equal(plan.dimensionPlan.hybrid, true);
 });

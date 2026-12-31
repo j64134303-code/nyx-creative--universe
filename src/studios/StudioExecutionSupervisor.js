@@ -350,3 +350,15 @@ export function buildStudioAdaptivePlan(queue = {}) {
     requiresSemanticPlanner: strategy === "request_semantic_replan" || strategy === "recover_original_brief"
   };
 }
+
+
+/**
+ * A missing engine/platform capability is not a semantic-planning problem.
+ * Replanning cannot manufacture an unconnected renderer; stop the run and
+ * preserve the explicit blocker instead of looping through another AI call.
+ */
+export function shouldSuppressSemanticReplan(queue = {}) {
+  return Array.isArray(queue.failedOperations) && queue.failedOperations.some(operation =>
+    operation?.errorCode === "capability_unavailable" || operation?.failureType === "capability_blocked"
+  );
+}

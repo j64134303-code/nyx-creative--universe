@@ -26,9 +26,19 @@ BEGIN
 END
 $$;
 
--- These trigger functions use only built-ins; pin their search path to pg_catalog.
+-- Pin the shared timestamp trigger function to pg_catalog.
 ALTER FUNCTION public.nyx_set_updated_at() SET search_path = pg_catalog;
-ALTER FUNCTION public.nyx_update_project_timestamp() SET search_path = pg_catalog;
+
+-- Some upgraded installations have this legacy trigger function, while a
+-- clean install does not. Harden it when present without making fresh installs
+-- depend on an object that is not part of the current schema.
+DO $$
+BEGIN
+  IF to_regprocedure('public.nyx_update_project_timestamp()') IS NOT NULL THEN
+    EXECUTE 'ALTER FUNCTION public.nyx_update_project_timestamp() SET search_path = pg_catalog';
+  END IF;
+END
+$$;
 
 -- The primary key already enforces uniqueness on user_id; remove its
 -- redundant identical index, which is not a separate constraint.

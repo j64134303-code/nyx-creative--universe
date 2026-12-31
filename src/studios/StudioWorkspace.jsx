@@ -43,7 +43,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan, shouldSuppressSemanticReplan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
@@ -546,6 +546,15 @@ export default function StudioWorkspace({
       }
     }
     if (!sourceOperation) {
+      if (shouldSuppressSemanticReplan(queue)) {
+        const blockerMessage = String(queue.errors?.find(message => String(message).includes("capability_unavailable")) || "")
+          .replace(/^capability_unavailable:\s*/, "") ||
+          "A required game engine or platform adapter is not connected. NYX stopped without substituting a different renderer or claiming a finished game.";
+        setStudioExecution(null);
+        studioExecutionQueueRef.current = null;
+        setError(blockerMessage);
+        return;
+      }
       // Once every approved independent stage has finished, let NYX's semantic
       // planner reconsider only the remaining unmet parts of the original brief.
       // The recovery pass is bounded to one attempt per run and never replays
@@ -1357,9 +1366,14 @@ export default function StudioWorkspace({
         operation: result.operation,
         executionId: active.executionId,
         ledgerExecutionId: active.ledgerExecutionId,
-        reason: retryDecision.reason
+        reason: retryDecision.reason,
+        errorCode: failureEvidence.errorCode,
+        failureType: result.failureType || null,
+        blockedCapabilities: Array.isArray(result.blockedCapabilities) ? result.blockedCapabilities : []
       }];
-      queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
+      queue.errors = [...(queue.errors || []), failureEvidence.errorCode === "capability_unavailable"
+        ? "capability_unavailable: " + String(result.error || "Required engine capability is not connected.").slice(0, 300)
+        : result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
       const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
         status: "failed", error_code: failureEvidence.errorCode,
@@ -2875,7 +2889,13 @@ export default function StudioWorkspace({
         operation?.studioId === "games" &&
         ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
       );
-      const deterministicGameOperation = !hasGameBuildOperation
+      // A high-confidence read-only question must remain read-only. The
+      // deterministic fallback repairs missing planner operations; it must
+      // never undo the explicit question guard above and start game creation.
+      const readOnlyQuestion =
+        conversationalIntent?.intent === "question" &&
+        conversationalIntent.confidence >= 0.8;
+      const deterministicGameOperation = !readOnlyQuestion && !hasGameBuildOperation
         ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
         : null;
       if (deterministicGameOperation) {

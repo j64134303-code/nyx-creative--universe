@@ -2,10 +2,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioId, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 import { getStudioProductionContract, PRODUCTION_CONTRACT_VERSION } from "../_shared/nyx-production-contract.js";
+import { runStructuredPlannerProviderFailover } from "../_shared/nyx-planner-provider-failover.js";
+import { buildCloudflareChatCompletionRequest } from "../_shared/nyx-cloudflare-chat-request.js";
+import { createLocalGamePlannerResult, resolveExplicitGameCreation } from "./game-creation-intent.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
-   Provider: Groq primary, OpenRouter fallback
+   Provider: Groq primary, OpenRouter and Cloudflare Workers AI fallbacks
    Runtime: Supabase Edge Functions / Deno
 ========================================================= */
 
@@ -27,6 +30,8 @@ const GROQ_MODEL =
 
 const OPENROUTER_MODEL =
   Deno.env.get("OPENROUTER_MODEL") ?? "openrouter/free";
+const CLOUDFLARE_AI_MODEL =
+  Deno.env.get("CLOUDFLARE_AI_MODEL") ?? "@cf/google/gemma-4-26b-a4b-it";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL =
@@ -55,7 +60,12 @@ const ALLOWED_ORIGINS = new Set([
   "https://nyx-creative-universe.pages.dev",
   "https://nyx-creative--universe.pages.dev",
   "http://localhost:5173",
-  "http://127.0.0.1:5173"
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+  // Vite preview origin used by the isolated browser E2E workflow.
+  "http://localhost:4173",
+  "http://127.0.0.1:4173"
 ]);
 
 function isAllowedOrigin(origin: string | null): boolean {
@@ -178,7 +188,7 @@ type AuthenticatedUser = {
   email?: string;
 };
 
-type AIProvider = "groq" | "openrouter" | "local";
+type AIProvider = "groq" | "openrouter" | "cloudflare" | "local";
 
 type AIResult = {
   response: string;
@@ -4257,6 +4267,14 @@ function getProviderConfiguration(
     };
   }
 
+  if (provider === "cloudflare") {
+    return {
+      url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+      key: CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN ? CLOUDFLARE_API_TOKEN : "",
+      model: CLOUDFLARE_AI_MODEL
+    };
+  }
+
   return {
     url: OPENROUTER_URL,
     key: OPENROUTER_API_KEY,
@@ -4401,40 +4419,53 @@ async function callNYXProvider(
     );
   }
 
-  const response = await fetchWithTimeout(
-    configuration.url,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${configuration.key}`,
-        ...(provider === "openrouter"
-          ? {
-              "HTTP-Referer":
-                "https://nyx-creative-universe.pages.dev",
-              "X-Title": "NYX Creative Universe"
-            }
-          : {})
-      },
-      body: JSON.stringify({
+  const compactedMessages = compactProviderMessages(messages, options.maxInputChars);
+  const request = provider === "cloudflare"
+    ? buildCloudflareChatCompletionRequest({
+        accountId: CLOUDFLARE_ACCOUNT_ID,
+        apiToken: CLOUDFLARE_API_TOKEN,
         model: configuration.model,
-        messages: compactProviderMessages(messages, options.maxInputChars),
-        temperature: 0.7,
-        ...(provider === "groq"
-          ? {
-              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
-              ...(configuration.model.startsWith("openai/gpt-oss-")
-                ? { include_reasoning: false, reasoning_effort: "low" }
-                : {})
-            }
-          : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
-            }),
-        stream: false,
-        tool_choice: "none",
-        ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+        messages: compactedMessages,
+        maxTokens: options.maxTokens,
+        jsonMode: options.jsonMode
       })
-    },
+    : {
+        url: configuration.url,
+        init: {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${configuration.key}`,
+            ...(provider === "openrouter"
+              ? {
+                  "HTTP-Referer": "https://nyx-creative-universe.pages.dev",
+                  "X-Title": "NYX Creative Universe"
+                }
+              : {})
+          },
+          body: JSON.stringify({
+            model: configuration.model,
+            messages: compactedMessages,
+            temperature: 0.7,
+            ...(provider === "groq"
+              ? {
+                  max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+                  ...(configuration.model.startsWith("openai/gpt-oss-")
+                    ? { include_reasoning: false, reasoning_effort: "low" }
+                    : {})
+                }
+              : {
+                  max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+                }),
+            stream: false,
+            tool_choice: "none",
+            ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
+          })
+        }
+      };
+  const response = await fetchWithTimeout(
+    request.url,
+    request.init,
     REQUEST_TIMEOUT_MS,
     true
   );
@@ -4635,47 +4666,20 @@ async function runNYXIntelligence(
     jsonMode: false
   };
 
-  let groqFailure: unknown = null;
-  if (GROQ_API_KEY) {
-    try {
-      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
-    } catch (error) {
-      groqFailure = error;
-      console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
-        status: error instanceof NYXProviderError ? error.status : undefined,
-        recoverable: canUseFallback(error)
-      });
-
-      // Groq's JSON-mode validation can reject otherwise usable model output.
-      // Retry once with the same explicit JSON contract in the prompt, but no
-      // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
-        try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
-        } catch (retryError) {
-          groqFailure = retryError;
-          console.warn("NYX structured Groq recovery failed.", {
-            status: retryError instanceof NYXProviderError ? retryError.status : undefined
-          });
-        }
-      }
-    }
-  }
-
-  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
-    try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
-    } catch (fallbackError) {
-      console.error("NYX structured provider recovery exhausted.", {
-        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
-      });
-      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
-    }
-  }
-
-  if (groqFailure instanceof Error) throw groqFailure;
-  throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
+  return await runStructuredPlannerProviderFailover({
+    configured: {
+      groq: Boolean(GROQ_API_KEY),
+      openrouter: Boolean(OPENROUTER_API_KEY),
+      cloudflare: Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)
+    },
+    callProvider: async (provider, providerOptions) =>
+      await callNYXProviderWithDiagnostics(provider, messages, providerOptions),
+    canFallback: canUseFallback,
+    isRateLimitedOrTruncated: error =>
+      error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0),
+    primaryOptions: boundedOptions,
+    recoveryOptions
+  });
 }
 /* -------------------------
    6. NYX CORE IDENTITY
@@ -6117,7 +6121,7 @@ async function generateNYXStructuredResponse(
   // below, after Groq/OpenRouter have both been attempted.
   console.info("NYX starting structured AI planning", {
     leadStudio: context.studio.id,
-    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY)
+    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN))
   });
 
   const intent = detectExplicitMemoryIntent(
@@ -6181,9 +6185,23 @@ async function generateNYXStructuredResponse(
       .slice(0, 300);
     console.error("NYX semantic planner provider request failed", {
       leadStudio: context.studio.id,
-      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
+      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)),
       failure: safeFailure
     });
+    const localGamePlan = createLocalGamePlannerResult({
+      message: context.message,
+      studioId: context.studio.id,
+      universalMode: context.universalMode,
+      contractVersion: PRODUCTION_CONTRACT_VERSION
+    });
+    if (localGamePlan) {
+      console.warn("NYX is using the constrained local Games planner because all configured AI providers are unavailable.", {
+        model: localGamePlan.model,
+        leadStudio: "games",
+        operation: "create_game"
+      });
+      return localGamePlan;
+    }
     throw new Error(
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
@@ -6265,6 +6283,20 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
+      const localGamePlan = createLocalGamePlannerResult({
+        message: context.message,
+        studioId: context.studio.id,
+        universalMode: context.universalMode,
+        contractVersion: PRODUCTION_CONTRACT_VERSION
+      });
+      if (localGamePlan) {
+        console.warn("NYX is using the constrained local Games planner because structured AI repair failed.", {
+          model: localGamePlan.model,
+          leadStudio: "games",
+          operation: "create_game"
+        });
+        return localGamePlan;
+      }
       throw new Error(
         "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
         (safeFailure || "No valid structured plan was returned.") +
@@ -6279,12 +6311,23 @@ async function generateNYXStructuredResponse(
   // Recovery is triggered by the planner's semantic classification, not
   // by scanning the creator's words for action verbs. This keeps paraphrases,
   // negation, quoted examples and conversational requests consistent.
+  // A semantically selected Games Studio is also sufficient reason to ask
+  // the planner to re-evaluate an empty work order. The first pass can
+  // incorrectly label a real game-creation request as "conversation".
+  // This is deliberately based on the already-resolved studio assignment,
+  // never on action-word or game-keyword scans of the creator's message.
+  const plannerHasGamesOwnership =
+    context.studio.id === "games" ||
+    orchestration.leadStudio === "games" ||
+    orchestration.selectedStudios.includes("games") ||
+    (context.universalMode && parsed.executionPlan.leadStudio === "games");
   const plannerIdentifiesExecutableIntent =
     ["create", "edit", "research", "handoff"].includes(parsed.executionPlan.mode) ||
-    parsed.deliverables.length > 0;
+    parsed.deliverables.length > 0 ||
+    plannerHasGamesOwnership;
   if (
     plannerIdentifiesExecutableIntent &&
-    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id)) &&
+    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id) || plannerHasGamesOwnership) &&
     parsed.executionPlan.operations.length === 0
   ) {
     try {
@@ -8665,6 +8708,32 @@ async function handleNYXRequest(
       canonIntent
     );
     const plannedExecution = planningResult.parsed.executionPlan;
+
+    // Restore an explicit Games creation request when the semantic planner
+    // selects Games but omits its canonical executor operation. This guard
+    // rejects questions and negations, and preserves the complete creator brief.
+    const gameCreation = resolveExplicitGameCreation({
+      message: context.message,
+      studioId: context.studio.id,
+      universalMode: context.universalMode
+    });
+    const hasGameCreationOperation = plannedExecution.operations.some(operation =>
+      operation.studioId === "games" && ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
+    );
+    if (gameCreation && !hasGameCreationOperation) {
+      plannedExecution.operations = [
+        ...plannedExecution.operations,
+        { studioId: "games", operation: "create_game", parameters: gameCreation.parameters, dependsOn: [] }
+      ];
+      plannedExecution.mode = "create";
+      plannedExecution.leadStudio = "games";
+      plannedExecution.supportingStudios = plannedExecution.supportingStudios.filter(studioId => studioId !== "games");
+      planningResult.parsed.response = "NYX has accepted your game brief and dispatched it to Game Creation. The game will only be marked finished after its generated build is saved and gameplay verification passes.";
+      planningResult.parsed.summary = planningResult.parsed.response;
+      console.info("NYX restored the canonical Games create_game work order from the explicit creator request", {
+        studioId: context.studio.id, operation: "create_game", title: gameCreation.parameters.title || null
+      });
+    }
 
     // Deterministic recovery uses the planner's semantic intent decision,
     // never raw-message keyword matching. The model reads the complete request,

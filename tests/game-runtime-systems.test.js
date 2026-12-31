@@ -13,6 +13,21 @@ test("runtime system inference adapts to mixed creative briefs without fixed gen
   }
   assert.ok(buildGameProductionPlan(spec).includes("gameplay logic available"));
   assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "online-authority" && item.runtime === false));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "rendering-2-5d" && item.runtime === false));
+});
+
+test("2.5D projection primitives are not advertised as a connected production renderer", async () => {
+  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+  const spec = createGameProjectSpec({
+    title: "Depth Test",
+    brief: "Create a 2.5D hybrid game with parallax and layered depth.",
+    dimensions: ["2d", "2.5d"],
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.runtimeSystems.includes("rendering-2-5d"), false);
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.equal(assessment.dimensionPlan.renderers.find(renderer => renderer.mode === "2.5d")?.ready, false);
 });
 
 test("procedural world regions are deterministic for a seed and movement discovers regions", () => {
@@ -172,6 +187,72 @@ test("timed status effects apply periodic damage or healing and expire", () => {
   game.tick(1);
   assert.equal(game.snapshot().player.health, 90);
   assert.equal(game.snapshot().statusEffects.poison, undefined);
+});
+
+
+
+test("2.5D projection helpers remain available without claiming a connected production renderer", () => {
+  const spec = createGameProjectSpec({
+    title: "Depth Garden",
+    brief: "Create an isometric 2.5D world with layered parallax scenery and depth-aware characters.",
+    dimensions: ["2.5D"],
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.runtimeSystems.includes("rendering-2-5d"), false, "projection helpers are not a connected production renderer");
+  assert.equal(spec.capabilityPlan.dimensionPlan.renderers.find(item => item.mode === "2.5d").ready, false);
+  const game = createGameRuntime({ spec });
+  const scene = game.create2_5DScene({ objects: [{ id: "player", x: 0, y: 0, z: 2 }] });
+  assert.equal(scene.renderFrame()[0].id, "player");
+});
+
+test("survival needs are available as deterministic gameplay systems and persist with the shared game save", () => {
+  const spec = createGameProjectSpec({
+    title: "Cold Trail",
+    brief: "Survive a frozen wilderness by managing hunger, thirst, body temperature, fatigue and health.",
+    genre: "survival",
+    targetPlatforms: ["browser"]
+  });
+  assert.ok(spec.runtimeSystems.includes("survival-needs"));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(system => system.id === "survival-needs" && system.runtime));
+  assert.ok(spec.capabilityPlan.implementedCapabilities.some(item => item.id === "survival-needs" && item.ready));
+  const game = createGameRuntime({ spec });
+  const before = game.getSurvivalNeeds();
+  const after = game.advanceSurvivalNeeds(60, { ambientTemperatureC: 4, wet: true, exertion: 1 });
+  assert.ok(after.hunger < before.hunger);
+  assert.ok(after.thirst < before.thirst);
+  assert.ok(after.fatigue > before.fatigue);
+  assert.ok(after.bodyTemperatureC < 37);
+  assert.equal(game.consumeSurvivalItem({ hunger: 25, thirst: 40, fatigue: 15 }).ok, true);
+  game.damagePlayer(12);
+  assert.equal(game.snapshot().player.health, game.getSurvivalNeeds().health);
+  const saved = game.save();
+  const restored = createGameRuntime({ spec, saveData: saved });
+  assert.deepEqual(restored.getSurvivalNeeds(), game.getSurvivalNeeds());
+  assert.equal(restored.snapshot().player.health, game.snapshot().player.health);
+});
+
+
+test("world time links scripted weather, flooding hazards and survival exposure into one saved game state", () => {
+  const spec = createGameProjectSpec({
+    title: "Monsoon Frontier",
+    brief: "A survival simulation with rainstorms, floods, hunger, thirst and changing weather.",
+    genre: "survival-simulation",
+    climate: "tropical",
+    targetPlatforms: ["browser"]
+  });
+  assert.ok(spec.runtimeSystems.includes("environment-and-weather"));
+  const game = createGameRuntime({ spec, seed: "monsoon-frontier" });
+  assert.equal(game.setWeather("storm", 1, 900).ok, true);
+  const result = game.advanceWorldTime(600, { exertion: 1 });
+  assert.equal(result.environment.weather, "storm");
+  assert.equal(result.environment.flooded, true);
+  assert.ok(result.hazards.some(item => item.id === "flooding"));
+  assert.ok(result.survival.thirst < 100);
+  assert.equal(game.snapshot().player.health, game.getSurvivalNeeds().health);
+  const saved = game.save();
+  const restored = createGameRuntime({ spec, seed: "different-seed", saveData: saved });
+  assert.deepEqual(restored.getEnvironment(), game.getEnvironment());
+  assert.deepEqual(restored.getSurvivalNeeds(), game.getSurvivalNeeds());
 });
 
 test("ordinary game creation language does not invent optional crafting, trading or base-building mechanics", () => {

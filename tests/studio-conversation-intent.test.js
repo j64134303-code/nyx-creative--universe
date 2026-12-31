@@ -438,6 +438,13 @@ test("a complete explicit game request receives a deterministic executable Games
   assert.equal(operation?.parameters?.prompt, brief);
 });
 
+test("deterministic Games fallback cannot override a high-confidence read-only question", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const readOnlyQuestion =\s*conversationalIntent\?\.intent === "question"\s*&&\s*conversationalIntent\.confidence >= 0\.8/);
+  assert.match(workspace, /const deterministicGameOperation = !readOnlyQuestion && !hasGameBuildOperation/);
+});
+
 test("deterministic game creation does not route unrelated messages or other studios", () => {
   assert.equal(buildDeterministicGameCreationOperation("Ok", { studioId: "games" }), null);
   assert.equal(buildDeterministicGameCreationOperation("What is a horror game?", { studioId: "games" }), null);
