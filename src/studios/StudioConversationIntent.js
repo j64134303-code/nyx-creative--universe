@@ -105,6 +105,16 @@ export function resolveDeterministicConversationContinuation({
   // not a request to resume an old production.
   const explicitSavedProductionRequest =
     /\b(?:resume|recover|continue|pick\s+up)\s+(?:(?:with|on)\s+)?(?:(?:the|my|our)\s+)?(?:existing|saved|earlier|previous|original)\b[\s\S]{0,120}\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build|recovery)\b/i.test(normalized);
+  // A complete, substantive creation brief is a new task even when the
+  // current chat happens to contain an older assistant reply or stale project.
+  // Only short follow-ups and explicit saved-run recovery may resume old work.
+  const explicitNewCreationRequest =
+    current.length >= 80 &&
+    /\b(?:create|build|make|develop)\b/i.test(current) &&
+    /\b(?:game|gameplay|project|film|video|song|track|book|story|campaign|animation)\b/i.test(current) &&
+    /\b(?:now|please|called|named|titled|build|create|make|develop)\b/i.test(current) &&
+    !explicitSavedProductionRequest;
+  if (explicitNewCreationRequest) return null;
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
 
   const hasEarlierSubwayContext = entries.some(item =>
