@@ -277,8 +277,9 @@ test("2.5D interaction, event listeners and audio adapters are connected", () =>
   assert.equal(result.ok, true);
   assert.equal(result.target.id, "switch");
   assert.deepEqual(interactions, ["switch"]);
-  scene.playSound("door-open", { volume: 0.7 });
+  const sound = scene.playSound("door-open", { volume: 0.7, objectId: "switch" });
   assert.deepEqual(played, ["door-open"]);
+  assert.deepEqual(sound.event.position, { x: 20, y: 0, z: 0 });
   assert.equal(scene.drainAudioEvents()[0].name, "door-open");
 });
 
