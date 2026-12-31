@@ -60,13 +60,17 @@ test("standalone 2.5D engine renders, animates, collides and responds to desktop
     const afterMove = await desktop.evaluate(() => window.__NYX_2_5D__.scene.getObject("hero").x);
     assert.ok(afterMove > initial.heroX + 25, "Desktop keyboard input must move the simulated character.");
 
-    await desktop.keyboard.press("Space");
-    await desktop.waitForTimeout(100);
+    await desktop.waitForFunction(() => window.__NYX_2_5D__?.scene?.getObject("hero")?.body?.grounded, null, { timeout: 5000 });
+    const beforeJump = await desktop.evaluate(() => window.__NYX_2_5D__.scene.getObject("hero").y);
+    await desktop.keyboard.down("Space");
+    await desktop.waitForFunction(() => window.__NYX_2_5D__?.scene?.getObject("hero")?.body?.velocity?.y < -100, null, { timeout: 3000 });
+    await desktop.keyboard.up("Space");
+    await desktop.waitForTimeout(80);
     const afterJump = await desktop.evaluate(() => {
       const engine = window.__NYX_2_5D__;
       return { y: engine.scene.getObject("hero").y, audio: engine.audioEvents.map(event => event.name) };
     });
-    assert.ok(afterJump.y < initial.heroY + 20, "The character controller must execute a real jump.");
+    assert.ok(afterJump.y < beforeJump - 10, "The character controller must execute a real jump.");
     assert.ok(afterJump.audio.includes("jump"), "Gameplay events must reach the connected audio adapter.");
 
     const interaction = await desktop.evaluate(() => window.__NYX_2_5D__.scene.interact("hero", 700));
