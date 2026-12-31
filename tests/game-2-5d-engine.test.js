@@ -346,3 +346,40 @@ test("2.5D character controllers move through depth and the camera tracks the th
   const after = scene.projectPoint({ x: 0, y: 0, z: 300 }).screen.scale;
   assert.ok(after < before);
 });
+
+
+test("2.5D engine supports isometric and orthographic projection modes", () => {
+  const iso = createGame2_5DScene({
+    projectionMode: "isometric",
+    objects: [
+      { id: "east", x: 100, y: 0, z: 0 },
+      { id: "south", x: 0, y: 0, z: 100 }
+    ]
+  });
+  const points = Object.fromEntries(iso.renderFrame().map(item => [item.id, item.screen]));
+  assert.ok(points.east.x > 480);
+  assert.ok(points.south.x < 480);
+  assert.ok(points.east.y > 270);
+  const ortho = createGame2_5DScene({
+    projectionMode: "orthographic",
+    objects: [
+      { id: "near", z: -100 },
+      { id: "far", z: 900 }
+    ]
+  });
+  const scale = Object.fromEntries(ortho.renderFrame().map(item => [item.id, item.screen.scale]));
+  assert.equal(scale.near, scale.far);
+});
+
+test("2.5D camera dead zone holds framing until the target exits its bounds", () => {
+  const scene = createGame2_5DScene({
+    camera: { smoothing: 1, deadZone: { width: 100, height: 80 } },
+    objects: [{ id: "hero", x: 20, y: 0, width: 20, height: 40 }]
+  });
+  scene.followCamera("hero");
+  scene.update(1 / 60);
+  assert.equal(scene.snapshot().camera.x, 0);
+  scene.updateObject("hero", { x: 120 });
+  scene.update(1 / 60);
+  assert.equal(scene.snapshot().camera.x, 70);
+});
