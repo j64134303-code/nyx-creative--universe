@@ -1234,3 +1234,31 @@ export function createGame2_5DScene({
 
   return api;
 }
+
+/**
+ * Selects the best available authored player clip from live movement state.
+ * Clip aliases keep creator-authored naming flexible without inventing clips.
+ */
+export function updateGame2_5DPlayerAnimation(scene, playerId, input = {}) {
+  if (!scene?.getObject || !scene?.playAnimation) return { ok: false, reason: "scene-animation-api-unavailable" };
+  const player = scene.getObject(playerId);
+  if (!player) return { ok: false, reason: "unknown-player" };
+  const clips = player.animations || {};
+  const moving = Math.hypot(
+    Number(player.body?.velocity?.x) || 0,
+    Number(player.body?.velocity?.z) || 0
+  ) > 18 || Boolean(input.left || input.right || input.up || input.down);
+  const airborne = Boolean(player.body?.enabled && player.body.type === "dynamic" && !player.body.grounded);
+  const candidates = input.attack ? ["attack", "strike", "combat"]
+    : input.jump || airborne ? ["jump", "fall", "air", "idle"]
+    : moving ? ["run", "walk", "move", "idle"]
+    : ["idle", "stand", "breathing"];
+  const name = candidates.find(candidate => clips[candidate]);
+  if (!name) return { ok: false, reason: "no-matching-player-animation-clip", candidates };
+  if (player.animation?.name === name && player.animation.playing) {
+    return { ok: true, changed: false, animation: player.animation };
+  }
+  const result = scene.playAnimation(playerId, name, { restart: false, loop: name !== "attack" && name !== "strike" && name !== "combat" });
+  return { ...result, changed: Boolean(result.ok), selected: name };
+}
+
