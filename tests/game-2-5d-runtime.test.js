@@ -52,7 +52,7 @@ test("NYX production playtest discovery includes saved 2.5D builds", async () =>
 
 test("every Game Creation 2.5D preview and save path enforces production acceptance", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  const matches = [...workspace.matchAll(/createGame2_5DHtml/g)];
+  const matches = [...workspace.matchAll(/createGame2_5DHtml/g)].filter(match => !workspace.slice(Math.max(0, match.index - 100), match.index).includes("import {"));
   assert.ok(matches.length >= 4, "Expected chat, retry and manual preview/save 2.5D build paths.");
   for (const match of matches) {
     const call = workspace.slice(match.index, match.index + 400);
