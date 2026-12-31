@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame2_5DAudioEngine, createGame2_5DScene } from "../src/studios/Game2_5DSystems.js";
+import { createGame2_5DAssetManager, createGame2_5DAudioEngine, createGame2_5DScene } from "../src/studios/Game2_5DSystems.js";
 
 function createCanvasContext(width = 960, height = 540) {
   const calls = [];
@@ -451,4 +451,44 @@ test("2.5D Web Audio engine loads registered buffers, pans, attenuates, mutes an
   assert.deepEqual(positional.event.position, { x: 300, y: 0, z: 120 });
   audio.dispose();
   assert.equal(audio.soundCount, 0);
+});
+
+
+test("2.5D asset manager deduplicates image loads and exposes renderer-ready sources", async () => {
+  let factoryCalls = 0;
+  const progress = [];
+  const manager = createGame2_5DAssetManager({
+    onProgress: event => progress.push(event),
+    createImage: () => {
+      factoryCalls++;
+      const image = { naturalWidth: 128, naturalHeight: 64 };
+      Object.defineProperty(image, "src", {
+        set(value) {
+          this.source = value;
+          queueMicrotask(() => this.onload?.());
+        }
+      });
+      return image;
+    }
+  });
+  const [first, second] = await Promise.all([
+    manager.loadImage("hero", "/assets/hero.png"),
+    manager.loadImage("hero", "/assets/hero.png")
+  ]);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(factoryCalls, 1);
+  assert.equal(manager.size, 1);
+  assert.equal(manager.resolve("hero").source, "/assets/hero.png");
+  assert.deepEqual(manager.getMetadata("hero"), {
+    kind: "image",
+    source: "/assets/hero.png",
+    width: 128,
+    height: 64
+  });
+  assert.equal(progress.at(-1).status, "loaded");
+  assert.equal(manager.remove("hero").ok, true);
+  assert.equal(manager.size, 0);
+  assert.equal(manager.register("inline", { image: true }, { kind: "image" }).ok, true);
+  assert.equal(manager.clear().removed, 1);
 });
