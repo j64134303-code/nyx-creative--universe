@@ -53,9 +53,9 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {},
   const ambience = audioAssets.some(asset => hasAny(audioRoleText(asset), ["ambience", "ambient", "music", "theme", "wind", "rain", "ocean", "shore"]));
   const footstep = audioAssets.some(asset => hasAny(audioRoleText(asset), ["footstep", "steps", "step"]));
   const requiredWorldElements = Array.isArray(requirements.requiredWorldElements)
-    ? requirements.requiredWorldElements.map(words).filter(Boolean)
+    ? requirements.requiredWorldElements.map(item => words(item?.name || item?.label || item)).filter(Boolean)
     : Array.isArray(blueprint?.metadata?.requiredWorldElements)
-      ? blueprint.metadata.requiredWorldElements.map(words).filter(Boolean)
+      ? blueprint.metadata.requiredWorldElements.map(item => words(item?.name || item?.label || item)).filter(Boolean)
       : [];
   const missingWorldElements = requiredWorldElements.filter(element => !environment.includes(element));
   const objectives = Array.isArray(blueprint?.objectives) ? blueprint.objectives : [];
