@@ -159,8 +159,11 @@ export function createGame2_5DSceneBlueprint({ title = "NYX 2.5D Game", brief = 
     add(object);
     return object;
   });
-  const beacon = featureObjects.find(object => object.id === "radio-beacon") || featureObjects.find(object => object.interactable);
-  if (!beacon) throw new Error("The 2.5D scene needs a verified, interactable objective landmark. No generic target was substituted.");
+  const beacon = featureObjects.find(object => object.id === "radio-beacon") || featureObjects.find(object => object.interactable) || featureObjects[0];
+  if (!beacon) throw new Error("The 2.5D scene needs a verified environment landmark for its interact objective.");
+  beacon.interactable = true;
+  beacon.collider = beacon.collider || { sensor: true, width: Math.max(90, beacon.width * 0.7), height: Math.max(100, beacon.height), depth: 120 };
+  beacon.light = beacon.light || { radius: 150, intensity: 0.8, color: "#ffd18a" };
 
   const playerWidth = Number(playerAsset.width) || 1024;
   const playerHeight = Number(playerAsset.height) || 576;
