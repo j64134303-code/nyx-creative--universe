@@ -1201,8 +1201,8 @@ test("server planner validation permits multi-stage plans for Film, Books and Ga
 
 
 test("2.5D Games binds only planner-authored asset roles to verified upstream handoffs", async () => {
- const games = await read("../src/studios/GameProductionWorkspace.jsx");
- const quality = await read("../src/studios/Game2_5DProductionQuality.js");
+ const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ const quality = readFileSync(new URL("../src/studios/Game2_5DProductionQuality.js",import.meta.url),"utf8");
  assert.match(games, /preparePlannerAuthored2_5DAssets/);
  assert.match(games, /execution\?\.handoffAssetRecords/);
  assert.match(games, /characterBible\?\.assetRole/);
@@ -1216,7 +1216,7 @@ test("2.5D Games binds only planner-authored asset roles to verified upstream ha
 });
 
 test("Audio Production saves separate NYX-planned audio roles from one operation", async () => {
- const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
+ const audio = readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(audio, /assetRequests/);
  assert.match(audio, /gameAudioRole:String\(assetRole\|\|""\)/);
  assert.match(audio, /assetRole:String\(request\.assetRole\|\|""\)/);
