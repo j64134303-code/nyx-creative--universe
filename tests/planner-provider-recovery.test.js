@@ -236,7 +236,7 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
 test("2.5D planner output is repaired before any incomplete Games work order can execute", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  assert.match(core, /function getNYX2_5DPlanIssues/);
- assert.match(core, /2\.5D GAME WORK-ORDER COMPLETION/);
+ assert.match(core, /2\.5D PLAN REPAIR/);
  assert.match(core, /ORIGINAL CREATOR BRIEF/);
  assert.match(core, /PREVIOUS PLAN EXCERPT/);
  assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
