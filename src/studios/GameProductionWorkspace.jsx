@@ -289,8 +289,26 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // target. Planner labels such as ["desktop", "android"] describe devices,
   // not separate native engine adapters.
   const requestedTargetPlatforms=(browserPlatformerRequest||explicitBrowser2DRequest||crossDeviceBrowserRequest||explicit2_5DRequest)?["browser"]:(p.targetPlatforms||p.platforms||["browser"]);
-  const game2_5DBlueprint=p.sceneBlueprint||p.scene_blueprint||p.gameDesign?.sceneBlueprint||p.game_design?.scene_blueprint||p.worldBlueprint||p.world_blueprint||null;
-  const game2_5DAssetManifest=p.assetManifest||p.asset_manifest||(Array.isArray(p.assets)?{assets:p.assets}:{});
+  const plannerBlueprint=p.sceneBlueprint||p.scene_blueprint||p.gameDesign?.sceneBlueprint||p.game_design?.scene_blueprint||p.worldBlueprint||p.world_blueprint||null;
+  const plannerAssetManifest=p.assetManifest||p.asset_manifest||(Array.isArray(p.assets)?{assets:p.assets}:{});
+  const plannerSchemaCheck=plannerBlueprint?validateGame2_5DBlueprint(plannerBlueprint,plannerAssetManifest):{ok:false};
+  const plannerQualityCheck=plannerSchemaCheck.ok?validateGame2_5DProductionQuality(plannerBlueprint,plannerAssetManifest):{ok:false};
+  const plannerInputsAreComplete=plannerSchemaCheck.ok&&plannerQualityCheck.ok;
+  const preparedInputs=prepared2_5DInputs?.executionId===execution.id?prepared2_5DInputs:null;
+  if(explicit2_5DRequest&&op.operation==="create_game"&&!plannerInputsAreComplete&&!preparedInputs){
+    handledExecution.current="";
+    if(preparing2_5DRef.current!==execution.id){
+      preparing2_5DRef.current=execution.id;setBusy(true);setError("");setStatus("Verifying Character Studio artwork and Audio Production recordings, then assembling the standalone 2.5D scene…");
+      void prepareGame2_5DProductionInputs(execution,next.title,creatorBrief)
+        .then(inputs=>setPrepared2_5DInputs({executionId:execution.id,...inputs}))
+        .catch(error=>{const reason=error.message||"NYX could not assemble the verified 2.5D production assets.";setError(reason);setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,executionId:execution.id,error:reason});})
+        .finally(()=>{preparing2_5DRef.current="";setBusy(false);});
+    }
+    return;
+  }
+  const game2_5DBlueprint=plannerInputsAreComplete?plannerBlueprint:(preparedInputs?.sceneBlueprint||plannerBlueprint);
+  const game2_5DAssetManifest=plannerInputsAreComplete?plannerAssetManifest:(preparedInputs?.assetManifest||plannerAssetManifest);
+  handledExecution.current=execution.id;
   const projectSpec=createGameProjectSpec({title:next.title,brief:creatorBrief,genres:explicitPlatformer?["platformer"]:(p.genres||p.genre),gameMode:explicitPlatformer?"platformer":(GAME_MODES.some(item=>item.id===String(p.gameMode||p.mode||""))?(p.gameMode||p.mode):"custom"),experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,localPlayerCount:next.localPlayers,requires3D:(explicitBrowser2DRequest||crossDeviceBrowserRequest||explicit2_5DRequest)?false:(p.requires3D||dimension==="3d"),sceneBlueprint:explicit2_5DRequest?game2_5DBlueprint:(!explicitBrowser2DRequest&&(p.requires3D||dimension==="3d"))?scene:null,levelCampaign,threeDProfile,assetManifest:explicit2_5DRequest?game2_5DAssetManifest:threeDAssetManifest,skeletons:characterRigs,targetPlatforms:requestedTargetPlatforms,coreMechanics:p.coreMechanics||p.mechanics,features:p.features||p.systems,sourceUniverse:p.sourceUniverse||p.sourceTitle,sourceTitle:p.sourceTitle,sourceType:p.sourceType||p.adaptationType,sourceMaterial:p.sourceMaterial,adaptationDirection:p.adaptationDirection,gameplayIdea:p.gameplayIdea,rightsStatus:p.rightsStatus,adultGame:p.adultGame||maturityInput.adultGame,matureContent:p.matureContent,ageRating:p.ageRating||ageRating,contentDescriptors:p.contentDescriptors||maturityInput.contentDescriptors,scenes:p.maturityScenes||maturityInput.scenes,monetization:p.monetization});
   setTargetPlatforms(projectSpec.targetPlatforms);setMonetization(projectSpec.monetization||[]);const buildAssessment=assessGameBuildRequirements(projectSpec);
   // Simple original 2D platformers are supported by NYX Canvas 2D. Keep them out
