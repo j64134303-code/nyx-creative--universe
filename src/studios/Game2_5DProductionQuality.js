@@ -50,8 +50,9 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
   }).length >= 4;
   const lightObjects = objects.filter(object => isRecord(object?.light) && Number(object.light.radius) > 0);
   const fog = isRecord(blueprint?.fog) && Number(blueprint.fog.opacity) > 0;
-  const ambience = audioAssets.some(asset => /ambience|ambient|music|theme|wind|rain|ocean|shore/i.test(String(asset.id || "")));
-  const footstep = audioIds.has("footstep") || audioAssets.some(asset => /step|foot/i.test(String(asset.id || "")));
+  const audioRoleText = asset => words([asset.id, asset.role, ...(Array.isArray(asset.roles) ? asset.roles : []), asset.name, asset.label].join(" "));
+  const ambience = audioAssets.some(asset => hasAny(audioRoleText(asset), ["ambience", "ambient", "music", "theme", "wind", "rain", "ocean", "shore"]));
+  const footstep = audioAssets.some(asset => hasAny(audioRoleText(asset), ["footstep", "steps", "step"]));
   const objectives = Array.isArray(blueprint?.objectives) ? blueprint.objectives : [];
   const linkedObjective = objectives.some(objective => {
     if (!isRecord(objective) || !objective.id || !objective.targetId) return false;
