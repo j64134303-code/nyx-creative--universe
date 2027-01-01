@@ -47,6 +47,15 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
   const appSupabaseHost = appProjectRef + ".supabase.co";
   const networkFailures = [];
   const routedSupabaseRequests = [];
+  const appOrigin = new URL(appUrl).origin;
+  // Serve the exact checked-out Vite build while keeping a Cloudflare Pages
+  // origin. NYX Core intentionally rejects localhost origins in production.
+  await context.route(url => url.origin === appOrigin, async route => {
+    const requestUrl = new URL(route.request().url());
+    const localUrl = "http://127.0.0.1:4173" + requestUrl.pathname + requestUrl.search;
+    const response = await route.fetch({ url: localUrl });
+    return route.fulfill({ response });
+  });
   await context.route(/^https:\/\/[^/]+\.supabase\.co\//, route => {
     const requestUrl = route.request().url();
     const host = new URL(requestUrl).hostname;
