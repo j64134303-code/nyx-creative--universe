@@ -1195,7 +1195,7 @@ test("shared studio queues persist only the first runnable stage before dispatch
 
 test("server planner validation permits multi-stage plans for Film, Books, Games and Character Studio", () => {
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
- assert.match(core,/!\["film",\s*"books",\s*"games"\]\.includes\(studioId\)/);
+ assert.match(core,/!\["film",\s*"books",\s*"games",\s*"characters"\]\.includes\(studioId\)/);
  assert.match(core,/shared-workspace combiners in/);
 });
 
