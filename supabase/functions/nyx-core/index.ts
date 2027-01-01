@@ -5654,7 +5654,7 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const objectives = Array.isArray(blueprint.objectives) ? blueprint.objectives : [];
   if (!objectives.some(objective => {
     const target = objects.find(object => object?.id === objective?.targetId);
-    return objective?.type === "interact" && target?.interactable === true;
+    return objective?.type === "interact" && target?.interactable === true && isPlainObject(target?.collider);
   })) issues.push("The scene needs an interact objective linked to a real interactable scene object.");
   if (!(Number(blueprint.fog?.opacity) > 0)) issues.push("The scene needs visible atmospheric fog.");
   if (!objects.some(object => Number(object?.light?.radius) > 0)) issues.push("The scene needs at least one authored radial light source.");
