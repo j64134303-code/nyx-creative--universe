@@ -1242,3 +1242,12 @@ test("2.5D live acceptance serializes with other provider-heavy E2E runs",()=>{
  assert.match(workflow,/cancel-in-progress: false/);
  assert.match(workflow,/OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
 });
+
+test("planner executor validation normalizes explicit studio and action aliases but never guesses missing executors",()=>{
+ assert.match(core,/operation\.studio_id/);
+ assert.match(core,/operation\.action/);
+ assert.match(core,/operation\.params/);
+ assert.match(core,/operationKeys = Object\.keys\(operation\)/);
+ assert.match(core,/normalizePlannerStudioAssignments\(plan\);[\s\S]*assertNYXPlannerConsistency\(plan\)/);
+ assert.match(core,/has no connected studio executor/);
+});
