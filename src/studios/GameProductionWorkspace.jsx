@@ -329,7 +329,6 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
   const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
-  const explicit2_5DRequest=/\b2[.,]?5\s*d\b|2[.,]?5-dimensional|isometric|depth-layered|2d\s+with\s+depth/i.test(creatorBrief);
   // Use the shared responsive HTML5 runtime for simple original games requested on phone and computer. Advanced 3D and open-world requests remain adapter-gated; planner-added native engine labels must not block supported browser games.
   const crossDeviceBrowserRequest=/\b(phone|mobile|android|iphone|ipad|computer|desktop)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
   const browserPlatformerRequest=explicitPlatformer&&!p.multiplayer&&!p.sourceUniverse&&!p.sourceTitle&&!p.requires3D&&dimension!=="3d"&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
