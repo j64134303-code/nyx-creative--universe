@@ -16,9 +16,17 @@ const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) =>
   await page.waitForFunction(count => {
     const nodes = [...document.querySelectorAll(".nyx-chat-message.assistant")];
     const body = document.body?.innerText || "";
+    const visibleError = [...document.querySelectorAll(".nyx-chat-error")]
+      .some(node => node.offsetParent !== null && node.innerText.trim());
     return (nodes.length > count && !document.querySelector(".nyx-chat-typing")) ||
+      visibleError ||
       /NYX CORE request failed:|no connected studio executor/i.test(body);
   }, previousCount, { timeout });
+  const visibleError = page.locator(".nyx-chat-error:visible").last();
+  if (await visibleError.count()) {
+    const message = (await visibleError.innerText()).trim();
+    if (message) throw new Error("NYX surfaced a chat submission error: " + message);
+  }
   const count = await page.locator(".nyx-chat-message.assistant").count();
   if (count > previousCount) return page.locator(".nyx-chat-message.assistant").last().innerText();
   return (await page.locator("body").innerText()).slice(-2000);
