@@ -6403,16 +6403,16 @@ async function generateNYXStructuredResponse(
           content: [
             "2.5D GAME WORK-ORDER COMPLETION — your previous JSON work order was incomplete. This is a mandatory repair, not permission to change or simplify the creator's game.",
             "EXACT ORIGINAL CREATOR BRIEF:",
-            String(context.message || "").slice(0, 1_600),
+            String(context.message || "").slice(0, 1_100),
             "PREVIOUS INCOMPLETE PLAN JSON (reference only; preserve valid creator decisions):",
-            result.content.slice(0, 1_700),
+            result.content.slice(0, 900),
             "EXACT MISSING REQUIREMENTS DETECTED BY NYX VALIDATION:",
-            ...planIssues.map(issue => "- " + issue),
+            planIssues.join("; ").slice(0, 900),
             "Return one complete valid NYX JSON work order. Preserve the exact original brief, title, genre, story, world, characters and mechanics. Do not replace the game with a template.",
             "The Games create_game parameters must contain your own complete version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. The blueprint must contain the creator's actual world, 10+ purposeful objects, four depth planes, a dynamic human player/controller, idle and movement clips, objective targets, fog and authored lights.",
             "Use assetRole references in scene object visuals and animation clips. Never fabricate asset IDs or URLs. For missing visuals, add one Character Studio generate_character operation per distinct image, with imageMode character-reference, a specific visualPrompt you author from the creator's brief, and characterBible.assetRole matching the blueprint. Multiple Character Studio image operations are allowed.",
             "For missing audio, add one Audio Production create_sound_effect operation with assetRequests containing separate ambience and footstep entries, each with its own layers, durationSeconds and brief. Make Games depend on every required upstream studio.",
-            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved. Project context: " + String(context.studioContext || "").slice(0, 500)
+            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved. Project context: " + String(context.studioContext || "").slice(0, 250)
           ].join("\n")
         }
       ];
