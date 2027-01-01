@@ -5584,6 +5584,91 @@ function parseNYXOutput(
   }
 }
 
+function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string): string[] {
+  if (!/\b2[.,]?\s*5\s*d\b|2[.,]?\s*5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(creatorBrief || ""))) return [];
+  const operations = Array.isArray(parsed?.executionPlan?.operations) ? parsed.executionPlan.operations : [];
+  const gamesOperation = operations.find(operation => operation.studioId === "games" && operation.operation === "create_game");
+  const issues: string[] = [];
+  if (!gamesOperation) return ["The 2.5D request has no executable Games create_game operation."];
+  const parameters = isPlainObject(gamesOperation.parameters) ? gamesOperation.parameters : {};
+  const blueprint = parameters.sceneBlueprint || parameters.scene_blueprint || parameters.gameDesign?.sceneBlueprint || parameters.worldBlueprint;
+  if (!isPlainObject(blueprint)) return ["The Games operation is missing the planner-authored sceneBlueprint."];
+  if (Number(blueprint.version) !== 1 || String(blueprint.dimension || "").toLowerCase() !== "2.5d") issues.push("The scene blueprint must use version 1 and dimension 2.5d.");
+  const objects = Array.isArray(blueprint.objects) ? blueprint.objects : [];
+  if (objects.length < 10) issues.push("The scene blueprint must contain at least 10 purposeful objects authored for the creator's brief.");
+  const layers = Array.isArray(blueprint.layers) ? blueprint.layers.map(layer => String(layer?.id || "")) : [];
+  for (const layer of ["background", "far", "world", "foreground"]) if (!layers.includes(layer)) issues.push("The scene blueprint is missing the " + layer + " depth plane.");
+  const playerId = String(blueprint.playerId || "");
+  const player = objects.find(object => object?.id === playerId);
+  if (!player || player.body?.type !== "dynamic" || player.controller?.enabled === false || !isPlainObject(player.controller)) issues.push("The scene blueprint needs a dynamic human player with an enabled controller.");
+  if (player && !isPlainObject(player.payload?.visual)) issues.push("The human player needs a structured visual asset reference.");
+  const animations = isPlainObject(player?.animations) ? player.animations : {};
+  if (!Object.keys(animations).some(name => /idle|stand/i.test(name)) ||
+      !Object.keys(animations).some(name => /walk|run|move/i.test(name))) issues.push("The human player needs planner-authored idle and movement animation clips.");
+  const objectives = Array.isArray(blueprint.objectives) ? blueprint.objectives : [];
+  if (!objectives.some(objective => {
+    const target = objects.find(object => object?.id === objective?.targetId);
+    return objective?.type === "interact" && target?.interactable === true;
+  })) issues.push("The scene needs an interact objective linked to a real interactable scene object.");
+  if (!(Number(blueprint.fog?.opacity) > 0)) issues.push("The scene needs visible atmospheric fog.");
+  if (!objects.some(object => Number(object?.light?.radius) > 0)) issues.push("The scene needs at least one authored radial light source.");
+
+  const manifest = isPlainObject(parameters.assetManifest) ? parameters.assetManifest :
+    isPlainObject(parameters.asset_manifest) ? parameters.asset_manifest : {};
+  const manifestImages = Array.isArray(manifest.assets) ? manifest.assets.filter(asset => isPlainObject(asset) && asset.id && asset.source) : [];
+  const manifestAudio = Array.isArray(manifest.audioAssets) ? manifest.audioAssets.filter(asset => isPlainObject(asset) && asset.id && asset.source) : [];
+  if (!isPlainObject(parameters.assetManifest) && !isPlainObject(parameters.asset_manifest)) issues.push("The Games operation must include an assetManifest.");
+  const characterJobs = operations.filter(operation => operation.studioId === "characters" && operation.operation === "generate_character");
+  const characterRoles = new Set(characterJobs.map(operation => String(operation.parameters?.characterBible?.assetRole || "").trim()).filter(Boolean));
+  const imageRoles = new Set([
+    ...manifestImages.map(asset => String(asset.role || "").trim()).filter(Boolean),
+    ...characterRoles
+  ]);
+  const requiredImageRoles = new Set();
+  for (const object of objects) {
+    const visual = object?.payload?.visual || object?.payload || {};
+    if (visual.assetRole) requiredImageRoles.add(String(visual.assetRole));
+    for (const clip of Object.values(object?.animations || {})) if (clip?.assetRole) requiredImageRoles.add(String(clip.assetRole));
+  }
+  for (const role of requiredImageRoles) if (!imageRoles.has(role)) issues.push("No Character Studio job or existing project asset supplies visual role " + role + ".");
+  const environmentArtRoles = new Set(objects.filter(object => object?.id !== playerId && object?.type !== "character")
+    .map(object => String(object?.payload?.visual?.assetRole || "").trim()).filter(Boolean));
+  if (manifestImages.length < 5 && characterJobs.length < 5) issues.push("The 2.5D build needs at least five real image assets or five Character Studio image jobs.");
+  if (environmentArtRoles.size < 4 && manifestImages.length < 5) issues.push("The scene needs at least four distinct planner-assigned environment-art roles.");
+  if (characterJobs.length) {
+    for (const job of characterJobs) {
+      if (!String(job.parameters?.visualPrompt || job.parameters?.prompt || "").trim() ||
+          !String(job.parameters?.characterBible?.assetRole || "").trim()) {
+        issues.push("Every Character Studio image job needs its own planner-authored visualPrompt and characterBible.assetRole.");
+        break;
+      }
+    }
+    if (!(Array.isArray(gamesOperation.dependsOn) ? gamesOperation.dependsOn : []).some(value => String(value).startsWith("characters"))) {
+      issues.push("The Games operation must depend on Character Studio before using its generated art.");
+    }
+  }
+  const audioOperation = operations.find(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
+  const audioRequests = Array.isArray(audioOperation?.parameters?.assetRequests) ? audioOperation.parameters.assetRequests : [];
+  const audioRoles = new Set([
+    ...manifestAudio.flatMap(asset => [asset.role, ...(Array.isArray(asset.roles) ? asset.roles : [])].map(String)),
+    ...audioRequests.map(request => String(request?.assetRole || ""))
+  ]);
+  if (manifestAudio.length < 2 && audioRequests.length < 2) issues.push("The 2.5D build needs separate real ambience and footstep audio assets or two planner-authored Audio Production requests.");
+  if (!audioRoles.has("ambience") || !audioRoles.has("footstep")) issues.push("The audio manifest or Audio Production requests must define ambience and footstep roles.");
+  if (audioOperation && !(Array.isArray(gamesOperation.dependsOn) ? gamesOperation.dependsOn : []).some(value => String(value).startsWith("audio"))) {
+    issues.push("The Games operation must depend on Audio Production before using its sound assets.");
+  }
+  const requestedWorldElements = Array.isArray(parameters.requiredWorldElements) ? parameters.requiredWorldElements :
+    Array.isArray(parameters.worldElements) ? parameters.worldElements : [];
+  const environmentText = objects.filter(object => object?.id !== playerId)
+    .map(object => [object?.id, object?.name, ...(Array.isArray(object?.tags) ? object.tags : [])].join(" ").toLowerCase()).join(" ");
+  for (const element of requestedWorldElements) {
+    const label = String(element?.name || element?.label || element || "").trim().toLowerCase();
+    if (label && !environmentText.includes(label)) issues.push("The scene is missing creator-requested world element " + label + ".");
+  }
+  return [...new Set(issues)];
+}
+
 /* -------------------------
    14. STRUCTURED OUTPUT INSTRUCTIONS
 ------------------------- */
@@ -6277,6 +6362,43 @@ async function generateNYXStructuredResponse(
         (safeFailure || "No valid structured plan was returned.") +
         " No studio work was started."
       );
+    }
+  }
+
+  if (is2_5DGameRequest) {
+    const planIssues = getNYX2_5DPlanIssues(parsed, context.message);
+    if (planIssues.length) {
+      console.warn("NYX 2.5D planner work order requires a focused completion pass.", { issues: planIssues });
+      const completionMessages = [
+        ...messages,
+        { role: "assistant" as const, content: result.content.slice(0, 12_000) },
+        {
+          role: "user" as const,
+          content: [
+            "2.5D GAME WORK-ORDER COMPLETION — your previous JSON work order was incomplete. This is a mandatory repair, not permission to change or simplify the creator's game.",
+            "Exact missing requirements detected by NYX validation:",
+            ...planIssues.map(issue => "- " + issue),
+            "Return one complete valid NYX JSON work order. Preserve the exact original brief, title, genre, story, world, characters and mechanics. Do not replace the game with a template.",
+            "The Games create_game parameters must contain your own complete version-1 2.5d sceneBlueprint and an assetManifest. The blueprint must contain the creator's actual world, 10+ purposeful objects, four depth planes, a dynamic human player/controller, idle and movement clips, objective targets, fog and authored lights.",
+            "Use assetRole references in scene object visuals and animation clips. Never fabricate asset IDs or URLs. For missing visuals, add one Character Studio generate_character operation per distinct image, with imageMode character-reference, a specific visualPrompt you author from the creator's brief, and characterBible.assetRole matching the blueprint. Multiple Character Studio image operations are allowed.",
+            "For missing audio, add one Audio Production create_sound_effect operation with assetRequests containing separate ambience and footstep entries, each with its own layers, durationSeconds and brief. Make Games depend on every required upstream studio.",
+            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved.",
+            "Do not return an incomplete Games operation. If you cannot satisfy the contract, return no production operations and state the exact missing capability."
+          ].join("\n")
+        }
+      ];
+      const completionResult = await runNYXIntelligence(
+        completionMessages,
+        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
+      );
+      assertStructuredPlannerEnvelope(completionResult.content);
+      const completionParsed = parseNYXOutput(completionResult.content);
+      const remainingIssues = getNYX2_5DPlanIssues(completionParsed, context.message);
+      if (remainingIssues.length) {
+        throw new Error("NYX's planner could not complete the required 2.5D work order: " + remainingIssues.join("; "));
+      }
+      parsed = completionParsed;
+      result = completionResult;
     }
   }
 
