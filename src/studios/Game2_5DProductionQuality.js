@@ -28,6 +28,17 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {},
   const hasIdle = animationNames.some(name => hasAny(name, ["idle", "stand"]));
   const hasMove = animationNames.some(name => hasAny(name, ["walk", "run", "move"]));
   const playerAssetId = String(player?.payload?.visual?.assetId || "");
+  if (!["perspective", "orthographic", "isometric"].includes(String(blueprint?.projectionMode || ""))) errors.push("The scene needs a supported 2.5D projection mode.");
+  if (!(Number(blueprint?.width) >= 320 && Number(blueprint?.width) <= 4096 && Number(blueprint?.height) >= 180 && Number(blueprint?.height) <= 4096)) errors.push("The scene needs valid standalone canvas width and height.");
+  if (!player || player.body?.type !== "dynamic") errors.push("The human player needs a dynamic physics body.");
+  if (!player?.controller?.enabled || !(Number(player.controller.depthSpeed) > 0)) errors.push("The human player needs an enabled controller with positive Z-axis depthSpeed.");
+  if (!player?.collider) errors.push("The human player needs a gameplay collider.");
+  if (!Number.isFinite(Number(player?.z))) errors.push("The human player needs a numeric Z-depth position.");
+  if (blueprint?.camera?.followId !== blueprint?.playerId) errors.push("The scene camera must follow the human player.");
+  const bounds = blueprint?.worldBounds;
+  if (!bounds || !["left", "right", "top", "bottom", "near", "far"].every(key => Number.isFinite(Number(bounds[key])))) errors.push("The world needs complete numeric bounds including near and far depth.");
+  const zPositionedObjects = objects.filter(object => object?.id !== blueprint?.playerId && Number.isFinite(Number(object?.z)));
+  if (zPositionedObjects.length < 4) errors.push("At least four world objects need numeric Z-depth positions.");
   const authoredPlayerAsset = playerAssetId && imageIds.has(playerAssetId);
   const clipsUseResolvedAssets = Object.values(animations).every(clip => {
     if (!isRecord(clip)) return false;
