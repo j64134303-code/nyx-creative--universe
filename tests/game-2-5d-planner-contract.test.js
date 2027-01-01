@@ -27,6 +27,6 @@ test("an incomplete 2.5D plan receives one focused NYX planner repair before exe
 
 test("ordinary 2D requests are not forced into the 2.5D planner contract", async () => {
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(core, /if \(!\/\\b2\[.,\]\?\\s\*5\\s\*d/);
+  assert.ok(core.includes("if (!/\\b2[.,]?\\s*5\\s*d\\b"));
   assert.match(core, /return \[\];/);
 });
