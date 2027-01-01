@@ -208,3 +208,21 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
 });
+
+
+test("2.5D planner contract survives prompt compaction and receives enough output budget", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const compactStart = core.indexOf("function buildCompactStudioExecutorContract");
+ const compactEnd = core.indexOf("function buildDeterministicAudioFallback", compactStart);
+ const compact = core.slice(compactStart, compactEnd);
+ assert.match(compact, /2\.5D \/ ISOMETRIC GAME CONTRACT/);
+ assert.match(compact, /sceneBlueprint/);
+ assert.match(compact, /characters:generate_character/);
+ assert.match(compact, /assetRequests/);
+ assert.match(compact, /assetRole/);
+ assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 4_096 : 1_800/);
+ assert.match(core, /maxTokens: plannerOutputTokenBudget, jsonMode: true/);
+ assert.match(core, /groqRecoveryOptions/);
+ assert.match(core, /openRouterRecoveryOptions/);
+ assert.match(core, /!\\["film", "books", "games", "characters"\\]\\.includes\\(studioId\\)/);
+});
