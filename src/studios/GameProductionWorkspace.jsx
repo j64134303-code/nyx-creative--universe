@@ -241,6 +241,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
       setPrepared2_5DInputs({executionId:execution.id,...inputs});
      })
      .catch(error=>{
+      handledExecution.current=execution.id;
       const reason=error?.message||"NYX could not bind and validate its planner-authored 2.5D scene.";
       setError(reason);setStatus(reason);
       onOperationFailed?.({studioId:"games",operation:op.operation,executionId:execution.id,error:reason});
