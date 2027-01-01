@@ -4600,7 +4600,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // before the exact current user request. Reserve it explicitly so large
   // project manifests or conversation history cannot evict critical schemas.
   if (compactSystemIndex >= 0 && compactSystemIndex !== firstSystemIndex && remaining > 0) {
-    const compactSystemBudget = Math.min(3_500, Math.floor(maxChars * 0.39), remaining);
+    const compactSystemBudget = Math.min(3_000, Math.floor(maxChars * 0.34), remaining);
     compacted[compactSystemIndex].content = messages[compactSystemIndex].content.slice(0, compactSystemBudget);
     remaining -= compacted[compactSystemIndex].content.length;
     assigned.add(compactSystemIndex);
@@ -4609,7 +4609,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // Preserve the creator's current request and the leading orchestration
   // context, while allowing the trailing project manifest to be compacted.
   if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
-    const currentUserBudget = Math.min(3_000, remaining);
+    const currentUserBudget = Math.min(3_500, remaining);
     compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
     remaining -= compacted[currentUserIndex].content.length;
     assigned.add(currentUserIndex);
