@@ -5620,10 +5620,16 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const blueprint = parameters.sceneBlueprint || parameters.scene_blueprint || parameters.gameDesign?.sceneBlueprint || parameters.worldBlueprint;
   if (!isPlainObject(blueprint)) return ["The Games operation is missing the planner-authored sceneBlueprint."];
   if (Number(blueprint.version) !== 1 || String(blueprint.dimension || "").toLowerCase() !== "2.5d") issues.push("The scene blueprint must use version 1 and dimension 2.5d.");
+  if (!["perspective", "orthographic", "isometric"].includes(String(blueprint.projectionMode || ""))) issues.push("The scene blueprint needs a supported projectionMode.");
+  if (!Number.isFinite(Number(blueprint.width)) || Number(blueprint.width) < 320 || Number(blueprint.width) > 4096 || !Number.isFinite(Number(blueprint.height)) || Number(blueprint.height) < 180 || Number(blueprint.height) > 4096) issues.push("The scene blueprint needs valid 320–4096 by 180–4096 dimensions.");
   const objects = Array.isArray(blueprint.objects) ? blueprint.objects : [];
   if (objects.length < 10) issues.push("The scene blueprint must contain at least 10 purposeful objects authored for the creator's brief.");
   const layers = Array.isArray(blueprint.layers) ? blueprint.layers.map(layer => String(layer?.id || "")) : [];
-  for (const layer of ["background", "far", "world", "foreground"]) if (!layers.includes(layer)) issues.push("The scene blueprint is missing the " + layer + " depth plane.");
+  const requiredDepthLayers = ["background", "far", "world", "foreground"];
+  for (const layer of requiredDepthLayers) if (!layers.includes(layer)) issues.push("The scene blueprint is missing the " + layer + " depth plane.");
+  if (requiredDepthLayers.every(layer => layers.includes(layer)) && requiredDepthLayers.some((layer, index) => layers.indexOf(layer) !== index)) issues.push("The four depth planes must be ordered background, far, world, foreground.");
+  const objectIds = objects.map(object => String(object?.id || "").trim());
+  if (objectIds.some(id => !id) || new Set(objectIds).size !== objectIds.length) issues.push("Every scene object needs a unique stable id.");
   const playerId = String(blueprint.playerId || "");
   const player = objects.find(object => object?.id === playerId);
   if (!player || player.body?.type !== "dynamic" || player.controller?.enabled === false || !isPlainObject(player.controller)) issues.push("The scene blueprint needs a dynamic human player with an enabled controller.");
@@ -5631,6 +5637,11 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const animations = isPlainObject(player?.animations) ? player.animations : {};
   if (!Object.keys(animations).some(name => /idle|stand/i.test(name)) ||
       !Object.keys(animations).some(name => /walk|run|move/i.test(name))) issues.push("The human player needs planner-authored idle and movement animation clips.");
+  for (const [name, clip] of Object.entries(animations)) {
+    if (/idle|stand|walk|run|move/i.test(name) && !(clip?.assetRole || clip?.assetId || (Array.isArray(clip?.frames) && clip.frames.some(frame => frame?.assetRole || frame?.assetId)))) {
+      issues.push("Player animation " + name + " must reference its real sprite asset role or exact asset ID.");
+    }
+  }
   const objectives = Array.isArray(blueprint.objectives) ? blueprint.objectives : [];
   if (!objectives.some(objective => {
     const target = objects.find(object => object?.id === objective?.targetId);
@@ -5663,7 +5674,8 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   if (environmentArtRoles.size < 4 && manifestImages.length < 5) issues.push("The scene needs at least four distinct planner-assigned environment-art roles.");
   if (characterJobs.length) {
     for (const job of characterJobs) {
-      if (!String(job.parameters?.visualPrompt || job.parameters?.prompt || "").trim() ||
+      if (String(job.parameters?.imageMode || "character-reference") === "creative" ||
+          !String(job.parameters?.visualPrompt || job.parameters?.prompt || "").trim() ||
           !String(job.parameters?.characterBible?.assetRole || "").trim()) {
         issues.push("Every Character Studio image job needs its own planner-authored visualPrompt and characterBible.assetRole.");
         break;
@@ -5680,6 +5692,12 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
     ...audioRequests.map(request => String(request?.assetRole || "").toLowerCase())
   ]);
   if (manifestAudio.length < 2 && audioRequests.length < 2) issues.push("The 2.5D build needs separate real ambience and footstep audio assets or two planner-authored Audio Production requests.");
+  for (const request of audioRequests) {
+    if (!Array.isArray(request?.layers) || !request.layers.some(layer => String(layer || "").trim()) || !String(request?.brief || "").trim() || !(Number(request?.durationSeconds) > 0)) {
+      issues.push("Every Audio Production assetRequest needs its own layers, durationSeconds and specific brief.");
+      break;
+    }
+  }
   if (!audioRoles.has("ambience") || !audioRoles.has("footstep")) issues.push("The audio manifest or Audio Production requests must define ambience and footstep roles.");
   if (audioOperation && !(Array.isArray(gamesOperation.dependsOn) ? gamesOperation.dependsOn : []).some(value => String(value).startsWith("audio"))) {
     issues.push("The Games operation must depend on Audio Production before using its sound assets.");
@@ -5688,7 +5706,6 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
     Array.isArray(parameters.worldElements) ? parameters.worldElements : [];
   const environmentText = objects.filter(object => object?.id !== playerId)
     .map(object => [object?.id, object?.name, ...(Array.isArray(object?.tags) ? object.tags : [])].join(" ").toLowerCase()).join(" ");
-  if (requestedWorldElements.length < 4) issues.push("The Games operation must list at least four creator-requested world elements in requiredWorldElements.");
   for (const element of requestedWorldElements) {
     const label = String(element?.name || element?.label || element || "").trim().toLowerCase();
     if (label && !environmentText.includes(label)) issues.push("The scene is missing creator-requested world element " + label + ".");
@@ -6159,7 +6176,7 @@ function applyAudioCreativeIntent(
 function buildCompactStudioExecutorContract(): string {
   return [
     "NYX STUDIO EXECUTOR CONTRACT — AUTHORITATIVE",
-    "2.5D / ISOMETRIC GAME CONTRACT — MANDATORY: For any 2.5D, isometric, depth-layered or 2D-with-depth brief, Games:create_game.parameters must include a NYX-authored version-1 sceneBlueprint (dimension 2.5d, projection/camera, world bounds, ordered background/far/world/foreground layers, 10+ brief-specific objects, dynamic human player/controller/collider, idle+movement clips, interactable objectives, fog and authored lights), assetManifest and requiredWorldElements copied from the creator's stated features. NYX creates the scene content; never use a fixed template. Reference new images using payload.visual.assetRole and animation.assetRole; never invent asset IDs or URLs. For new art, add one characters:generate_character operation per distinct image with a planner-authored visualPrompt and characterBible.assetRole; multiple Character operations are supported. For new audio, add one audio:create_sound_effect operation with assetRequests entries per separate file (assetRole, layers, durationSeconds, brief). Games depends on Characters and Audio; the runtime binds only exact verified saved handoffs. Never dispatch an incomplete 2.5D plan or downgrade to 2D.",
+    "2.5D / ISOMETRIC GAME CONTRACT — MANDATORY: For any 2.5D, isometric, depth-layered or 2D-with-depth brief, Games:create_game.parameters must include a NYX-authored version-1 sceneBlueprint (dimension 2.5d, projection/camera, world bounds, ordered background/far/world/foreground layers, 10+ brief-specific objects, dynamic human player/controller/collider, idle+movement clips, interactable objectives, fog and authored lights), assetManifest and requiredWorldElements copied from the creator's stated features. NYX creates the scene content; never use a fixed template. Reference new images using payload.visual.assetRole and animation.assetRole; never invent asset IDs or URLs. For new art, add one characters:generate_character operation per distinct image with imageMode character-reference, a planner-authored visualPrompt and characterBible.assetRole; multiple Character operations are supported. For new audio, add one audio:create_sound_effect operation with assetRequests entries per separate file (assetRole, layers, durationSeconds, brief). Games depends on Characters and Audio; the runtime binds only exact verified saved handoffs. Never dispatch an incomplete 2.5D plan or downgrade to 2D.",
     "Return one JSON object matching the full NYX structured response contract. Never return a Markdown roster.",
     "REGISTRY-LOCKED EXECUTION CONTRACT — MANDATORY FOR EVERY STUDIO:",
     "- The shared STUDIO_OPERATION_REGISTRY is the sole authority for valid studio IDs and operation names. Emit only an operation registered for the assigned studio; never invent names such as create_outline, write_story_outline, render_stems or save_asset as separate executors.",
