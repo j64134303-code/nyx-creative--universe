@@ -127,6 +127,7 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     assert.ok(plannedBlueprint && plannedBlueprint.version === 1 && plannedBlueprint.dimension === "2.5d", "NYX planner did not author the required versioned 2.5D scene blueprint.");
     assert.ok(Array.isArray(plannedBlueprint.objects) && plannedBlueprint.objects.length >= 10, "NYX planner's scene blueprint is incomplete.");
     assert.ok(gameParameters.assetManifest && typeof gameParameters.assetManifest === "object", "NYX planner omitted its asset manifest.");
+    assert.ok(Array.isArray(gameParameters.requiredWorldElements) && gameParameters.requiredWorldElements.length >= 4, "NYX planner omitted the creator-specific required world elements.");
     const plannedImages = gameParameters.assetManifest.assets || [];
     const plannedAudio = gameParameters.assetManifest.audioAssets || [];
     const characterJobs = operations.filter(item => item?.studioId === "characters" && item?.operation === "generate_character");
@@ -134,6 +135,8 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     const audioRequests = audioOperation?.parameters?.assetRequests || [];
     assert.ok(plannedImages.length >= 5 || characterJobs.length >= 5, "NYX did not plan the required real player and environment artwork.");
     assert.ok(plannedAudio.length >= 2 || audioRequests.length >= 2, "NYX did not plan separate real ambience and footstep assets.");
+    const plannedAudioRoles = new Set([...plannedAudio.flatMap(item => [item.role, ...(item.roles || [])]), ...audioRequests.map(item => item.assetRole)].map(value => String(value || "").toLowerCase()));
+    assert.ok(plannedAudioRoles.has("ambience") && plannedAudioRoles.has("footstep"), "NYX did not define both ambience and footstep audio roles.");
     if (characterJobs.length) {
       assert.ok(characterJobs.every(item => item.parameters?.characterBible?.assetRole && item.parameters?.visualPrompt), "A Character Studio image job is missing its NYX-authored role or visual brief.");
       assert.ok((gameOperation.dependsOn || []).some(value => String(value).startsWith("characters")), "Games is not explicitly dependent on Character Studio.");
@@ -150,16 +153,18 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     await page.waitForFunction(() => {
       const workspace = document.querySelector(".nyx-game-workspace");
       const frame = workspace?.querySelector("iframe.nyx-game-preview");
-      const error = workspace?.querySelector(".nyx-game-error")?.innerText?.trim();
+      const error = workspace?.querySelector(".nyx-game-error")?.innerText?.trim() || document.querySelector(".nyx-chat-error")?.innerText?.trim();
       return Boolean(workspace && frame && frame.srcdoc.length > 1000 &&
         workspace.querySelector('[aria-label="Manual playtest confirmation"]')) || Boolean(error);
     }, null, { timeout: 12 * 60 * 1000 });
     const workspace = page.locator(".nyx-game-workspace");
     const workspaceError = await workspace.locator(".nyx-game-error").allInnerTexts().catch(() => []);
-    if (workspaceError.length) {
+    const chatErrors = await page.locator(".nyx-chat-error:visible").allInnerTexts().catch(() => []);
+    if (workspaceError.length || chatErrors.length) {
       const visibleState = (await page.locator("body").innerText().catch(() => "")).slice(-5000);
       throw new Error("NYX Games production stopped before the playable preview: " + JSON.stringify({
         gameErrors: workspaceError,
+        chatErrors,
         coreCalls: coreCalls.map(call => ({ status: call.status, error: call.body?.error, message: call.body?.message })),
         browserErrors: browserErrors.slice(-30),
         networkFailures: networkFailures.slice(-30),
