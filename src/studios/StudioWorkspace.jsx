@@ -2218,7 +2218,7 @@ export default function StudioWorkspace({
     setMessages(previous => [...previous, optimisticMessage]);
     try { localStorage.setItem(pendingMessageKey, JSON.stringify(optimisticMessage)); } catch {}
     let persistedUserMessage = null;
-    let pendingConversationId = activeConversationId || null;
+    let pendingConversationId = isNewCreationRequest ? null : activeConversationId || null;
     let pendingProjectId = projectId || null;
     let pendingConversationTitle = conversationTitle || "";
 
@@ -2536,7 +2536,7 @@ export default function StudioWorkspace({
         }
       }
 
-      let threadId = internalTestRequest ? null : activeConversationId;
+      let threadId = internalTestRequest || isNewCreationRequest ? null : activeConversationId;
       let activeTitle = internalTestRequest ? "" : conversationTitle;
       if (!threadId) {
         // In universal chat, the project-owning lead studio owns the saved thread.
