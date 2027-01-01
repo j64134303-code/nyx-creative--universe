@@ -53,7 +53,9 @@ jobs:
           echo "Deploying NYX Core to isolated E2E project $E2E_PROJECT_REF (not production)."
           if [ -n "$OPENROUTER_API_KEY" ]; then
             echo "Configuring the optional independent OpenRouter fallback in the isolated E2E project."
-            supabase secrets set --project-ref "$E2E_PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
+            if ! supabase secrets set --project-ref "$E2E_PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; then
+              echo "Optional OpenRouter secret could not be configured with this E2E token; bounded Groq TPM retry remains enabled."
+            fi
           else
             echo "No GitHub OpenRouter secret is configured; NYX will use its bounded Groq TPM retry if required."
           fi
