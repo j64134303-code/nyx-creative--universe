@@ -16,7 +16,6 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {},
   const imageAssets = Array.isArray(assetManifest?.assets) ? assetManifest.assets : [];
   const audioAssets = Array.isArray(assetManifest?.audioAssets) ? assetManifest.audioAssets : [];
   const imageIds = new Set(imageAssets.filter(isRecord).map(asset => String(asset.id || "")));
-  const audioIds = new Set(audioAssets.filter(isRecord).map(asset => String(asset.id || "")));
   const player = objects.find(object => object?.id === blueprint?.playerId);
   const semantic = object => words([
     object?.id, object?.name, object?.type, object?.kind,
