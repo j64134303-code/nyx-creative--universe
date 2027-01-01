@@ -1244,6 +1244,8 @@ test("2.5D live acceptance serializes with other provider-heavy E2E runs",()=>{
 });
 
 test("planner executor validation normalizes explicit studio and action aliases but never guesses missing executors",()=>{
+ assert.match(core,/function normalizePlannerOperationAliases/);
+ assert.match(core,/normalizePlannerOperationAliases\(plan\);\s*normalizePlannerStudioAssignments\(plan\)/);
  assert.match(core,/operation\.studio_id/);
  assert.match(core,/operation\.action/);
  assert.match(core,/operation\.params/);
