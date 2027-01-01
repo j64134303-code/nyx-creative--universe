@@ -8,7 +8,7 @@ const hasAny = (value, terms) => terms.some(term => value.includes(term));
  * prove they have real artwork/audio assets, authored animation, depth planes,
  * atmosphere and a gameplay objective linked to an actual interactive target.
  */
-export function validateGame2_5DProductionQuality(blueprint, assetManifest = {}) {
+export function validateGame2_5DProductionQuality(blueprint, assetManifest = {}, requirements = {}) {
   const errors = [];
   const objects = Array.isArray(blueprint?.objects) ? blueprint.objects : [];
   const layers = Array.isArray(blueprint?.layers) ? blueprint.layers : [];
@@ -23,7 +23,7 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
     ...(Array.isArray(object?.tags) ? object.tags : []),
     object?.payload?.type, object?.payload?.role, object?.payload?.visual?.kind
   ].join(" "));
-  const environment = objects.map(semantic).join(" ");
+  const environment = objects.filter(object => object?.id !== blueprint?.playerId && object?.type !== "character").map(semantic).join(" ");
   const animations = isRecord(player?.animations) ? player.animations : {};
   const animationNames = Object.keys(animations).map(words);
   const hasIdle = animationNames.some(name => hasAny(name, ["idle", "stand"]));
@@ -40,18 +40,25 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
     });
     return Boolean((clipAsset && imageIds.has(clipAsset)) || frameAssetsValid);
   });
-  const environmentObjects = objects.filter(object => {
-    const label = semantic(object);
-    return hasAny(label, ["lighthouse", "shore", "shoreline", "coast", "beach", "rock", "boulder", "cliff", "tree", "forest", "pine", "beacon", "radio", "transmitter"]);
-  });
+  const environmentObjects = objects.filter(object =>
+    object?.id !== blueprint?.playerId && object?.type !== "character" &&
+    Boolean(object?.payload?.visual || object?.payload)
+  );
   const environmentHasAuthoredArt = environmentObjects.filter(object => {
     const id = String(object?.payload?.visual?.assetId || "");
     return id && imageIds.has(id);
   }).length >= 4;
   const lightObjects = objects.filter(object => isRecord(object?.light) && Number(object.light.radius) > 0);
   const fog = isRecord(blueprint?.fog) && Number(blueprint.fog.opacity) > 0;
-  const ambience = audioAssets.some(asset => /ambience|ambient|music|theme|wind|rain|ocean|shore/i.test(String(asset.id || "")));
-  const footstep = audioIds.has("footstep") || audioAssets.some(asset => /step|foot/i.test(String(asset.id || "")));
+  const audioRoleText = asset => words([asset?.role, ...(Array.isArray(asset?.roles) ? asset.roles : []), asset?.id, asset?.name].join(" "));
+  const ambience = audioAssets.some(asset => hasAny(audioRoleText(asset), ["ambience", "ambient", "music", "theme", "wind", "rain", "ocean", "shore"]));
+  const footstep = audioAssets.some(asset => hasAny(audioRoleText(asset), ["footstep", "steps", "step"]));
+  const requiredWorldElements = Array.isArray(requirements.requiredWorldElements)
+    ? requirements.requiredWorldElements.map(words).filter(Boolean)
+    : Array.isArray(blueprint?.metadata?.requiredWorldElements)
+      ? blueprint.metadata.requiredWorldElements.map(words).filter(Boolean)
+      : [];
+  const missingWorldElements = requiredWorldElements.filter(element => !environment.includes(element));
   const objectives = Array.isArray(blueprint?.objectives) ? blueprint.objectives : [];
   const linkedObjective = objectives.some(objective => {
     if (!isRecord(objective) || !objective.id || !objective.targetId) return false;
@@ -65,12 +72,8 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
   if (!authoredPlayerAsset) errors.push("The human player needs a resolved authored image/sprite asset; primitive character shapes are not production art.");
   if (!hasIdle || !hasMove) errors.push("The player needs both idle and walk/run animation clips.");
   if (!clipsUseResolvedAssets) errors.push("Every player animation must reference resolved image assets or sprite frames.");
-  if (!hasAny(environment, ["lighthouse"])) errors.push("The world is missing a lighthouse landmark.");
-  if (!hasAny(environment, ["shore", "shoreline", "coast", "beach"])) errors.push("The world is missing a shoreline environment feature.");
-  if (!hasAny(environment, ["rock", "boulder", "cliff"])) errors.push("The world is missing rocks or cliffs.");
-  if (!hasAny(environment, ["tree", "forest", "pine"])) errors.push("The world is missing trees or equivalent vegetation.");
-  if (!hasAny(environment, ["beacon", "radio", "transmitter"])) errors.push("The world is missing a radio beacon.");
-  if (!environmentHasAuthoredArt) errors.push("At least four major environment features need resolved authored visual assets.");
+  if (!environmentHasAuthoredArt) errors.push("At least four creator-specific environment objects need resolved authored visual assets.");
+  if (missingWorldElements.length) errors.push("The generated scene is missing creator-requested world elements: " + missingWorldElements.join(", ") + ".");
   if (!fog) errors.push("Atmospheric fog must be configured with visible opacity.");
   if (lightObjects.length === 0) errors.push("The scene needs at least one authored radial light source; ambient darkness alone is not a lighting system.");
   if (audioAssets.length < 2 || !ambience || !footstep) errors.push("Production audio needs at least two real audio assets, including ambience/music and footstep feedback.");
@@ -83,6 +86,8 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
       objectCount: objects.length,
       imageAssetCount: imageAssets.length,
       authoredEnvironmentAssets: environmentObjects.filter(object => imageIds.has(String(object?.payload?.visual?.assetId || ""))).length,
+      requiredWorldElements: requiredWorldElements.length,
+      missingWorldElements,
       characterAnimationClips: animationNames.length,
       authoredLightSources: lightObjects.length,
       fogEnabled: fog,
