@@ -35,7 +35,12 @@ const manifestFor = scene => ({
 test("production acceptance rejects thin 2.5D scenes", () => {
   const result = validateGame2_5DProductionQuality({ dimension: "2.5d", objects: [{ id: "hero" }] }, {});
   assert.equal(result.ok, false);
-  assert.ok(result.errors.length >= 12);
+  assert.ok(result.errors.length >= 8);
+  assert.ok(result.errors.some(error => /10|scene objects/i.test(error)));
+  assert.ok(result.errors.some(error => /depth/i.test(error)));
+  assert.ok(result.errors.some(error => /player/i.test(error)));
+  assert.ok(result.errors.some(error => /objective/i.test(error)));
+  assert.ok(result.errors.some(error => /ambience/i.test(error)));
 });
 
 test("production acceptance passes a fully authored depth-world contract", () => {
@@ -62,4 +67,27 @@ test("production acceptance catches missing objective targets, animations and re
   assert.ok(result.errors.some(error => error.includes("interactable target")));
   assert.ok(result.errors.some(error => error.includes("ambience")));
   assert.ok(result.errors.some(error => error.includes("authored radial light source")));
+});
+
+
+test("production acceptance supports creator-defined worlds without a fixed lighthouse template", () => {
+  const scene = productionScene();
+  scene.objects[1].id = "ancient-observatory";
+  scene.objects[1].name = "Ancient observatory";
+  scene.objects[2].id = "cliff-path";
+  scene.objects[2].name = "Cliff path";
+  scene.objects[3].id = "crystal-grove";
+  scene.objects[3].name = "Crystal grove";
+  scene.objects[4].id = "signal-tower";
+  scene.objects[4].name = "Signal tower";
+  scene.objects[5].id = "signal-tower-objective";
+  scene.objects[5].name = "Signal tower objective";
+  scene.objects[5].interactable = true;
+  scene.objects[5].light = { radius: 90 };
+  scene.objectives[0].targetId = "signal-tower-objective";
+  const result = validateGame2_5DProductionQuality(scene, manifestFor(scene), {
+    requiredWorldElements: ["Ancient observatory", "Cliff path", "Crystal grove", "Signal tower"]
+  });
+  assert.equal(result.ok, true, result.errors.join("; "));
+  assert.deepEqual(result.evidence.missingWorldElements, []);
 });
