@@ -226,3 +226,15 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  assert.match(core, /openRouterRecoveryOptions/);
  assert.match(core, /!\\["film", "books", "games", "characters"\\]\\.includes\\(studioId\\)/);
 });
+
+
+test("2.5D planner output is repaired before any incomplete Games work order can execute", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /function getNYX2_5DPlanIssues/);
+ assert.match(core, /2\.5D GAME WORK-ORDER COMPLETION/);
+ assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
+ assert.match(core, /planner-authored sceneBlueprint/);
+ assert.match(core, /assetRequests/);
+ assert.match(core, /characterBible\.assetRole/);
+ assert.match(core, /No studio work was started/);
+});
