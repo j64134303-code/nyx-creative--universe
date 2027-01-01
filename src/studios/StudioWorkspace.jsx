@@ -2252,8 +2252,8 @@ export default function StudioWorkspace({
       // Internal studio checks are transient diagnostics, not creator projects.
       // Keep them out of existing projects and normal History while preserving
       // the conversation for the active session and its debugging feedback.
-      let projectForRequest = internalTestRequest ? "" : projectId;
-      if (internalTestRequest) pendingProjectId = null;
+      let projectForRequest = internalTestRequest ? "" : isNewCreationRequest ? null : projectId;
+      if (internalTestRequest || isNewCreationRequest) pendingProjectId = null;
       if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
         projectForRequest = null;
       }
@@ -2579,7 +2579,7 @@ export default function StudioWorkspace({
       // when their database project_id exactly matches this project. This
       // prevents a different project or unrelated chat from becoming the
       // current conversation while still allowing cross-studio continuity.
-      const projectHistoryMessages = previousMessages;
+      const projectHistoryMessages = isNewCreationRequest ? [] : previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
         const projectThreads = await listProjectConversations({ projectId: projectForRequest });
