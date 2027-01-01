@@ -216,6 +216,8 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  const compactEnd = core.indexOf("function buildDeterministicAudioFallback", compactStart);
  const compact = core.slice(compactStart, compactEnd);
  assert.match(compact, /2\.5D \/ ISOMETRIC GAME CONTRACT/);
+ assert.ok(compact.indexOf("2.5D / ISOMETRIC GAME CONTRACT") < 150, "The 2.5D contract must be inside the compact prompt prefix.");
+ assert.match(compact, /multiple generate_character image jobs/);
  assert.match(compact, /sceneBlueprint/);
  assert.match(compact, /characters:generate_character/);
  assert.match(compact, /assetRequests/);
