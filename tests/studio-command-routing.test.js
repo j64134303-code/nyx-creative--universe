@@ -460,7 +460,7 @@ test("orchestration preserves all studios with concrete operations up to the twe
  assert.doesNotMatch(orchestration,/\.slice\(0, 5\)/);
  assert.match(orchestration,/Every studio with a concrete executable operation must survive orchestration/);
  assert.match(core,/rawOperations\s*\.slice\(0, 24\)/);
- assert.match(core,/Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio/);
+ assert.match(core,/Except for Film, Books, Games and Character Studio, assign at most one executable operation per studio/);
 });
 
 
