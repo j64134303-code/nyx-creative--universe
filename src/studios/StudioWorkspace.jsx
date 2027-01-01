@@ -2167,7 +2167,8 @@ export default function StudioWorkspace({
     });
     // Share the same tested new-task precedence as the local intent resolver.
     // A fresh brief must not be routed into saved-project recovery by stale state.
-    if (isSubstantiveNewCreationRequest(creatorMessage)) conversationalIntent = null;
+    const isNewCreationRequest = isSubstantiveNewCreationRequest(creatorMessage);
+    if (isNewCreationRequest) conversationalIntent = null;
     // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
     // Clear local continuations/questions are resolved above. Every other
     // natural-language message, including new tests and ambiguous follow-ups,
@@ -2244,7 +2245,7 @@ export default function StudioWorkspace({
       // Internal studio checks are transient diagnostics, not creator projects.
       // Keep them out of existing projects and normal History while preserving
       // the conversation for the active session and its debugging feedback.
-      let projectForRequest = internalTestRequest ? "" : projectId;
+      let projectForRequest = internalTestRequest ? "" : isNewCreationRequest ? null : projectId;
       if (internalTestRequest) pendingProjectId = null;
       if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
         projectForRequest = null;
@@ -2571,7 +2572,7 @@ export default function StudioWorkspace({
       // when their database project_id exactly matches this project. This
       // prevents a different project or unrelated chat from becoming the
       // current conversation while still allowing cross-studio continuity.
-      const projectHistoryMessages = previousMessages;
+      const projectHistoryMessages = isNewCreationRequest ? [] : previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
         const projectThreads = await listProjectConversations({ projectId: projectForRequest });
