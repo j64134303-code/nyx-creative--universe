@@ -37,7 +37,7 @@ const MarketingProductionWorkspace = lazyWithDeploymentRefresh(() => import("./M
 const ComedyProductionWorkspace = lazyWithDeploymentRefresh(() => import("./ComedyProductionWorkspace"), "ComedyProductionWorkspace");
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan, ensure2_5DGameAssetDependencies } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION, getRequiredGameVerificationChecks, createStableProductionRunId } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -2961,6 +2961,21 @@ export default function StudioWorkspace({
             response: lyrics.trim()
               ? "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics and use the official Suno connection for two sung takes when you authorize it in NYX."
               : "NYX has opened Music Studio's Song Producer. Choose the genre, subject, mood, language and vocal direction first. NYX will write the lyrics after you confirm your brief; no song has been generated and no Suno credits have been used."
+          };
+        }
+      }
+      // The planner may describe the 2.5D game correctly but omit its actual
+      // art/audio producers. Complete the executable dependency graph before
+      // any specialist is dispatched; the Games runtime will assemble its
+      // versioned scene only from the verified assets those producers save.
+      if (!plannerNeedsClarification) {
+        const completed2_5DPlan = ensure2_5DGameAssetDependencies(executionPlan, finalCreatorMessage);
+        if (completed2_5DPlan !== executionPlan) {
+          executionPlan = completed2_5DPlan;
+          plannedOperations = executionPlan.operations;
+          output = {
+            ...(output || {}),
+            response: "NYX has prepared the 2.5D production pipeline. Character Studio will create the player and world artwork, Audio Production will source the environment and movement sounds, and Games will assemble them into the playable depth-layered world."
           };
         }
       }
