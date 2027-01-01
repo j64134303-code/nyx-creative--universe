@@ -37,7 +37,7 @@ const MarketingProductionWorkspace = lazyWithDeploymentRefresh(() => import("./M
 const ComedyProductionWorkspace = lazyWithDeploymentRefresh(() => import("./ComedyProductionWorkspace"), "ComedyProductionWorkspace");
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan, ensure2_5DGameAssetDependencies } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION, getRequiredGameVerificationChecks, createStableProductionRunId } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, isSubstantiveNewCreationRequest, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2165,10 +2165,17 @@ export default function StudioWorkspace({
       history: messages,
       activeWorkflow: activeWorkflowForIntent
     });
-    // Share the same tested new-task precedence as the local intent resolver.
-    // A fresh brief must not be routed into saved-project recovery by stale state.
-    const isNewCreationRequest = isSubstantiveNewCreationRequest(creatorMessage);
-    if (isNewCreationRequest) conversationalIntent = null;
+    // Enforce new-task precedence at the submit boundary as well as inside
+    // the conversation classifier. A complete fresh creation brief must
+    // never enter saved-project recovery merely because stale chat state or
+    // an earlier classifier result says "continue".
+    const isSubstantiveNewCreationRequest =
+      creatorMessage.length >= 80 &&
+      /\\b(?:create|build|make|develop)\\b/i.test(creatorMessage) &&
+      /\\b(?:game|gameplay|project|film|video|song|track|book|story|campaign|animation)\\b/i.test(creatorMessage) &&
+      /\\b(?:now|please|called|named|titled|build|create|make|develop)\\b/i.test(creatorMessage) &&
+      !/\\b(?:resume|recover|continue|pick\\s+up)\\s+(?:(?:with|on)\\s+)?(?:(?:the|my|our)\\s+)?(?:existing|saved|earlier|previous|original)\\b[\\s\\S]{0,120}\\b(?:production(?:\\s+run)?|prototype|game|project|test|work|creation|build|recovery)\\b/i.test(creatorMessage);
+    if (isSubstantiveNewCreationRequest) conversationalIntent = null;
     // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
     // Clear local continuations/questions are resolved above. Every other
     // natural-language message, including new tests and ambiguous follow-ups,
@@ -2233,7 +2240,7 @@ export default function StudioWorkspace({
       // old run intact and give the new song its own project when necessary.
       const isNewSongCreationRequest =
         conversationalIntent?.intent !== "question" &&
-        /\b(make|create|produce|generate|compose|record|sing|write)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,50}\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\b/i.test(String(finalCreatorMessage || ""));
+        /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
@@ -2245,7 +2252,7 @@ export default function StudioWorkspace({
       // Internal studio checks are transient diagnostics, not creator projects.
       // Keep them out of existing projects and normal History while preserving
       // the conversation for the active session and its debugging feedback.
-      let projectForRequest = internalTestRequest ? "" : isNewCreationRequest ? null : projectId;
+      let projectForRequest = internalTestRequest ? "" : projectId;
       if (internalTestRequest) pendingProjectId = null;
       if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
         projectForRequest = null;
@@ -2572,7 +2579,7 @@ export default function StudioWorkspace({
       // when their database project_id exactly matches this project. This
       // prevents a different project or unrelated chat from becoming the
       // current conversation while still allowing cross-studio continuity.
-      const projectHistoryMessages = isNewCreationRequest ? [] : previousMessages;
+      const projectHistoryMessages = previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
         const projectThreads = await listProjectConversations({ projectId: projectForRequest });
@@ -2964,21 +2971,6 @@ export default function StudioWorkspace({
           };
         }
       }
-      // The planner may describe the 2.5D game correctly but omit its actual
-      // art/audio producers. Complete the executable dependency graph before
-      // any specialist is dispatched; the Games runtime will assemble its
-      // versioned scene only from the verified assets those producers save.
-      if (!plannerNeedsClarification) {
-        const completed2_5DPlan = ensure2_5DGameAssetDependencies(executionPlan, finalCreatorMessage);
-        if (completed2_5DPlan !== executionPlan) {
-          executionPlan = completed2_5DPlan;
-          plannedOperations = executionPlan.operations;
-          output = {
-            ...(output || {}),
-            response: "NYX has prepared the 2.5D production pipeline. Character Studio will create the player and world artwork, Audio Production will source the environment and movement sounds, and Games will assemble them into the playable depth-layered world."
-          };
-        }
-      }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
@@ -3128,7 +3120,6 @@ export default function StudioWorkspace({
         const characterName = String(parameters.characterName || "Original character").slice(0, 120);
         const suppliedCharacterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
-        const assetRole = String(parameters.assetRole || suppliedCharacterBible.assetRole || "").trim();
         const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || "").slice(0, 6500);
         const characterBible = Object.keys(suppliedCharacterBible).length
           ? suppliedCharacterBible
@@ -3138,7 +3129,7 @@ export default function StudioWorkspace({
           const reason = !projectForRequest
             ? "Character Studio needs a saved project before generating an identity."
             : "Character Studio received no usable visual design brief.";
-          characterJobResults.push({ operationIndex, characterName, assetRole, characterCreated: false, characterIdentityVerified: false, characterAssetId: null, error: reason });
+          characterJobResults.push({ operationIndex, characterName, characterCreated: false, characterIdentityVerified: false, characterAssetId: null, error: reason });
           characterMessages.push(reason + " This character stage remains incomplete.");
           continue;
         }
@@ -3188,7 +3179,7 @@ export default function StudioWorkspace({
               : "Character Studio saved a local concept reference for " + characterName + " only. It is not an approved identity and will not be handed to Animation.";
           characterMessages.push(message);
           characterJobResults.push({
-            operationIndex, characterName, assetRole, characterCreated: characterOperationCompleted,
+            operationIndex, characterName, characterCreated: characterOperationCompleted,
             characterIdentityVerified: verifiedIdentity, characterAssetId: generatedCharacter.id || null,
             characterReferenceOnly: imageMode !== "creative" && !verifiedIdentity, imageMode
           });
@@ -3196,7 +3187,7 @@ export default function StudioWorkspace({
           const reason = String(characterError?.message || "Character generation or identity verification failed.");
           characterMessages.push("Character Studio could not verify " + characterName + ": " + reason + ". No unverified identity will be handed to Animation.");
           characterJobResults.push({
-            operationIndex, characterName, assetRole, characterCreated: false,
+            operationIndex, characterName, characterCreated: false,
             characterIdentityVerified: false, characterAssetId: null, error: reason, imageMode
           });
         }
@@ -3217,28 +3208,6 @@ export default function StudioWorkspace({
           characterAssetId: verifiedCharacterAssetIds[0] || savedCharacterAssetIds[0] || null,
           characterReferenceOnly: characterJobResults.some(result => result.characterReferenceOnly === true)
         };
-      }
-
-      // Creative 2.5D art images are stored under their actual owning studio
-      // (Film image renderer), so explicitly bind their exact verified asset IDs
-      // to the dependent Games operation. Never infer an asset from a filename.
-      const generated2_5DVisualAssetIds = characterJobResults
-        .filter(result => result.characterCreated === true && result.assetRole && result.characterAssetId)
-        .map(result => result.characterAssetId);
-      const gameOperationWithVisuals = plannedOperations.find(operation =>
-        operation?.studioId === "games" && operation?.operation === "create_game" &&
-        operation?.parameters?.requires2_5DProductionAssets === true
-      );
-      if (gameOperationWithVisuals && generated2_5DVisualAssetIds.length) {
-        gameOperationWithVisuals.parameters = {
-          ...gameOperationWithVisuals.parameters,
-          upstreamAssetIds: [...new Set([
-            ...(Array.isArray(gameOperationWithVisuals.parameters.upstreamAssetIds)
-              ? gameOperationWithVisuals.parameters.upstreamAssetIds : []),
-            ...generated2_5DVisualAssetIds
-          ])]
-        };
-        executionPlan = { ...executionPlan, operations: plannedOperations };
       }
 
       // NYX CORE's structured plan is the sole authority for Film creation,
