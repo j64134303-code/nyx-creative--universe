@@ -6,6 +6,8 @@ import { listProjectAssets, refreshProjectAssetUrl, saveProjectAsset } from "./P
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGame2_5DHtml, buildGame2_5DFile } from "./Game2_5DGameRuntime.js";
+import { validateGame2_5DBlueprint } from "./Game2_5DBlueprint.js";
+import { validateGame2_5DProductionQuality } from "./Game2_5DProductionQuality.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
@@ -29,6 +31,108 @@ function download(blob,name){const url=URL.createObjectURL(blob),a=document.crea
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
 async function verifyGeneratedGame(html,name,metadata={}){const checked=await validateAndRepairGame({html,validate:async source=>inspectStudioArtifactFile(new File([source],name,{type:"text/html;charset=utf-8"}),"games",metadata)});if(!checked.validation.valid)throw new Error("NYX game self-repair stopped safely: "+(checked.validation.errors||["unknown validation error"]).join(", ")+". Diagnosis: "+checked.report.diagnostics.map(item=>item.message).join("; "));const file=new File([checked.html],name,{type:"text/html;charset=utf-8"});return {file,evidence:{status:checked.validation.status,checks:checked.validation.checks,evidence:checked.validation.evidence,selfRepair:checked.report}};}
 async function loadSavedGameHtml(asset){const refreshed=await refreshProjectAssetUrl(asset);const response=await fetch(refreshed.signedUrl);if(!response.ok)throw new Error("NYX could not reopen the saved game for testing.");const source=await response.text();const normalized=source.trim().toLowerCase();if(!normalized.startsWith("<!doctype html")&&!normalized.startsWith("<html"))throw new Error("The saved game file is not a valid standalone HTML game.");return source;}
+
+function get2_5DAssetRole(asset) {
+ const metadata=asset?.metadata||{};
+ return String(metadata.assetRole||metadata.characterBible?.assetRole||metadata.gameAudioRole||"").trim();
+}
+async function embedVerified2_5DAsset(asset) {
+ const refreshed=await refreshProjectAssetUrl(asset);
+ const url=refreshed?.signedUrl||asset?.signedUrl;
+ if(!url)throw new Error("A verified 2.5D handoff is missing its secure Project Files URL: "+String(asset?.file_name||asset?.id||"unknown asset"));
+ const response=await fetch(url);
+ if(!response.ok)throw new Error("NYX could not read the verified 2.5D handoff "+String(asset.file_name||asset.id)+" (HTTP "+response.status+").");
+ const blob=await response.blob();
+ if(!blob.size)throw new Error("The verified 2.5D handoff is empty: "+String(asset.file_name||asset.id));
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ let binary="";
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ const mime=refreshed?.mime_type||asset.mime_type||blob.type||"application/octet-stream";
+ return {source:"data:"+mime+";base64,"+btoa(binary),bytes:bytes.length};
+}
+/**
+ * Resolve the asset-role references authored by NYX's planner to the exact
+ * verified image/audio files produced by the declared upstream studios.
+ * This function only binds saved bytes and IDs; it never creates or edits
+ * the planner-authored world, objects, characters, objectives or mechanics.
+ */
+async function preparePlannerAuthored2_5DAssets(execution,operation) {
+ const parameters=operation?.parameters||{};
+ const suppliedBlueprint=parameters.sceneBlueprint||parameters.scene_blueprint||parameters.gameDesign?.sceneBlueprint||parameters.game_design?.scene_blueprint||parameters.worldBlueprint||parameters.world_blueprint;
+ if(!suppliedBlueprint||typeof suppliedBlueprint!=="object"||Array.isArray(suppliedBlueprint)){
+  throw new Error("NYX's planner did not supply its required versioned 2.5D scene blueprint. The Games executor will not invent a world or substitute a generic template.");
+ }
+ const handoffs=Array.isArray(execution?.handoffAssetRecords)?execution.handoffAssetRecords:[];
+ const imageRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="image"&&get2_5DAssetRole(asset));
+ const audioRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="audio"&&get2_5DAssetRole(asset));
+ const imageEntries=[];
+ const audioEntries=[];
+ let totalBytes=0;
+ for(const asset of imageRecords){
+  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)continue;
+  const embedded=await embedVerified2_5DAsset(asset);
+  totalBytes+=embedded.bytes;
+  imageEntries.push({
+   id:String(asset.id),source:embedded.source,role:get2_5DAssetRole(asset),
+   name:String(asset.metadata?.characterName||asset.file_name||asset.id),
+   width:Number(asset.metadata?.width||asset.metadata?.imageWidth||1024),
+   height:Number(asset.metadata?.height||asset.metadata?.imageHeight||576)
+  });
+ }
+ for(const asset of audioRecords){
+  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)continue;
+  const embedded=await embedVerified2_5DAsset(asset);
+  totalBytes+=embedded.bytes;
+  const role=get2_5DAssetRole(asset);
+  audioEntries.push({
+   id:String(asset.id),source:embedded.source,role,roles:[role],
+   name:String(asset.file_name||role),volume:role==="ambience"?0.34:0.82,loop:role==="ambience"
+  });
+ }
+ if(totalBytes>25*1024*1024)throw new Error("NYX's verified 2.5D image/audio handoffs exceed the 25 MB standalone package limit. The real assets must be optimized before the game can be saved.");
+ const suppliedManifest=parameters.assetManifest||parameters.asset_manifest||{};
+ const assetManifest={
+  version:1,
+  assets:[...(Array.isArray(suppliedManifest.assets)?suppliedManifest.assets.filter(asset=>asset?.id&&asset?.source):[]),...imageEntries],
+  audioAssets:[...(Array.isArray(suppliedManifest.audioAssets)?suppliedManifest.audioAssets.filter(asset=>asset?.id&&asset?.source):[]),...audioEntries]
+ };
+ const seenImages=new Set();
+ assetManifest.assets=assetManifest.assets.filter(asset=>!seenImages.has(String(asset.id))&&seenImages.add(String(asset.id)));
+ const seenAudio=new Set();
+ assetManifest.audioAssets=assetManifest.audioAssets.filter(asset=>!seenAudio.has(String(asset.id))&&seenAudio.add(String(asset.id)));
+ const blueprint=JSON.parse(JSON.stringify(suppliedBlueprint));
+ const imageIds=new Set(assetManifest.assets.map(asset=>String(asset.id)));
+ const imageRoles=new Map();
+ for(const asset of assetManifest.assets)if(asset.role&&!imageRoles.has(String(asset.role)))imageRoles.set(String(asset.role),String(asset.id));
+ const resolveVisual=visual=>{
+  if(!visual||typeof visual!=="object")return;
+  const role=String(visual.assetRole||"").trim();
+  if(!visual.assetId&&role&&imageRoles.has(role))visual.assetId=imageRoles.get(role);
+ };
+ for(const object of Array.isArray(blueprint.objects)?blueprint.objects:[]){
+  resolveVisual(object?.payload?.visual);
+  if(object?.payload&&!object.payload.visual)resolveVisual(object.payload);
+  for(const clip of Object.values(object?.animations||{})){
+   const role=String(clip?.assetRole||"").trim();
+   if(clip&&!clip.assetId&&role&&imageRoles.has(role))clip.assetId=imageRoles.get(role);
+   for(const frame of Array.isArray(clip?.frames)?clip.frames:[]){
+    const frameRole=String(frame?.assetRole||role).trim();
+    if(frame&&!frame.assetId&&frameRole&&imageRoles.has(frameRole))frame.assetId=imageRoles.get(frameRole);
+   }
+  }
+ }
+ for(const object of Array.isArray(blueprint.objects)?blueprint.objects:[]){
+  const visual=object?.payload?.visual||object?.payload||{};
+  if(visual.assetId&&!imageIds.has(String(visual.assetId)))throw new Error("NYX's scene blueprint references image asset "+String(visual.assetId)+" which is not present in its verified project handoffs.");
+ }
+ const schema=validateGame2_5DBlueprint(blueprint,assetManifest);
+ if(!schema.ok)throw new Error("NYX's planner-authored 2.5D blueprint failed schema validation: "+schema.errors.join("; "));
+ const requiredWorldElements=Array.isArray(parameters.requiredWorldElements)?parameters.requiredWorldElements:
+  Array.isArray(parameters.worldElements)?parameters.worldElements:[];
+ const quality=validateGame2_5DProductionQuality(blueprint,assetManifest,{requiredWorldElements});
+ if(!quality.ok)throw new Error("NYX's planner-authored 2.5D scene did not pass its production-quality gate: "+quality.errors.join("; "));
+ return {sceneBlueprint:blueprint,assetManifest,validation:{schema,quality:quality.evidence}};
+}
 async function saveGameSupportFiles({projectId,spec,assessment,execution,onProjectSaved,assetFiles=[],runtimeAssetBundle={}}){
  const base=fileName(spec.title);
  const records=[
