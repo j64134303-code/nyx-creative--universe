@@ -150,13 +150,24 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
       /NYX has created an executable Games Studio work order/i.test(assistantText),
       "NYX did not turn the creator's brief into an executable Games Studio order.");
 
-    await page.waitForFunction(() => {
-      const workspace = document.querySelector(".nyx-game-workspace");
-      const frame = workspace?.querySelector("iframe.nyx-game-preview");
-      const error = workspace?.querySelector(".nyx-game-error")?.innerText?.trim() || document.querySelector(".nyx-chat-error")?.innerText?.trim();
-      return Boolean(workspace && frame && frame.srcdoc.length > 1000 &&
-        workspace.querySelector('[aria-label="Manual playtest confirmation"]')) || Boolean(error);
-    }, null, { timeout: 12 * 60 * 1000 });
+    try {
+      await page.waitForFunction(() => {
+        const workspace = document.querySelector(".nyx-game-workspace");
+        const frame = workspace?.querySelector("iframe.nyx-game-preview");
+        const error = workspace?.querySelector(".nyx-game-error")?.innerText?.trim() || document.querySelector(".nyx-chat-error")?.innerText?.trim();
+        return Boolean(workspace && frame && frame.srcdoc.length > 1000 &&
+          workspace.querySelector('[aria-label="Manual playtest confirmation"]')) || Boolean(error);
+      }, null, { timeout: 12 * 60 * 1000 });
+    } catch (waitError) {
+      const visibleState = (await page.locator("body").innerText().catch(() => "")).slice(-7000);
+      throw new Error("NYX did not reach a saved playable 2.5D preview: " + JSON.stringify({
+        waitError: waitError?.message || String(waitError),
+        coreCalls: coreCalls.map(call => ({ status: call.status, error: call.body?.error, message: call.body?.message })),
+        browserErrors: browserErrors.slice(-30),
+        networkFailures: networkFailures.slice(-30),
+        visibleState
+      }));
+    }
     const workspace = page.locator(".nyx-game-workspace");
     const workspaceError = await workspace.locator(".nyx-game-error").allInnerTexts().catch(() => []);
     const chatErrors = await page.locator(".nyx-chat-error:visible").allInnerTexts().catch(() => []);
