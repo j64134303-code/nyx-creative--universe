@@ -69,7 +69,7 @@ async function preparePlannerAuthored2_5DAssets(execution,operation) {
  const audioEntries=[];
  let totalBytes=0;
  for(const asset of imageRecords){
-  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)continue;
+  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)throw new Error("Character Studio handoff "+String(asset.file_name||asset.id)+" did not pass saved-asset verification; NYX will not use an unverified image.");
   const embedded=await embedVerified2_5DAsset(asset);
   totalBytes+=embedded.bytes;
   imageEntries.push({
@@ -80,7 +80,7 @@ async function preparePlannerAuthored2_5DAssets(execution,operation) {
   });
  }
  for(const asset of audioRecords){
-  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)continue;
+  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)throw new Error("Audio Production handoff "+String(asset.file_name||asset.id)+" did not pass saved-asset verification; NYX will not use unverified sound.");
   const embedded=await embedVerified2_5DAsset(asset);
   totalBytes+=embedded.bytes;
   const role=get2_5DAssetRole(asset);
