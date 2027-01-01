@@ -4609,7 +4609,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // Preserve the creator's current request and the leading orchestration
   // context, while allowing the trailing project manifest to be compacted.
   if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
-    const currentUserBudget = Math.min(3_500, remaining);
+    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? 3_500 : remaining, remaining);
     compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
     remaining -= compacted[currentUserIndex].content.length;
     assigned.add(currentUserIndex);
