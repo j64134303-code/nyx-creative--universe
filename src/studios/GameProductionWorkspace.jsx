@@ -6,6 +6,8 @@ import { listProjectAssets, refreshProjectAssetUrl, saveProjectAsset } from "./P
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGame2_5DHtml, buildGame2_5DFile } from "./Game2_5DGameRuntime.js";
+import { createGame2_5DSceneBlueprint, validateGame2_5DBlueprint } from "./Game2_5DBlueprint.js";
+import { validateGame2_5DProductionQuality } from "./Game2_5DProductionQuality.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
@@ -29,6 +31,85 @@ function download(blob,name){const url=URL.createObjectURL(blob),a=document.crea
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
 async function verifyGeneratedGame(html,name,metadata={}){const checked=await validateAndRepairGame({html,validate:async source=>inspectStudioArtifactFile(new File([source],name,{type:"text/html;charset=utf-8"}),"games",metadata)});if(!checked.validation.valid)throw new Error("NYX game self-repair stopped safely: "+(checked.validation.errors||["unknown validation error"]).join(", ")+". Diagnosis: "+checked.report.diagnostics.map(item=>item.message).join("; "));const file=new File([checked.html],name,{type:"text/html;charset=utf-8"});return {file,evidence:{status:checked.validation.status,checks:checked.validation.checks,evidence:checked.validation.evidence,selfRepair:checked.report}};}
 async function loadSavedGameHtml(asset){const refreshed=await refreshProjectAssetUrl(asset);const response=await fetch(refreshed.signedUrl);if(!response.ok)throw new Error("NYX could not reopen the saved game for testing.");const source=await response.text();const normalized=source.trim().toLowerCase();if(!normalized.startsWith("<!doctype html")&&!normalized.startsWith("<html"))throw new Error("The saved game file is not a valid standalone HTML game.");return source;}
+
+function assetRole(asset) {
+  const metadata = asset?.metadata || {};
+  return String(metadata.assetRole || metadata.gameAudioRole || metadata.characterBible?.assetRole || "").trim();
+}
+async function savedAssetAsDataUri(asset) {
+  const refreshed = await refreshProjectAssetUrl(asset);
+  const url = refreshed.signedUrl || asset?.signedUrl;
+  if (!url) throw new Error("A verified 2.5D asset is missing its secure storage URL: " + String(asset?.file_name || asset?.id || "unknown asset"));
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("NYX could not read the verified 2.5D asset " + String(asset.file_name || asset.id) + " (" + response.status + ").");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("The verified 2.5D asset is empty: " + String(asset.file_name || asset.id));
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  const mime = refreshed.mime_type || asset.mime_type || blob.type || "application/octet-stream";
+  return { source: "data:" + mime + ";base64," + btoa(binary), bytes: bytes.length };
+}
+async function prepareGame2_5DProductionInputs(execution, title, brief) {
+  const handoff = Array.isArray(execution?.handoffAssetRecords) ? execution.handoffAssetRecords : [];
+  const imageRecords = handoff.filter(asset => (asset.asset_type || asset.assetType) === "image" && assetRole(asset));
+  const audioRecords = handoff.filter(asset => (asset.asset_type || asset.assetType) === "audio" && assetRole(asset));
+  const playerRecord = imageRecords.find(asset => assetRole(asset) === "player");
+  const featureRecords = imageRecords.filter(asset => assetRole(asset).startsWith("feature-"));
+  const ambienceRecord = audioRecords.find(asset => assetRole(asset) === "ambience");
+  const footstepRecord = audioRecords.find(asset => assetRole(asset) === "footstep");
+  if (!playerRecord || featureRecords.length < 4) {
+    throw new Error("The 2.5D Games stage did not receive the verified player sprite and four environment-art handoffs from Character Studio. The game was not built with placeholders.");
+  }
+  if (!ambienceRecord || !footstepRecord) {
+    throw new Error("The 2.5D Games stage did not receive both verified ambience and footstep recordings from Audio Production. The game was not built without sound.");
+  }
+  const selectedImages = [playerRecord, ...featureRecords];
+  const imageEntries = [];
+  let totalBytes = 0;
+  for (const asset of selectedImages) {
+    const embedded = await savedAssetAsDataUri(asset);
+    totalBytes += embedded.bytes;
+    imageEntries.push({
+      id: String(asset.id),
+      source: embedded.source,
+      role: assetRole(asset),
+      name: String(asset.metadata?.characterName || asset.file_name || asset.id),
+      width: Number(asset.metadata?.imageWidth || asset.metadata?.width || (assetRole(asset) === "player" ? 1024 : 768)),
+      height: Number(asset.metadata?.imageHeight || asset.metadata?.height || (assetRole(asset) === "player" ? 576 : 768))
+    });
+  }
+  const audioEntries = [];
+  for (const [asset, role] of [[ambienceRecord, "ambience"], [footstepRecord, "footstep"]]) {
+    const embedded = await savedAssetAsDataUri(asset);
+    totalBytes += embedded.bytes;
+    audioEntries.push({
+      id: String(asset.id),
+      source: embedded.source,
+      role,
+      roles: [role],
+      name: String(asset.file_name || role),
+      volume: role === "ambience" ? 0.34 : 0.82,
+      loop: role === "ambience"
+    });
+  }
+  if (totalBytes > 25 * 1024 * 1024) {
+    throw new Error("The verified 2.5D artwork and audio exceed the 25 MB standalone game limit. NYX must optimize the real assets before saving.");
+  }
+  const assetManifest = { version: 1, assets: imageEntries, audioAssets: audioEntries };
+  const sceneBlueprint = createGame2_5DSceneBlueprint({ title, brief, assetManifest });
+  const schemaValidation = validateGame2_5DBlueprint(sceneBlueprint, assetManifest);
+  if (!schemaValidation.ok) {
+    throw new Error("The generated 2.5D scene blueprint failed schema validation: " + schemaValidation.errors.join("; "));
+  }
+  const qualityValidation = validateGame2_5DProductionQuality(sceneBlueprint, assetManifest);
+  if (!qualityValidation.ok) {
+    throw new Error("The generated 2.5D scene failed its production-quality gate: " + qualityValidation.errors.join("; "));
+  }
+  return { sceneBlueprint, assetManifest, validation: qualityValidation.evidence };
+}
 async function saveGameSupportFiles({projectId,spec,assessment,execution,onProjectSaved,assetFiles=[],runtimeAssetBundle={}}){
  const base=fileName(spec.title);
  const records=[
