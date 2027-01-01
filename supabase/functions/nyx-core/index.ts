@@ -4627,9 +4627,12 @@ async function runNYXIntelligence(
 
   // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
   // 4,096-token budget and a compact, provider-neutral recovery request.
-  const recoveryOptions: NYXProviderCallOptions = {
-    // Keep fallback within the smaller output ceilings of free OpenRouter models,
-    // and leave TPM headroom for Groq rather than requesting a 4k-token answer.
+  const groqRecoveryOptions: NYXProviderCallOptions = {
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
+    maxTokens: Math.max(1_600, Math.min(4_096, boundedOptions.maxTokens ?? 2_000)),
+    jsonMode: false
+  };
+  const openRouterRecoveryOptions: NYXProviderCallOptions = {
     maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
     maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
@@ -4651,7 +4654,7 @@ async function runNYXIntelligence(
       // response_format parameter. Never retry a timeout or a hard size error.
       if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
         try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
         } catch (retryError) {
           groqFailure = retryError;
           console.warn("NYX structured Groq recovery failed.", {
@@ -4664,7 +4667,7 @@ async function runNYXIntelligence(
 
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
+      return await callNYXProviderWithDiagnostics("openrouter", messages, openRouterRecoveryOptions);
     } catch (fallbackError) {
       console.error("NYX structured provider recovery exhausted.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
@@ -5645,7 +5648,7 @@ function buildStructuredOutputInstructions(
       ? "- UNIVERSAL ROUTING: there is no creator-selected active studio. Choose executionPlan.leadStudio from all twelve canonical studios by understanding the complete ordinary-language request and conversation context. The app's initial studio ID is only a technical compatibility host and MUST NOT bias lead selection. Do not default to Film & Video. Set supportingStudios only for other studios with concrete, necessary, executable operations. A single-studio request stays with that studio; never force collaboration."
       : "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
     "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
-    "- Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio in a plan. Other production workspaces dispatch one operation per studio; combine that studio’s requested sub-tasks and dependencies into the chosen operation’s structured parameters rather than emitting extra operations that the workspace would not execute. Do not drop requested work: if one connected operation cannot complete the combined request, state the missing capability clearly.",
+    "- Except for Film, Books, Games and Character Studio, assign at most one executable operation per studio. Character Studio explicitly supports multiple generate_character image jobs in one production run; issue one per distinct required image asset and preserve its planner-authored visualPrompt and characterBible.assetRole. Other production workspaces combine their subtasks into one operation.",
     "- Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax. Interpret ordinary typed language and voice transcription by intent and context. Route the request to the responsible studio automatically; only ask a question when an essential detail is genuinely missing.",
     "- For Film & Video operations, use operation names edit_timeline, create_timeline, import_media, render_video, generate_video, prepare_audio, create_storyboard, develop_script, search_videos, search_images, search_documents, search_audio, or create_document. When a film needs a newly designed visual character, assign Character Studio as a concrete supporting studio with operation generate_character and parameters characterName, visualPrompt and characterBible. This operation must generate an actual image reference, not only a written description. Use the saved identity reference and canon across Film, Animation and Voice whenever those studios have concrete work.",
     "- FILM DIRECTOR CONTRACT — REQUIRED FOR EVERY NEW VIDEO/FILM: For any Film request whose intended deliverable is moving video, put a complete story-specific scenePlan array in the Film operation parameters (prefer create_timeline; include generate_video when the plan is a direct AI video generation request). Do not return only a prompt, script, storyboard document, or generic beat list. Every scene must include id, title, storyPurpose, description, location, timeOfDay, durationSeconds, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transitionIn, transitionOut, props, soundCues and characters. Character entries must include stable id, name, visualDescription, wardrobe, action and emotion. Each scene longer than 30 seconds must contain a nested shots array; every shot needs a stable id, durationSeconds from 3 to 30, description/action, shotType, cameraMovement, cameraLens, framing and lighting. Nested shot durations must sum to their scene duration; all scene durations must sum to the requested target runtime. Do not force equal scene lengths, invent a generic template, or omit the ending. The scenePlan is an executable direction manifest for the Film editor and video queue, not a prose-only deliverable. Keep the plan compact: use 3–6 story-specific scenes, each 3–30 seconds, with concise field values; avoid a scene longer than 30 seconds so nested shots are unnecessary. Make all scene durations sum exactly to the requested runtime. Do not spend output tokens on long prose, duplicate summaries or optional written deliverables when the creator asked for a film.",
@@ -6057,6 +6060,7 @@ function buildCompactStudioExecutorContract(): string {
     "- Music Studio owns complete original music creation: songs, instrumentals, beats, melodies, chord progressions, arrangements, genre-specific rhythm sections and instrument parts. Use create_beat; set parameters.arrangement=true for a full instrumental arrangement and preserve the requested genre, tempo, instrumentation, structure and exclusions. The local engine currently renders procedural parts to WAV/stems; do not claim sampled/live performances or vocal singing unless a connected voice/audio provider actually supplies them.",
     "- Storytelling & Voice narration requires the connected speech provider and may fail; never claim a WAV until saved.",
     "- Game Creation's HTML5 engine creates a playable HTML file; testing is creator-led preview, not automated gameplay assertions.",
+    "- 2.5D / ISOMETRIC GAME CONTRACT — MANDATORY for any 2.5D, isometric, depth-layered or 2D-with-depth request. The Games create_game parameters MUST contain a NYX-authored sceneBlueprint (version:1, dimension:'2.5d', width, height, projectionMode, camera, worldBounds, ordered background/far/world/foreground layers, 10+ purposeful objects, playerId, dynamic human player body/controller/collider, authored idle and walk/run clips, interactive objective(s), visible fog, lighting and shadows) and assetManifest. The blueprint must describe this creator's actual world and mechanics; never copy a fixed template or invent the game's content outside the creator's brief. For visual references, blueprint objects use payload.visual.assetRole and animation clips use assetRole; do not invent future asset IDs, URLs or fake data URIs. Use exact existing asset IDs only when they appear in the supplied project inventory. If new art is needed, add one Character Studio generate_character operation per distinct player/world image, with imageMode:'character-reference', visualPrompt authored from the creator's brief, and characterBible.assetRole set to the exact role used by the blueprint. Multiple Character Studio image jobs are supported and run before Games. If real audio is needed, add one Audio Production create_sound_effect operation with parameters.assetRequests containing one entry per separate sound file; each entry has assetRole, layers, durationSeconds and a specific brief. Games must depend on characters:generate_character and audio:create_sound_effect when those assets are required. The Games executor will bind only exact verified saved handoff assets to the planner-authored assetRole references. If the scene, asset requests or dependencies cannot be produced, report the precise blocker and do not downgrade to 2D or save a fake game.",
     "- Character Studio's generate_character operation creates a real image reference through the connected image service.",
     "- Audio Production is the shared recorded-sound design department for every request, not only when the creator says “real”. Default to authentic recordings for all real-world sources (animals, people, nature, ambience, Foley and instruments). Search Openverse for direct playable files, accept only verified CC0, Public Domain, CC BY or CC BY-SA sources suitable for commercial reuse and modification, preserve attribution and source pages, import originals into the active project, decode and mix the exact saved source IDs, then save a playable WAV with provenance. Preserve requested species, instrument, scene mood, timing, layering, levels and exclusions. Never use oscillator/noise synthesis as a substitute for animals, laughter, wind, weather, footsteps or acoustic instruments. If no suitable licensed recording can be found, report the limitation and stop. Do not offer or generate a synthetic substitute unless the creator explicitly requests synthetic sound. Use mix_audio only with exact saved source asset IDs. Short cues and layered sound design belong to Audio; full songs and arrangements belong to Music.",
     "- Animation Studio's local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
@@ -6124,6 +6128,8 @@ async function generateNYXStructuredResponse(
   const intent = detectExplicitMemoryIntent(
     context.message
   );
+  const is2_5DGameRequest = /\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(context.message || ""));
+  const plannerOutputTokenBudget = is2_5DGameRequest ? 4_096 : 1_800;
 
   const messages =
     buildNYXConversationMessages(
@@ -6172,7 +6178,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+      { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
     );
   } catch (providerError) {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
@@ -6252,7 +6258,7 @@ async function generateNYXStructuredResponse(
       ];
       result = await runNYXIntelligence(
         repairMessages,
-        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(result.content);
       parsed = parseNYXOutput(result.content);
@@ -6308,7 +6314,7 @@ async function generateNYXStructuredResponse(
       ];
       const recoveredResult = await runNYXIntelligence(
         recoveryMessages,
-        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(recoveredResult.content);
       const recoveredParsed = parseNYXOutput(recoveredResult.content);
@@ -6803,7 +6809,7 @@ function assertNYXPlannerConsistency(
     // Film, Books and Games have explicit shared-workspace combiners in
     // StudioExecutionPipeline. Their planner stages must be allowed through
     // validation so the client can merge them into one real specialist job.
-    if (!["film", "books", "games"].includes(studioId) && count > 1) {
+    if (!["film", "books", "games", "characters"].includes(studioId) && count > 1) {
       throw new Error("Studio " + studioId + " received multiple operations, but its workspace accepts one combined operation per plan.");
     }
   }
