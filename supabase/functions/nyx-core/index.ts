@@ -6401,18 +6401,13 @@ async function generateNYXStructuredResponse(
         {
           role: "user" as const,
           content: [
-            "2.5D GAME WORK-ORDER COMPLETION — your previous JSON work order was incomplete. This is a mandatory repair, not permission to change or simplify the creator's game.",
-            "EXACT ORIGINAL CREATOR BRIEF:",
-            String(context.message || "").slice(0, 1_100),
-            "PREVIOUS INCOMPLETE PLAN JSON (reference only; preserve valid creator decisions):",
-            result.content.slice(0, 900),
-            "EXACT MISSING REQUIREMENTS DETECTED BY NYX VALIDATION:",
-            planIssues.join("; ").slice(0, 900),
-            "Return one complete valid NYX JSON work order. Preserve the exact original brief, title, genre, story, world, characters and mechanics. Do not replace the game with a template.",
-            "The Games create_game parameters must contain your own complete version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. The blueprint must contain the creator's actual world, 10+ purposeful objects, four depth planes, a dynamic human player/controller, idle and movement clips, objective targets, fog and authored lights.",
-            "Use assetRole references in scene object visuals and animation clips. Never fabricate asset IDs or URLs. For missing visuals, add one Character Studio generate_character operation per distinct image, with imageMode character-reference, a specific visualPrompt you author from the creator's brief, and characterBible.assetRole matching the blueprint. Multiple Character Studio image operations are allowed.",
-            "For missing audio, add one Audio Production create_sound_effect operation with assetRequests containing separate ambience and footstep entries, each with its own layers, durationSeconds and brief. Make Games depend on every required upstream studio.",
-            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved. Project context: " + String(context.studioContext || "").slice(0, 250)
+            "2.5D PLAN REPAIR: the prior plan failed NYX validation. Complete it without changing or simplifying the creator's game.",
+            "ORIGINAL CREATOR BRIEF: " + String(context.message || "").slice(0, 1_500),
+            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 500),
+            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 800),
+            "Required: a complete NYX-authored version-1 2.5d sceneBlueprint in games:create_game, 10+ purposeful brief-specific objects, four depth planes, a dynamic human player, idle and movement clips, interactable objective(s), fog, lights, assetManifest and requiredWorldElements.",
+            "Use assetRole references, never invented IDs or URLs. For missing art, add one Character Studio generate_character job per image with a planner-authored visualPrompt and characterBible.assetRole. For missing audio, add one Audio Production create_sound_effect operation with separate ambience and footstep assetRequests. Make Games depend on required upstream studios. Use exact existing saved asset IDs only.",
+            "Project asset context: " + String(context.studioContext || "").slice(0, 150)
           ].join("\n")
         }
       ];
