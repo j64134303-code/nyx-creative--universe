@@ -224,7 +224,7 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  assert.match(core, /maxTokens: plannerOutputTokenBudget, jsonMode: true/);
  assert.match(core, /groqRecoveryOptions/);
  assert.match(core, /openRouterRecoveryOptions/);
- assert.match(core, /!\\["film", "books", "games", "characters"\\]\\.includes\\(studioId\\)/);
+ assert.ok(core.includes('if (!["film", "books", "games", "characters"].includes(studioId)'));
 });
 
 
