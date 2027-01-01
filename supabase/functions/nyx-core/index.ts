@@ -6968,21 +6968,42 @@ function assertStructuredPlannerEnvelope(content: string): void {
 
   for (const [index, operation] of plan.operations.entries()) {
     if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
-    const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
+    const executor = isPlainObject(operation.executor) ? operation.executor : {};
+    const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
+    const actionObject = isPlainObject(operation.action) ? operation.action : {};
+    const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
+    const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawStudioId = readString(
+      operation.studioId, operation.studio_id, operation.studio, operation.ownerStudio,
+      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio
+    ) || "";
     const studioId = normalizeNYXPlannerStudioId(rawStudioId);
     if (studioId !== rawStudioId) operation.studioId = studioId;
-    const rawOperationName = typeof operation.operation === "string" ? operation.operation : "";
+    const rawOperationName = readString(
+      operation.operation, operation.operationName, operation.operation_name, operation.action,
+      operation.tool, operation.toolName, operation.name, actionObject.name, operationObject.name,
+      executor.operation, executor.action, executor.tool
+    ) || "";
     const operationName = normalizeNYXPlannerOperationName(studioId, rawOperationName);
     if (operationName !== rawOperationName) operation.operation = operationName;
     if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
+      const operationKeys = Object.keys(operation).slice(0, 16).join(",");
       throw new Error("Planner operation " + (index + 1) + " has no connected studio executor (" +
-        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") + ").");
+        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") +
+        "; keys: " + (operationKeys || "none") + ").");
+    }
+    if (!isPlainObject(operation.parameters)) {
+      const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
+        .find(value => isPlainObject(value));
+      if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
     }
     if (!isPlainObject(operation.parameters)) {
       throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
     }
-    if (!Array.isArray(operation.dependsOn) ||
-        operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
+    if (!Array.isArray(operation.dependsOn)) {
+      operation.dependsOn = Array.isArray(operation.dependencies) ? operation.dependencies : [];
+    }
+    if (operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
     }
   }
