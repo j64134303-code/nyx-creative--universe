@@ -1235,3 +1235,10 @@ test("Audio Production saves separate NYX-planned audio roles from one operation
  assert.match(audio, /assetRole:String\(request\.assetRole\|\|""\)/);
  assert.match(audio, /createdAssets\.push\(created\.asset\.id\)/);
 });
+
+test("2.5D live acceptance serializes with other provider-heavy E2E runs",()=>{
+ const workflow=readFileSync(new URL("../.github/workflows/nyx-live-chat-to-2-5d-game.yml",import.meta.url),"utf8");
+ assert.match(workflow,/group: nyx-live-chat-to-game-test/);
+ assert.match(workflow,/cancel-in-progress: false/);
+ assert.match(workflow,/OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
+});
