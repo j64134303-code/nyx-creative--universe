@@ -6969,20 +6969,23 @@ function assertStructuredPlannerEnvelope(content: string): void {
   for (const [index, operation] of plan.operations.entries()) {
     if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
     const executor = isPlainObject(operation.executor) ? operation.executor : {};
+    const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
+    const executorAction = isPlainObject(executor.action) ? executor.action : {};
     const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
     const actionObject = isPlainObject(operation.action) ? operation.action : {};
     const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
     const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
     const rawStudioId = readString(
-      operation.studioId, operation.studio_id, operation.studio, operation.ownerStudio,
-      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio
+      operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
+      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio,
+      executorStudio.id, executorStudio.name
     ) || "";
     const studioId = normalizeNYXPlannerStudioId(rawStudioId);
     if (studioId !== rawStudioId) operation.studioId = studioId;
     const rawOperationName = readString(
-      operation.operation, operation.operationName, operation.operation_name, operation.action,
-      operation.tool, operation.toolName, operation.name, actionObject.name, operationObject.name,
-      executor.operation, executor.action, executor.tool
+      operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
+      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, operationObject.name,
+      executor.operation, executor.action, executor.tool, executorAction.name
     ) || "";
     const operationName = normalizeNYXPlannerOperationName(studioId, rawOperationName);
     if (operationName !== rawOperationName) operation.operation = operationName;
