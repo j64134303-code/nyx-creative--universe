@@ -227,7 +227,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_document","create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
   if(!op)return;
   const rawParameters=op.parameters||{};
-  const requestText=[execution.message,execution.userMessage,execution.request,rawParameters.perspective,rawParameters.dimension].filter(Boolean).join(" ");
+  const requestText=[execution.message,execution.userMessage,execution.request,rawParameters.brief,rawParameters.prompt,rawParameters.description,rawParameters.idea,rawParameters.perspective,rawParameters.dimension].filter(Boolean).join(" ");
   const explicit2_5DRequest=/\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(requestText);
   const preparedForExecution=prepared2_5DInputs?.executionId===execution.id?prepared2_5DInputs:null;
   if(explicit2_5DRequest&&op.operation==="create_game"&&!preparedForExecution){
