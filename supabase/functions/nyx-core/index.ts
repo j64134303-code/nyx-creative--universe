@@ -4600,7 +4600,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // before the exact current user request. Reserve it explicitly so large
   // project manifests or conversation history cannot evict critical schemas.
   if (compactSystemIndex >= 0 && compactSystemIndex !== firstSystemIndex && remaining > 0) {
-    const compactSystemBudget = Math.min(3_000, Math.floor(maxChars * 0.34), remaining);
+    const compactSystemBudget = Math.min(2_500, Math.floor(maxChars * 0.28), remaining);
     compacted[compactSystemIndex].content = messages[compactSystemIndex].content.slice(0, compactSystemBudget);
     remaining -= compacted[compactSystemIndex].content.length;
     assigned.add(compactSystemIndex);
@@ -4609,7 +4609,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // Preserve the creator's current request and the leading orchestration
   // context, while allowing the trailing project manifest to be compacted.
   if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
-    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? 3_500 : remaining, remaining);
+    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? 4_000 : remaining, remaining);
     compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
     remaining -= compacted[currentUserIndex].content.length;
     assigned.add(currentUserIndex);
@@ -6398,19 +6398,21 @@ async function generateNYXStructuredResponse(
       console.warn("NYX 2.5D planner work order requires a focused completion pass.", { issues: planIssues });
       const completionMessages = [
         ...messages,
-        { role: "assistant" as const, content: result.content.slice(0, 12_000) },
         {
           role: "user" as const,
           content: [
             "2.5D GAME WORK-ORDER COMPLETION — your previous JSON work order was incomplete. This is a mandatory repair, not permission to change or simplify the creator's game.",
-            "Exact missing requirements detected by NYX validation:",
+            "EXACT ORIGINAL CREATOR BRIEF:",
+            String(context.message || "").slice(0, 1_600),
+            "PREVIOUS INCOMPLETE PLAN JSON (reference only; preserve valid creator decisions):",
+            result.content.slice(0, 1_700),
+            "EXACT MISSING REQUIREMENTS DETECTED BY NYX VALIDATION:",
             ...planIssues.map(issue => "- " + issue),
             "Return one complete valid NYX JSON work order. Preserve the exact original brief, title, genre, story, world, characters and mechanics. Do not replace the game with a template.",
-            "The Games create_game parameters must contain your own complete version-1 2.5d sceneBlueprint and an assetManifest. The blueprint must contain the creator's actual world, 10+ purposeful objects, four depth planes, a dynamic human player/controller, idle and movement clips, objective targets, fog and authored lights.",
+            "The Games create_game parameters must contain your own complete version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. The blueprint must contain the creator's actual world, 10+ purposeful objects, four depth planes, a dynamic human player/controller, idle and movement clips, objective targets, fog and authored lights.",
             "Use assetRole references in scene object visuals and animation clips. Never fabricate asset IDs or URLs. For missing visuals, add one Character Studio generate_character operation per distinct image, with imageMode character-reference, a specific visualPrompt you author from the creator's brief, and characterBible.assetRole matching the blueprint. Multiple Character Studio image operations are allowed.",
             "For missing audio, add one Audio Production create_sound_effect operation with assetRequests containing separate ambience and footstep entries, each with its own layers, durationSeconds and brief. Make Games depend on every required upstream studio.",
-            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved.",
-            "Do not return an incomplete Games operation. If you cannot satisfy the contract, return no production operations and state the exact missing capability."
+            "Use existing saved project assets only by their exact IDs and sources in the supplied project inventory. Do not claim that planned assets are already saved. Project context: " + String(context.studioContext || "").slice(0, 500)
           ].join("\n")
         }
       ];
