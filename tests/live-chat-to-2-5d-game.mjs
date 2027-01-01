@@ -120,6 +120,28 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     const plan = [...coreCalls].reverse().map(call => call.body?.data || call.body).find(body => body?.executionPlan);
     assert.ok(plan?.executionPlan, "NYX chat did not return an executable studio plan.");
     const operations = plan.executionPlan.operations || [];
+    const gameOperation = operations.find(item => item?.studioId === "games" && item?.operation === "create_game");
+    assert.ok(gameOperation, "NYX did not return the required Games create_game operation.");
+    const gameParameters = gameOperation.parameters || {};
+    const plannedBlueprint = gameParameters.sceneBlueprint || gameParameters.scene_blueprint || gameParameters.gameDesign?.sceneBlueprint;
+    assert.ok(plannedBlueprint && plannedBlueprint.version === 1 && plannedBlueprint.dimension === "2.5d", "NYX planner did not author the required versioned 2.5D scene blueprint.");
+    assert.ok(Array.isArray(plannedBlueprint.objects) && plannedBlueprint.objects.length >= 10, "NYX planner's scene blueprint is incomplete.");
+    assert.ok(gameParameters.assetManifest && typeof gameParameters.assetManifest === "object", "NYX planner omitted its asset manifest.");
+    const plannedImages = gameParameters.assetManifest.assets || [];
+    const plannedAudio = gameParameters.assetManifest.audioAssets || [];
+    const characterJobs = operations.filter(item => item?.studioId === "characters" && item?.operation === "generate_character");
+    const audioOperation = operations.find(item => item?.studioId === "audio" && item?.operation === "create_sound_effect");
+    const audioRequests = audioOperation?.parameters?.assetRequests || [];
+    assert.ok(plannedImages.length >= 5 || characterJobs.length >= 5, "NYX did not plan the required real player and environment artwork.");
+    assert.ok(plannedAudio.length >= 2 || audioRequests.length >= 2, "NYX did not plan separate real ambience and footstep assets.");
+    if (characterJobs.length) {
+      assert.ok(characterJobs.every(item => item.parameters?.characterBible?.assetRole && item.parameters?.visualPrompt), "A Character Studio image job is missing its NYX-authored role or visual brief.");
+      assert.ok((gameOperation.dependsOn || []).some(value => String(value).startsWith("characters")), "Games is not explicitly dependent on Character Studio.");
+    }
+    if (audioOperation) {
+      assert.ok(audioRequests.some(item => item.assetRole === "ambience") && audioRequests.some(item => item.assetRole === "footstep"), "NYX did not plan both required audio roles.");
+      assert.ok((gameOperation.dependsOn || []).some(value => String(value).startsWith("audio")), "Games is not explicitly dependent on Audio Production.");
+    }
     const assistantText = (await page.locator(".nyx-chat-message.assistant").allInnerTexts()).join("\n");
     assert.ok(operations.some(item => item?.studioId === "games" && item?.operation === "create_game") ||
       /NYX has created an executable Games Studio work order/i.test(assistantText),
@@ -128,10 +150,22 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     await page.waitForFunction(() => {
       const workspace = document.querySelector(".nyx-game-workspace");
       const frame = workspace?.querySelector("iframe.nyx-game-preview");
+      const error = workspace?.querySelector(".nyx-game-error")?.innerText?.trim();
       return Boolean(workspace && frame && frame.srcdoc.length > 1000 &&
-        workspace.querySelector('[aria-label="Manual playtest confirmation"]'));
+        workspace.querySelector('[aria-label="Manual playtest confirmation"]')) || Boolean(error);
     }, null, { timeout: 12 * 60 * 1000 });
     const workspace = page.locator(".nyx-game-workspace");
+    const workspaceError = await workspace.locator(".nyx-game-error").allInnerTexts().catch(() => []);
+    if (workspaceError.length) {
+      const visibleState = (await page.locator("body").innerText().catch(() => "")).slice(-5000);
+      throw new Error("NYX Games production stopped before the playable preview: " + JSON.stringify({
+        gameErrors: workspaceError,
+        coreCalls: coreCalls.map(call => ({ status: call.status, error: call.body?.error, message: call.body?.message })),
+        browserErrors: browserErrors.slice(-30),
+        networkFailures: networkFailures.slice(-30),
+        visibleState
+      }));
+    }
     const frameElement = page.locator("iframe.nyx-game-preview");
     const srcdoc = await frameElement.evaluate(frame => frame.srcdoc);
     assert.match(srcdoc, /createGame2_5DScene/, "The saved game did not embed the actual NYX 2.5D scene runtime.");
