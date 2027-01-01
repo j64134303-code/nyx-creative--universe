@@ -63,43 +63,74 @@ async function preparePlannerAuthored2_5DAssets(execution,operation) {
   throw new Error("NYX's planner did not supply its required versioned 2.5D scene blueprint. The Games executor will not invent a world or substitute a generic template.");
  }
  const handoffs=Array.isArray(execution?.handoffAssetRecords)?execution.handoffAssetRecords:[];
- const imageRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="image"&&get2_5DAssetRole(asset));
- const audioRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="audio"&&get2_5DAssetRole(asset));
+ const allImageRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="image");
+ const allAudioRecords=handoffs.filter(asset=>(asset.asset_type||asset.assetType)==="audio");
+ const suppliedManifest=parameters.assetManifest||parameters.asset_manifest||{};
+ const suppliedImages=Array.isArray(suppliedManifest.assets)?suppliedManifest.assets:[];
+ const suppliedAudio=Array.isArray(suppliedManifest.audioAssets)?suppliedManifest.audioAssets:[];
  const imageEntries=[];
  const audioEntries=[];
+ const usedImageIds=new Set();
+ const usedAudioIds=new Set();
  let totalBytes=0;
- for(const asset of imageRecords){
-  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)throw new Error("Character Studio handoff "+String(asset.file_name||asset.id)+" did not pass saved-asset verification; NYX will not use an unverified image.");
+ const assertVerifiedHandoff=(asset,label)=>{
+  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false){
+   throw new Error(label+" handoff "+String(asset.file_name||asset.id)+" did not pass saved-asset verification; NYX will not use an unverified asset.");
+  }
+ };
+ const embedImageRecord=async(asset,entry={})=>{
+  assertVerifiedHandoff(asset,"Character Studio");
   const embedded=await embedVerified2_5DAsset(asset);
   totalBytes+=embedded.bytes;
-  imageEntries.push({
-   id:String(asset.id),source:embedded.source,role:get2_5DAssetRole(asset),
-   name:String(asset.metadata?.characterName||asset.file_name||asset.id),
-   width:Number(asset.metadata?.width||asset.metadata?.imageWidth||1024),
-   height:Number(asset.metadata?.height||asset.metadata?.imageHeight||576)
-  });
+  const role=String(entry.role||get2_5DAssetRole(asset)||"").trim();
+  return {
+   id:String(asset.id),source:embedded.source,...(role?{role}:{}),
+   name:String(entry.name||asset.metadata?.characterName||asset.file_name||asset.id),
+   width:Number(entry.width||asset.metadata?.width||asset.metadata?.imageWidth||1024),
+   height:Number(entry.height||asset.metadata?.height||asset.metadata?.imageHeight||576)
+  };
+ };
+ const embedAudioRecord=async(asset,entry={})=>{
+  assertVerifiedHandoff(asset,"Audio Production");
+  const embedded=await embedVerified2_5DAsset(asset);
+  totalBytes+=embedded.bytes;
+  const role=String(entry.role||(Array.isArray(entry.roles)?entry.roles[0]:"")||get2_5DAssetRole(asset)||"").trim();
+  const roles=Array.isArray(entry.roles)?entry.roles.map(String):role?[role]:[];
+  return {
+   id:String(asset.id),source:embedded.source,...(role?{role}:{}),roles,
+   name:String(entry.name||asset.file_name||role||asset.id),
+   volume:Number.isFinite(Number(entry.volume))?Number(entry.volume):(role==="ambience"?0.34:0.82),
+   loop:entry.loop===true||role==="ambience"
+  };
+ };
+ for(const entry of suppliedImages){
+  const id=String(entry?.id||"");
+  const asset=allImageRecords.find(record=>String(record.id)===id);
+  if(!id||!asset)throw new Error("NYX's image manifest references "+(id||"an empty ID")+" but that exact saved image was not delivered to Games. Add the existing asset ID to upstreamAssetIds or request a new Character Studio image.");
+  imageEntries.push(await embedImageRecord(asset,entry));
+  usedImageIds.add(id);
  }
- for(const asset of audioRecords){
-  if(asset.metadata?.handoffReady!==true||asset.metadata?.qualityStatus!=="verified"||asset.metadata?.artifactValidation?.valid===false)throw new Error("Audio Production handoff "+String(asset.file_name||asset.id)+" did not pass saved-asset verification; NYX will not use unverified sound.");
-  const embedded=await embedVerified2_5DAsset(asset);
-  totalBytes+=embedded.bytes;
-  const role=get2_5DAssetRole(asset);
-  audioEntries.push({
-   id:String(asset.id),source:embedded.source,role,roles:[role],
-   name:String(asset.file_name||role),volume:role==="ambience"?0.34:0.82,loop:role==="ambience"
-  });
+ for(const asset of allImageRecords){
+  const role=get2_5DAssetRole(asset),id=String(asset.id);
+  if(!role||usedImageIds.has(id))continue;
+  imageEntries.push(await embedImageRecord(asset));
+  usedImageIds.add(id);
+ }
+ for(const entry of suppliedAudio){
+  const id=String(entry?.id||"");
+  const asset=allAudioRecords.find(record=>String(record.id)===id);
+  if(!id||!asset)throw new Error("NYX's audio manifest references "+(id||"an empty ID")+" but that exact saved sound was not delivered to Games. Add the existing asset ID to upstreamAssetIds or request a new Audio Production asset.");
+  audioEntries.push(await embedAudioRecord(asset,entry));
+  usedAudioIds.add(id);
+ }
+ for(const asset of allAudioRecords){
+  const role=get2_5DAssetRole(asset),id=String(asset.id);
+  if(!role||usedAudioIds.has(id))continue;
+  audioEntries.push(await embedAudioRecord(asset));
+  usedAudioIds.add(id);
  }
  if(totalBytes>25*1024*1024)throw new Error("NYX's verified 2.5D image/audio handoffs exceed the 25 MB standalone package limit. The real assets must be optimized before the game can be saved.");
- const suppliedManifest=parameters.assetManifest||parameters.asset_manifest||{};
- const assetManifest={
-  version:1,
-  assets:[...(Array.isArray(suppliedManifest.assets)?suppliedManifest.assets.filter(asset=>asset?.id&&asset?.source):[]),...imageEntries],
-  audioAssets:[...(Array.isArray(suppliedManifest.audioAssets)?suppliedManifest.audioAssets.filter(asset=>asset?.id&&asset?.source):[]),...audioEntries]
- };
- const seenImages=new Set();
- assetManifest.assets=assetManifest.assets.filter(asset=>!seenImages.has(String(asset.id))&&seenImages.add(String(asset.id)));
- const seenAudio=new Set();
- assetManifest.audioAssets=assetManifest.audioAssets.filter(asset=>!seenAudio.has(String(asset.id))&&seenAudio.add(String(asset.id)));
+ const assetManifest={version:1,assets:imageEntries,audioAssets:audioEntries};
  const blueprint=JSON.parse(JSON.stringify(suppliedBlueprint));
  const imageIds=new Set(assetManifest.assets.map(asset=>String(asset.id)));
  const imageRoles=new Map();
