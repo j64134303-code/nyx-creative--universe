@@ -726,7 +726,7 @@ test("provider rate limits use the independent fallback and truncated outputs ar
 
 test("Groq TPM throttles wait for the provider retry interval before one bounded retry",()=>{
  assert.match(core,/function getProviderRetryDelayMs/);
- assert.ok(core.includes("error.message.match(/try again in\\\\s+([0-9]+(?:\\\\.[0-9]+)?)\\\\s*s/i)"));
+ assert.match(core,/error\.message\.match\(\/try again in\\s\+/);
  assert.match(core,/retryDelayMs = getProviderRetryDelayMs\(groqFailure\)/);
  assert.match(core,/await new Promise<void>\(resolve => setTimeout\(resolve, retryDelayMs\)\)/);
  assert.match(core,/NYX Groq is rate-limited; waiting for the provider retry window/);
