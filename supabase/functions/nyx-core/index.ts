@@ -5601,7 +5601,7 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const playerId = String(blueprint.playerId || "");
   const player = objects.find(object => object?.id === playerId);
   if (!player || player.body?.type !== "dynamic" || player.controller?.enabled === false || !isPlainObject(player.controller)) issues.push("The scene blueprint needs a dynamic human player with an enabled controller.");
-  if (player && !isPlainObject(player.payload?.visual)) issues.push("The human player needs a structured visual asset reference.");
+  if (player && (!isPlainObject(player.payload?.visual) || !(player.payload.visual.assetRole || player.payload.visual.assetId))) issues.push("The human player needs a structured visual assetRole or exact existing assetId.");
   const animations = isPlainObject(player?.animations) ? player.animations : {};
   if (!Object.keys(animations).some(name => /idle|stand/i.test(name)) ||
       !Object.keys(animations).some(name => /walk|run|move/i.test(name))) issues.push("The human player needs planner-authored idle and movement animation clips.");
@@ -5650,8 +5650,8 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const audioOperation = operations.find(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
   const audioRequests = Array.isArray(audioOperation?.parameters?.assetRequests) ? audioOperation.parameters.assetRequests : [];
   const audioRoles = new Set([
-    ...manifestAudio.flatMap(asset => [asset.role, ...(Array.isArray(asset.roles) ? asset.roles : [])].map(String)),
-    ...audioRequests.map(request => String(request?.assetRole || ""))
+    ...manifestAudio.flatMap(asset => [asset.role, ...(Array.isArray(asset.roles) ? asset.roles : [])].map(value => String(value).toLowerCase())),
+    ...audioRequests.map(request => String(request?.assetRole || "").toLowerCase())
   ]);
   if (manifestAudio.length < 2 && audioRequests.length < 2) issues.push("The 2.5D build needs separate real ambience and footstep audio assets or two planner-authored Audio Production requests.");
   if (!audioRoles.has("ambience") || !audioRoles.has("footstep")) issues.push("The audio manifest or Audio Production requests must define ambience and footstep roles.");
@@ -5662,6 +5662,7 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
     Array.isArray(parameters.worldElements) ? parameters.worldElements : [];
   const environmentText = objects.filter(object => object?.id !== playerId)
     .map(object => [object?.id, object?.name, ...(Array.isArray(object?.tags) ? object.tags : [])].join(" ").toLowerCase()).join(" ");
+  if (requestedWorldElements.length < 4) issues.push("The Games operation must list at least four creator-requested world elements in requiredWorldElements.");
   for (const element of requestedWorldElements) {
     const label = String(element?.name || element?.label || element || "").trim().toLowerCase();
     if (label && !environmentText.includes(label)) issues.push("The scene is missing creator-requested world element " + label + ".");
