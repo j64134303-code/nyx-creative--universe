@@ -1203,12 +1203,16 @@ test("server planner validation permits multi-stage plans for Film, Books, Games
 test("2.5D Games binds only planner-authored asset roles to verified upstream handoffs", async () => {
  const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
  const quality = readFileSync(new URL("../src/studios/Game2_5DProductionQuality.js",import.meta.url),"utf8");
+ const core = readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
  assert.match(games, /preparePlannerAuthored2_5DAssets/);
  assert.match(games, /execution\?\.handoffAssetRecords/);
  assert.match(games, /characterBible\?\.assetRole/);
  assert.match(games, /gameAudioRole/);
  assert.match(games, /validateGame2_5DBlueprint/);
  assert.match(games, /validateGame2_5DProductionQuality/);
+ assert.match(games, /exact saved image was not delivered/);
+ assert.match(games, /exact saved sound was not delivered/);
+ assert.match(core, /upstreamAssetIds/);
  assert.match(games, /never creates or edits[\s\S]*planner-authored world/);
  assert.doesNotMatch(games, /createGame2_5DSceneBlueprint/);
  assert.match(quality, /requiredWorldElements/);
