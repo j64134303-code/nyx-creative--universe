@@ -148,6 +148,8 @@ export function createGame2_5DSceneBlueprint({ title = "NYX 2.5D Game", brief = 
     };
     const object = {
       ...layout,
+      type: "environment",
+      tags: [...(Array.isArray(layout.tags) ? layout.tags : []), "environment", role],
       payload: { visual: { kind: "image", assetId: String(asset.id), opacity: 1 } },
       shadow: { opacity: 0.32, scaleX: 0.9, scaleY: 0.2 }
     };
