@@ -724,6 +724,14 @@ test("provider rate limits use the independent fallback and truncated outputs ar
  assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
 });
 
+test("Groq TPM throttles wait for the provider retry interval before one bounded retry",()=>{
+ assert.match(core,/function getProviderRetryDelayMs/);
+ assert.match(core,/try again in\\s\+\(\[0-9\]\+\(\?:\\\.\[0-9\]\+\)\?\)\\s\+s/);
+ assert.match(core,/retryDelayMs = getProviderRetryDelayMs\(groqFailure\)/);
+ assert.match(core,/await new Promise<void>\(resolve => setTimeout\(resolve, retryDelayMs\)\)/);
+ assert.match(core,/NYX Groq is rate-limited; waiting for the provider retry window/);
+});
+
 test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
  const film=readFileSync(new URL("../src/studios/FilmTimelineEditor.jsx",import.meta.url),"utf8");
  assert.match(film,/isFullMix: asset\.metadata\?\.deliverableType === "multitrack-stereo-mix-wav"/);
