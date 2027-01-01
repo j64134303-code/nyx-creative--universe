@@ -5664,9 +5664,13 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
 
   const manifest = isPlainObject(parameters.assetManifest) ? parameters.assetManifest :
     isPlainObject(parameters.asset_manifest) ? parameters.asset_manifest : {};
-  const manifestImages = Array.isArray(manifest.assets) ? manifest.assets.filter(asset => isPlainObject(asset) && asset.id && asset.source) : [];
-  const manifestAudio = Array.isArray(manifest.audioAssets) ? manifest.audioAssets.filter(asset => isPlainObject(asset) && asset.id && asset.source) : [];
+  const manifestImages = Array.isArray(manifest.assets) ? manifest.assets.filter(asset => isPlainObject(asset) && asset.id) : [];
+  const manifestAudio = Array.isArray(manifest.audioAssets) ? manifest.audioAssets.filter(asset => isPlainObject(asset) && asset.id) : [];
   if (!isPlainObject(parameters.assetManifest) && !isPlainObject(parameters.asset_manifest)) issues.push("The Games operation must include an assetManifest.");
+  const upstreamAssetIds = new Set((Array.isArray(parameters.upstreamAssetIds) ? parameters.upstreamAssetIds : []).map(String));
+  for (const asset of [...manifestImages, ...manifestAudio]) {
+    if (!upstreamAssetIds.has(String(asset.id))) issues.push("Existing asset " + String(asset.id) + " must be listed in upstreamAssetIds so Games receives the exact verified saved handoff.");
+  }
   const characterJobs = operations.filter(operation => operation.studioId === "characters" && operation.operation === "generate_character");
   const characterRoles = new Set(characterJobs.map(operation => String(operation.parameters?.characterBible?.assetRole || "").trim()).filter(Boolean));
   const imageRoles = new Set([
