@@ -1644,8 +1644,10 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /options\.maxInputChars/);
   assert.match(core, /options\.maxTokens/);
   assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
-  assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
-  assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
+  assert.match(core, /const firstSystemIndex = systemIndices\[0\]/);
+  assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
+  assert.match(core, /const compactSystemBudget = Math\.min\(2_500/);
+  assert.match(core, /const currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? 4_000 : remaining, remaining\)/);
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
   assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
   assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
@@ -2887,7 +2889,8 @@ test("optional studio dependencies never delay independent execution order", () 
 test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 1)"));
-  assert.match(core, /maxTokens: 1_800/);
+  assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 4_096 : 1_800/);
+  assert.match(core, /maxTokens: plannerOutputTokenBudget/);
 });
 
 
