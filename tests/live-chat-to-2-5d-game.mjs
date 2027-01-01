@@ -170,8 +170,9 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
     assert.ok(imageAssets.length >= 5, "The world is missing authored image assets.");
     assert.ok(objects.filter(object => object.payload?.visual?.assetId && assetIds.has(object.payload.visual.assetId)).length >= 5, "Too few world objects use resolved authored artwork.");
     assert.ok(audioAssets.length >= 2, "The world is missing its real audio layers.");
-    assert.ok(audioAssets.some(asset => /ambience|ambient|music|wind|rain|ocean/i.test(String(asset.id))), "The world is missing its ambience/music asset.");
-    assert.ok(audioAssets.some(asset => /footstep|step/i.test(String(asset.id))), "The world is missing footstep audio.");
+    const audioRoles = audioAssets.map(asset => [asset.role, ...(Array.isArray(asset.roles) ? asset.roles : [])].join(" ").toLowerCase());
+    assert.ok(audioRoles.some(role => /ambience|ambient|music|wind|rain|ocean/i.test(role)), "The world is missing its verified ambience/music role.");
+    assert.ok(audioRoles.some(role => /footstep|step/i.test(role)), "The world is missing its verified footstep role.");
     assert.ok(blueprint.fog?.opacity > 0, "Atmospheric fog is not configured.");
     assert.ok(objects.some(object => object.light?.radius > 0), "The world has no authored radial light source.");
     assert.ok(target?.interactable === true, "The objective does not target a real interactable object.");
