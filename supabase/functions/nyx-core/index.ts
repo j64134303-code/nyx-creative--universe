@@ -4541,6 +4541,15 @@ async function callNYXProviderWithDiagnostics(
    5. GROQ FIRST, OPENROUTER FALLBACK
 ------------------------- */
 
+function getProviderRetryDelayMs(error: unknown): number {
+  if (!(error instanceof NYXProviderError) || error.status !== 429) return 0;
+  const retryMatch = error.message.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s/i);
+  if (!retryMatch) return 0;
+  const retrySeconds = Number(retryMatch[1]);
+  if (!Number.isFinite(retrySeconds) || retrySeconds <= 0) return 0;
+  return Math.max(500, Math.min(30_000, Math.ceil(retrySeconds * 1_000) + 500));
+}
+
 function canUseFallback(
   error: unknown
 ): boolean {
@@ -4561,9 +4570,9 @@ function canUseFallback(
   // Provider credentials are independent: a Groq auth failure must not
   // prevent trying a configured OpenRouter fallback.
   // A rate limit belongs to the provider, not necessarily to the request.
-  // Allow one attempt with the independent fallback provider; do not retry the
-  // same provider after a 429. A 413 indicates the bounded request is still too
-  // large and should use the deterministic recovery path instead.
+  // Allow one attempt with the independent fallback provider. A same-provider
+  // retry is permitted only after an explicit provider-supplied 429 retry delay;
+  // never retry a throttled request immediately. A 413 stays a hard size failure.
   if (error.status === 413) return false;
   // HTTP 400 can be model/provider-specific (for example, an unsupported
   // parameter or model capability). Try the independent fallback once;
@@ -4691,18 +4700,45 @@ async function runNYXIntelligence(
     }
   }
 
+  let fallbackFailure: unknown = null;
   if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
     try {
       return await callNYXProviderWithDiagnostics("openrouter", messages, openRouterRecoveryOptions);
-    } catch (fallbackError) {
-      console.error("NYX structured provider recovery exhausted.", {
+    } catch (error) {
+      fallbackFailure = error;
+      console.error("NYX structured OpenRouter fallback failed.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
+        fallbackStatus: error instanceof NYXProviderError ? error.status : undefined
       });
-      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
     }
   }
 
+  // A Groq TPM response often includes the precise time until its token window
+  // frees capacity. Wait once for that explicit interval, then retry the
+  // compact, non-JSON-mode request. This avoids a false total outage when the
+  // isolated E2E project has no second provider configured.
+  if (groqFailure instanceof NYXProviderError && groqFailure.status === 429) {
+    const retryDelayMs = getProviderRetryDelayMs(groqFailure);
+    if (retryDelayMs > 0) {
+      console.warn("NYX Groq is rate-limited; waiting for the provider retry window.", { retryDelayMs });
+      await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs));
+      try {
+        return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
+      } catch (retryError) {
+        console.error("NYX Groq retry after provider rate-limit window failed.", {
+          status: retryError instanceof NYXProviderError ? retryError.status : undefined
+        });
+        if (fallbackFailure) {
+          throw new Error("NYX could not obtain a complete structured work order. Groq remained rate-limited and the configured OpenRouter fallback also failed. No studio operations were started.");
+        }
+        throw retryError;
+      }
+    }
+  }
+
+  if (fallbackFailure) {
+    throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
+  }
   if (groqFailure instanceof Error) throw groqFailure;
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
 }
