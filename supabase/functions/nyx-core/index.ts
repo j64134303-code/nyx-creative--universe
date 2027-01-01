@@ -7007,6 +7007,10 @@ function assertStructuredPlannerEnvelope(content: string): void {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
     }
   }
+  // Reconcile studio assignments again after alias normalization so
+  // studio/action or nested executor operations are reflected in the canonical
+  // supporting-studio list before consistency checks.
+  normalizePlannerStudioAssignments(plan);
   assertNYXPlannerConsistency(plan);
 }
 
