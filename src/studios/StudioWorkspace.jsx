@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, isSubstantiveNewCreationRequest, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2165,17 +2165,9 @@ export default function StudioWorkspace({
       history: messages,
       activeWorkflow: activeWorkflowForIntent
     });
-    // Enforce new-task precedence at the submit boundary as well as inside
-    // the conversation classifier. A complete fresh creation brief must
-    // never enter saved-project recovery merely because stale chat state or
-    // an earlier classifier result says "continue".
-    const isSubstantiveNewCreationRequest =
-      creatorMessage.length >= 80 &&
-      /\\b(?:create|build|make|develop)\\b/i.test(creatorMessage) &&
-      /\\b(?:game|gameplay|project|film|video|song|track|book|story|campaign|animation)\\b/i.test(creatorMessage) &&
-      /\\b(?:now|please|called|named|titled|build|create|make|develop)\\b/i.test(creatorMessage) &&
-      !/\\b(?:resume|recover|continue|pick\\s+up)\\s+(?:(?:with|on)\\s+)?(?:(?:the|my|our)\\s+)?(?:existing|saved|earlier|previous|original)\\b[\\s\\S]{0,120}\\b(?:production(?:\\s+run)?|prototype|game|project|test|work|creation|build|recovery)\\b/i.test(creatorMessage);
-    if (isSubstantiveNewCreationRequest) conversationalIntent = null;
+    // Share the same tested new-task precedence as the local intent resolver.
+    // A fresh brief must not be routed into saved-project recovery by stale state.
+    if (isSubstantiveNewCreationRequest(creatorMessage)) conversationalIntent = null;
     // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
     // Clear local continuations/questions are resolved above. Every other
     // natural-language message, including new tests and ambiguous follow-ups,
@@ -2240,7 +2232,7 @@ export default function StudioWorkspace({
       // old run intact and give the new song its own project when necessary.
       const isNewSongCreationRequest =
         conversationalIntent?.intent !== "question" &&
-        /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
+        /\b(make|create|produce|generate|compose|record|sing|write)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,50}\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
