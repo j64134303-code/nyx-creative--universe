@@ -161,6 +161,8 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
 }
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
+ const preparing2_5DRef=useRef("");
+ const [prepared2_5DInputs,setPrepared2_5DInputs]=useState(null);
  const multiplayerRef=useRef(null),gameFrameRef=useRef(null),pressedKeysRef=useRef(new Set());
  const lanPeerRef=useRef(null),lanLocalIdRef=useRef(""),lanPressedKeysRef=useRef(new Set());
  const liveStreamManagerRef=useRef(null),liveStreamSetupRef=useRef(null),liveStreamRef=useRef(null),liveVideoRef=useRef(null),recorderRef=useRef(null),recordingChunksRef=useRef([]);
@@ -223,8 +225,30 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_document","create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
   if(!op)return;
-  handledExecution.current=execution.id;
   const rawParameters=op.parameters||{};
+  const requestText=[execution.message,execution.userMessage,execution.request,rawParameters.perspective,rawParameters.dimension].filter(Boolean).join(" ");
+  const explicit2_5DRequest=/\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(requestText);
+  const preparedForExecution=prepared2_5DInputs?.executionId===execution.id?prepared2_5DInputs:null;
+  if(explicit2_5DRequest&&op.operation==="create_game"&&!preparedForExecution){
+   if(preparing2_5DRef.current!==execution.id){
+    preparing2_5DRef.current=execution.id;
+    setBusy(true);setError("");setStatus("Verifying NYX-planned scene roles and binding the exact saved Character Studio and Audio Production handoffs…");
+    void preparePlannerAuthored2_5DAssets(execution,op)
+     .then(inputs=>{
+      setTwoFiveDBlueprint(inputs.sceneBlueprint);
+      setTwoFiveDAssetManifest(inputs.assetManifest);
+      setPrepared2_5DInputs({executionId:execution.id,...inputs});
+     })
+     .catch(error=>{
+      const reason=error?.message||"NYX could not bind and validate its planner-authored 2.5D scene.";
+      setError(reason);setStatus(reason);
+      onOperationFailed?.({studioId:"games",operation:op.operation,executionId:execution.id,error:reason});
+     })
+     .finally(()=>{preparing2_5DRef.current="";setBusy(false);});
+   }
+   return;
+  }
+  handledExecution.current=execution.id;
   // Combined planner work orders preserve each specialist sub-operation. Fold
   // their settings into the single Game workspace input, with the primary
   // create_game parameters taking precedence on conflicting fields.
@@ -312,8 +336,8 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // target. Planner labels such as ["desktop", "android"] describe devices,
   // not separate native engine adapters.
   const requestedTargetPlatforms=(browserPlatformerRequest||explicitBrowser2DRequest||crossDeviceBrowserRequest||explicit2_5DRequest)?["browser"]:(p.targetPlatforms||p.platforms||["browser"]);
-  const game2_5DBlueprint=p.sceneBlueprint||p.scene_blueprint||p.gameDesign?.sceneBlueprint||p.game_design?.scene_blueprint||p.worldBlueprint||p.world_blueprint||null;
-  const game2_5DAssetManifest=p.assetManifest||p.asset_manifest||(Array.isArray(p.assets)?{assets:p.assets}:{});
+  const game2_5DBlueprint=preparedForExecution?.sceneBlueprint||p.sceneBlueprint||p.scene_blueprint||p.gameDesign?.sceneBlueprint||p.game_design?.scene_blueprint||p.worldBlueprint||p.world_blueprint||null;
+  const game2_5DAssetManifest=preparedForExecution?.assetManifest||p.assetManifest||p.asset_manifest||(Array.isArray(p.assets)?{assets:p.assets}:{});
   const projectSpec=createGameProjectSpec({title:next.title,brief:creatorBrief,genres:explicitPlatformer?["platformer"]:(p.genres||p.genre),gameMode:explicitPlatformer?"platformer":(GAME_MODES.some(item=>item.id===String(p.gameMode||p.mode||""))?(p.gameMode||p.mode):"custom"),experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,localPlayerCount:next.localPlayers,requires3D:(explicitBrowser2DRequest||crossDeviceBrowserRequest||explicit2_5DRequest)?false:(p.requires3D||dimension==="3d"),sceneBlueprint:explicit2_5DRequest?game2_5DBlueprint:(!explicitBrowser2DRequest&&(p.requires3D||dimension==="3d"))?scene:null,levelCampaign,threeDProfile,assetManifest:explicit2_5DRequest?game2_5DAssetManifest:threeDAssetManifest,skeletons:characterRigs,targetPlatforms:requestedTargetPlatforms,coreMechanics:p.coreMechanics||p.mechanics,features:p.features||p.systems,sourceUniverse:p.sourceUniverse||p.sourceTitle,sourceTitle:p.sourceTitle,sourceType:p.sourceType||p.adaptationType,sourceMaterial:p.sourceMaterial,adaptationDirection:p.adaptationDirection,gameplayIdea:p.gameplayIdea,rightsStatus:p.rightsStatus,adultGame:p.adultGame||maturityInput.adultGame,matureContent:p.matureContent,ageRating:p.ageRating||ageRating,contentDescriptors:p.contentDescriptors||maturityInput.contentDescriptors,scenes:p.maturityScenes||maturityInput.scenes,monetization:p.monetization});
   setTargetPlatforms(projectSpec.targetPlatforms);setMonetization(projectSpec.monetization||[]);const buildAssessment=assessGameBuildRequirements(projectSpec);
   // Simple original 2D platformers are supported by NYX Canvas 2D. Keep them out
