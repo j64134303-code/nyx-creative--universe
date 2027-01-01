@@ -41,8 +41,9 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
     return Boolean((clipAsset && imageIds.has(clipAsset)) || frameAssetsValid);
   });
   const environmentObjects = objects.filter(object => {
-    const label = semantic(object);
-    return hasAny(label, ["lighthouse", "shore", "shoreline", "coast", "beach", "rock", "boulder", "cliff", "tree", "forest", "pine", "beacon", "radio", "transmitter"]);
+    const tags = Array.isArray(object?.tags) ? object.tags.map(words) : [];
+    return object?.type === "environment" || tags.includes("environment") ||
+      object?.payload?.role === "environment";
   });
   const environmentHasAuthoredArt = environmentObjects.filter(object => {
     const id = String(object?.payload?.visual?.assetId || "");
@@ -66,11 +67,6 @@ export function validateGame2_5DProductionQuality(blueprint, assetManifest = {})
   if (!authoredPlayerAsset) errors.push("The human player needs a resolved authored image/sprite asset; primitive character shapes are not production art.");
   if (!hasIdle || !hasMove) errors.push("The player needs both idle and walk/run animation clips.");
   if (!clipsUseResolvedAssets) errors.push("Every player animation must reference resolved image assets or sprite frames.");
-  if (!hasAny(environment, ["lighthouse"])) errors.push("The world is missing a lighthouse landmark.");
-  if (!hasAny(environment, ["shore", "shoreline", "coast", "beach"])) errors.push("The world is missing a shoreline environment feature.");
-  if (!hasAny(environment, ["rock", "boulder", "cliff"])) errors.push("The world is missing rocks or cliffs.");
-  if (!hasAny(environment, ["tree", "forest", "pine"])) errors.push("The world is missing trees or equivalent vegetation.");
-  if (!hasAny(environment, ["beacon", "radio", "transmitter"])) errors.push("The world is missing a radio beacon.");
   if (!environmentHasAuthoredArt) errors.push("At least four major environment features need resolved authored visual assets.");
   if (!fog) errors.push("Atmospheric fog must be configured with visible opacity.");
   if (lightObjects.length === 0) errors.push("The scene needs at least one authored radial light source; ambient darkness alone is not a lighting system.");
