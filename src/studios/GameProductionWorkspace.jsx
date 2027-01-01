@@ -105,6 +105,7 @@ async function preparePlannerAuthored2_5DAssets(execution,operation) {
  };
  for(const entry of suppliedImages){
   const id=String(entry?.id||"");
+  if(usedImageIds.has(id))throw new Error("NYX image manifest contains duplicate asset ID "+id+".");
   const asset=allImageRecords.find(record=>String(record.id)===id);
   if(!id||!asset)throw new Error("NYX's image manifest references "+(id||"an empty ID")+" but that exact saved image was not delivered to Games. Add the existing asset ID to upstreamAssetIds or request a new Character Studio image.");
   imageEntries.push(await embedImageRecord(asset,entry));
@@ -118,6 +119,7 @@ async function preparePlannerAuthored2_5DAssets(execution,operation) {
  }
  for(const entry of suppliedAudio){
   const id=String(entry?.id||"");
+  if(usedAudioIds.has(id))throw new Error("NYX audio manifest contains duplicate asset ID "+id+".");
   const asset=allAudioRecords.find(record=>String(record.id)===id);
   if(!id||!asset)throw new Error("NYX's audio manifest references "+(id||"an empty ID")+" but that exact saved sound was not delivered to Games. Add the existing asset ID to upstreamAssetIds or request a new Audio Production asset.");
   audioEntries.push(await embedAudioRecord(asset,entry));
