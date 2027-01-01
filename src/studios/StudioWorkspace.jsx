@@ -3128,6 +3128,7 @@ export default function StudioWorkspace({
         const characterName = String(parameters.characterName || "Original character").slice(0, 120);
         const suppliedCharacterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
+        const assetRole = String(parameters.assetRole || suppliedCharacterBible.assetRole || "").trim();
         const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || suppliedCharacterBible?.visualDescription || suppliedCharacterBible?.description || "").slice(0, 6500);
         const characterBible = Object.keys(suppliedCharacterBible).length
           ? suppliedCharacterBible
@@ -3137,7 +3138,7 @@ export default function StudioWorkspace({
           const reason = !projectForRequest
             ? "Character Studio needs a saved project before generating an identity."
             : "Character Studio received no usable visual design brief.";
-          characterJobResults.push({ operationIndex, characterName, characterCreated: false, characterIdentityVerified: false, characterAssetId: null, error: reason });
+          characterJobResults.push({ operationIndex, characterName, assetRole, characterCreated: false, characterIdentityVerified: false, characterAssetId: null, error: reason });
           characterMessages.push(reason + " This character stage remains incomplete.");
           continue;
         }
@@ -3187,7 +3188,7 @@ export default function StudioWorkspace({
               : "Character Studio saved a local concept reference for " + characterName + " only. It is not an approved identity and will not be handed to Animation.";
           characterMessages.push(message);
           characterJobResults.push({
-            operationIndex, characterName, characterCreated: characterOperationCompleted,
+            operationIndex, characterName, assetRole, characterCreated: characterOperationCompleted,
             characterIdentityVerified: verifiedIdentity, characterAssetId: generatedCharacter.id || null,
             characterReferenceOnly: imageMode !== "creative" && !verifiedIdentity, imageMode
           });
@@ -3195,7 +3196,7 @@ export default function StudioWorkspace({
           const reason = String(characterError?.message || "Character generation or identity verification failed.");
           characterMessages.push("Character Studio could not verify " + characterName + ": " + reason + ". No unverified identity will be handed to Animation.");
           characterJobResults.push({
-            operationIndex, characterName, characterCreated: false,
+            operationIndex, characterName, assetRole, characterCreated: false,
             characterIdentityVerified: false, characterAssetId: null, error: reason, imageMode
           });
         }
@@ -3216,6 +3217,28 @@ export default function StudioWorkspace({
           characterAssetId: verifiedCharacterAssetIds[0] || savedCharacterAssetIds[0] || null,
           characterReferenceOnly: characterJobResults.some(result => result.characterReferenceOnly === true)
         };
+      }
+
+      // Creative 2.5D art images are stored under their actual owning studio
+      // (Film image renderer), so explicitly bind their exact verified asset IDs
+      // to the dependent Games operation. Never infer an asset from a filename.
+      const generated2_5DVisualAssetIds = characterJobResults
+        .filter(result => result.characterCreated === true && result.assetRole && result.characterAssetId)
+        .map(result => result.characterAssetId);
+      const gameOperationWithVisuals = plannedOperations.find(operation =>
+        operation?.studioId === "games" && operation?.operation === "create_game" &&
+        operation?.parameters?.requires2_5DProductionAssets === true
+      );
+      if (gameOperationWithVisuals && generated2_5DVisualAssetIds.length) {
+        gameOperationWithVisuals.parameters = {
+          ...gameOperationWithVisuals.parameters,
+          upstreamAssetIds: [...new Set([
+            ...(Array.isArray(gameOperationWithVisuals.parameters.upstreamAssetIds)
+              ? gameOperationWithVisuals.parameters.upstreamAssetIds : []),
+            ...generated2_5DVisualAssetIds
+          ])]
+        };
+        executionPlan = { ...executionPlan, operations: plannedOperations };
       }
 
       // NYX CORE's structured plan is the sole authority for Film creation,
