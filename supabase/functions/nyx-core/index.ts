@@ -6896,6 +6896,40 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
   plan.supportingStudios = [];
 }
 
+function normalizePlannerOperationAliases(plan: Record<string, unknown>): void {
+  if (!Array.isArray(plan.operations)) return;
+  for (const operation of plan.operations) {
+    if (!isPlainObject(operation)) continue;
+    const executor = isPlainObject(operation.executor) ? operation.executor : {};
+    const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
+    const executorAction = isPlainObject(executor.action) ? executor.action : {};
+    const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
+    const actionObject = isPlainObject(operation.action) ? operation.action : {};
+    const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
+    const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawStudioId = readString(
+      operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
+      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio,
+      executorStudio.id, executorStudio.name
+    );
+    if (rawStudioId) operation.studioId = normalizeNYXPlannerStudioId(rawStudioId);
+    const rawOperationName = readString(
+      operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
+      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, operationObject.name,
+      executor.operation, executor.action, executor.tool, executorAction.name
+    );
+    if (rawOperationName) operation.operation = normalizeNYXPlannerOperationName(String(operation.studioId || ""), rawOperationName);
+    if (!isPlainObject(operation.parameters)) {
+      const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
+        .find(value => isPlainObject(value));
+      if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
+    }
+    if (!Array.isArray(operation.dependsOn)) {
+      operation.dependsOn = Array.isArray(operation.dependencies) ? operation.dependencies : [];
+    }
+  }
+}
+
 function assertStructuredPlannerEnvelope(content: string): void {
   const extracted = extractJSONContent(content);
   if (!extracted) throw new Error("The AI planner returned incomplete JSON.");
@@ -6945,6 +6979,7 @@ function assertStructuredPlannerEnvelope(content: string): void {
   // Never let invented orchestration labels block valid specialist work.
   // The registered operations—not the model's lead/supporting labels—define
   // which studios actually own this request.
+  normalizePlannerOperationAliases(plan);
   normalizePlannerStudioAssignments(plan);
 
   const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
