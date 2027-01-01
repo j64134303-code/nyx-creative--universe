@@ -53,7 +53,7 @@ jobs:
           supabase functions deploy nyx-core --project-ref "$E2E_PROJECT_REF" --yes
       - name: Exercise the exact built frontend against isolated NYX Core
         env:
-          NYX_E2E_APP_URL: http://127.0.0.1:4173
+          NYX_E2E_APP_URL: https://nyx-e2e.nyx-creative--universe.pages.dev
           NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           NYX_E2E_SUPABASE_ANON_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
         run: |
