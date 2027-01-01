@@ -2336,7 +2336,7 @@ test("project continuity shares labelled context only inside the exact project a
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const engine = await read("../src/studios/StudioEngine.js");
   const projectContext = await read("../src/studios/StudioProjectContext.js");
-  assert.match(workspace, /const projectHistoryMessages = previousMessages/);
+  assert.match(workspace, /const projectHistoryMessages = isNewCreationRequest \? \[\] : previousMessages/);
   assert.match(workspace, /listProjectConversations\(\{ projectId: projectForRequest \}\)/);
   assert.match(workspace, /selectProjectMemoryThreads\(projectThreads, projectForRequest, threadId, 8\)/);
   assert.match(workspace, /formatProjectMemoryThread\(item, await listStudioMessages\(item\.id\)\)/);
