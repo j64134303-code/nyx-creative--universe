@@ -25,6 +25,172 @@ function operationMatchesDependency(operation, dependency) {
  * ("music:create_beat"). Missing producers are treated as pre-existing inputs;
  * callers still pass only saved assets owned by the declared dependency studio.
  */
+/**
+ * Complete a 2.5D game work order with concrete visual/audio producers when
+ * the planner has not supplied a complete, verified asset manifest. The game
+ * stage depends on these real producers; no fake asset IDs or placeholder
+ * blueprint are inserted into the work order.
+ */
+export function ensure2_5DGameAssetDependencies(plan, brief = "") {
+  if (!plan || typeof plan !== "object" || !Array.isArray(plan.operations)) return plan;
+  const sourceBrief = String(brief || plan.brief || plan.request || "").trim();
+  if (!/\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(sourceBrief)) return plan;
+  const operations = plan.operations.map(operation => ({ ...operation, parameters: { ...(operation.parameters || {}) } }));
+  const gameIndex = operations.findIndex(operation => operation.studioId === "games" && operation.operation === "create_game");
+  if (gameIndex < 0) return plan;
+  const game = operations[gameIndex];
+  const suppliedBlueprint = game.parameters.sceneBlueprint || game.parameters.scene_blueprint ||
+    game.parameters.gameDesign?.sceneBlueprint || game.parameters.worldBlueprint || game.parameters.world_blueprint;
+  const suppliedManifest = game.parameters.assetManifest || game.parameters.asset_manifest || {};
+  const suppliedImages = Array.isArray(suppliedManifest.assets) ? suppliedManifest.assets : [];
+  const suppliedAudio = Array.isArray(suppliedManifest.audioAssets) ? suppliedManifest.audioAssets : [];
+  if (suppliedBlueprint && suppliedImages.length >= 5 && suppliedAudio.length >= 2) return plan;
+
+  const featureRules = [
+    { role: "lighthouse", label: "Lighthouse", pattern: /\blighthouse\b/i },
+    { role: "shoreline", label: "Shoreline", pattern: /\b(?:shoreline|shore|coast|beach)\b/i },
+    { role: "rocks", label: "Rocks", pattern: /\b(?:rocks?|boulders?|cliffs?)\b/i },
+    { role: "trees", label: "Trees", pattern: /\b(?:trees?|forest|pines?)\b/i },
+    { role: "beacon", label: "Radio Beacon", pattern: /\b(?:radio\s+beacon|beacon|transmitter)\b/i },
+    { role: "landmark", label: "Primary Landmark", pattern: /\b(?:tower|bridge|gate|temple|castle|building|station|monument)\b/i },
+    { role: "terrain", label: "Terrain Feature", pattern: /\b(?:path|road|trail|cliff|cave|valley|mountain|river|lake|dune|field)\b/i }
+  ];
+  const features = featureRules.filter(feature => feature.pattern.test(sourceBrief)).slice(0, 6);
+  for (const fallback of [
+    { role: "landmark", label: "Primary Landmark" },
+    { role: "terrain", label: "Terrain Feature" },
+    { role: "vegetation", label: "Vegetation Cluster" },
+    { role: "foreground", label: "Foreground Prop" }
+  ]) {
+    if (features.length >= 4) break;
+    if (!features.some(feature => feature.role === fallback.role)) features.push(fallback);
+  }
+
+  const characterSpecs = [
+    {
+      role: "player",
+      name: "NYX 2.5D Player",
+      prompt: "Create a clean 4-column by 2-row sprite sheet for the original human playable character in this game brief: " + sourceBrief +
+        ". One consistent full-body human character in every cell, transparent background, exact equal cells, no gutters, no labels, no text. First row: four subtle idle/breathing poses. Second row: four distinct sequential walking-cycle poses. Keep face, clothing, proportions and equipment identical across all eight frames. Professional hand-painted 2.5D adventure game sprite art."
+    },
+    ...features.map(feature => ({
+      role: "feature-" + feature.role,
+      name: "NYX 2.5D " + feature.label,
+      prompt: "Create one isolated, high-quality 2.5D isometric game environment prop: " + feature.label +
+        ". Derive its exact appearance, materials, weather, palette and story details from this complete game brief: " + sourceBrief +
+        ". Full object visible, transparent background, strong readable silhouette, cinematic hand-painted game art, no text, no labels, no UI."
+    }))
+  ];
+  const existingCharacterNames = new Set(operations
+    .filter(operation => operation.studioId === "characters" && operation.operation === "generate_character")
+    .map(operation => String(operation.parameters?.characterName || "").toLowerCase()));
+  const addedCharacters = characterSpecs.filter(spec => !existingCharacterNames.has(spec.name.toLowerCase()))
+    .map(spec => ({
+      studioId: "characters",
+      operation: "generate_character",
+      parameters: {
+        characterName: spec.name,
+        prompt: spec.prompt,
+        visualPrompt: spec.prompt,
+        imageMode: "creative",
+        assetRole: spec.role,
+        width: spec.role === "player" ? 1024 : 768,
+        height: spec.role === "player" ? 576 : 768,
+        characterBible: {
+          name: spec.name,
+          assetRole: spec.role,
+          description: spec.prompt,
+          visualDescription: spec.prompt,
+          imageMode: "creative"
+        }
+      },
+      dependsOn: []
+    }));
+
+  const existingAudioRoles = new Set(operations
+    .filter(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect")
+    .map(operation => String(operation.parameters?.assetRole || "").toLowerCase()));
+  const ambienceLayer = /\b(?:ocean|sea|shore|coast|beach|island)\b/i.test(sourceBrief)
+    ? "ocean waves ambience"
+    : /\b(?:forest|woods|trees|jungle)\b/i.test(sourceBrief)
+      ? "forest wind and birds ambience"
+      : /\b(?:subway|station|train|tunnel)\b/i.test(sourceBrief)
+        ? "subway station ambience"
+        : "environmental ambience matching the game setting";
+  const footstepLayer = /\b(?:gravel|rocks?|stone|shore|beach)\b/i.test(sourceBrief)
+    ? "human footsteps on wet gravel and stones"
+    : /\b(?:snow|ice)\b/i.test(sourceBrief)
+      ? "human footsteps crunching through snow"
+      : /\b(?:wood|floor|ship|deck)\b/i.test(sourceBrief)
+        ? "human footsteps on old wooden floorboards"
+        : "human footsteps on the game world's natural ground";
+  const audioSpecs = [
+    {
+      role: "ambience",
+      layers: [ambienceLayer, "wind moving through the environment"],
+      durationSeconds: 24,
+      brief: "Create a natural environmental ambience bed for this game. Use authentic licensed recordings only; no speech, no synthetic tones, no unrelated music. Setting: " + sourceBrief
+    },
+    {
+      role: "footstep",
+      layers: [footstepLayer],
+      durationSeconds: 10,
+      brief: "Create a close, readable player movement footstep recording for this game. Use an authentic licensed recording, not synthesized noise. Setting: " + sourceBrief
+    }
+  ];
+  const addedAudio = audioSpecs.filter(spec => !existingAudioRoles.has(spec.role)).map(spec => ({
+    studioId: "audio",
+    operation: "create_sound_effect",
+    parameters: {
+      assetRole: spec.role,
+      layers: spec.layers,
+      durationSeconds: spec.durationSeconds,
+      intensity: spec.role === "ambience" ? 0.55 : 0.72,
+      brief: spec.brief,
+      title: "NYX 2.5D " + spec.role
+    },
+    dependsOn: []
+  }));
+
+  const dependencies = [...new Set([
+    ...(Array.isArray(game.dependsOn) ? game.dependsOn : []),
+    ...(addedCharacters.length || operations.some(operation => operation.studioId === "characters" && operation.operation === "generate_character")
+      ? ["characters:generate_character"] : []),
+    ...(addedAudio.length || operations.some(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect")
+      ? ["audio:create_sound_effect"] : [])
+  ])];
+  operations[gameIndex] = {
+    ...game,
+    dependsOn: dependencies,
+    parameters: {
+      ...game.parameters,
+      requires2_5DProductionAssets: true,
+      requiredVisualAssetRoles: ["player", ...features.map(feature => "feature-" + feature.role)],
+      requiredAudioAssetRoles: ["ambience", "footstep"]
+    }
+  };
+  const nextOperations = [...operations, ...addedCharacters, ...addedAudio];
+  const supportingStudios = [...new Set([
+    ...(Array.isArray(plan.supportingStudios) ? plan.supportingStudios : []),
+    ...(addedCharacters.length || dependencies.some(value => String(value).startsWith("characters:")) ? ["characters"] : []),
+    ...(addedAudio.length || dependencies.some(value => String(value).startsWith("audio:")) ? ["audio"] : [])
+  ])].filter(studioId => studioId !== plan.leadStudio);
+  return {
+    ...plan,
+    mode: "create",
+    leadStudio: plan.leadStudio || "games",
+    supportingStudios,
+    operations: nextOperations,
+    twoFiveDAssetPreparation: {
+      required: true,
+      visualAssetCount: characterSpecs.length,
+      audioAssetCount: audioSpecs.length,
+      visualRoles: characterSpecs.map(spec => spec.role),
+      audioRoles: audioSpecs.map(spec => spec.role)
+    }
+  };
+}
+
 export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDIO_OPERATION_ORDER) {
   const entries = (Array.isArray(operations) ? operations : []).map((operation, index) => ({
     operation,
