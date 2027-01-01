@@ -2165,6 +2165,17 @@ export default function StudioWorkspace({
       history: messages,
       activeWorkflow: activeWorkflowForIntent
     });
+    // Enforce new-task precedence at the submit boundary as well as inside
+    // the conversation classifier. A complete fresh creation brief must
+    // never enter saved-project recovery merely because stale chat state or
+    // an earlier classifier result says "continue".
+    const isSubstantiveNewCreationRequest =
+      creatorMessage.length >= 80 &&
+      /\\b(?:create|build|make|develop)\\b/i.test(creatorMessage) &&
+      /\\b(?:game|gameplay|project|film|video|song|track|book|story|campaign|animation)\\b/i.test(creatorMessage) &&
+      /\\b(?:now|please|called|named|titled|build|create|make|develop)\\b/i.test(creatorMessage) &&
+      !/\\b(?:resume|recover|continue|pick\\s+up)\\s+(?:(?:with|on)\\s+)?(?:(?:the|my|our)\\s+)?(?:existing|saved|earlier|previous|original)\\b[\\s\\S]{0,120}\\b(?:production(?:\\s+run)?|prototype|game|project|test|work|creation|build|recovery)\\b/i.test(creatorMessage);
+    if (isSubstantiveNewCreationRequest) conversationalIntent = null;
     // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
     // Clear local continuations/questions are resolved above. Every other
     // natural-language message, including new tests and ambiguous follow-ups,
