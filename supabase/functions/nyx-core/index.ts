@@ -4574,23 +4574,49 @@ function canUseFallback(
 const MAX_PROVIDER_INPUT_CHARS = 18_000;
 
 function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxChars?: number): NYXProviderMessage[] {
-  const maxChars = Math.max(1000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
+  const maxChars = Math.max(1_000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
   let remaining = maxChars;
   const compacted = messages.map(message => ({ ...message, content: "" }));
-  const systemIndex = messages.findIndex(message => message.role === "system");
-  if (systemIndex >= 0) {
-    const systemBudget = Math.min(2_500, Math.max(1_400, Math.floor(maxChars * 0.5)));
-    const systemSource = messages[systemIndex].content;
+  const systemIndices = messages.map((message, index) => message.role === "system" ? index : -1).filter(index => index >= 0);
+  const firstSystemIndex = systemIndices[0] ?? -1;
+  const compactSystemIndex = systemIndices.length > 1 ? systemIndices[systemIndices.length - 1] : -1;
+  const currentUserIndex = messages.reduce((last, message, index) => message.role === "user" ? index : last, -1);
+  const assigned = new Set<number>();
+
+  if (firstSystemIndex >= 0) {
+    const systemBudget = Math.min(2_500, Math.max(1_400, Math.floor(maxChars * 0.28)));
+    const systemSource = messages[firstSystemIndex].content;
     const prefixBudget = Math.ceil(systemBudget * 0.65);
     const suffixBudget = Math.max(0, systemBudget - prefixBudget);
     const systemContent = systemSource.length <= systemBudget
       ? systemSource
-      : systemSource.slice(0, prefixBudget) + "\\n[NYX context compacted]\\n" + systemSource.slice(-suffixBudget);
-    compacted[systemIndex].content = systemContent;
+      : systemSource.slice(0, prefixBudget) + "\n[NYX identity context compacted]\n" + systemSource.slice(-suffixBudget);
+    compacted[firstSystemIndex].content = systemContent;
     remaining -= systemContent.length;
+    assigned.add(firstSystemIndex);
   }
+
+  // Structured planner calls append a compact executor contract immediately
+  // before the exact current user request. Reserve it explicitly so large
+  // project manifests or conversation history cannot evict critical schemas.
+  if (compactSystemIndex >= 0 && compactSystemIndex !== firstSystemIndex && remaining > 0) {
+    const compactSystemBudget = Math.min(3_500, Math.floor(maxChars * 0.39), remaining);
+    compacted[compactSystemIndex].content = messages[compactSystemIndex].content.slice(0, compactSystemBudget);
+    remaining -= compacted[compactSystemIndex].content.length;
+    assigned.add(compactSystemIndex);
+  }
+
+  // Preserve the creator's current request and the leading orchestration
+  // context, while allowing the trailing project manifest to be compacted.
+  if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
+    const currentUserBudget = Math.min(3_000, remaining);
+    compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
+    remaining -= compacted[currentUserIndex].content.length;
+    assigned.add(currentUserIndex);
+  }
+
   for (let index = messages.length - 1; index >= 0; index--) {
-    if (index === systemIndex || remaining <= 0) continue;
+    if (assigned.has(index) || remaining <= 0) continue;
     const content = messages[index].content.slice(0, remaining);
     compacted[index].content = content;
     remaining -= content.length;
