@@ -34,7 +34,7 @@ const waitForAssistant = async (page, previousCount, timeout = 9 * 60 * 1000) =>
 
 test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" });
   const page = await context.newPage();
   const supabaseUrl = process.env.NYX_E2E_SUPABASE_URL;
   const anonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
@@ -46,9 +46,11 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
   const appProjectRef = "wjlhqrzaihtsuhuyqcau";
   const appSupabaseHost = appProjectRef + ".supabase.co";
   const networkFailures = [];
-  await page.route(/^https:\/\/[^/]+\.supabase\.co\//, route => {
+  const routedSupabaseRequests = [];
+  await context.route(/^https:\/\/[^/]+\.supabase\.co\//, route => {
     const requestUrl = route.request().url();
     const host = new URL(requestUrl).hostname;
+    routedSupabaseRequests.push({ host, path: new URL(requestUrl).pathname });
     if (host === appSupabaseHost) {
       const headers = { ...route.request().headers(), apikey: anonKey };
       const redirectedUrl = requestUrl.replace(appSupabaseHost, isolatedHost);
@@ -99,6 +101,7 @@ test("real NYX chat creates, opens and runs a saved 2.5D game", { timeout: 24 * 
         coreCalls: coreCalls.map(call => ({ status: call.status, error: call.body?.error, message: call.body?.message })),
         browserErrors: browserErrors.slice(-30),
         networkFailures: networkFailures.slice(-30),
+        routedSupabaseRequests: routedSupabaseRequests.slice(-30),
         visibleState
       }));
     }
