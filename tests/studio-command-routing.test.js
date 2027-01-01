@@ -1198,3 +1198,27 @@ test("server planner validation permits multi-stage plans for Film, Books and Ga
  assert.match(core,/!\["film",\s*"books",\s*"games"\]\.includes\(studioId\)/);
  assert.match(core,/shared-workspace combiners in/);
 });
+
+
+test("2.5D Games binds only planner-authored asset roles to verified upstream handoffs", async () => {
+ const games = await read("../src/studios/GameProductionWorkspace.jsx");
+ const quality = await read("../src/studios/Game2_5DProductionQuality.js");
+ assert.match(games, /preparePlannerAuthored2_5DAssets/);
+ assert.match(games, /execution\?\.handoffAssetRecords/);
+ assert.match(games, /characterBible\?\.assetRole/);
+ assert.match(games, /gameAudioRole/);
+ assert.match(games, /validateGame2_5DBlueprint/);
+ assert.match(games, /validateGame2_5DProductionQuality/);
+ assert.match(games, /never creates or edits[\s\S]*planner-authored world/);
+ assert.doesNotMatch(games, /createGame2_5DSceneBlueprint/);
+ assert.match(quality, /requiredWorldElements/);
+ assert.doesNotMatch(quality, /lighthouse|shoreline|radio beacon/);
+});
+
+test("Audio Production saves separate NYX-planned audio roles from one operation", async () => {
+ const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
+ assert.match(audio, /assetRequests/);
+ assert.match(audio, /gameAudioRole:String\(assetRole\|\|""\)/);
+ assert.match(audio, /assetRole:String\(request\.assetRole\|\|""\)/);
+ assert.match(audio, /createdAssets\.push\(created\.asset\.id\)/);
+});
