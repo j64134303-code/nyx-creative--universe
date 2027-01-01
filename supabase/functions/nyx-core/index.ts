@@ -5637,8 +5637,9 @@ function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string)
   const animations = isPlainObject(player?.animations) ? player.animations : {};
   if (!Object.keys(animations).some(name => /idle|stand/i.test(name)) ||
       !Object.keys(animations).some(name => /walk|run|move/i.test(name))) issues.push("The human player needs planner-authored idle and movement animation clips.");
-  for (const [name, clip] of Object.entries(animations)) {
-    if (/idle|stand|walk|run|move/i.test(name) && !(clip?.assetRole || clip?.assetId || (Array.isArray(clip?.frames) && clip.frames.some(frame => frame?.assetRole || frame?.assetId)))) {
+  for (const [name, clipValue] of Object.entries(animations)) {
+    const clip = isPlainObject(clipValue) ? clipValue : {};
+    if (/idle|stand|walk|run|move/i.test(name) && !(clip.assetRole || clip.assetId || (Array.isArray(clip.frames) && clip.frames.some(frame => frame?.assetRole || frame?.assetId)))) {
       issues.push("Player animation " + name + " must reference its real sprite asset role or exact asset ID.");
     }
   }
