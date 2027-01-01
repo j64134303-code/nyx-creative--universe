@@ -51,32 +51,28 @@ jobs:
           fi
           echo "Deploying NYX Core to isolated E2E project $E2E_PROJECT_REF (not production)."
           supabase functions deploy nyx-core --project-ref "$E2E_PROJECT_REF" --yes
-      - name: Wait for the matching Cloudflare Pages preview
-        if: github.event_name == 'pull_request'
+      - name: Exercise the exact built frontend against isolated NYX Core
         env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          for attempt in $(seq 1 60); do
-            deployment_state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages") | (.conclusion // .status)] | last // ""')
-            if [ "$deployment_state" = "success" ]; then
-              if curl --fail --silent --show-error https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev/ >/dev/null; then
-                exit 0
-              fi
-            elif [ "$deployment_state" = "failure" ] || [ "$deployment_state" = "cancelled" ] || [ "$deployment_state" = "timed_out" ]; then
-              echo "Cloudflare Pages deployment failed: $deployment_state"
-              exit 1
-            fi
-            sleep 5
-          done
-          echo "Cloudflare Pages did not successfully deploy the exact PR commit."
-          exit 1
-      - name: Exercise real NYX chat and saved 2.5D game
-        env:
-          NYX_E2E_APP_URL: ${{ github.event_name == 'pull_request' && 'https://fix-studio-workspace-chunk-l.nyx-creative--universe.pages.dev' || 'https://nyx-creative--universe.pages.dev' }}
+          NYX_E2E_APP_URL: http://127.0.0.1:4173
           NYX_E2E_SUPABASE_URL: ${{ secrets.NYX_E2E_SUPABASE_URL }}
           NYX_E2E_SUPABASE_ANON_KEY: ${{ secrets.NYX_E2E_SUPABASE_ANON_KEY }}
-        run: node --test --test-concurrency=1 tests/live-chat-to-2-5d-game.mjs
+        run: |
+          echo "Testing checked-out source commit: $(git rev-parse HEAD)"
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/nyx-vite-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$PREVIEW_PID" 2>/dev/null; then
+              cat /tmp/nyx-vite-preview.log
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error http://127.0.0.1:4173/ >/dev/null
+          node --test --test-concurrency=1 tests/live-chat-to-2-5d-game.mjs
       - name: Upload the actual generated 2.5D world screenshot
         if: always()
         uses: actions/upload-artifact@v4
