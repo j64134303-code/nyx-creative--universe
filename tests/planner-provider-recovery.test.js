@@ -227,8 +227,8 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  assert.match(core, /groqRecoveryOptions/);
  assert.match(core, /openRouterRecoveryOptions/);
  assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
- assert.match(core, /compactSystemBudget = Math\.min\(3_000/);
- assert.match(core, /currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? 3_500 : remaining, remaining\)/);
+ assert.match(core, /compactSystemBudget = Math\.min\(2_500/);
+ assert.match(core, /currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? 4_000 : remaining, remaining\)/);
  assert.ok(core.includes('if (!["film", "books", "games", "characters"].includes(studioId)'));
 });
 
@@ -237,6 +237,8 @@ test("2.5D planner output is repaired before any incomplete Games work order can
  const core = await read("../supabase/functions/nyx-core/index.ts");
  assert.match(core, /function getNYX2_5DPlanIssues/);
  assert.match(core, /2\.5D GAME WORK-ORDER COMPLETION/);
+ assert.match(core, /EXACT ORIGINAL CREATOR BRIEF/);
+ assert.match(core, /PREVIOUS INCOMPLETE PLAN JSON/);
  assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
  assert.match(core, /planner-authored sceneBlueprint/);
  assert.match(core, /assetRequests/);
