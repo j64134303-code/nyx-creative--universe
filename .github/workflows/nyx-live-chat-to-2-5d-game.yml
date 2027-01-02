@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nyx-live-chat-to-game-test
+  group: nyx-live-chat-to-2-5d-game-test
   cancel-in-progress: false
 
 jobs:
