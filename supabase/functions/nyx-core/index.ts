@@ -4659,7 +4659,7 @@ async function runNYXIntelligence(
     jsonMode: false
   };
   const openRouterRecoveryOptions: NYXProviderCallOptions = {
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 18_000, MAX_PROVIDER_INPUT_CHARS),
     maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
