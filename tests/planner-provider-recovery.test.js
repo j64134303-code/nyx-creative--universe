@@ -242,7 +242,7 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  assert.match(core, /openRouterRecoveryOptions/);
  assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
  assert.match(core, /compactSystemBudget = Math\.min\(3_000/);
- assert.match(core, /currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? 4_000 : remaining, remaining\)/);
+ assert.match(core, /currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? Math\.min\(6_000, Math\.max\(4_000, Math\.floor\(maxChars \* 0\.42\)\)\) : remaining, remaining\)/);
  assert.ok(core.includes('if (!["film", "books", "games", "characters"].includes(studioId)'));
 });
 
