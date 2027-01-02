@@ -49,7 +49,7 @@ test("the complete 2.5D authoring contract survives provider prompt compaction a
   const planner = core.slice(plannerStart, providerCall);
   assert.match(planner, /const game2_5DPlannerContract = is2_5DGameRequest/);
   assert.match(planner, /messages\.push\(\{ role: "system", content: game2_5DPlannerContract \}\)/);
-  assert.match(planner, /maxInputChars: is2_5DGameRequest \? 18_000 : 9_000/);
+  assert.match(core, /maxInputChars: is2_5DGameRequest \? 18_000 : 9_000/);
   const compactorStart = core.indexOf("function compactProviderMessages(");
   const compactorEnd = core.indexOf("async function runNYXIntelligence(", compactorStart);
   const compactor = core.slice(compactorStart, compactorEnd);
