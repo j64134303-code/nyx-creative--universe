@@ -5480,18 +5480,25 @@ function selectStructuredExecutionPlan(payload: Record<string, unknown> | null |
   // prove the exact studio/action from the envelope and its own parameters.
   if (!plan && isPlainObject(payload.parameters)) {
     const studioObject = isPlainObject(payload.studio) ? payload.studio : {};
+    const leadStudioObject = isPlainObject(payload.leadStudio) ? payload.leadStudio : {};
     const operationObject = isPlainObject(payload.operation) ? payload.operation : {};
     const rawStudioId = [
-      payload.studio, studioObject.id, studioObject.name, studioObject.value, studioObject.slug
+      payload.studio, payload.studioId, payload.studio_id, payload.leadStudio,
+      payload.lead_studio, payload.leadStudioId, payload.lead_studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      leadStudioObject.id, leadStudioObject.name, leadStudioObject.value, leadStudioObject.slug
     ].find(value => typeof value === "string" && value.trim()) as string | undefined;
     const rawAction = [
-      payload.action, payload.operationName, payload.operation_name,
+      payload.action, payload.operation, payload.operationName, payload.operation_name,
       payload.operationId, payload.operation_id,
       operationObject.name, operationObject.id, operationObject.type, operationObject.action
     ].find(value => typeof value === "string" && value.trim()) as string | undefined;
     const owner = resolvePlannerOperationOwner(rawStudioId || "", rawAction || "", payload.parameters);
     if (owner.studioId && owner.operation &&
         SUPPORTED_PLANNER_OPERATIONS[owner.studioId]?.has(owner.operation)) {
+      const dependentOperations = Array.isArray(payload.dependentOperations)
+        ? payload.dependentOperations
+        : Array.isArray(payload.dependent_operations) ? payload.dependent_operations : [];
       plan = {
         mode: "create",
         leadStudio: owner.studioId,
@@ -5502,8 +5509,9 @@ function selectStructuredExecutionPlan(payload: Record<string, unknown> | null |
           studioId: owner.studioId,
           operation: owner.operation,
           parameters: payload.parameters,
-          dependsOn: Array.isArray(payload.dependsOn) ? payload.dependsOn : []
-        }],
+          dependsOn: Array.isArray(payload.dependsOn) ? payload.dependsOn :
+            Array.isArray(payload.dependencies) ? payload.dependencies : []
+        }, ...dependentOperations],
         clarification: null
       };
     }
