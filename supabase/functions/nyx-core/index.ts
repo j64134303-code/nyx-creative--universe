@@ -4541,18 +4541,6 @@ async function callNYXProviderWithDiagnostics(
    5. GROQ FIRST, OPENROUTER FALLBACK
 ------------------------- */
 
-function getProviderRetryDelayMs(error: unknown): number {
-  if (!(error instanceof NYXProviderError) || error.status !== 429) return 0;
-  const retryMatch = error.message.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*(ms|milliseconds?|s|seconds?|m|minutes?)/i);
-  if (!retryMatch) return 0;
-  const retryValue = Number(retryMatch[1]);
-  if (!Number.isFinite(retryValue) || retryValue <= 0) return 0;
-  const unit = retryMatch[2].toLowerCase();
-  const multiplier = unit === "ms" || unit.startsWith("millisecond") ? 1 :
-    unit === "m" || unit.startsWith("minute") ? 60_000 : 1_000;
-  return Math.max(500, Math.min(120_000, Math.ceil(retryValue * multiplier) + 500));
-}
-
 function canUseFallback(
   error: unknown
 ): boolean {
@@ -4717,26 +4705,17 @@ async function runNYXIntelligence(
     }
   }
 
-  // Groq TPM responses include the provider's current cooldown. Wait only
-  // for that explicit interval and permit at most two bounded retries: a first
-  // retry can receive a shorter remaining-window 429, which supplies a new
-  // precise delay. Never spin or retry without a provider-supplied interval.
-  let rateLimitFailure: unknown = groqFailure;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    if (!(rateLimitFailure instanceof NYXProviderError) || rateLimitFailure.status !== 429) break;
-    const retryDelayMs = getProviderRetryDelayMs(rateLimitFailure);
-    if (retryDelayMs <= 0) break;
-    console.warn("NYX Groq is rate-limited; waiting for the provider retry window.", { attempt, retryDelayMs });
-    await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs));
-    try {
-      return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
-    } catch (retryError) {
-      rateLimitFailure = retryError;
-      console.error("NYX Groq retry after provider rate-limit window failed.", {
-        attempt,
-        status: retryError instanceof NYXProviderError ? retryError.status : undefined
-      });
-    }
+  // Interactive Edge requests must never sleep through a provider cooldown.
+  // Groq can advertise retry windows of up to two minutes; waiting here keeps
+  // the request idle until Supabase terminates it with IDLE_TIMEOUT. Use the
+  // independent OpenRouter fallback above when configured. If no fallback is
+  // available, fail promptly with the original provider error so the creator
+  // can retry later instead of hanging the entire NYX chat request.
+  const rateLimitFailure: unknown = groqFailure;
+  if (rateLimitFailure instanceof NYXProviderError && rateLimitFailure.status === 429) {
+    console.warn("NYX Groq rate limit detected; no in-request cooldown wait will be attempted.", {
+      fallbackConfigured: Boolean(OPENROUTER_API_KEY)
+    });
   }
 
   if (fallbackFailure) {
