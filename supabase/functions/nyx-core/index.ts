@@ -5466,12 +5466,49 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
 
 function selectStructuredExecutionPlan(payload: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!payload) return null;
-  const candidate = [
+  const candidates = [
     payload.executionPlan, payload.execution_plan, payload.plan,
     payload.workflowPlan, payload.workflow_plan, payload.execution,
     payload.workOrder, payload.work_order
-  ].find(isPlainObject);
-  const plan = isPlainObject(candidate) ? candidate : Array.isArray(payload.operations) ? payload : null;
+  ].filter(isPlainObject);
+  let plan = candidates.find(candidate =>
+    Array.isArray(candidate.operations) || Array.isArray(candidate.tasks)
+  ) || candidates[0] || (Array.isArray(payload.operations) ? payload : null);
+
+  // Some planner variants return one specialist operation envelope instead
+  // of an executionPlan. Promote it only when the registered resolver can
+  // prove the exact studio/action from the envelope and its own parameters.
+  if (!plan && isPlainObject(payload.parameters)) {
+    const studioObject = isPlainObject(payload.studio) ? payload.studio : {};
+    const operationObject = isPlainObject(payload.operation) ? payload.operation : {};
+    const rawStudioId = [
+      payload.studio, studioObject.id, studioObject.name, studioObject.value, studioObject.slug
+    ].find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawAction = [
+      payload.action, payload.operationName, payload.operation_name,
+      payload.operationId, payload.operation_id,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action
+    ].find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const owner = resolvePlannerOperationOwner(rawStudioId || "", rawAction || "", payload.parameters);
+    if (owner.studioId && owner.operation &&
+        SUPPORTED_PLANNER_OPERATIONS[owner.studioId]?.has(owner.operation)) {
+      plan = {
+        mode: "create",
+        leadStudio: owner.studioId,
+        supportingStudios: [],
+        preserveExistingAssets: true,
+        researchRequired: false,
+        operations: [{
+          studioId: owner.studioId,
+          operation: owner.operation,
+          parameters: payload.parameters,
+          dependsOn: Array.isArray(payload.dependsOn) ? payload.dependsOn : []
+        }],
+        clarification: null
+      };
+    }
+  }
+
   if (!plan) return null;
   if (!Array.isArray(plan.operations) && Array.isArray(plan.tasks)) plan.operations = plan.tasks;
   if (typeof plan.mode !== "string") {
