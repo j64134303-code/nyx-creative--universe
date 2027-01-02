@@ -11,6 +11,10 @@ test("NYX planner contract requires its own versioned 2.5D scene and exact asset
   assert.match(core, /characters:generate_character/);
   assert.match(core, /audio:create_sound_effect/);
   assert.match(core, /assetRequests/);
+  assert.match(core, /Fold repeated planner-authored sound jobs into one executor call/);
+  assert.match(core, /const audioSoundOperations = normalizedOperations\.filter/);
+  assert.match(core, /const assetRequests = audioSoundOperations\.flatMap/);
+  assert.match(core, /normalizedOperations\.splice\(firstAudioIndex, 0, mergedAudioOperation\)/);
   assert.match(core, /characterBible\.assetRole/);
   assert.match(core, /compactSystemBudget/);
   assert.match(core, /currentUserBudget/);
