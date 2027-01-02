@@ -6460,11 +6460,16 @@ async function generateNYXStructuredResponse(
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
       failure: safeFailure
     });
-    throw new Error(
+    const safeMessage =
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
-      " No studio work was started."
-    );
+      " No studio work was started.";
+    // Preserve provider status so HTTP 429 remains a real rate-limit response
+    // instead of being misreported as an internal HTTP 500 by the Edge handler.
+    if (providerError instanceof NYXProviderError) {
+      throw new NYXProviderError(safeMessage, providerError.provider, providerError.status);
+    }
+    throw new Error(safeMessage);
   }
 
   try {
@@ -6541,11 +6546,14 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
-      throw new Error(
+      const safeMessage =
         "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
         (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
-      );
+        " No studio work was started.";
+      if (repairError instanceof NYXProviderError) {
+        throw new NYXProviderError(safeMessage, repairError.provider, repairError.status);
+      }
+      throw new Error(safeMessage);
     }
   }
 
