@@ -7012,8 +7012,39 @@ function assertStructuredPlannerEnvelope(content: string): void {
 
   const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
-  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
-    throw new Error("The AI planner selected an unsupported work mode.");
+  const modeObject = isPlainObject(plan.mode) ? plan.mode : {};
+  const rawMode = typeof plan.mode === "string" ? plan.mode :
+    [modeObject.id, modeObject.name, modeObject.type, modeObject.value].find(value => typeof value === "string") as string | undefined;
+  const modeKey = String(rawMode || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const modeAliases: Record<string, string> = {
+    creation: "create", production: "create", generation: "create", generate: "create", build: "create",
+    editing: "edit", revision: "edit", revise: "edit",
+    investigation: "research", search: "research",
+    collaboration: "handoff", multi_studio: "handoff", multistudio: "handoff",
+    chat: "conversation", conversational: "conversation", question: "conversation",
+    clarify: "clarification", ask: "clarification"
+  };
+  const aliasedMode = modeAliases[modeKey] || modeKey;
+  if (allowedModes.has(aliasedMode)) {
+    plan.mode = aliasedMode;
+  } else {
+    const operations = Array.isArray(plan.operations) ? plan.operations.filter(isPlainObject) : [];
+    const operationStudios = new Set(operations.map(operation =>
+      normalizeNYXPlannerStudioId(typeof operation.studioId === "string" ? operation.studioId : "")
+    ).filter(Boolean));
+    const operationNames = operations.map(operation => String(operation.operation || "").toLowerCase());
+    const inferredMode = operationStudios.size > 1 ? "handoff" :
+      operationNames.some(name => /^(research_|verify_facts|search_)/.test(name)) ? "research" :
+      operationNames.some(name => /^(edit_|revise_|update_|retouch_)/.test(name)) ? "edit" :
+      operations.length > 0 ? "create" :
+      isPlainObject(plan.clarification) || (typeof plan.clarification === "string" && plan.clarification.trim()) ? "clarification" :
+      "conversation";
+    console.warn("NYX normalized an unsupported planner mode from its registered work order.", {
+      suppliedMode: modeKey || "missing",
+      inferredMode,
+      operationCount: operations.length
+    });
+    plan.mode = inferredMode;
   }
   if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
     throw new Error("The AI planner selected an unknown lead studio.");
