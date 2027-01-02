@@ -6915,13 +6915,19 @@ function normalizePlannerOperationAliases(plan: Record<string, unknown>): void {
     const executor = isPlainObject(operation.executor) ? operation.executor : {};
     const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
     const executorAction = isPlainObject(executor.action) ? executor.action : {};
+    const studioIdObject = isPlainObject(operation.studioId) ? operation.studioId :
+      isPlainObject(operation.studio_id) ? operation.studio_id : {};
+    const executorStudioId = isPlainObject(executor.studioId) ? executor.studioId :
+      isPlainObject(executor.studio_id) ? executor.studio_id : {};
     const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
     const actionObject = isPlainObject(operation.action) ? operation.action : {};
     const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
     const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
     const rawStudioId = readString(
       operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
-      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio,
+      studioIdObject.id, studioIdObject.name, studioIdObject.value, studioIdObject.slug, studioIdObject.studioId, studioIdObject.studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      executor.studioId, executor.studio_id, executor.studio, executorStudioId.id, executorStudioId.name, executorStudioId.value,
       executorStudio.id, executorStudio.name
     );
     if (rawStudioId) operation.studioId = normalizeNYXPlannerStudioId(rawStudioId);
@@ -7028,13 +7034,19 @@ function assertStructuredPlannerEnvelope(content: string): void {
     const executor = isPlainObject(operation.executor) ? operation.executor : {};
     const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
     const executorAction = isPlainObject(executor.action) ? executor.action : {};
+    const studioIdObject = isPlainObject(operation.studioId) ? operation.studioId :
+      isPlainObject(operation.studio_id) ? operation.studio_id : {};
+    const executorStudioId = isPlainObject(executor.studioId) ? executor.studioId :
+      isPlainObject(executor.studio_id) ? executor.studio_id : {};
     const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
     const actionObject = isPlainObject(operation.action) ? operation.action : {};
     const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
     const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
     const rawStudioId = readString(
       operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
-      studioObject.id, studioObject.name, executor.studioId, executor.studio_id, executor.studio,
+      studioIdObject.id, studioIdObject.name, studioIdObject.value, studioIdObject.slug, studioIdObject.studioId, studioIdObject.studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      executor.studioId, executor.studio_id, executor.studio, executorStudioId.id, executorStudioId.name, executorStudioId.value,
       executorStudio.id, executorStudio.name
     ) || "";
     const studioId = normalizeNYXPlannerStudioId(rawStudioId);
