@@ -4422,13 +4422,13 @@ async function callNYXProvider(
         temperature: 0.7,
         ...(provider === "groq"
           ? {
-              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+              max_completion_tokens: Math.max(150, Math.min(8192, Math.floor(Number(options.maxTokens) || 500))),
               ...(configuration.model.startsWith("openai/gpt-oss-")
                 ? { include_reasoning: false, reasoning_effort: "low" }
                 : {})
             }
           : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+              max_tokens: Math.max(150, Math.min(8192, Math.floor(Number(options.maxTokens) || 500)))
             }),
         stream: false,
         tool_choice: "none",
@@ -4663,16 +4663,16 @@ async function runNYXIntelligence(
     throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
   }
 
-  // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
-  // 4,096-token budget and a compact, provider-neutral recovery request.
+  // Structured 2.5D plans can be large. Keep recovery aligned with the
+  // planner's 8,192-token budget instead of silently truncating it at 4,096.
   const groqRecoveryOptions: NYXProviderCallOptions = {
     maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
-    maxTokens: Math.max(1_600, Math.min(4_096, boundedOptions.maxTokens ?? 2_000)),
+    maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
   const openRouterRecoveryOptions: NYXProviderCallOptions = {
     maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
-    maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
+    maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
 
