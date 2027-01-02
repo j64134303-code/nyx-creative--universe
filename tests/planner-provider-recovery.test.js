@@ -195,6 +195,11 @@ test("invalid planner action labels are repaired deterministically from structur
  assert.match(resolver, /const repairedOperation = normalizeNYXPlannerOperationName\(canonicalStudio, intent\)/);
  assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\[canonicalStudio\]\?\.has\(repairedOperation\)/);
  assert.match(resolver, /unmatched work fails closed/);
+ assert.match(resolver, /canonicalStudio === "characters"/);
+ assert.match(resolver, /suppliedParameters\.visualPrompt/);
+ assert.match(resolver, /operation: "generate_character"/);
+ assert.match(resolver, /canonicalStudio === "audio"/);
+ assert.match(resolver, /operation: "create_sound_effect"/);
 });
 test("Music render and export substeps fold into the registered arrangement renderer", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
