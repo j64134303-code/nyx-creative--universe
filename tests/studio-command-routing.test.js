@@ -1256,4 +1256,7 @@ test("planner executor validation normalizes explicit studio and action aliases 
  assert.match(core,/studioIdObject\.id/);
  assert.match(core,/executorStudioId\.id/);
  assert.match(core,/return \{ studioId: canonicalStudio, operation: "create_game" \}/);
+ assert.match(core,/modeAliases: Record<string, string>/);
+ assert.match(core,/operationStudios\.size > 1 \? "handoff"/);
+ assert.match(core,/operations\.length > 0 \? "create"/);
 });
