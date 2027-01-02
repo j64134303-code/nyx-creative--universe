@@ -6817,6 +6817,19 @@ function resolvePlannerOperationOwner(
       isPlainObject(gameDesign.scene_blueprint);
     if (hasPlannerAuthoredGameBlueprint) return { studioId: canonicalStudio, operation: "create_game" };
   }
+  if (canonicalStudio === "characters" &&
+      typeof suppliedParameters.visualPrompt === "string" &&
+      suppliedParameters.visualPrompt.trim() &&
+      isPlainObject(suppliedParameters.characterBible)) {
+    return { studioId: canonicalStudio, operation: "generate_character" };
+  }
+  if (canonicalStudio === "audio" &&
+      ["ambience", "ambiance", "footsteps", "foley", "sound_effect"].includes(
+        String(suppliedParameters.assetRole || suppliedParameters.audioRole || suppliedParameters.soundRole || "").toLowerCase().replace(/[^a-z0-9_]/g, "")
+      ) &&
+      (typeof suppliedParameters.prompt === "string" || typeof suppliedParameters.visualPrompt === "string" || typeof suppliedParameters.description === "string")) {
+    return { studioId: canonicalStudio, operation: "create_sound_effect" };
+  }
   const normalizedOperation = normalizeNYXPlannerOperationName(canonicalStudio, operation);
   if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(normalizedOperation)) {
     return { studioId: canonicalStudio, operation: normalizedOperation };
