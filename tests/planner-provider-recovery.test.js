@@ -35,6 +35,9 @@ test("planner repairs provider output that is truncated or missing the execution
  assert.match(core, /payload\.execution_plan/);
  assert.match(core, /payload\.work_order/);
  assert.match(core, /payload\.operations/);
+ assert.match(core, /Some planner variants return one specialist operation envelope/);
+ assert.match(core, /resolvePlannerOperationOwner\(rawStudioId \|\| "", rawAction \|\| "", payload\.parameters\)/);
+ assert.match(core, /SUPPORTED_PLANNER_OPERATIONS\[owner\.studioId\]\?\.has\(owner\.operation\)/);
  assert.match(guard, /allowedModes\.has\(aliasedMode\)/);
  assert.match(guard, /plan\.mode = inferredMode/);
  assert.match(guard, /!canonicalStudios\.has\(plan\.leadStudio\)/);
