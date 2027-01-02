@@ -26,7 +26,7 @@ test("an incomplete 2.5D plan receives one focused NYX planner repair before exe
   assert.match(core, /if \(is2_5DGameRequest\)/);
   assert.match(core, /2\.5D PLAN REPAIR/);
   assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
-  assert.ok(core.includes("plannerOutputTokenBudget = is2_5DGameRequest ? 6_144 : 1_800"));
+  assert.ok(core.includes("plannerOutputTokenBudget = is2_5DGameRequest ? 8_192 : 1_800"));
   assert.match(core, /PRIMARY EXECUTOR IS MANDATORY/);
   assert.ok(core.includes("first operation in executionPlan.operations MUST be"));
   assert.match(core, /Supporting Character and Audio jobs do not replace the Games create_game operation/);
