@@ -53,7 +53,7 @@ test("the complete 2.5D authoring contract survives provider prompt compaction a
   const compactorStart = core.indexOf("function compactProviderMessages(");
   const compactorEnd = core.indexOf("async function runNYXIntelligence(", compactorStart);
   const compactor = core.slice(compactorStart, compactorEnd);
-  assert.match(compactor, /const compactSystemBudget = Math\.min\(2_500/);
+  assert.match(compactor, /const compactSystemBudget = Math\.min\(3_000/);
   assert.match(compactor, /Math\.min\(6_000, Math\.max\(4_000, Math\.floor\(maxChars \* 0\.42\)\)\)/);
 });
 
