@@ -67,8 +67,8 @@ export const STUDIO_ID_ALIASES = Object.freeze({
   storytellingvoice: "voice", storytellingvoicestudio: "voice", storytellingandvoice: "voice", storytellingandvoicestudio: "voice", voicestudio: "voice",
   gamecreation: "games", gamecreationgames: "games", gamecreationstudio: "games", gamedevelopment: "games", gamedevelopmentstudio: "games", videogamedevelopment: "games", videogamedevelopmentstudio: "games", gameproduction: "games", gameproductionstudio: "games", gamestudio: "games", gamesstudio: "games",
   marketingstudio: "marketing",
-  characterstudio: "characters", charactercreationstudio: "characters",
-  audioproduction: "audio", audioproductionstudio: "audio",
+  characterstudio: "characters", charactersstudio: "characters", charactercreationstudio: "characters",
+  audio: "audio", audiostudio: "audio", audioproduction: "audio", audioproductionstudio: "audio",
   animationstudio: "animation",
   comedyentertainment: "comedy", comedyandentertainment: "comedy", comedyentertainmentstudio: "comedy", comedyandentertainmentstudio: "comedy",
   audiobookproduction: "audiobooks", audiobookproductionstudio: "audiobooks", audiobookstudio: "audiobooks",
@@ -80,6 +80,20 @@ export function normalizeRegisteredStudioId(studioId) {
   const compact = raw.replace(/[^a-z0-9]/g, "");
   if (Object.prototype.hasOwnProperty.call(STUDIO_OPERATION_REGISTRY, raw)) return raw;
   const withoutNyxPrefix = compact.startsWith("nyx") ? compact.slice(3) : compact;
+  // Planner responses may identify a specialist by its generated instance ID
+  // (for example, studio_games_01) rather than the stable registry ID. Strip
+  // only the known wrapper and numeric instance suffix, then accept the result
+  // only if it is an actual registered studio or declared alias.
+  const candidates = [compact, withoutNyxPrefix];
+  for (const candidate of candidates) {
+    const withoutStudioPrefix = candidate.startsWith("studio") ? candidate.slice(6) : candidate;
+    const withoutInstanceSuffix = withoutStudioPrefix.replace(/\d+$/, "");
+    for (const normalized of [candidate, withoutStudioPrefix, withoutInstanceSuffix]) {
+      if (Object.prototype.hasOwnProperty.call(STUDIO_OPERATION_REGISTRY, normalized)) return normalized;
+      const alias = STUDIO_ID_ALIASES[normalized];
+      if (alias) return alias;
+    }
+  }
   return STUDIO_ID_ALIASES[compact] || STUDIO_ID_ALIASES[withoutNyxPrefix] || raw;
 }
 

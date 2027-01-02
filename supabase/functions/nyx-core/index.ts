@@ -4422,13 +4422,13 @@ async function callNYXProvider(
         temperature: 0.7,
         ...(provider === "groq"
           ? {
-              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+              max_completion_tokens: Math.max(150, Math.min(8192, Math.floor(Number(options.maxTokens) || 500))),
               ...(configuration.model.startsWith("openai/gpt-oss-")
                 ? { include_reasoning: false, reasoning_effort: "low" }
                 : {})
             }
           : {
-              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+              max_tokens: Math.max(150, Math.min(8192, Math.floor(Number(options.maxTokens) || 500)))
             }),
         stream: false,
         tool_choice: "none",
@@ -4561,9 +4561,9 @@ function canUseFallback(
   // Provider credentials are independent: a Groq auth failure must not
   // prevent trying a configured OpenRouter fallback.
   // A rate limit belongs to the provider, not necessarily to the request.
-  // Allow one attempt with the independent fallback provider; do not retry the
-  // same provider after a 429. A 413 indicates the bounded request is still too
-  // large and should use the deterministic recovery path instead.
+  // Allow one attempt with the independent fallback provider. A same-provider
+  // retry is permitted only after an explicit provider-supplied 429 retry delay;
+  // never retry a throttled request immediately. A 413 stays a hard size failure.
   if (error.status === 413) return false;
   // HTTP 400 can be model/provider-specific (for example, an unsupported
   // parameter or model capability). Try the independent fallback once;
@@ -4574,23 +4574,49 @@ function canUseFallback(
 const MAX_PROVIDER_INPUT_CHARS = 18_000;
 
 function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxChars?: number): NYXProviderMessage[] {
-  const maxChars = Math.max(1000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
+  const maxChars = Math.max(1_000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
   let remaining = maxChars;
   const compacted = messages.map(message => ({ ...message, content: "" }));
-  const systemIndex = messages.findIndex(message => message.role === "system");
-  if (systemIndex >= 0) {
-    const systemBudget = Math.min(2_500, Math.max(1_400, Math.floor(maxChars * 0.5)));
-    const systemSource = messages[systemIndex].content;
+  const systemIndices = messages.map((message, index) => message.role === "system" ? index : -1).filter(index => index >= 0);
+  const firstSystemIndex = systemIndices[0] ?? -1;
+  const compactSystemIndex = systemIndices.length > 1 ? systemIndices[systemIndices.length - 1] : -1;
+  const currentUserIndex = messages.reduce((last, message, index) => message.role === "user" ? index : last, -1);
+  const assigned = new Set<number>();
+
+  if (firstSystemIndex >= 0) {
+    const systemBudget = Math.min(2_500, Math.max(1_400, Math.floor(maxChars * 0.28)));
+    const systemSource = messages[firstSystemIndex].content;
     const prefixBudget = Math.ceil(systemBudget * 0.65);
     const suffixBudget = Math.max(0, systemBudget - prefixBudget);
     const systemContent = systemSource.length <= systemBudget
       ? systemSource
-      : systemSource.slice(0, prefixBudget) + "\\n[NYX context compacted]\\n" + systemSource.slice(-suffixBudget);
-    compacted[systemIndex].content = systemContent;
+      : systemSource.slice(0, prefixBudget) + "\n[NYX identity context compacted]\n" + systemSource.slice(-suffixBudget);
+    compacted[firstSystemIndex].content = systemContent;
     remaining -= systemContent.length;
+    assigned.add(firstSystemIndex);
   }
+
+  // Structured planner calls append a compact executor contract immediately
+  // before the exact current user request. Reserve it explicitly so large
+  // project manifests or conversation history cannot evict critical schemas.
+  if (compactSystemIndex >= 0 && compactSystemIndex !== firstSystemIndex && remaining > 0) {
+    const compactSystemBudget = Math.min(3_000, Math.max(2_500, Math.floor(maxChars * 0.28)), remaining);
+    compacted[compactSystemIndex].content = messages[compactSystemIndex].content.slice(0, compactSystemBudget);
+    remaining -= compacted[compactSystemIndex].content.length;
+    assigned.add(compactSystemIndex);
+  }
+
+  // Preserve the creator's current request and the leading orchestration
+  // context, while allowing the trailing project manifest to be compacted.
+  if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
+    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? Math.min(6_000, Math.max(4_000, Math.floor(maxChars * 0.42))) : remaining, remaining);
+    compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
+    remaining -= compacted[currentUserIndex].content.length;
+    assigned.add(currentUserIndex);
+  }
+
   for (let index = messages.length - 1; index >= 0; index--) {
-    if (index === systemIndex || remaining <= 0) continue;
+    if (assigned.has(index) || remaining <= 0) continue;
     const content = messages[index].content.slice(0, remaining);
     compacted[index].content = content;
     remaining -= content.length;
@@ -4625,13 +4651,16 @@ async function runNYXIntelligence(
     throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
   }
 
-  // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
-  // 4,096-token budget and a compact, provider-neutral recovery request.
-  const recoveryOptions: NYXProviderCallOptions = {
-    // Keep fallback within the smaller output ceilings of free OpenRouter models,
-    // and leave TPM headroom for Groq rather than requesting a 4k-token answer.
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
-    maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
+  // Structured 2.5D plans can be large. Keep recovery aligned with the
+  // planner's 8,192-token budget instead of silently truncating it at 4,096.
+  const groqRecoveryOptions: NYXProviderCallOptions = {
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 18_000, MAX_PROVIDER_INPUT_CHARS),
+    maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
+    jsonMode: false
+  };
+  const openRouterRecoveryOptions: NYXProviderCallOptions = {
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 18_000, MAX_PROVIDER_INPUT_CHARS),
+    maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
 
@@ -4651,7 +4680,7 @@ async function runNYXIntelligence(
       // response_format parameter. Never retry a timeout or a hard size error.
       if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
         try {
-          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+          return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
         } catch (retryError) {
           groqFailure = retryError;
           console.warn("NYX structured Groq recovery failed.", {
@@ -4662,18 +4691,37 @@ async function runNYXIntelligence(
     }
   }
 
-  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
+  let fallbackFailure: unknown = null;
+  const groqRateLimited = groqFailure instanceof NYXProviderError && groqFailure.status === 429;
+  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure) || groqRateLimited)) {
     try {
-      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
-    } catch (fallbackError) {
-      console.error("NYX structured provider recovery exhausted.", {
+      return await callNYXProviderWithDiagnostics("openrouter", messages, openRouterRecoveryOptions);
+    } catch (error) {
+      fallbackFailure = error;
+      console.error("NYX structured OpenRouter fallback failed.", {
         groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
-        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
+        fallbackStatus: error instanceof NYXProviderError ? error.status : undefined
       });
-      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
     }
   }
 
+  // Interactive Edge requests must never sleep through a provider cooldown.
+  // Groq can advertise retry windows of up to two minutes; waiting here keeps
+  // the request idle until Supabase terminates it with IDLE_TIMEOUT. Use the
+  // independent OpenRouter fallback above when configured. If no fallback is
+  // available, fail promptly with the original provider error so the creator
+  // can retry later instead of hanging the entire NYX chat request.
+  const rateLimitFailure: unknown = groqFailure;
+  if (rateLimitFailure instanceof NYXProviderError && rateLimitFailure.status === 429) {
+    console.warn("NYX Groq rate limit detected; no in-request cooldown wait will be attempted.", {
+      fallbackConfigured: Boolean(OPENROUTER_API_KEY)
+    });
+  }
+
+  if (fallbackFailure) {
+    throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
+  }
+  if (rateLimitFailure instanceof Error) throw rateLimitFailure;
   if (groqFailure instanceof Error) throw groqFailure;
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
 }
@@ -5395,6 +5443,73 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
+function selectStructuredExecutionPlan(payload: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!payload) return null;
+  const candidates = [
+    payload.executionPlan, payload.execution_plan, payload.plan,
+    payload.workflowPlan, payload.workflow_plan, payload.execution,
+    payload.workOrder, payload.work_order
+  ].filter(isPlainObject);
+  let plan = candidates.find(candidate =>
+    Array.isArray(candidate.operations) || Array.isArray(candidate.tasks)
+  ) || candidates[0] || (Array.isArray(payload.operations) ? payload : null);
+
+  // Some planner variants return one specialist operation envelope instead
+  // of an executionPlan. Promote it only when the registered resolver can
+  // prove the exact studio/action from the envelope and its own parameters.
+  if (!plan && isPlainObject(payload.parameters)) {
+    const studioObject = isPlainObject(payload.studio) ? payload.studio : {};
+    const leadStudioObject = isPlainObject(payload.leadStudio) ? payload.leadStudio : {};
+    const operationObject = isPlainObject(payload.operation) ? payload.operation : {};
+    const rawStudioId = [
+      payload.studio, payload.studioId, payload.studio_id, payload.leadStudio,
+      payload.lead_studio, payload.leadStudioId, payload.lead_studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      leadStudioObject.id, leadStudioObject.name, leadStudioObject.value, leadStudioObject.slug
+    ].find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawAction = [
+      payload.action, payload.operation, payload.operationName, payload.operation_name,
+      payload.operationId, payload.operation_id,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action
+    ].find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const owner = resolvePlannerOperationOwner(rawStudioId || "", rawAction || "", payload.parameters);
+    if (owner.studioId && owner.operation &&
+        SUPPORTED_PLANNER_OPERATIONS[owner.studioId]?.has(owner.operation)) {
+      const dependentOperations = Array.isArray(payload.dependentOperations)
+        ? payload.dependentOperations
+        : Array.isArray(payload.dependent_operations) ? payload.dependent_operations : [];
+      plan = {
+        mode: "create",
+        leadStudio: owner.studioId,
+        supportingStudios: [],
+        preserveExistingAssets: true,
+        researchRequired: false,
+        operations: [{
+          studioId: owner.studioId,
+          operation: owner.operation,
+          parameters: payload.parameters,
+          dependsOn: Array.isArray(payload.dependsOn) ? payload.dependsOn :
+            Array.isArray(payload.dependencies) ? payload.dependencies : []
+        }, ...dependentOperations],
+        clarification: null
+      };
+    }
+  }
+
+  if (!plan) return null;
+  if (!Array.isArray(plan.operations) && Array.isArray(plan.tasks)) plan.operations = plan.tasks;
+  if (typeof plan.mode !== "string") {
+    plan.mode = plan.workMode ?? plan.work_mode ?? plan.type ?? plan.intent;
+  }
+  if (typeof plan.leadStudio !== "string") {
+    plan.leadStudio = plan.lead_studio ?? plan.leadStudioId ?? plan.lead_studio_id ?? plan.studioId ?? plan.studio_id;
+  }
+  if (!Array.isArray(plan.supportingStudios)) {
+    plan.supportingStudios = plan.supporting_studios ?? plan.supportingStudioIds ?? plan.supporting_studio_ids ?? [];
+  }
+  return plan;
+}
+
 function validateNYXStructuredOutput(
   value: unknown,
   fallbackResponse: string
@@ -5408,11 +5523,9 @@ function validateNYXStructuredOutput(
   // otherwise the creator sees a convincing Markdown roster while no executor
   // receives any operations.
   const rawResponse = getSafeText(value.response, fallbackResponse, 12000);
-  const nestedPayload = parseNestedResponsePayload(rawResponse);
-  const topPlan = isPlainObject(value.executionPlan) ? value.executionPlan : null;
-  const nestedPlan = isPlainObject(nestedPayload?.executionPlan)
-    ? nestedPayload.executionPlan
-    : nestedPayload;
+  const nestedPayload = isPlainObject(value.response) ? value.response : parseNestedResponsePayload(rawResponse);
+  const topPlan = selectStructuredExecutionPlan(value);
+  const nestedPlan = selectStructuredExecutionPlan(nestedPayload) || nestedPayload;
   const topOperations = topPlan && Array.isArray(topPlan.operations) ? topPlan.operations : [];
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
@@ -5581,6 +5694,125 @@ function parseNYXOutput(
   }
 }
 
+function getNYX2_5DPlanIssues(parsed: NYXStructuredOutput, creatorBrief: string): string[] {
+  if (!/\b2[.,]?\s*5\s*d\b|2[.,]?\s*5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(creatorBrief || ""))) return [];
+  const operations = Array.isArray(parsed?.executionPlan?.operations) ? parsed.executionPlan.operations : [];
+  const gamesOperation = operations.find(operation => operation.studioId === "games" && operation.operation === "create_game");
+  const issues: string[] = [];
+  if (!gamesOperation) return ["The 2.5D request has no executable Games create_game operation."];
+  const parameters = isPlainObject(gamesOperation.parameters) ? gamesOperation.parameters : {};
+  const blueprint = parameters.sceneBlueprint || parameters.scene_blueprint || parameters.gameDesign?.sceneBlueprint || parameters.worldBlueprint;
+  if (!isPlainObject(blueprint)) return ["The Games operation is missing the planner-authored sceneBlueprint."];
+  if (Number(blueprint.version) !== 1 || String(blueprint.dimension || "").toLowerCase() !== "2.5d") issues.push("The scene blueprint must use version 1 and dimension 2.5d.");
+  if (!["perspective", "orthographic", "isometric"].includes(String(blueprint.projectionMode || ""))) issues.push("The scene blueprint needs a supported projectionMode.");
+  if (!Number.isFinite(Number(blueprint.width)) || Number(blueprint.width) < 320 || Number(blueprint.width) > 4096 || !Number.isFinite(Number(blueprint.height)) || Number(blueprint.height) < 180 || Number(blueprint.height) > 4096) issues.push("The scene blueprint needs valid 320–4096 by 180–4096 dimensions.");
+  const objects = Array.isArray(blueprint.objects) ? blueprint.objects : [];
+  if (objects.length < 10) issues.push("The scene blueprint must contain at least 10 purposeful objects authored for the creator's brief.");
+  const layers = Array.isArray(blueprint.layers) ? blueprint.layers.map(layer => String(layer?.id || "")) : [];
+  const requiredDepthLayers = ["background", "far", "world", "foreground"];
+  for (const layer of requiredDepthLayers) if (!layers.includes(layer)) issues.push("The scene blueprint is missing the " + layer + " depth plane.");
+  if (requiredDepthLayers.every(layer => layers.includes(layer)) && requiredDepthLayers.some((layer, index) => layers.indexOf(layer) !== index)) issues.push("The four depth planes must be ordered background, far, world, foreground.");
+  if (Array.isArray(blueprint.layers) && blueprint.layers.some(layer => !Number.isFinite(Number(layer?.depth)) || !Number.isFinite(Number(layer?.parallax)))) issues.push("Every depth plane needs numeric depth and parallax values.");
+  const objectIds = objects.map(object => String(object?.id || "").trim());
+  if (objectIds.some(id => !id) || new Set(objectIds).size !== objectIds.length) issues.push("Every scene object needs a unique stable id.");
+  const playerId = String(blueprint.playerId || "");
+  const player = objects.find(object => object?.id === playerId);
+  if (!player || player.body?.type !== "dynamic" || player.controller?.enabled !== true || !isPlainObject(player.controller)) issues.push("The scene blueprint needs a dynamic human player with an enabled controller.");
+  if (player && !(Number(player.controller?.depthSpeed) > 0)) issues.push("The human player needs a positive depthSpeed for real Z-axis movement.");
+  if (player && !isPlainObject(player.collider)) issues.push("The human player needs a real gameplay collider.");
+  if (player && !Number.isFinite(Number(player.z))) issues.push("The human player needs a numeric Z-depth position.");
+  if (playerId && blueprint.camera?.followId !== playerId) issues.push("The scene camera must follow the human player.");
+  if (!(Number(blueprint.camera?.focalLength) > 0) || !(Number(blueprint.camera?.zoom) > 0)) issues.push("The scene camera needs positive focalLength and zoom values.");
+  const zPositionedObjects = objects.filter(object => object?.id !== playerId && Number.isFinite(Number(object?.z)));
+  if (zPositionedObjects.length < 4) issues.push("At least four world objects need real Z-depth positions for layered 2.5D movement and occlusion.");
+  const bounds = blueprint.worldBounds;
+  if (!isPlainObject(bounds) || !["left", "right", "top", "bottom", "near", "far"].every(key => Number.isFinite(Number(bounds[key])))) issues.push("The 2.5D scene needs complete numeric world bounds including near and far depth.");
+  else if (!(Number(bounds.left) < Number(bounds.right) && Number(bounds.top) < Number(bounds.bottom) && Number(bounds.near) < Number(bounds.far))) issues.push("The 2.5D world bounds need increasing horizontal, vertical and depth ranges.");
+  if (player && (!isPlainObject(player.payload?.visual) || !(player.payload.visual.assetRole || player.payload.visual.assetId))) issues.push("The human player needs a structured visual assetRole or exact existing assetId.");
+  const animations = isPlainObject(player?.animations) ? player.animations : {};
+  if (!Object.keys(animations).some(name => /idle|stand/i.test(name)) ||
+      !Object.keys(animations).some(name => /walk|run|move/i.test(name))) issues.push("The human player needs planner-authored idle and movement animation clips.");
+  for (const [name, clipValue] of Object.entries(animations)) {
+    const clip = isPlainObject(clipValue) ? clipValue : {};
+    if (/idle|stand|walk|run|move/i.test(name) && !(clip.assetRole || clip.assetId || (Array.isArray(clip.frames) && clip.frames.some(frame => frame?.assetRole || frame?.assetId)))) {
+      issues.push("Player animation " + name + " must reference its real sprite asset role or exact asset ID.");
+    }
+  }
+  const objectives = Array.isArray(blueprint.objectives) ? blueprint.objectives : [];
+  if (!objectives.some(objective => {
+    const target = objects.find(object => object?.id === objective?.targetId);
+    return objective?.type === "interact" && target?.interactable === true && isPlainObject(target?.collider);
+  })) issues.push("The scene needs an interact objective linked to a real interactable scene object.");
+  if (!(Number(blueprint.fog?.opacity) > 0)) issues.push("The scene needs visible atmospheric fog.");
+  if (!objects.some(object => Number(object?.light?.radius) > 0)) issues.push("The scene needs at least one authored radial light source.");
+
+  const manifest = isPlainObject(parameters.assetManifest) ? parameters.assetManifest :
+    isPlainObject(parameters.asset_manifest) ? parameters.asset_manifest : {};
+  const manifestImages = Array.isArray(manifest.assets) ? manifest.assets.filter(asset => isPlainObject(asset) && asset.id) : [];
+  const manifestAudio = Array.isArray(manifest.audioAssets) ? manifest.audioAssets.filter(asset => isPlainObject(asset) && asset.id) : [];
+  if (!isPlainObject(parameters.assetManifest) && !isPlainObject(parameters.asset_manifest)) issues.push("The Games operation must include an assetManifest.");
+  const upstreamAssetIds = new Set((Array.isArray(parameters.upstreamAssetIds) ? parameters.upstreamAssetIds : []).map(String));
+  for (const asset of [...manifestImages, ...manifestAudio]) {
+    if (!upstreamAssetIds.has(String(asset.id))) issues.push("Existing asset " + String(asset.id) + " must be listed in upstreamAssetIds so Games receives the exact verified saved handoff.");
+  }
+  const characterJobs = operations.filter(operation => operation.studioId === "characters" && operation.operation === "generate_character");
+  const characterRoles = new Set(characterJobs.map(operation => String(operation.parameters?.characterBible?.assetRole || "").trim()).filter(Boolean));
+  const imageRoles = new Set([
+    ...manifestImages.map(asset => String(asset.role || "").trim()).filter(Boolean),
+    ...characterRoles
+  ]);
+  const requiredImageRoles = new Set();
+  for (const object of objects) {
+    const visual = object?.payload?.visual || object?.payload || {};
+    if (visual.assetRole) requiredImageRoles.add(String(visual.assetRole));
+    for (const clip of Object.values(object?.animations || {})) if (clip?.assetRole) requiredImageRoles.add(String(clip.assetRole));
+  }
+  for (const role of requiredImageRoles) if (!imageRoles.has(role)) issues.push("No Character Studio job or existing project asset supplies visual role " + role + ".");
+  const environmentArtRoles = new Set(objects.filter(object => object?.id !== playerId && object?.type !== "character")
+    .map(object => String(object?.payload?.visual?.assetRole || "").trim()).filter(Boolean));
+  if (manifestImages.length < 5 && characterJobs.length < 5) issues.push("The 2.5D build needs at least five real image assets or five Character Studio image jobs.");
+  if (environmentArtRoles.size < 4 && manifestImages.length < 5) issues.push("The scene needs at least four distinct planner-assigned environment-art roles.");
+  if (characterJobs.length) {
+    for (const job of characterJobs) {
+      if (String(job.parameters?.imageMode || "character-reference") === "creative" ||
+          !String(job.parameters?.visualPrompt || job.parameters?.prompt || "").trim() ||
+          !String(job.parameters?.characterBible?.assetRole || "").trim()) {
+        issues.push("Every Character Studio image job needs its own planner-authored visualPrompt and characterBible.assetRole.");
+        break;
+      }
+    }
+    if (!(Array.isArray(gamesOperation.dependsOn) ? gamesOperation.dependsOn : []).some(value => String(value).startsWith("characters"))) {
+      issues.push("The Games operation must depend on Character Studio before using its generated art.");
+    }
+  }
+  const audioOperation = operations.find(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
+  const audioRequests = Array.isArray(audioOperation?.parameters?.assetRequests) ? audioOperation.parameters.assetRequests : [];
+  const audioRoles = new Set([
+    ...manifestAudio.flatMap(asset => [asset.role, ...(Array.isArray(asset.roles) ? asset.roles : [])].map(value => String(value).toLowerCase())),
+    ...audioRequests.map(request => String(request?.assetRole || "").toLowerCase())
+  ]);
+  if (manifestAudio.length < 2 && audioRequests.length < 2) issues.push("The 2.5D build needs separate real ambience and footstep audio assets or two planner-authored Audio Production requests.");
+  for (const request of audioRequests) {
+    if (!Array.isArray(request?.layers) || !request.layers.some(layer => String(layer || "").trim()) || !String(request?.brief || "").trim() || !(Number(request?.durationSeconds) > 0)) {
+      issues.push("Every Audio Production assetRequest needs its own layers, durationSeconds and specific brief.");
+      break;
+    }
+  }
+  if (!audioRoles.has("ambience") || !audioRoles.has("footstep")) issues.push("The audio manifest or Audio Production requests must define ambience and footstep roles.");
+  if (audioOperation && !(Array.isArray(gamesOperation.dependsOn) ? gamesOperation.dependsOn : []).some(value => String(value).startsWith("audio"))) {
+    issues.push("The Games operation must depend on Audio Production before using its sound assets.");
+  }
+  const requestedWorldElements = Array.isArray(parameters.requiredWorldElements) ? parameters.requiredWorldElements :
+    Array.isArray(parameters.worldElements) ? parameters.worldElements : [];
+  const environmentText = objects.filter(object => object?.id !== playerId)
+    .map(object => [object?.id, object?.name, ...(Array.isArray(object?.tags) ? object.tags : [])].join(" ").toLowerCase()).join(" ");
+  for (const element of requestedWorldElements) {
+    const label = String(element?.name || element?.label || element || "").trim().toLowerCase();
+    if (label && !environmentText.includes(label)) issues.push("The scene is missing creator-requested world element " + label + ".");
+  }
+  return [...new Set(issues)];
+}
+
 /* -------------------------
    14. STRUCTURED OUTPUT INSTRUCTIONS
 ------------------------- */
@@ -5645,7 +5877,7 @@ function buildStructuredOutputInstructions(
       ? "- UNIVERSAL ROUTING: there is no creator-selected active studio. Choose executionPlan.leadStudio from all twelve canonical studios by understanding the complete ordinary-language request and conversation context. The app's initial studio ID is only a technical compatibility host and MUST NOT bias lead selection. Do not default to Film & Video. Set supportingStudios only for other studios with concrete, necessary, executable operations. A single-studio request stays with that studio; never force collaboration."
       : "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
     "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
-    "- Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio in a plan. Other production workspaces dispatch one operation per studio; combine that studio’s requested sub-tasks and dependencies into the chosen operation’s structured parameters rather than emitting extra operations that the workspace would not execute. Do not drop requested work: if one connected operation cannot complete the combined request, state the missing capability clearly.",
+    "- Except for Film, Books, Games and Character Studio, assign at most one executable operation per studio. Character Studio explicitly supports multiple generate_character image jobs in one production run; issue one per distinct required image asset and preserve its planner-authored visualPrompt and characterBible.assetRole. Other production workspaces combine their subtasks into one operation.",
     "- Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax. Interpret ordinary typed language and voice transcription by intent and context. Route the request to the responsible studio automatically; only ask a question when an essential detail is genuinely missing.",
     "- For Film & Video operations, use operation names edit_timeline, create_timeline, import_media, render_video, generate_video, prepare_audio, create_storyboard, develop_script, search_videos, search_images, search_documents, search_audio, or create_document. When a film needs a newly designed visual character, assign Character Studio as a concrete supporting studio with operation generate_character and parameters characterName, visualPrompt and characterBible. This operation must generate an actual image reference, not only a written description. Use the saved identity reference and canon across Film, Animation and Voice whenever those studios have concrete work.",
     "- FILM DIRECTOR CONTRACT — REQUIRED FOR EVERY NEW VIDEO/FILM: For any Film request whose intended deliverable is moving video, put a complete story-specific scenePlan array in the Film operation parameters (prefer create_timeline; include generate_video when the plan is a direct AI video generation request). Do not return only a prompt, script, storyboard document, or generic beat list. Every scene must include id, title, storyPurpose, description, location, timeOfDay, durationSeconds, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transitionIn, transitionOut, props, soundCues and characters. Character entries must include stable id, name, visualDescription, wardrobe, action and emotion. Each scene longer than 30 seconds must contain a nested shots array; every shot needs a stable id, durationSeconds from 3 to 30, description/action, shotType, cameraMovement, cameraLens, framing and lighting. Nested shot durations must sum to their scene duration; all scene durations must sum to the requested target runtime. Do not force equal scene lengths, invent a generic template, or omit the ending. The scenePlan is an executable direction manifest for the Film editor and video queue, not a prose-only deliverable. Keep the plan compact: use 3–6 story-specific scenes, each 3–30 seconds, with concise field values; avoid a scene longer than 30 seconds so nested shots are unnecessary. Make all scene durations sum exactly to the requested runtime. Do not spend output tokens on long prose, duplicate summaries or optional written deliverables when the creator asked for a film.",
@@ -5653,7 +5885,8 @@ function buildStructuredOutputInstructions(
     "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
     "- For Audiobook operations, use narrate_chapter or assemble_audiobook for connected chapter narration and saved-WAV assembly; use create_document for a complete audiobook-ready script, narration text or pronunciation guide that the Audiobook workspace saves as a Project File. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
     "- For Voice operations, use generate_voice, direct_performance or create_document. Provide the actual performance script, voice choice and delivery direction; client rendering is available through the connected narration engine. Do not claim voice cloning or identity replication unless an authorized service explicitly supports it.",
-    "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable HTML5 2D game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing; do not claim automated gameplay assertions. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
+    "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable browser game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing, restricted to the exact active production run and asset identity; do not claim automated gameplay assertions unless a browser acceptance run actually passed. Preserve the requested genre and mechanics.\n" +
+    "- 2.5D / ISOMETRIC GAME CONTRACT — MANDATORY whenever the creator asks for 2.5D, isometric, depth-layered or 2D-with-depth gameplay: the games create_game operation MUST include parameters.sceneBlueprint and parameters.assetManifest. The blueprint must use version:1, dimension:\"2.5d\", width/height, projectionMode (perspective, orthographic or isometric), camera settings with followId set to the player, gravity/worldBounds, four distinct layers named background, far, world and foreground with depth/parallax, at least 10 purposeful entries in the exact `sceneBlueprint.objects` array (never `entities`), each with a unique `id`; the four exact `sceneBlueprint.layers` entries must have `id` values `background`, `far`, `world`, `foreground` plus numeric `depth` and `parallax`; set `sceneBlueprint.worldBounds` with numeric `left`, `right`, `top`, `bottom`, `near`, `far`; set `sceneBlueprint.camera.followId` to the player object id and provide positive focalLength and zoom. Each object must use the runtime object shape with `id`, `type`, numeric `x`, `y`, `z`, and any relevant `payload`, `body`, `collider`, `controller`, `animations`, `interactable` and `light` fields. The player must be an entry in `objects` with `type:\"character\"`, `body.type:\"dynamic\"`, a real collider, `controller.enabled:true` and positive `controller.depthSpeed`, numeric `z`, planner-authored `animations.idle` and `animations.walk` clips with their own `assetRole`, and `payload.visual.assetRole`; set `playerId` to that exact object id. Put a real interactable landmark in `objects` with `interactable:true` and a collider, then add an `objectives` entry with `type:\"interact\"` and `targetId` equal to that landmark id. Include at least four non-player objects with numeric z positions, visible fog with positive opacity, and at least one object with a radial light whose radius is positive. Do not use `entities` as a substitute for `objects`, do not omit layer ids, and do not put object definitions only in prose. Include brief-specific world props, not generic repeated shapes. Include visible fog, environmental lighting, object shadows and an authored light source. The asset manifest must include the exact image/audio asset IDs and source URIs from the current project manifest; never invent IDs, URLs, licenses or fake data URIs. Require a player sprite and at least four major environment images, plus real ambience/music and footstep audio. If required assets do not exist, add concrete Character Studio generate_character and Audio Production create_sound_effect dependencies before Games, and pass their exact saved asset IDs and sources to the Games operation; do not pretend a planned asset is already available. If required assets or dependencies cannot be resolved, stop with the precise blocker and do not downgrade to 2D or save a fake finished game. The standalone 2.5D renderer is a Canvas 2D depth renderer, not a full 3D mesh engine; describe it accurately.",
     "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
     "- For Character Studio operations, use generate_character and create_character_bible. Keep approved character identity and canon consistent across all studios.",
     "- Audio Production owns standalone sound effects, environmental soundscapes, foley, ambience, layered audio, recording cleanup and mixing end to end. A sound-effect or soundscape request is Audio-only: do not add Research, Music, Voice or any other studio unless the creator explicitly asks for a separate deliverable requiring that studio. Use create_sound_effect for new sound-design requests and mix_audio only for combining exact saved source asset IDs. The Audio workspace itself searches, imports, decodes, mixes and saves licensed original recordings; do not assign search_audio to Audio Production (search_audio belongs to Research & Discovery). Put every requested sound layer, mood, exclusions, segment timings and duration in create_sound_effect parameters. Never use procedural oscillator/noise synthesis as a substitute for real-world recordings or acoustic instrument performances. If a suitable licensed recording cannot be sourced, report the exact layer and error; never reuse an old project recording. For complete songs and arrangements, route composition to Music Studio only when the creator requests a separate song or arrangement. Preserve attribution and use exact saved asset IDs; never claim a mix until the WAV is saved.",
@@ -5895,16 +6128,45 @@ function applyAudioCreativeIntent(
 ): NYXStructuredOutput {
   // Older planners may still emit audio:search_audio. Research owns search_audio;
   // normalize that legacy assignment to Audio's connected recording workflow.
+  let normalizedOperations = parsed.executionPlan.operations.map(operation =>
+    operation.studioId === "audio" && operation.operation === "search_audio"
+      ? { ...operation, operation: "create_sound_effect" }
+      : operation
+  );
+  // Audio Production exposes one combined workspace operation per plan.
+  // Fold repeated planner-authored sound jobs into one executor call while
+  // preserving every request and dependency; never discard a sound request.
+  const audioSoundOperations = normalizedOperations.filter(operation =>
+    operation.studioId === "audio" && operation.operation === "create_sound_effect"
+  );
+  if (audioSoundOperations.length > 1) {
+    const mergedParameters = audioSoundOperations.reduce(
+      (combined, operation) => ({ ...combined, ...(isPlainObject(operation.parameters) ? operation.parameters : {}) }),
+      {} as Record<string, unknown>
+    );
+    const assetRequests = audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.parameters?.assetRequests) ? operation.parameters.assetRequests : []
+    );
+    const layers = [...new Set(audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.parameters?.layers) ? operation.parameters.layers.map(String) : []
+    ))];
+    if (assetRequests.length) mergedParameters.assetRequests = assetRequests;
+    if (layers.length) mergedParameters.layers = layers;
+    const dependsOn = [...new Set(audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.dependsOn) ? operation.dependsOn.map(String) : []
+    ))];
+    const firstAudioIndex = normalizedOperations.findIndex(operation =>
+      operation.studioId === "audio" && operation.operation === "create_sound_effect"
+    );
+    const mergedAudioOperation = { ...audioSoundOperations[0], parameters: mergedParameters, dependsOn };
+    normalizedOperations = normalizedOperations.filter(operation =>
+      operation.studioId !== "audio" || operation.operation !== "create_sound_effect"
+    );
+    normalizedOperations.splice(firstAudioIndex, 0, mergedAudioOperation);
+  }
   parsed = {
     ...parsed,
-    executionPlan: {
-      ...parsed.executionPlan,
-      operations: parsed.executionPlan.operations.map(operation =>
-        operation.studioId === "audio" && operation.operation === "search_audio"
-          ? { ...operation, operation: "create_sound_effect" }
-          : operation
-      )
-    }
+    executionPlan: { ...parsed.executionPlan, operations: normalizedOperations }
   };
   const hasAudioSoundOperation = parsed.executionPlan.operations.some(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
   if (context.studio.id !== "audio" && !hasAudioSoundOperation) return parsed;
@@ -6043,6 +6305,7 @@ function applyAudioCreativeIntent(
 function buildCompactStudioExecutorContract(): string {
   return [
     "NYX STUDIO EXECUTOR CONTRACT — AUTHORITATIVE",
+    "2.5D / ISOMETRIC GAME CONTRACT — MANDATORY: For any 2.5D, isometric, depth-layered or 2D-with-depth brief, Games:create_game.parameters must include a NYX-authored version-1 sceneBlueprint (dimension 2.5d, width/height, projectionMode and camera, world bounds, ordered background/far/world/foreground layer objects with numeric depth and parallax, camera focalLength and zoom, 10+ brief-specific objects, dynamic human player with positive depthSpeed and collider, Z-positioned environment objects, camera following the player, idle+movement clips, interactable objectives, fog and authored lights), assetManifest and requiredWorldElements copied from the creator's stated features. NYX creates the scene content; never use a fixed template. Reference new images using payload.visual.assetRole and animation.assetRole; never invent asset IDs or URLs. For new art, add one characters:generate_character operation per distinct image, including at least four distinct environment-art roles plus the player sprite, with imageMode character-reference, a planner-authored visualPrompt and characterBible.assetRole; multiple Character operations are supported. For new audio, add one audio:create_sound_effect operation with separate ambience and footstep assetRequests (assetRole, layers, durationSeconds, brief). Games depends on Characters and Audio; the runtime binds only exact verified saved handoffs. Never dispatch an incomplete 2.5D plan or downgrade to 2D.",
     "Return one JSON object matching the full NYX structured response contract. Never return a Markdown roster.",
     "REGISTRY-LOCKED EXECUTION CONTRACT — MANDATORY FOR EVERY STUDIO:",
     "- The shared STUDIO_OPERATION_REGISTRY is the sole authority for valid studio IDs and operation names. Emit only an operation registered for the assigned studio; never invent names such as create_outline, write_story_outline, render_stems or save_asset as separate executors.",
@@ -6061,7 +6324,7 @@ function buildCompactStudioExecutorContract(): string {
     "- Animation Studio's local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
     "- Audiobook Production uses the registered narration and assembly operations only for saved chapter scripts and WAVs. Do not call narration when a written script is requested.",
     "- Research & Discovery imports only direct downloadable files with verified reuse/playback checks.",
-    "If the creator explicitly asks all 12 studios to collaborate, assign concrete work to all 12; otherwise choose only relevant studios. Each studio gets at most one executable operation; combine its subtasks in structured parameters.",
+    "If the creator explicitly asks all 12 studios to collaborate, assign concrete work to all 12; otherwise choose only relevant studios. Film, Books and Games may have multiple registered operations; Character Studio may have multiple generate_character image jobs, one per required image. Other studios get at most one operation; combine their subtasks in structured parameters.",
     "Use exact asset IDs from the supplied project manifest. Preserve creator constraints and do not start paid services or consume credits.",
     "Never invent alternate studio names, workspace:// URIs, file paths, task IDs, generated assets or completed statuses. A plan is planned; only successful executor/save results prove completion.",
     "The response field must be concise and factual. Put actual written outputs in deliverables[].content. Include operations with studioId, operation, parameters and dependsOn."
@@ -6123,6 +6386,17 @@ async function generateNYXStructuredResponse(
   const intent = detectExplicitMemoryIntent(
     context.message
   );
+  const is2_5DGameRequest = /\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(context.message || ""));
+  const plannerOutputTokenBudget = is2_5DGameRequest ? 8_192 : 1_800;
+  const game2_5DPlannerContract = is2_5DGameRequest ? [
+          "MANDATORY 2.5D GAME AUTHORING CONTRACT — apply this to your FIRST plan, not only to a later repair. The creator's actual game content must be authored by you from the brief; this contract defines structure, not a preset world.",
+          "The first executionPlan.operations entry MUST be games:create_game. Its parameters must include title, platforms, controls, objective, sceneBlueprint, assetManifest, requiredWorldElements and runtimeFeatures.",
+          "sceneBlueprint must be a complete version-1 dimension=2.5d object with width, height, projectionMode, camera.followId, numeric worldBounds {left,right,top,bottom,near,far}, four layers with ids background/far/world/foreground and numeric depth/parallax, playerId, 10 or more distinct purposeful objects, objectives, visible fog and at least one authored radial light.",
+          "The playerId must identify one of those objects. The player object must be a human character with body.type=dynamic, a real collider, controller.enabled=true with positive depth movement, a planner-authored visual.assetRole, and idle plus walk/run animation clips each referencing an assetRole. camera.followId must equal playerId. At least four non-player objects must have numeric z positions. An interact objective must target an actual interactable object.",
+          "requiredWorldElements must preserve the creator's requested world elements, setting, player, objectives and requested runtime features. Name and describe every scene object from the creator's brief; do not use generic filler or omit requested landmarks.",
+          "assetManifest must be version 1 with assets and audioAssets arrays. Use exact verified saved asset IDs/sources only; never fabricate IDs or URIs. For each distinct missing player/environment-art role, create a Character Studio generate_character operation with its own visualPrompt and characterBible.assetRole; provide at least five distinct image roles/jobs when no saved assets exist. Create one Audio Production create_sound_effect operation with separate assetRequests for ambience and footstep, each explicitly role-labelled. The Games operation must depend on both Character Studio and Audio Production. Do not claim upstream assets exist until handoffs return exact saved IDs.",
+          "Return a complete executable NYX JSON work order. Do not omit the scene blueprint, reduce it to a design document, or substitute a template. Keep all creative decisions grounded in the creator's request."
+        ].join("\n") : "";
 
   const messages =
     buildNYXConversationMessages(
@@ -6148,6 +6422,8 @@ async function generateNYXStructuredResponse(
     role: "system",
     content: buildCompactStudioExecutorContract()
   });
+  // Preserve the complete 2.5D contract in the final system message; the provider compactor truncates the long identity prompt.
+  if (game2_5DPlannerContract) messages.push({ role: "system", content: game2_5DPlannerContract });
   messages.push({
     role: "user",
     content: [
@@ -6171,7 +6447,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+      { maxInputChars: is2_5DGameRequest ? 18_000 : 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
     );
   } catch (providerError) {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
@@ -6184,11 +6460,16 @@ async function generateNYXStructuredResponse(
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
       failure: safeFailure
     });
-    throw new Error(
+    const safeMessage =
       "NYX could not reach a working AI planner. " +
       (safeFailure || "The configured providers did not return a response.") +
-      " No studio work was started."
-    );
+      " No studio work was started.";
+    // Preserve provider status so HTTP 429 remains a real rate-limit response
+    // instead of being misreported as an internal HTTP 500 by the Edge handler.
+    if (providerError instanceof NYXProviderError) {
+      throw new NYXProviderError(safeMessage, providerError.provider, providerError.status);
+    }
+    throw new Error(safeMessage);
   }
 
   try {
@@ -6251,7 +6532,7 @@ async function generateNYXStructuredResponse(
       ];
       result = await runNYXIntelligence(
         repairMessages,
-        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(result.content);
       parsed = parseNYXOutput(result.content);
@@ -6265,11 +6546,92 @@ async function generateNYXStructuredResponse(
         leadStudio: context.studio.id,
         failure: safeFailure
       });
-      throw new Error(
+      const safeMessage =
         "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
         (safeFailure || "No valid structured plan was returned.") +
-        " No studio work was started."
+        " No studio work was started.";
+      if (repairError instanceof NYXProviderError) {
+        throw new NYXProviderError(safeMessage, repairError.provider, repairError.status);
+      }
+      throw new Error(safeMessage);
+    }
+  }
+
+  if (is2_5DGameRequest) {
+    const planIssues = getNYX2_5DPlanIssues(parsed, context.message);
+    if (planIssues.length) {
+      console.warn("NYX 2.5D planner work order requires a focused completion pass.", { issues: planIssues });
+      // The shared provider compactor reserves only 4,000 characters for the
+      // latest user message. Keep the schema and validation failures BEFORE any
+      // optional context so the model never receives a repair request with its
+      // required output contract truncated away.
+      const completionRepairPrompt = [
+        "2.5D PLAN REPAIR: rebuild the incomplete work order from the creator's original brief. Do not change or simplify the requested game.",
+        "PRIMARY EXECUTOR IS MANDATORY: the first operation must be games:create_game; supporting Character and Audio jobs do not replace the Games create_game operation.",
+        "ORIGINAL CREATOR BRIEF: preserve the creator's original intent exactly and author all scene content from it.",
+        "first operation in executionPlan.operations MUST be games:create_game. Supporting Character and Audio jobs do not replace the Games create_game operation.",
+        "PREVIOUS PLAN EXCERPT (repair this plan while preserving valid planner-authored sceneBlueprint content): " + JSON.stringify(parsed.executionPlan).slice(0, 700),
+        "The planner-authored sceneBlueprint must be complete and creator-specific; never replace it with a generic template.",
+        "MANDATORY EXECUTION: executionPlan.mode=create, leadStudio=games, and operations[0] MUST be games:create_game. Include parameters.sceneBlueprint, assetManifest, requiredWorldElements, controls, platforms, objective and runtimeFeatures. Games must not be replaced by an asset-only handoff.",
+        "CREATOR BRIEF (author all scene content from this): " + String(context.message || "").slice(0, 1_100),
+        "VALIDATION FAILURES TO FIX: " + planIssues.join("; ").slice(0, 1_000),
+        "REQUIRED BLUEPRINT SHAPE: {version:1,dimension:\"2.5d\",width:960,height:540,projectionMode:\"isometric\",camera:{followId:\"PLAYER_ID\",focalLength:760,zoom:1},gravity:1450,worldBounds:{left:0,right:2400,top:0,bottom:1400,near:-500,far:500},layers:[{id:\"background\",depth:900,parallax:0.12},{id:\"far\",depth:500,parallax:0.35},{id:\"world\",depth:0,parallax:1},{id:\"foreground\",depth:-140,parallax:1.08}],playerId:\"PLAYER_ID\",objects:[10+ unique purposeful creator-specific objects],objectives:[{type:\"interact\",targetId:\"INTERACTABLE_ID\"}],fog:{opacity:0.2}}. This is schema guidance only: author real object IDs, positions, names, roles and content from the brief; no comments, placeholders or empty required arrays.",
+        "PLAYER AND SCENE RULES: playerId and camera.followId must match a human character object with numeric x/y/z, body.type=dynamic, collider, controller.enabled=true and positive depthSpeed, payload.visual.assetRole, and idle plus walk clips each with assetRole. At least four non-player objects need numeric z. Four ordered layers need numeric depth and parallax. Include numeric worldBounds, 10+ distinct purposeful objects, an interactable landmark with collider targeted by an interact objective, positive fog opacity, and a radial light with positive radius. Every major environment image has its own planner-authored assetRole.",
+        "ASSET RULES: assetManifest={version:1,assets:[],audioAssets:[]} unless exact verified saved assets exist in project context. Never invent IDs, URLs or data URIs. For missing player/environment images, add concrete characters:generate_character operations, one per distinct role, with visualPrompt and characterBible.assetRole. For missing ambience and footsteps, add an audio:create_sound_effect operation with separate role-labelled assetRequests. Make Games depend on these jobs; do not claim assets are saved before execution.",
+        "Include requiredWorldElements preserving every requested setting, landmark, objective, control, pause/resume/restart and save-progress feature. Return the complete valid NYX JSON envelope only. Do not return prose, a studio roster, a design document or a generic template.",
+        "Project asset context: " + String(context.studioContext || "No additional project context supplied.").slice(0, 450)
+      ].join("\n");
+      console.info("NYX 2.5D focused repair prompt prepared", {
+        promptChars: completionRepairPrompt.length,
+        validationIssueCount: planIssues.length
+      });
+      const completionMessages = [
+        ...messages,
+        { role: "user" as const, content: completionRepairPrompt }
+      ];
+      const completionResult = await runNYXIntelligence(
+        completionMessages,
+        { maxInputChars: 18_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
+      assertStructuredPlannerEnvelope(completionResult.content);
+      const completionParsed = parseNYXOutput(completionResult.content);
+      const remainingIssues = getNYX2_5DPlanIssues(completionParsed, context.message);
+      if (remainingIssues.length) {
+        console.error("NYX 2.5D planner repair remained incomplete; no studio work was started.", {
+          issues: remainingIssues,
+          leadStudio: completionParsed.executionPlan.leadStudio,
+          mode: completionParsed.executionPlan.mode,
+          operations: completionParsed.executionPlan.operations.map(operation => {
+            const parameters = operation.parameters || {};
+            const blueprint = isPlainObject(parameters.sceneBlueprint) ? parameters.sceneBlueprint :
+              isPlainObject(parameters.scene_blueprint) ? parameters.scene_blueprint :
+              isPlainObject(parameters.gameDesign) && isPlainObject(parameters.gameDesign.sceneBlueprint) ? parameters.gameDesign.sceneBlueprint : {};
+            const objects = Array.isArray(blueprint.objects) ? blueprint.objects : [];
+            const playerId = typeof blueprint.playerId === "string" ? blueprint.playerId : "";
+            const player = objects.find(object => isPlainObject(object) && object.id === playerId);
+            const manifest = isPlainObject(parameters.assetManifest) ? parameters.assetManifest : {};
+            return {
+              studioId: operation.studioId,
+              operation: operation.operation,
+              parameterKeys: Object.keys(parameters).slice(0, 24),
+              blueprintKeys: Object.keys(blueprint).slice(0, 24),
+              blueprintVersion: blueprint.version ?? null,
+              blueprintDimension: blueprint.dimension ?? null,
+              layerIds: Array.isArray(blueprint.layers) ? blueprint.layers.map(layer => isPlainObject(layer) ? layer.id : null).slice(0, 8) : [],
+              objectCount: objects.length,
+              playerId: playerId || null,
+              playerKeys: isPlainObject(player) ? Object.keys(player).slice(0, 20) : [],
+              imageAssetCount: Array.isArray(manifest.assets) ? manifest.assets.length : 0,
+              audioAssetCount: Array.isArray(manifest.audioAssets) ? manifest.audioAssets.length : 0,
+              requiredWorldElementCount: Array.isArray(parameters.requiredWorldElements) ? parameters.requiredWorldElements.length : 0,
+              dependencies: operation.dependsOn
+            };
+          })
+        });
+        throw new Error("NYX's planner could not complete the required 2.5D work order: " + remainingIssues.join("; "));
+      }
+      parsed = completionParsed;
+      result = completionResult;
     }
   }
 
@@ -6307,7 +6669,7 @@ async function generateNYXStructuredResponse(
       ];
       const recoveredResult = await runNYXIntelligence(
         recoveryMessages,
-        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(recoveredResult.content);
       const recoveredParsed = parseNYXOutput(recoveredResult.content);
@@ -6583,6 +6945,31 @@ function resolvePlannerOperationOwner(
   }
 
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
+  if (canonicalStudio === "games") {
+    const gameDesign = isPlainObject(suppliedParameters.gameDesign) ? suppliedParameters.gameDesign :
+      isPlainObject(suppliedParameters.game_design) ? suppliedParameters.game_design : {};
+    const hasPlannerAuthoredGameBlueprint =
+      isPlainObject(suppliedParameters.sceneBlueprint) ||
+      isPlainObject(suppliedParameters.scene_blueprint) ||
+      isPlainObject(suppliedParameters.worldBlueprint) ||
+      isPlainObject(suppliedParameters.world_blueprint) ||
+      isPlainObject(gameDesign.sceneBlueprint) ||
+      isPlainObject(gameDesign.scene_blueprint);
+    if (hasPlannerAuthoredGameBlueprint) return { studioId: canonicalStudio, operation: "create_game" };
+  }
+  if (canonicalStudio === "characters" &&
+      typeof suppliedParameters.visualPrompt === "string" &&
+      suppliedParameters.visualPrompt.trim() &&
+      isPlainObject(suppliedParameters.characterBible)) {
+    return { studioId: canonicalStudio, operation: "generate_character" };
+  }
+  if (canonicalStudio === "audio" &&
+      ["ambience", "ambiance", "footsteps", "foley", "sound_effect"].includes(
+        String(suppliedParameters.assetRole || suppliedParameters.audioRole || suppliedParameters.soundRole || "").toLowerCase().replace(/[^a-z0-9_]/g, "")
+      ) &&
+      (typeof suppliedParameters.prompt === "string" || typeof suppliedParameters.visualPrompt === "string" || typeof suppliedParameters.description === "string")) {
+    return { studioId: canonicalStudio, operation: "create_sound_effect" };
+  }
   const normalizedOperation = normalizeNYXPlannerOperationName(canonicalStudio, operation);
   if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(normalizedOperation)) {
     return { studioId: canonicalStudio, operation: normalizedOperation };
@@ -6674,6 +7061,56 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
   plan.supportingStudios = [];
 }
 
+function normalizePlannerOperationAliases(plan: Record<string, unknown>): void {
+  if (!Array.isArray(plan.operations)) return;
+  for (const operation of plan.operations) {
+    if (!isPlainObject(operation)) continue;
+    const executor = isPlainObject(operation.executor) ? operation.executor : {};
+    const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
+    const executorAction = isPlainObject(executor.action) ? executor.action : {};
+    const studioIdObject = isPlainObject(operation.studioId) ? operation.studioId :
+      isPlainObject(operation.studio_id) ? operation.studio_id : {};
+    const executorStudioId = isPlainObject(executor.studioId) ? executor.studioId :
+      isPlainObject(executor.studio_id) ? executor.studio_id : {};
+    const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
+    const actionObject = isPlainObject(operation.action) ? operation.action : {};
+    const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
+    const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawStudioId = readString(
+      operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
+      studioIdObject.id, studioIdObject.name, studioIdObject.value, studioIdObject.slug, studioIdObject.studioId, studioIdObject.studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      executor.studioId, executor.studio_id, executor.studio, executorStudioId.id, executorStudioId.name, executorStudioId.value,
+      executorStudio.id, executorStudio.name
+    );
+    if (rawStudioId) operation.studioId = normalizeNYXPlannerStudioId(rawStudioId);
+    const rawOperationName = readString(
+      operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
+      operation.tool, operation.toolName, operation.tool_name, operation.name,
+      actionObject.name, actionObject.id, actionObject.type, actionObject.action, actionObject.tool,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool, operationObject.operationId, operationObject.operation_id,
+      executor.operation, executor.action, executor.tool,
+      executorAction.name, executorAction.id, executorAction.type
+    ) || "";
+    if (!isPlainObject(operation.parameters)) {
+      const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
+        .find(value => isPlainObject(value));
+      if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
+    }
+    const parameters = isPlainObject(operation.parameters) ? operation.parameters : {};
+    const owner = resolvePlannerOperationOwner(String(operation.studioId || ""), rawOperationName, parameters);
+    if (owner.studioId) operation.studioId = owner.studioId;
+    if (owner.operation && SUPPORTED_PLANNER_OPERATIONS[owner.studioId]?.has(owner.operation)) {
+      operation.operation = owner.operation;
+    } else if (rawOperationName) {
+      operation.operation = normalizeNYXPlannerOperationName(String(operation.studioId || ""), rawOperationName);
+    }
+    if (!Array.isArray(operation.dependsOn)) {
+      operation.dependsOn = Array.isArray(operation.dependencies) ? operation.dependencies : [];
+    }
+  }
+}
+
 function assertStructuredPlannerEnvelope(content: string): void {
   const extracted = extractJSONContent(content);
   if (!extracted) throw new Error("The AI planner returned incomplete JSON.");
@@ -6683,8 +7120,8 @@ function assertStructuredPlannerEnvelope(content: string): void {
   catch { throw new Error("The AI planner returned invalid JSON."); }
   if (!isPlainObject(payload)) throw new Error("The AI planner response is not a structured work order.");
 
-  let nested: Record<string, unknown> | null = null;
-  if (typeof payload.response === "string") {
+  let nested: Record<string, unknown> | null = isPlainObject(payload.response) ? payload.response : null;
+  if (!nested && typeof payload.response === "string") {
     const nestedText = extractJSONContent(payload.response);
     if (nestedText) {
       try {
@@ -6694,12 +7131,12 @@ function assertStructuredPlannerEnvelope(content: string): void {
     }
   }
 
-  const plan = isPlainObject(payload.executionPlan)
-    ? payload.executionPlan
-    : nested && isPlainObject(nested.executionPlan)
-      ? nested.executionPlan
-      : null;
-  if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+  const plan = selectStructuredExecutionPlan(payload) || selectStructuredExecutionPlan(nested);
+  if (!plan) {
+    throw new Error("The AI planner response is missing its execution plan (keys: " +
+      Object.keys(payload).slice(0, 20).join(",") + "; nested keys: " +
+      Object.keys(nested || {}).slice(0, 20).join(",") + ").");
+  }
 
   // Normalize provider-specific dependency shapes before strict plan validation.
   // Groq may omit dependsOn for a first operation or serialize references as objects;
@@ -6723,12 +7160,44 @@ function assertStructuredPlannerEnvelope(content: string): void {
   // Never let invented orchestration labels block valid specialist work.
   // The registered operations—not the model's lead/supporting labels—define
   // which studios actually own this request.
+  normalizePlannerOperationAliases(plan);
   normalizePlannerStudioAssignments(plan);
 
   const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
-  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
-    throw new Error("The AI planner selected an unsupported work mode.");
+  const modeObject = isPlainObject(plan.mode) ? plan.mode : {};
+  const rawMode = typeof plan.mode === "string" ? plan.mode :
+    [modeObject.id, modeObject.name, modeObject.type, modeObject.value].find(value => typeof value === "string") as string | undefined;
+  const modeKey = String(rawMode || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const modeAliases: Record<string, string> = {
+    creation: "create", production: "create", generation: "create", generate: "create", build: "create",
+    editing: "edit", revision: "edit", revise: "edit",
+    investigation: "research", search: "research",
+    collaboration: "handoff", multi_studio: "handoff", multistudio: "handoff",
+    chat: "conversation", conversational: "conversation", question: "conversation",
+    clarify: "clarification", ask: "clarification"
+  };
+  const aliasedMode = modeAliases[modeKey] || modeKey;
+  if (allowedModes.has(aliasedMode)) {
+    plan.mode = aliasedMode;
+  } else {
+    const operations = Array.isArray(plan.operations) ? plan.operations.filter(isPlainObject) : [];
+    const operationStudios = new Set(operations.map(operation =>
+      normalizeNYXPlannerStudioId(typeof operation.studioId === "string" ? operation.studioId : "")
+    ).filter(Boolean));
+    const operationNames = operations.map(operation => String(operation.operation || "").toLowerCase());
+    const inferredMode = operationStudios.size > 1 ? "handoff" :
+      operationNames.some(name => /^(research_|verify_facts|search_)/.test(name)) ? "research" :
+      operationNames.some(name => /^(edit_|revise_|update_|retouch_)/.test(name)) ? "edit" :
+      operations.length > 0 ? "create" :
+      isPlainObject(plan.clarification) || (typeof plan.clarification === "string" && plan.clarification.trim()) ? "clarification" :
+      "conversation";
+    console.warn("NYX normalized an unsupported planner mode from its registered work order.", {
+      suppliedMode: modeKey || "missing",
+      inferredMode,
+      operationCount: operations.length
+    });
+    plan.mode = inferredMode;
   }
   if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
     throw new Error("The AI planner selected an unknown lead studio.");
@@ -6746,24 +7215,104 @@ function assertStructuredPlannerEnvelope(content: string): void {
 
   for (const [index, operation] of plan.operations.entries()) {
     if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
-    const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
+    const executor = isPlainObject(operation.executor) ? operation.executor : {};
+    const executorStudio = isPlainObject(executor.studio) ? executor.studio : {};
+    const executorAction = isPlainObject(executor.action) ? executor.action : {};
+    const studioIdObject = isPlainObject(operation.studioId) ? operation.studioId :
+      isPlainObject(operation.studio_id) ? operation.studio_id : {};
+    const executorStudioId = isPlainObject(executor.studioId) ? executor.studioId :
+      isPlainObject(executor.studio_id) ? executor.studio_id : {};
+    const studioObject = isPlainObject(operation.studio) ? operation.studio : {};
+    const actionObject = isPlainObject(operation.action) ? operation.action : {};
+    const operationObject = isPlainObject(operation.operation) ? operation.operation : {};
+    const readString = (...values: unknown[]) => values.find(value => typeof value === "string" && value.trim()) as string | undefined;
+    const rawStudioId = readString(
+      operation.studioId, operation.studio_id, operation.studio, operation.studioName, operation.studio_name, operation.ownerStudio,
+      studioIdObject.id, studioIdObject.name, studioIdObject.value, studioIdObject.slug, studioIdObject.studioId, studioIdObject.studio_id,
+      studioObject.id, studioObject.name, studioObject.value, studioObject.slug,
+      executor.studioId, executor.studio_id, executor.studio, executorStudioId.id, executorStudioId.name, executorStudioId.value,
+      executorStudio.id, executorStudio.name
+    ) || "";
     const studioId = normalizeNYXPlannerStudioId(rawStudioId);
     if (studioId !== rawStudioId) operation.studioId = studioId;
-    const rawOperationName = typeof operation.operation === "string" ? operation.operation : "";
-    const operationName = normalizeNYXPlannerOperationName(studioId, rawOperationName);
+    const rawOperationName = readString(
+      operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
+      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, actionObject.id, actionObject.type,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool,
+      executor.operation, executor.action, executor.tool, executorAction.name, executorAction.id, executorAction.type
+    ) || "";
+    if (!isPlainObject(operation.parameters)) {
+      const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
+        .find(value => isPlainObject(value));
+      if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
+    }
+    const operationParameters = isPlainObject(operation.parameters) ? operation.parameters : {};
+    // Resolve an omitted/structured action from the planner's own task
+    // description and parameter intent, using only registered executors.
+    // This handles valid work orders whose action is nested or described in
+    // the parameters without inventing an executor.
+    const resolvedOwner = resolvePlannerOperationOwner(studioId, rawOperationName, operationParameters);
+    const operationName = resolvedOwner.operation || normalizeNYXPlannerOperationName(studioId, rawOperationName);
+    if (resolvedOwner.studioId && resolvedOwner.studioId !== studioId) operation.studioId = resolvedOwner.studioId;
     if (operationName !== rawOperationName) operation.operation = operationName;
-    if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
+    const canonicalOperationStudio = resolvedOwner.studioId || studioId;
+    if (!canonicalStudios.has(canonicalOperationStudio) || !SUPPORTED_PLANNER_OPERATIONS[canonicalOperationStudio]?.has(operationName)) {
+      const operationKeys = Object.keys(operation).slice(0, 16).join(",");
+      const parameterKeys = Object.keys(operationParameters).slice(0, 20).join(",");
       throw new Error("Planner operation " + (index + 1) + " has no connected studio executor (" +
-        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") + ").");
+        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") +
+        "; keys: " + (operationKeys || "none") + "; parameterKeys: " + (parameterKeys || "none") + ").");
     }
     if (!isPlainObject(operation.parameters)) {
       throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
     }
-    if (!Array.isArray(operation.dependsOn) ||
-        operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
+    if (!Array.isArray(operation.dependsOn)) {
+      operation.dependsOn = Array.isArray(operation.dependencies) ? operation.dependencies : [];
+    }
+    if (operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
     }
   }
+  // Audio Production has one combined executor per plan. The planner may
+  // describe several sound layers as separate create_sound_effect operations;
+  // consolidate them here, before strict plan validation, preserving all
+  // planner-authored requests and dependency edges.
+  const audioOperations = plan.operations.filter((operation: Record<string, unknown>) =>
+    operation.studioId === "audio" && operation.operation === "create_sound_effect"
+  );
+  if (audioOperations.length > 1) {
+    const mergedParameters = audioOperations.reduce(
+      (combined: Record<string, unknown>, operation: Record<string, unknown>) => ({
+        ...combined,
+        ...(isPlainObject(operation.parameters) ? operation.parameters : {})
+      }),
+      {}
+    );
+    const assetRequests = audioOperations.flatMap((operation: Record<string, unknown>) =>
+      isPlainObject(operation.parameters) && Array.isArray(operation.parameters.assetRequests)
+        ? operation.parameters.assetRequests : []
+    );
+    const layers = [...new Set(audioOperations.flatMap((operation: Record<string, unknown>) =>
+      isPlainObject(operation.parameters) && Array.isArray(operation.parameters.layers)
+        ? operation.parameters.layers.map(String) : []
+    ))];
+    if (assetRequests.length) mergedParameters.assetRequests = assetRequests;
+    if (layers.length) mergedParameters.layers = layers;
+    const dependsOn = [...new Set(audioOperations.flatMap((operation: Record<string, unknown>) =>
+      Array.isArray(operation.dependsOn) ? operation.dependsOn.map(String) : []
+    ))];
+    const firstAudioIndex = plan.operations.findIndex((operation: Record<string, unknown>) =>
+      operation.studioId === "audio" && operation.operation === "create_sound_effect"
+    );
+    const mergedAudioOperation = { ...audioOperations[0], parameters: mergedParameters, dependsOn };
+    plan.operations = plan.operations.filter((operation: Record<string, unknown>) =>
+      operation.studioId !== "audio" || operation.operation !== "create_sound_effect"
+    );
+    plan.operations.splice(firstAudioIndex, 0, mergedAudioOperation);
+  }
+  // Reconcile studio assignments again after normalization so the canonical
+  // supporting-studio list reflects the final executable work order.
+  normalizePlannerStudioAssignments(plan);
   assertNYXPlannerConsistency(plan);
 }
 
@@ -6799,10 +7348,10 @@ function assertNYXPlannerConsistency(
     }
   }
   for (const [studioId, count] of operationCounts.entries()) {
-    // Film, Books and Games have explicit shared-workspace combiners in
+    // Film, Books, Games and Character Studio have explicit shared-workspace combiners in
     // StudioExecutionPipeline. Their planner stages must be allowed through
     // validation so the client can merge them into one real specialist job.
-    if (!["film", "books", "games"].includes(studioId) && count > 1) {
+    if (!["film", "books", "games", "characters"].includes(studioId) && count > 1) {
       throw new Error("Studio " + studioId + " received multiple operations, but its workspace accepts one combined operation per plan.");
     }
   }

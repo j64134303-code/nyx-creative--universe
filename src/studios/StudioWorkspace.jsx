@@ -49,7 +49,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation, isSubstantiveNewCreationRequest } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2165,6 +2165,12 @@ export default function StudioWorkspace({
       history: messages,
       activeWorkflow: activeWorkflowForIntent
     });
+    // Enforce new-task precedence at the submit boundary as well as inside
+    // the conversation classifier. A complete fresh creation brief must
+    // never enter saved-project recovery merely because stale chat state or
+    // an earlier classifier result says "continue".
+    const isNewCreationRequest = isSubstantiveNewCreationRequest(creatorMessage);
+    if (isNewCreationRequest) conversationalIntent = null;
     // ONE INTAKE CHANNEL: do not make a second network call to classify intent.
     // Clear local continuations/questions are resolved above. Every other
     // natural-language message, including new tests and ambiguous follow-ups,
@@ -2212,7 +2218,7 @@ export default function StudioWorkspace({
     setMessages(previous => [...previous, optimisticMessage]);
     try { localStorage.setItem(pendingMessageKey, JSON.stringify(optimisticMessage)); } catch {}
     let persistedUserMessage = null;
-    let pendingConversationId = activeConversationId || null;
+    let pendingConversationId = isNewCreationRequest ? null : activeConversationId || null;
     let pendingProjectId = projectId || null;
     let pendingConversationTitle = conversationTitle || "";
 
@@ -2229,7 +2235,7 @@ export default function StudioWorkspace({
       // old run intact and give the new song its own project when necessary.
       const isNewSongCreationRequest =
         conversationalIntent?.intent !== "question" &&
-        /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
+        /\b(make|create|produce|generate|compose|record|sing|write)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,50}\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
@@ -2241,8 +2247,8 @@ export default function StudioWorkspace({
       // Internal studio checks are transient diagnostics, not creator projects.
       // Keep them out of existing projects and normal History while preserving
       // the conversation for the active session and its debugging feedback.
-      let projectForRequest = internalTestRequest ? "" : projectId;
-      if (internalTestRequest) pendingProjectId = null;
+      let projectForRequest = internalTestRequest ? "" : isNewCreationRequest ? null : projectId;
+      if (internalTestRequest || isNewCreationRequest) pendingProjectId = null;
       if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
         projectForRequest = null;
       }
@@ -2530,7 +2536,7 @@ export default function StudioWorkspace({
         }
       }
 
-      let threadId = internalTestRequest ? null : activeConversationId;
+      let threadId = internalTestRequest || isNewCreationRequest ? null : activeConversationId;
       let activeTitle = internalTestRequest ? "" : conversationTitle;
       if (!threadId) {
         // In universal chat, the project-owning lead studio owns the saved thread.
@@ -2568,7 +2574,7 @@ export default function StudioWorkspace({
       // when their database project_id exactly matches this project. This
       // prevents a different project or unrelated chat from becoming the
       // current conversation while still allowing cross-studio continuity.
-      const projectHistoryMessages = previousMessages;
+      const projectHistoryMessages = isNewCreationRequest ? [] : previousMessages;
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
         const projectThreads = await listProjectConversations({ projectId: projectForRequest });

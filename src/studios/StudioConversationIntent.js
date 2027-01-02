@@ -28,6 +28,22 @@ export function buildConversationIntentHistory(history = [], recentLimit = 9) {
 
 
 /**
+ * A substantive creation brief always starts a new task. Keep this decision
+ * in one shared helper so the submit boundary and local intent resolver cannot
+ * drift apart or use differently escaped regular expressions.
+ */
+export function isSubstantiveNewCreationRequest(message = "") {
+  const current = String(message || "").trim();
+  if (current.length < 80) return false;
+  const explicitSavedProductionRequest =
+    /\b(?:resume|recover|continue|pick\s+up)\s+(?:(?:with|on)\s+)?(?:(?:the|my|our)\s+)?(?:existing|saved|earlier|previous|original)\b[\s\S]{0,120}\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build|recovery)\b/i.test(current);
+  return /\b(?:create|build|make|develop)\b/i.test(current) &&
+    /\b(?:game|gameplay|project|film|video|song|track|book|story|campaign|animation)\b/i.test(current) &&
+    /\b(?:now|please|called|named|titled|build|create|make|develop)\b/i.test(current) &&
+    !explicitSavedProductionRequest;
+}
+
+/**
  * Build a registered Games operation when the creator clearly requested a
  * game but the AI planner returned no executable game work order.
  */
@@ -99,10 +115,14 @@ export function resolveDeterministicConversationContinuation({
   // Explicit recovery language is studio- and project-agnostic. The saved
   // ledger, not a hard-coded project name or the currently loaded chat window,
   // is authoritative for locating the original brief and production run.
+  // Treat recovery as an explicit relationship between an action and a
+  // saved/existing target. Do not combine unrelated words across a new brief:
+  // e.g. "pause, resume, restart ... saved progress" describes game features,
+  // not a request to resume an old production.
   const explicitSavedProductionRequest =
-    /\b(?:resume|recover|continue|pick\s+up)\b/i.test(normalized) &&
-    /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
-    /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
+    /\b(?:resume|recover|continue|pick\s+up)\s+(?:(?:with|on)\s+)?(?:(?:the|my|our)\s+)?(?:existing|saved|earlier|previous|original)\b[\s\S]{0,120}\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build|recovery)\b/i.test(normalized);
+  // New creation always takes precedence over stale history or active project state.
+  if (isSubstantiveNewCreationRequest(current)) return null;
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
 
   const hasEarlierSubwayContext = entries.some(item =>

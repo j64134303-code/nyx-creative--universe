@@ -1644,19 +1644,21 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /options\.maxInputChars/);
   assert.match(core, /options\.maxTokens/);
   assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
-  assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
-  assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
+  assert.match(core, /const firstSystemIndex = systemIndices\[0\]/);
+  assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
+  assert.match(core, /const compactSystemBudget = Math\.min\(3_000/);
+  assert.match(core, /const currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? Math\.min\(6_000, Math\.max\(4_000, Math\.floor\(maxChars \* 0\.42\)\)\) : remaining, remaining\)/);
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
   assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
   assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
   assert.match(core, /maxInputChars: 3_200, maxTokens: 900/);
   assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
   assert.ok(core.includes("{ maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }"));
-  assert.match(core, /max_completion_tokens: Math\.max\(150, Math\.min\(4096,/);
+  assert.match(core, /max_completion_tokens: Math\.max\(150, Math\.min\(8192,/);
   assert.match(core, /include_reasoning: false/);
   assert.match(core, /reasoning_effort: "low"/);
   assert.match(core, /provider === "groq"/);
-  assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(4096,/);
+  assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(8192,/);
   assert.match(core, /response_format: \{ type: "json_object" \}/);
   assert.match(core, /const integrationUser = \[/);
   assert.match(core, /successfulContributions\.map\(item =>/);
@@ -2336,7 +2338,7 @@ test("project continuity shares labelled context only inside the exact project a
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const engine = await read("../src/studios/StudioEngine.js");
   const projectContext = await read("../src/studios/StudioProjectContext.js");
-  assert.match(workspace, /const projectHistoryMessages = previousMessages/);
+  assert.match(workspace, /const projectHistoryMessages = isNewCreationRequest \? \[\] : previousMessages/);
   assert.match(workspace, /listProjectConversations\(\{ projectId: projectForRequest \}\)/);
   assert.match(workspace, /selectProjectMemoryThreads\(projectThreads, projectForRequest, threadId, 8\)/);
   assert.match(workspace, /formatProjectMemoryThread\(item, await listStudioMessages\(item\.id\)\)/);
@@ -2887,7 +2889,8 @@ test("optional studio dependencies never delay independent execution order", () 
 test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 1)"));
-  assert.match(core, /maxTokens: 1_800/);
+  assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 8_192 : 1_800/);
+  assert.match(core, /maxTokens: plannerOutputTokenBudget/);
 });
 
 

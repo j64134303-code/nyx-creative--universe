@@ -30,7 +30,16 @@ test("planner repairs provider output that is truncated or missing the execution
  const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
  assert.match(guard, /extractJSONContent\(content\)/);
- assert.match(guard, /!allowedModes\.has\(plan\.mode\)/);
+ assert.match(guard, /selectStructuredExecutionPlan\(payload\)/);
+ assert.match(core, /function selectStructuredExecutionPlan/);
+ assert.match(core, /payload\.execution_plan/);
+ assert.match(core, /payload\.work_order/);
+ assert.match(core, /payload\.operations/);
+ assert.match(core, /Some planner variants return one specialist operation envelope/);
+ assert.match(core, /resolvePlannerOperationOwner\(rawStudioId \|\| "", rawAction \|\| "", payload\.parameters\)/);
+ assert.match(core, /SUPPORTED_PLANNER_OPERATIONS\[owner\.studioId\]\?\.has\(owner\.operation\)/);
+ assert.match(guard, /allowedModes\.has\(aliasedMode\)/);
+ assert.match(guard, /plan\.mode = inferredMode/);
  assert.match(guard, /!canonicalStudios\.has\(plan\.leadStudio\)/);
  assert.match(guard, /!Array\.isArray\(plan\.operations\)/);
  const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
@@ -194,6 +203,11 @@ test("invalid planner action labels are repaired deterministically from structur
  assert.match(resolver, /const repairedOperation = normalizeNYXPlannerOperationName\(canonicalStudio, intent\)/);
  assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\[canonicalStudio\]\?\.has\(repairedOperation\)/);
  assert.match(resolver, /unmatched work fails closed/);
+ assert.match(resolver, /canonicalStudio === "characters"/);
+ assert.match(resolver, /suppliedParameters\.visualPrompt/);
+ assert.match(resolver, /operation: "generate_character"/);
+ assert.match(resolver, /canonicalStudio === "audio"/);
+ assert.match(resolver, /operation: "create_sound_effect"/);
 });
 test("Music render and export substeps fold into the registered arrangement renderer", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -207,4 +221,88 @@ test("Music render and export substeps fold into the registered arrangement rend
  assert.match(fold, /arrangement: true/);
  assert.match(fold, /exportStems: true/);
  assert.match(fold, /verifyExports: true/);
+});
+
+
+test("2.5D planner contract survives prompt compaction and receives enough output budget", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const compactStart = core.indexOf("function buildCompactStudioExecutorContract");
+ const compactEnd = core.indexOf("function buildDeterministicAudioFallback", compactStart);
+ const compact = core.slice(compactStart, compactEnd);
+ assert.match(compact, /2\.5D \/ ISOMETRIC GAME CONTRACT/);
+ assert.ok(compact.indexOf("2.5D / ISOMETRIC GAME CONTRACT") < 150, "The 2.5D contract must be inside the compact prompt prefix.");
+ assert.match(compact, /multiple Character operations are supported/);
+ assert.match(compact, /sceneBlueprint/);
+ assert.match(compact, /characters:generate_character/);
+ assert.match(compact, /assetRequests/);
+ assert.match(compact, /assetRole/);
+ assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 8_192 : 1_800/);
+ assert.match(core, /maxTokens: plannerOutputTokenBudget, jsonMode: true/);
+ assert.match(core, /groqRecoveryOptions/);
+ assert.match(core, /openRouterRecoveryOptions/);
+ assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
+ assert.match(core, /compactSystemBudget = Math\.min\(3_000/);
+ assert.match(core, /currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? Math\.min\(6_000, Math\.max\(4_000, Math\.floor\(maxChars \* 0\.42\)\)\) : remaining, remaining\)/);
+ assert.ok(core.includes('if (!["film", "books", "games", "characters"].includes(studioId)'));
+});
+
+
+test("2.5D planner output is repaired before any incomplete Games work order can execute", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /function getNYX2_5DPlanIssues/);
+ assert.match(core, /2\.5D PLAN REPAIR/);
+ assert.match(core, /ORIGINAL CREATOR BRIEF/);
+ assert.match(core, /PREVIOUS PLAN EXCERPT/);
+ assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
+ assert.match(core, /planner-authored sceneBlueprint/);
+ assert.match(core, /assetRequests/);
+ assert.match(core, /characterBible\.assetRole/);
+ assert.match(core, /No studio work was started/);
+});
+
+test("structured planner and provider transport preserve the full 2.5D output budget", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /const plannerOutputTokenBudget = is2_5DGameRequest \? 8_192 : 1_800/);
+ assert.match(core, /max_completion_tokens: Math\.max\(150, Math\.min\(8192,/);
+ assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(8192,/);
+ assert.match(core, /maxTokens: Math\.max\(1_600, Math\.min\(8_192, boundedOptions\.maxTokens \?\? 2_000\)\)/);
+ assert.doesNotMatch(core, /max_completion_tokens: Math\.max\(150, Math\.min\(4096,/);
+});
+
+test("2.5D planner receives the complete scene and asset-handoff contract before its first provider call", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const plannerStart = core.indexOf("async function generateNYXStructuredResponse(");
+ const firstProviderCall = core.indexOf("result = await runNYXIntelligence(", plannerStart);
+ const initialPrompt = core.slice(plannerStart, firstProviderCall);
+ for (const requirement of [
+  "MANDATORY 2.5D GAME AUTHORING CONTRACT",
+  "apply this to your FIRST plan",
+  "sceneBlueprint must be a complete version-1 dimension=2.5d object",
+  "background/far/world/foreground",
+  "10 or more distinct purposeful objects",
+  "controller.enabled=true",
+  "idle plus walk/run animation clips",
+  "at least five distinct image roles/jobs",
+  "assetRequests for ambience and footstep",
+  "depend on both Character Studio and Audio Production"
+ ]) assert.ok(initialPrompt.includes(requirement), "Missing initial 2.5D planning requirement: " + requirement);
+});
+
+
+test("structured planner never sleeps through a provider rate-limit cooldown inside an Edge request", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("async function runNYXIntelligence");
+ const end = core.indexOf("/* -------------------------\n   6. NYX CORE IDENTITY", start);
+ const providerFlow = core.slice(start, end);
+ assert.match(providerFlow, /no in-request cooldown wait will be attempted/);
+ assert.match(providerFlow, /independent OpenRouter fallback above when configured/);
+ assert.equal(providerFlow.includes("await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs))"), false);
+ assert.equal(providerFlow.includes("for (let attempt = 1; attempt <= 2; attempt++)"), false);
+});
+
+
+test("planner error wrapping preserves provider HTTP status for rate-limit and fallback failures", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /providerError instanceof NYXProviderError\)\s*\{\s*throw new NYXProviderError\(safeMessage, providerError\.provider, providerError\.status\)/);
+ assert.match(core, /repairError instanceof NYXProviderError\)\s*\{\s*throw new NYXProviderError\(safeMessage, repairError\.provider, repairError\.status\)/);
 });

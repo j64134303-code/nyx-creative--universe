@@ -69,8 +69,8 @@ test("adapter-required game scaffolds never report a finished playable game", as
  assert.ok(workspace.includes("buildStatus:assessment.status"));
  assert.ok(branch.includes("No playable build is available yet"));
  assert.ok(branch.includes("onOperationFailed?.("));
- assert.match(branch,/if\(isBrowserGameCandidate&&prototypeAsset\)/,"only a validated complete 2D game may report completion");
- assert.match(branch,/onOperationCompleted\?\.\(/,"the complete 2D game path must report successful completion");
+ assert.match(branch,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/,"only a saved browser prototype enters the incomplete adapter branch");
+ assert.doesNotMatch(branch,/onOperationCompleted\?\.\(/,"an adapter-required scaffold must never complete the production operation");
  assert.match(branch,/verifyGeneratedGame\(prototypeHtml/);
  assert.match(branch,/const prototypeSave=prototypeHtml\?/);
 });
@@ -80,9 +80,9 @@ test("simple browser game candidates remain prototypes until gameplay verificati
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace,/const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
- assert.match(workspace,/prototypeType=isBrowserGameCandidate\?"playable-html5-2d-prototype"/);
+ assert.match(workspace,/prototypeType=is2_5D\?"playable-html5-2\.5d-prototype"/);
  assert.match(workspace,/prototypeOnly:true,finishedGame:false/);
- assert.match(workspace,/if\(isBrowserGameCandidate&&prototypeAsset\)/);
+ assert.match(workspace,/if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/);
  assert.match(workspace,/finishedGame:false,prototypeOnly:true/);
 });
 
@@ -103,9 +103,9 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
  assert.match(workspace, /async function verifyGeneratedGame\(/);
  assert.match(workspace, /inspectStudioArtifactFile\(new File\(\[source\],name/);
  assert.match(workspace, /qualityStatus:checked\.evidence\.status/);
- assert.match(workspace, /Playable game prototype passed NYX file checks/);
+ assert.match(workspace, /prototype passed NYX file checks/);
  assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
- assert.match(workspace, /deliverableType:isAdaptation\?"playable-html5-adaptation-prototype":\(is3D\?"playable-html5-3d-prototype":"playable-html5-2d-prototype"\)/);
+ assert.match(workspace, /deliverableType:isAdaptation\?"playable-html5-adaptation-prototype":\(is2_5D\?"playable-html5-2\.5d-prototype":\(is3D\?"playable-html5-3d-prototype":"playable-html5-2d-prototype"\)\)/);
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
  const html = createGameHtml({ title: "Coin Quest", mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
  const file = new File([html], "Coin-Quest.html", { type: "text/html;charset=utf-8" });
@@ -189,18 +189,18 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;if\(explicit2_5DRequest\)/);
  assert.match(workspace, /const isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
  assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
  assert.match(workspace, /const explicitBrowser2DRequest=/);
- assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
+ assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)/);
+ assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?false/);
  assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
  assert.match(workspace, /deliverableType:prototypeType/);
- assert.match(workspace, /Playable 2D browser prototype generated and saved/);
- assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
+ assert.match(workspace, /Playable (?:2\.5D |3D )?browser prototype/);
+ assert.match(workspace, /if\(\(isBrowserGameCandidate\|\|is2_5D\)&&prototypeAsset\)/);
 });
 test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
@@ -217,8 +217,8 @@ test("unsupported creator-defined genres remain adapter-required and cannot be m
 test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;if\(explicit2_5DRequest\)/);
  assert.match(workspace, /isBrowserGameCandidate=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
 });
 
@@ -282,7 +282,7 @@ test("Game Studio receives the single NYX execution, builds the creator brief, s
  assert.match(mount, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
  assert.match(game, /execution\.productionRunId/);
  assert.match(game, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message/);
- assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)/);
+ assert.match(game, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)/);
  assert.match(game, /createGameHtml\(\{\.\.\.next,brief:creatorBrief,gameDesign:next\.gameDesign,levelCampaign,creatorDirected:true/);
  assert.match(engine, /if \(creatorDirected\) return createInstructionDrivenGameHtml/);
  assert.match(game, /verifyGeneratedGame\(prototypeHtml/);
@@ -300,8 +300,8 @@ test("ordinary phone-and-computer game requests use the shared responsive browse
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /crossDeviceBrowserRequest=\/\\b\(phone\|mobile\|android\|iphone\|ipad\|computer\|desktop\)\\b\/i\.test\(creatorBrief\)/);
- assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
- assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
- assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?false/);
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;/);
+ assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?\["browser"\]/);
+ assert.match(workspace, /creatorDirected2DBrowser=\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /requires3D:\(explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?false/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;if\(explicit2_5DRequest\)/);
 });

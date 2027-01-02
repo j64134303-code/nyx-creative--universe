@@ -1,0 +1,91 @@
+name: NYX Standalone 2.5D Engine Acceptance
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/studios/Game2_5DSystems.js"
+      - "src/studios/Game2_5DGameRuntime.js"
+      - "src/studios/Game2_5DBlueprint.js"
+      - "src/studios/GameProductionWorkspace.jsx"
+      - "src/studios/GameCreationArchitecture.js"
+      - "tests/game-2-5d-blueprint.test.js"
+      - "tests/game-2-5d-runtime.test.js"
+      - "tests/game-2-5d-runtime-browser.test.js"
+      - "tests/game-creation-architecture.test.js"
+      - "tests/game-studio-engine.test.js"
+      - ".github/workflows/nyx-game-studio-quality.yml"
+      - "tests/game-2-5d-engine.test.js"
+      - "tests/game-2-5d-engine-browser.test.js"
+      - "tests/fixtures/game-2-5d-engine.html"
+      - "docs/NYX-2.5D-ENGINE.md"
+      - ".github/workflows/nyx-2-5d-engine.yml"
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/studios/Game2_5DSystems.js"
+      - "tests/game-2-5d-engine.test.js"
+      - "tests/game-2-5d-engine-browser.test.js"
+      - "tests/fixtures/game-2-5d-engine.html"
+      - "docs/NYX-2.5D-ENGINE.md"
+      - ".github/workflows/nyx-2-5d-engine.yml"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-2-5d-engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  standalone-engine:
+    name: Unit, real-browser, mobile-layout and production-build acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install isolated browser verification dependency
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright
+
+      - name: Install Chromium and operating-system libraries
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the complete unit and real Chromium test suite
+        run: npm test -- --test-concurrency=1
+
+      - name: Run the standalone 2.5D Chromium desktop and phone tests explicitly
+        run: node --test --test-concurrency=1 tests/game-2-5d-engine-browser.test.js
+
+      - name: Build the production frontend
+        run: npm run build
+
+      - name: Verify required engine and test files
+        run: |
+          test -s src/studios/Game2_5DSystems.js
+          test -s src/studios/Game2_5DBlueprint.js
+          test -s src/studios/Game2_5DGameRuntime.js
+          test -s src/studios/GameProductionWorkspace.jsx
+          test -s src/studios/GameCreationArchitecture.js
+          test -s tests/game-2-5d-blueprint.test.js
+          test -s tests/game-2-5d-runtime.test.js
+          test -s tests/game-2-5d-runtime-browser.test.js
+          test -s tests/game-2-5d-engine.test.js
+          test -s tests/game-2-5d-engine-browser.test.js
+          test -s tests/fixtures/game-2-5d-engine.html
+          test -s docs/NYX-2.5D-ENGINE.md

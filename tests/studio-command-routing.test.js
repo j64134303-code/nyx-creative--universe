@@ -460,18 +460,19 @@ test("orchestration preserves all studios with concrete operations up to the twe
  assert.doesNotMatch(orchestration,/\.slice\(0, 5\)/);
  assert.match(orchestration,/Every studio with a concrete executable operation must survive orchestration/);
  assert.match(core,/rawOperations\s*\.slice\(0, 24\)/);
- assert.match(core,/Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio/);
+ assert.match(core,/Except for Film, Books, Games and Character Studio, assign at most one executable operation per studio/);
 });
 
 
 test("NYX structured planning recovers from provider JSON-mode rejection and output truncation",()=>{
  assert.match(core,/jsonMode\?: boolean/);
  assert.match(core,/options\.jsonMode \? \{ response_format: \{ type: "json_object" \} \} : \{\}/);
- assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(4096,/);
+ assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(8192,/);
  assert.match(core,/maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true/);
  assert.match(core,/retrying without provider-enforced JSON mode/);
  assert.match(core,/jsonMode: false/);
- assert.match(core,/structured provider recovery exhausted/);
+ assert.match(core,/NYX structured OpenRouter fallback failed/);
+ assert.match(core,/no in-request cooldown wait will be attempted/);
  assert.match(core,/Use only the 12 canonical NYX studios and their exact IDs/);
  assert.match(core,/function buildCompactStudioExecutorContract\(\)/);
  assert.match(core,/buildCompactStudioExecutorContract\(\)/);
@@ -682,7 +683,7 @@ test("Audio Production accepts legacy planner effectsList and natural-language b
 test("simple desktop-and-Android platformer requests use one responsive browser build and only the playable file enters the handoff queue", () => {
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(games, /const browserPlatformerRequest=explicitPlatformer/);
-  assert.match(games, /const requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\)\?\["browser"\]/);
+  assert.match(games, /const requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\|\|crossDeviceBrowserRequest\|\|explicit2_5DRequest\)\?\["browser"\]/);
   assert.match(games, /targetPlatforms:requestedTargetPlatforms/);
   assert.doesNotMatch(games, /for\(const asset of assets\) await confirmStudioAssetHandoff/);
   assert.match(games, /Register only the[\s\S]{0,220}primary playable build/);
@@ -722,8 +723,17 @@ test("provider rate limits use the independent fallback and truncated outputs ar
  assert.match(core,/firstChoice\?\.finish_reason === "length"/);
  assert.match(core,/AI provider truncated the response at its output limit/);
  assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
+ assert.match(core,/const groqRateLimited = groqFailure instanceof NYXProviderError && groqFailure\.status === 429/);
+ assert.match(core,/canUseFallback\(groqFailure\) \|\| groqRateLimited/);
 });
 
+test("Groq TPM throttles never hold an interactive NYX request open through a provider cooldown",()=>{
+ assert.equal(core.includes("function getProviderRetryDelayMs"),false);
+ assert.match(core,/no in-request cooldown wait will be attempted/);
+ assert.match(core,/fallbackConfigured/);
+ assert.equal(core.includes("await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs))"),false);
+ assert.equal(core.includes("Groq is rate-limited; waiting for the provider retry window"),false);
+});
 test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
  const film=readFileSync(new URL("../src/studios/FilmTimelineEditor.jsx",import.meta.url),"utf8");
  assert.match(film,/isFullMix: asset\.metadata\?\.deliverableType === "multitrack-stereo-mix-wav"/);
@@ -1193,8 +1203,70 @@ test("shared studio queues persist only the first runnable stage before dispatch
 });
 
 
-test("server planner validation permits multi-stage plans for Film, Books and Games combiners", () => {
+test("server planner validation permits multi-stage plans for Film, Books, Games and Character Studio", () => {
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
- assert.match(core,/!\["film",\s*"books",\s*"games"\]\.includes\(studioId\)/);
+ assert.match(core,/!\["film",\s*"books",\s*"games",\s*"characters"\]\.includes\(studioId\)/);
  assert.match(core,/shared-workspace combiners in/);
+});
+
+
+test("2.5D Games binds only planner-authored asset roles to verified upstream handoffs", async () => {
+ const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ const quality = readFileSync(new URL("../src/studios/Game2_5DProductionQuality.js",import.meta.url),"utf8");
+ const core = readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ assert.match(games, /preparePlannerAuthored2_5DAssets/);
+ assert.match(games, /execution\?\.handoffAssetRecords/);
+ assert.match(games, /characterBible\?\.assetRole/);
+ assert.match(games, /gameAudioRole/);
+ assert.match(games, /validateGame2_5DBlueprint/);
+ assert.match(games, /validateGame2_5DProductionQuality/);
+ assert.match(games, /exact saved image was not delivered/);
+ assert.match(games, /exact saved sound was not delivered/);
+ assert.match(core, /upstreamAssetIds/);
+ assert.match(games, /never creates or edits[\s\S]*planner-authored world/);
+ assert.doesNotMatch(games, /createGame2_5DSceneBlueprint/);
+ assert.match(quality, /requiredWorldElements/);
+ assert.doesNotMatch(quality, /lighthouse|shoreline|radio beacon/);
+});
+
+test("Audio Production saves separate NYX-planned audio roles from one operation", async () => {
+ const audio = readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(audio, /assetRequests/);
+ assert.match(audio, /gameAudioRole:String\(assetRole\|\|""\)/);
+ assert.match(audio, /assetRole:String\(request\.assetRole\|\|""\)/);
+ assert.match(audio, /createdAssets\.push\(created\.asset\.id\)/);
+});
+
+test("2.5D live acceptance has an independent test slot",()=>{
+ const workflow=readFileSync(new URL("../.github/workflows/nyx-live-chat-to-2-5d-game.yml",import.meta.url),"utf8");
+ assert.match(workflow,/group: nyx-live-chat-to-2-5d-game-test/);
+ assert.match(workflow,/cancel-in-progress: true/);
+ assert.match(workflow,/OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
+});
+
+test("planner executor validation normalizes explicit studio and action aliases but never guesses missing executors",()=>{
+ assert.match(core,/function normalizePlannerOperationAliases/);
+ assert.match(core,/normalizePlannerOperationAliases\(plan\);\s*normalizePlannerStudioAssignments\(plan\)/);
+ assert.match(core,/operation\.studio_id/);
+ assert.match(core,/operation\.action/);
+ assert.match(core,/operation\.params/);
+ assert.match(core,/operationKeys = Object\.keys\(operation\)/);
+ assert.match(core,/normalizePlannerStudioAssignments\(plan\);[\s\S]*assertNYXPlannerConsistency\(plan\)/);
+ assert.match(core,/has no connected studio executor/);
+ assert.match(core,/hasPlannerAuthoredGameBlueprint/);
+ assert.match(core,/studioIdObject\.id/);
+ assert.match(core,/executorStudioId\.id/);
+ assert.match(core,/return \{ studioId: canonicalStudio, operation: "create_game" \}/);
+ assert.match(core,/modeAliases: Record<string, string>/);
+ assert.match(core,/operationStudios\.size > 1 \? "handoff"/);
+ assert.match(core,/operations\.length > 0 \? "create"/);
+});
+
+test("planner single-operation envelopes accept explicit leadStudio and operation fields",()=>{
+ assert.match(core,/payload\.leadStudio,/);
+ assert.match(core,/payload\.lead_studio,/);
+ assert.match(core,/payload\.operation, payload\.operationName/);
+ assert.match(core,/dependentOperations/);
+ assert.match(core,/SUPPORTED_PLANNER_OPERATIONS\[owner\.studioId\]\?\.has\(owner\.operation\)/);
+ assert.match(core,/The AI planner response is missing its execution plan/);
 });

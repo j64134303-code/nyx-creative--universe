@@ -65,6 +65,15 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  const e2eSupabaseUrl = process.env.NYX_E2E_SUPABASE_URL;
+  const e2eSupabaseAnonKey = process.env.NYX_E2E_SUPABASE_ANON_KEY;
+  assert.ok(e2eSupabaseUrl && e2eSupabaseAnonKey, "Live E2E requires a dedicated isolated Supabase URL and anon key; production credentials are not accepted.");
+  const isolatedSupabaseHost = new URL(e2eSupabaseUrl).hostname;
+  await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async route => {
+    const requestHost = new URL(route.request().url()).hostname;
+    if (requestHost !== isolatedSupabaseHost) return route.abort("blockedbyclient");
+    return route.continue();
+  });
   const coreCalls = [];
   const coreRequests = [];
   const browserErrors = [];
@@ -142,15 +151,12 @@ test("real NYX chat builds and plays through Signal in the Fog", { timeout: 24 *
   });
 
   try {
-    const testSupabase = createClient(
-      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
-      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
-    );
+    const testSupabase = createClient(e2eSupabaseUrl, e2eSupabaseAnonKey);
     const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
     assert.equal(Boolean(authData?.session?.access_token), true,
       "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
     const auth = { ok: true, userId: authData.user.id };
-    const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
+    const authStorageKey = "sb-" + isolatedSupabaseHost.split(".")[0] + "-auth-token";
     await page.addInitScript(({ key, session }) => {
       localStorage.setItem(key, JSON.stringify(session));
     }, { key: authStorageKey, session: authData.session });

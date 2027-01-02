@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>NYX 2.5D Engine Verification Scene</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#080d17;color:#eef3fa;font-family:system-ui,sans-serif}
+    body{display:grid;place-items:center;gap:12px;padding:16px}
+    main{width:min(100%,960px);min-width:0;display:grid;gap:10px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:14px;letter-spacing:.14em;text-transform:uppercase;margin:0}
+    #status{font-size:12px;color:#9db1c9}
+    canvas{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/9;background:#07101d;border:1px solid #28364b;border-radius:10px;touch-action:none}
+    .controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+    .controls button{min-width:64px;min-height:48px;border:1px solid #50617a;border-radius:12px;background:#1a2b41;color:#fff;font-size:16px;font-weight:700;touch-action:none}
+    .controls button:active{background:#36577b}
+    #metrics{font-size:11px;color:#9db1c9;font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>NYX 2.5D Engine · Browser Verification</h1><span id="status">Starting…</span></header>
+    <canvas id="world" width="960" height="540" aria-label="Layered 2.5D test world"></canvas>
+    <div class="controls" aria-label="Touch controls">
+      <button type="button" data-action="left" aria-label="Move left">◀</button>
+      <button type="button" data-action="up" aria-label="Move into depth">↟</button>
+      <button type="button" data-action="down" aria-label="Move out of depth">↡</button>
+      <button type="button" data-action="right" aria-label="Move right">▶</button>
+      <button type="button" data-action="jump" aria-label="Jump">JUMP</button>
+      <button type="button" data-action="interact" aria-label="Interact">E</button>
+    </div>
+    <div id="metrics">Waiting for first rendered frame.</div>
+  </main>
+  <script type="module">
+    import { createGame2_5DScene } from "/src/studios/Game2_5DSystems.js";
+
+    const canvas = document.querySelector("#world");
+    const context = canvas.getContext("2d", { alpha: false });
+    const audioEvents = [];
+    const scene = createGame2_5DScene({
+      width: 960,
+      height: 540,
+      gravity: 1450,
+      ambientLight: 0.86,
+      fog: { color: "#8b9bb0", opacity: 0.055, depth: 0.34 },
+      worldBounds: { left: -560, right: 560, top: -220, bottom: 250 },
+      camera: { smoothing: 0.1, focalLength: 760 },
+      audio: { play: event => audioEvents.push(event) },
+      objects: [
+        { id: "sky", x: 0, y: 0, width: 2200, height: 1200, layer: "background", shadow: false, payload: { visual: { kind: "rect", color: "#101c32" } } },
+        { id: "distant-ridge", x: 0, y: -90, width: 1800, height: 240, layer: "far", shadow: false, payload: { visual: { kind: "polygon", color: "#263c55", points: [{x:-900,y:90},{x:-610,y:-80},{x:-320,y:40},{x:-40,y:-130},{x:260,y:35},{x:590,y:-95},{x:900,y:75}] } } },
+        { id: "distant-tower", x: -300, y: -70, width: 110, height: 220, layer: "far", shadow: false, payload: { visual: { kind: "rect", color: "#314a63", stroke: "#526b83" } } },
+        { id: "tower-window-1", x: -325, y: -95, width: 16, height: 24, layer: "far", shadow: false, payload: { visual: { kind: "rect", color: "#e6bd79" } } },
+        { id: "tower-window-2", x: -280, y: -95, width: 16, height: 24, layer: "far", shadow: false, payload: { visual: { kind: "rect", color: "#e6bd79" } } },
+        { id: "main-platform", x: 0, y: 180, width: 1250, height: 70, layer: "world", collider: { width: 1250, height: 70 }, body: { type: "static" }, shadow: false, payload: { visual: { kind: "rect", color: "#354b61", stroke: "#71839a", lineWidth: 3 } } },
+        { id: "raised-platform", x: 210, y: 45, width: 190, height: 28, layer: "world", collider: { width: 190, height: 28 }, body: { type: "static" }, shadow: false, payload: { visual: { kind: "rect", color: "#60758a", stroke: "#a9bac8", lineWidth: 2 } } },
+        { id: "lamp-post", x: -165, y: 55, width: 18, height: 170, layer: "world", shadow: false, payload: { visual: { kind: "rect", color: "#53657a" } }, light: { radius: 220, color: "rgba(255,202,128,.3)" } },
+        { id: "beacon", x: 330, y: 110, width: 32, height: 54, layer: "world", interactable: true, shadow: false, payload: { visual: { kind: "ellipse", color: "#6bd7d0", stroke: "#d6fff6", lineWidth: 3, label: "E" } }, light: { radius: 130, color: "rgba(86,226,214,.32)" } },
+        { id: "hero", x: -120, y: 100, width: 34, height: 58, layer: "world", collider: { width: 28, height: 56 }, body: { type: "dynamic", friction: 0.88 }, controller: { speed: 280, jumpVelocity: 620 }, animations: { idle: { loop: true, frames: [{duration:.18},{duration:.18}] }, run: { loop: true, frames: [{duration:.08},{duration:.08},{duration:.08}] } }, payload: { visual: { kind: "character", color: "#d9b28a", stroke: "#fff0d8", lineWidth: 2 } }, light: { radius: 54, color: "rgba(255,228,184,.12)" } },
+        { id: "foreground-pillar", x: -410, y: 10, width: 74, height: 510, layer: "foreground", shadow: false, payload: { visual: { kind: "rect", color: "#172535", opacity: .88 } } }
+      ]
+    });
+    scene.followCamera("hero", { smoothing: .12, lookAhead: .2 });
+    scene.playAnimation("hero", "idle");
+    scene.on("jump", () => {
+      const hero = scene.getObject("hero");
+      scene.spawnParticles({ x: hero.x, y: hero.y + 24, count: 10, color: "#d8e6f2", size: 4, life: .35, speed: 95, gravityScale: .2 });
+      scene.playSound("jump", { volume: .55 });
+    });
+    scene.on("interaction", () => scene.playSound("beacon-activated", { volume: .7 }));
+    const keyboard = scene.attachInput(window);
+    for (const button of document.querySelectorAll("[data-action]")) {
+      const action = button.dataset.action;
+      const down = event => { event.preventDefault(); scene.setInputState({ [action]: true }); };
+      const up = event => { event.preventDefault(); scene.setInputState({ [action]: false }); };
+      button.addEventListener("pointerdown", down);
+      button.addEventListener("pointerup", up);
+      button.addEventListener("pointercancel", up);
+      button.addEventListener("lostpointercapture", up);
+    }
+
+    let lastFrame = 0;
+    let frameCount = 0;
+    let latestRender = null;
+    function frame(timestamp) {
+      const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 1 / 60;
+      lastFrame = timestamp;
+      const hero = scene.getObject("hero");
+      const leftOrRight = hero.body.velocity.x;
+      scene.playAnimation("hero", Math.abs(leftOrRight) > 30 ? "run" : "idle", { restart: false });
+      scene.update(dt);
+      latestRender = scene.renderToCanvas(context);
+      frameCount++;
+      document.querySelector("#status").textContent = latestRender.ok ? "ENGINE RUNNING" : "RENDER ERROR";
+      document.querySelector("#metrics").textContent = "Frames " + frameCount + " · Objects " + latestRender.objectCount + " · Particles " + latestRender.particleCount + " · Collision pairs " + scene.collisionPairCount;
+      window.__NYX_2_5D__ = {
+        ready: true,
+        scene,
+        frameCount,
+        render: latestRender,
+        audioEvents,
+        keyboardAttached: keyboard.ok
+      };
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

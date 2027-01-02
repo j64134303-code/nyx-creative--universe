@@ -54,7 +54,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
  const addEffect=async()=>{if(!result){setMixError("Find and source a real sound first.");return;}setMixBusy(true);try{if(tracks.length>=12)throw new Error("NYX can mix up to 12 tracks at once.");const file=new File([result.blob],"nyx-"+type+".wav",{type:"audio/wav"});const track=await decodeTrack(file);const memory=tracks.reduce((sum,item)=>sum+(item.memoryBytes||0),0);if(memory+track.memoryBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit.");setTracks(current=>[...current,track]);setMixResult(null);setStatus("Sourced recording added to the multitrack mixer.");}catch(e){setMixError(e.message||"Could not add this effect.");}finally{setMixBusy(false);}};
  const renderMix=()=>{setMixError("");try{const mixed=mixAudioTracks(tracks);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));setStatus("Stereo mix rendered. Preview it, then export or save the WAV.");}catch(e){setMixError(e.message||"Audio mix failed.");}};
  const saveMix=async()=>{if(!mixResult||!projectId){setMixError("Render a mix and open a NYX project before saving.");return;}setBusy(true);setMixError("");try{const file=new File([mixResult.blob],"nyx-audio-mix.wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixResult.trackCount,durationSeconds:mixResult.durationSeconds,sampleRate:mixResult.sampleRate,peak:mixResult.peakAfter,engine:"NYX offline multitrack mixer"}});await confirmStudioAssetHandoff(onProjectSaved, asset);setStatus("Stereo mix saved to NYX Project Files.");}catch(e){setMixError(e.message||"Could not save the mix.");}finally{setBusy(false);}};
- const createAuthenticRecording=async({layers,durationSeconds,brief="",executionId=null,productionRunId=null,operation="create_sound_effect"})=>{
+ const createAuthenticRecording=async({layers,durationSeconds,brief="",executionId=null,productionRunId=null,operation="create_sound_effect",assetRole=""})=>{
   if(!projectId)throw new Error("Open a saved NYX project before creating and saving audio.");
   const uniqueLayers=[...new Set((layers||[]).map(item=>String(item).trim().toLowerCase()).filter(Boolean))].slice(0,8);
   if(!uniqueLayers.length)throw new Error("NYX needs at least one specific sound element to source.");
@@ -95,7 +95,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
   loaded.push({id:"duration-anchor",name:"Timeline duration",channels:[new Float32Array(Math.ceil(targetDuration*16000))],sampleRate:16000,memoryBytes:Math.ceil(targetDuration*16000)*4,gain:0,pan:0,startSeconds:0,muted:false});
   const mixed=mixAudioTracks(loaded,{sampleRate:22050,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:targetDuration});
   const file=new File([mixed.blob],"nyx-authentic-sound-design.wav",{type:"audio/wav"});
-  const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId).filter(Boolean),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
+  const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId).filter(Boolean),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",gameAudioRole:String(assetRole||""),createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
   const handoffAccepted=await confirmStudioAssetHandoff(onProjectSaved, asset,executionId);
   if(executionId&&handoffAccepted===false)throw new Error("The authentic recording was saved, but NYX rejected the production handoff.");
   const next={blob:mixed.blob,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,layers:uniqueLayers,sourceKind:"authentic-licensed-recordings"};
@@ -166,9 +166,29 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
     const layers=requestedLayers.length?requestedLayers:[...new Set(queryLayers)].length?[...new Set(queryLayers)]:[nextType];
     if((p.musicalTone===true||p.includeMusicalTone===true)&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
     if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
-    const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
-    setStatus("Audio Studio saved a playable WAV mixed from "+created.layers.length+" authentic licensed recording(s).");
-    onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id});
+    const assetRequests=Array.isArray(p.assetRequests)?p.assetRequests.filter(item=>item&&typeof item==="object").slice(0,8):[];
+    if(assetRequests.length){
+     const createdAssets=[];
+     for(const request of assetRequests){
+      const requestLayers=Array.isArray(request.layers)?request.layers:[request.layer||request.query].filter(Boolean);
+      const created=await createAuthenticRecording({
+       layers:requestLayers,
+       durationSeconds:Number(request.durationSeconds)||nextDuration,
+       brief:String(request.brief||execution.message||""),
+       executionId:execution.id,
+       productionRunId:execution.productionRunId||null,
+       operation:op.operation,
+       assetRole:String(request.assetRole||"")
+      });
+      createdAssets.push(created.asset.id);
+     }
+     setStatus("Audio Studio saved "+createdAssets.length+" separate, verified WAV handoffs from NYX's sound requests.");
+     onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id,assetIds:createdAssets});
+    }else{
+     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation,assetRole:String(p.assetRole||"")});
+     setStatus("Audio Studio saved a playable WAV mixed from "+created.layers.length+" authentic licensed recording(s).");
+     onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id,assetIds:[created.asset.id]});
+    }
    }catch(err){setError(err.message||"Authentic audio production failed.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Authentic audio production failed."});}
    finally{setBusy(false);}
   })();

@@ -1,4 +1,5 @@
 import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
+import { validateGame2_5DBlueprint } from "./Game2_5DBlueprint.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
@@ -192,6 +193,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
+  { id: "nyx-2-5d-engine", label: "NYX standalone 2.5D engine", availability: "testing", capabilities: ["perspective-projection", "orthographic-projection", "isometric-projection", "depth-aware-collisions", "camera-tracking", "sprite-animation", "image-asset-loading", "positional-audio", "keyboard-input", "touch-input", "save-restore", "standalone-html5"] },
   { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-orbit-camera", "editable-primitive-scene-objects", "biome-and-lighting-presets", "basic-object-collisions", "interactive-collectibles", "keyboard-input", "touch-input"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
   { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
@@ -204,8 +206,9 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const caps = assessment.detectedCapabilities || spec.capabilities || {};
-  const required = new Set(["nyx-gameplay-runtime", caps.threeDimensional ? "webgl-3d-engine" : "nyx-canvas-2d"]);
-  if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
+  const is2_5D = String(spec.sceneBlueprint?.dimension || "").toLowerCase() === "2.5d" || /\b2[.,]?5\s*d\b|isometric|depth-layered/i.test(spec.brief || "");
+  const required = new Set(["nyx-gameplay-runtime", is2_5D ? "nyx-2-5d-engine" : caps.threeDimensional ? "webgl-3d-engine" : "nyx-canvas-2d"]);
+  if (!is2_5D && (caps.threeDimensional || caps.openWorld)) required.add("webgl-3d-engine");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
   if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
@@ -324,11 +327,16 @@ export function createGameProjectSpec(input = {}) {
   };
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, quality: input.threeDProfile?.quality || (realismRequested ? "high" : undefined), camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
-  const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
+  const is2_5DScene = String(input.sceneBlueprint?.dimension || "").toLowerCase() === "2.5d";
+  const sceneBlueprint = input.sceneBlueprint ? (is2_5DScene ? JSON.parse(JSON.stringify(input.sceneBlueprint)) : normalizeGameSceneBlueprint(input.sceneBlueprint)) : null;
+  const assetManifest = is2_5DScene ? JSON.parse(JSON.stringify(input.assetManifest || { assets: [], audioAssets: [] })) : createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []);
+  const sceneBlueprintValidation = is2_5DScene ? validateGame2_5DBlueprint(sceneBlueprint, assetManifest) : null;
+  if (sceneBlueprintValidation && !sceneBlueprintValidation.ok) throw new Error("Invalid 2.5D scene blueprint: " + sceneBlueprintValidation.errors.join(" "));
+  const graphNodes = is2_5DScene ? [] : (input.sceneGraph?.nodes || (sceneBlueprint?.objects || []).map(object => ({
     id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh",
     transform: { position: { x: object.x, y: object.y, z: object.z }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } },
     components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: "box" }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null }
-  }));
+  })));
   const threeDSceneGraph = createGame3DSceneGraph({ name: input.title || "NYX 3D Scene", nodes: graphNodes });
   const skeletons = (Array.isArray(input.skeletons) ? input.skeletons : []).slice(0,128).map(raw => createGame3DSkeleton(raw));
   const skeletonValidation = skeletons.map(skeleton => ({ skeletonId: skeleton.id, ...validateGame3DSkeleton(skeleton) }));
@@ -346,12 +354,13 @@ export function createGameProjectSpec(input = {}) {
     levelCampaignValidation,
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
-    sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
+    sceneBlueprint,
+    sceneBlueprintValidation,
     threeDProfile,
     threeDSceneGraph,
     skeletons,
     skeletonValidation,
-    assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
+    assetManifest,
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     visualFidelity,
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
@@ -452,6 +461,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "- Experience: " + clean(spec.experienceType || "traditional-game", 80),
     "- Platforms: " + stringList(spec.targetPlatforms).join(", "),
     "- World scale: " + clean(spec.worldScale || "project-defined", 80),
+    "- Rendering dimension: " + (spec.sceneBlueprint?.dimension === "2.5d" ? "2.5D depth-layered browser runtime" : capabilities.threeDimensional ? "3D" : "2D"),
     "- Player mode: " + clean(spec.playerMode || "single-player", 80),
     "",
     "## Detected systems",
@@ -504,8 +514,9 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
   const adaptationGame = spec.experienceType === "creative-adaptation-and-imagination" || spec.genres?.includes("creative-adaptation-and-imagination") || Boolean(spec.adaptation?.sourceType && spec.adaptation.sourceType !== "original-world");
+  const is2_5D = spec.sceneBlueprint?.dimension === "2.5d";
   const keyboard = controls.keyboard || (adaptationGame ? ["Choose a story action using the on-screen choices (mouse, touch or keyboard focus).", "Select Restart story to replay and explore another path."] : [
-    ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "Jump: Space or the on-screen Jump button", "Drag the 3D world to orbit the camera; scroll to zoom."] : ["Move: WASD or arrow keys"]),
+    ...(is2_5D ? ["Move horizontally: A/D or Left/Right", "Move in depth: W/S or Up/Down", "Jump: Space or the on-screen Jump button", "Interact: E or the on-screen Interact button"] : spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "Jump: Space or the on-screen Jump button", "Drag the 3D world to orbit the camera; scroll to zoom."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
     ...(spec.gameMode === "horror" ? ["Flashlight: F", "Hide / emerge: H", "Interact / escape: E"] : []),
     ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),

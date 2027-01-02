@@ -288,8 +288,8 @@ test("internal studio checks are isolated from creator History and Projects", as
   assert.match(workspace, /rows\.filter\(item => !hiddenHistory\.has\(item\.id\) && !isInternalStudioConversation\(item\)\)/);
   assert.match(workspace, /items\.filter\(item => !isInternalStudioConversation\(item\)\)/);
   assert.match(workspace, /const internalTestRequest = isInternalTestRequest\(finalCreatorMessage\)/);
-  assert.match(workspace, /let projectForRequest = internalTestRequest \? "" : projectId/);
-  assert.match(workspace, /let threadId = internalTestRequest \? null : activeConversationId/);
+  assert.match(workspace, /let projectForRequest = internalTestRequest \? "" : isNewCreationRequest \? null : projectId/);
+  assert.match(workspace, /let threadId = internalTestRequest \|\| isNewCreationRequest \? null : activeConversationId/);
   assert.match(workspace, /internalTest: true, visibility: "internal"/);
 });
 
