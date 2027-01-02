@@ -725,12 +725,14 @@ test("provider rate limits use the independent fallback and truncated outputs ar
  assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
 });
 
-test("Groq TPM throttles wait for the provider retry interval before one bounded retry",()=>{
+test("Groq TPM throttles allow at most two provider-timed retries",()=>{
  assert.match(core,/function getProviderRetryDelayMs/);
  assert.match(core,/error\.message\.match\(\/try again in\\s\+/);
- assert.match(core,/retryDelayMs = getProviderRetryDelayMs\(groqFailure\)/);
+ assert.match(core,/attempt <= 2/);
+ assert.match(core,/getProviderRetryDelayMs\(rateLimitFailure\)/);
  assert.match(core,/await new Promise<void>\(resolve => setTimeout\(resolve, retryDelayMs\)\)/);
  assert.match(core,/NYX Groq is rate-limited; waiting for the provider retry window/);
+ assert.match(core,/Never spin or retry without a provider-supplied interval/);
 });
 
 test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
