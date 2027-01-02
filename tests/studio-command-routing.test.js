@@ -1252,4 +1252,6 @@ test("planner executor validation normalizes explicit studio and action aliases 
  assert.match(core,/operationKeys = Object\.keys\(operation\)/);
  assert.match(core,/normalizePlannerStudioAssignments\(plan\);[\s\S]*assertNYXPlannerConsistency\(plan\)/);
  assert.match(core,/has no connected studio executor/);
+ assert.match(core,/hasPlannerAuthoredGameBlueprint/);
+ assert.match(core,/return \{ studioId: canonicalStudio, operation: "create_game" \}/);
 });
