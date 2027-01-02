@@ -259,3 +259,12 @@ test("2.5D planner output is repaired before any incomplete Games work order can
  assert.match(core, /characterBible\.assetRole/);
  assert.match(core, /No studio work was started/);
 });
+
+test("structured planner and provider transport preserve the full 2.5D output budget", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /const plannerOutputTokenBudget = is2_5DGameRequest \? 8_192 : 1_800/);
+ assert.match(core, /max_completion_tokens: Math\.max\(150, Math\.min\(8192,/);
+ assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(8192,/);
+ assert.match(core, /maxTokens: Math\.max\(1_600, Math\.min\(8_192, boundedOptions\.maxTokens \?\? 2_000\)\)/);
+ assert.doesNotMatch(core, /max_completion_tokens: Math\.max\(150, Math\.min\(4096,/);
+});
