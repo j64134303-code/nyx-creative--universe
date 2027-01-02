@@ -4704,7 +4704,8 @@ async function runNYXIntelligence(
   }
 
   let fallbackFailure: unknown = null;
-  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
+  const groqRateLimited = groqFailure instanceof NYXProviderError && groqFailure.status === 429;
+  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure) || groqRateLimited)) {
     try {
       return await callNYXProviderWithDiagnostics("openrouter", messages, openRouterRecoveryOptions);
     } catch (error) {
