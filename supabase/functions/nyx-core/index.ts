@@ -6423,6 +6423,17 @@ async function generateNYXStructuredResponse(
     buildMemoryActionInstructions(intent) +
     "\n\n" +
     buildStructuredOutputInstructions(intent, context.universalMode) +
+    (is2_5DGameRequest
+      ? "\n\n" + [
+          "MANDATORY 2.5D GAME AUTHORING CONTRACT — apply this to your FIRST plan, not only to a later repair. The creator's actual game content must be authored by you from the brief; this contract defines structure, not a preset world.",
+          "The first executionPlan.operations entry MUST be games:create_game. Its parameters must include title, platforms, controls, objective, sceneBlueprint, assetManifest, requiredWorldElements and runtimeFeatures.",
+          "sceneBlueprint must be a complete version-1 dimension=2.5d object with width, height, projectionMode, camera.followId, numeric worldBounds {left,right,top,bottom,near,far}, four layers with ids background/far/world/foreground and numeric depth/parallax, playerId, 10 or more distinct purposeful objects, objectives, visible fog and at least one authored radial light.",
+          "The playerId must identify one of those objects. The player object must be a human character with body.type=dynamic, a real collider, controller.enabled=true with positive depth movement, a planner-authored visual.assetRole, and idle plus walk/run animation clips each referencing an assetRole. camera.followId must equal playerId. At least four non-player objects must have numeric z positions. An interact objective must target an actual interactable object.",
+          "requiredWorldElements must preserve the creator's requested world elements, setting, player, objectives and requested runtime features. Name and describe every scene object from the creator's brief; do not use generic filler or omit requested landmarks.",
+          "assetManifest must be version 1 with assets and audioAssets arrays. Use exact verified saved asset IDs/sources only; never fabricate IDs or URIs. For each distinct missing player/environment-art role, create a Character Studio generate_character operation with its own visualPrompt and characterBible.assetRole; provide at least five distinct image roles/jobs when no saved assets exist. Create one Audio Production create_sound_effect operation with separate assetRequests for ambience and footstep, each explicitly role-labelled. The Games operation must depend on both Character Studio and Audio Production. Do not claim upstream assets exist until handoffs return exact saved IDs.",
+          "Return a complete executable NYX JSON work order. Do not omit the scene blueprint, reduce it to a design document, or substitute a template. Keep all creative decisions grounded in the creator's request."
+        ].join("\n")
+      : "") +
     (canonIntent !== "none"
       ? "\n\n" + buildProjectCanonInstructions(canonIntent)
       : "");
@@ -6593,11 +6604,32 @@ async function generateNYXStructuredResponse(
           issues: remainingIssues,
           leadStudio: completionParsed.executionPlan.leadStudio,
           mode: completionParsed.executionPlan.mode,
-          operations: completionParsed.executionPlan.operations.map(operation => ({
-            studioId: operation.studioId,
-            operation: operation.operation,
-            parameterKeys: Object.keys(operation.parameters || {}).slice(0, 24)
-          }))
+          operations: completionParsed.executionPlan.operations.map(operation => {
+            const parameters = operation.parameters || {};
+            const blueprint = isPlainObject(parameters.sceneBlueprint) ? parameters.sceneBlueprint :
+              isPlainObject(parameters.scene_blueprint) ? parameters.scene_blueprint :
+              isPlainObject(parameters.gameDesign) && isPlainObject(parameters.gameDesign.sceneBlueprint) ? parameters.gameDesign.sceneBlueprint : {};
+            const objects = Array.isArray(blueprint.objects) ? blueprint.objects : [];
+            const playerId = typeof blueprint.playerId === "string" ? blueprint.playerId : "";
+            const player = objects.find(object => isPlainObject(object) && object.id === playerId);
+            const manifest = isPlainObject(parameters.assetManifest) ? parameters.assetManifest : {};
+            return {
+              studioId: operation.studioId,
+              operation: operation.operation,
+              parameterKeys: Object.keys(parameters).slice(0, 24),
+              blueprintKeys: Object.keys(blueprint).slice(0, 24),
+              blueprintVersion: blueprint.version ?? null,
+              blueprintDimension: blueprint.dimension ?? null,
+              layerIds: Array.isArray(blueprint.layers) ? blueprint.layers.map(layer => isPlainObject(layer) ? layer.id : null).slice(0, 8) : [],
+              objectCount: objects.length,
+              playerId: playerId || null,
+              playerKeys: isPlainObject(player) ? Object.keys(player).slice(0, 20) : [],
+              imageAssetCount: Array.isArray(manifest.assets) ? manifest.assets.length : 0,
+              audioAssetCount: Array.isArray(manifest.audioAssets) ? manifest.audioAssets.length : 0,
+              requiredWorldElementCount: Array.isArray(parameters.requiredWorldElements) ? parameters.requiredWorldElements.length : 0,
+              dependencies: operation.dependsOn
+            };
+          })
         });
         throw new Error("NYX's planner could not complete the required 2.5D work order: " + remainingIssues.join("; "));
       }
