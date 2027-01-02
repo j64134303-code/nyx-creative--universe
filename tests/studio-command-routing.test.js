@@ -1267,3 +1267,12 @@ test("planner executor validation normalizes explicit studio and action aliases 
  assert.match(core,/operationStudios\.size > 1 \? "handoff"/);
  assert.match(core,/operations\.length > 0 \? "create"/);
 });
+
+test("planner single-operation envelopes accept explicit leadStudio and operation fields",()=>{
+ assert.match(core,/payload\.leadStudio,/);
+ assert.match(core,/payload\.lead_studio,/);
+ assert.match(core,/payload\.operation, payload\.operationName/);
+ assert.match(core,/dependentOperations/);
+ assert.match(core,/SUPPORTED_PLANNER_OPERATIONS\[owner\.studioId\]\?\.has\(owner\.operation\)/);
+ assert.match(core,/The AI planner response is missing its execution plan/);
+});
