@@ -6379,7 +6379,7 @@ async function generateNYXStructuredResponse(
     context.message
   );
   const is2_5DGameRequest = /\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(context.message || ""));
-  const plannerOutputTokenBudget = is2_5DGameRequest ? 4_096 : 1_800;
+  const plannerOutputTokenBudget = is2_5DGameRequest ? 6_144 : 1_800;
 
   const messages =
     buildNYXConversationMessages(
@@ -6539,13 +6539,15 @@ async function generateNYXStructuredResponse(
         {
           role: "user" as const,
           content: [
-            "2.5D PLAN REPAIR: the prior plan failed NYX validation. Complete it without changing or simplifying the creator's game.",
+            "2.5D PLAN REPAIR: the prior plan failed NYX validation. Complete it without changing, simplifying or replacing the creator's game.",
+            "PRIMARY EXECUTOR IS MANDATORY: the first operation in executionPlan.operations MUST be {studioId: games, operation: create_game}. Set executionPlan.mode=create and executionPlan.leadStudio=games. Supporting Character and Audio jobs do not replace the Games create_game operation.",
+            "The games:create_game.parameters MUST contain the complete planner-authored version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. Do not return a studio roster, asset jobs only, or a handoff plan without the Games operation.",
             "ORIGINAL CREATOR BRIEF: " + String(context.message || "").slice(0, 1_500),
-            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 500),
-            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 800),
-            "Required: a complete NYX-authored version-1 2.5d sceneBlueprint in games:create_game, 10+ purposeful brief-specific objects, four depth planes, a dynamic human player, idle and movement clips, interactable objective(s), fog, lights, assetManifest and requiredWorldElements.",
-            "Use assetRole references, never invented IDs or URLs. For missing art, add one Character Studio generate_character job per image with a planner-authored visualPrompt and characterBible.assetRole. For missing audio, add one Audio Production create_sound_effect operation with separate ambience and footstep assetRequests. Make Games depend on required upstream studios. Use exact existing saved asset IDs only.",
-            "Project asset context: " + String(context.studioContext || "").slice(0, 150)
+            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 1_000),
+            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 1_400),
+            "The sceneBlueprint must include 10+ purposeful brief-specific objects, ordered background/far/world/foreground depth planes, a dynamic human player with positive Z movement and collider, camera, world bounds, idle and movement clips, interactable objective(s), fog and authored lights. requiredWorldElements must preserve the creator's actual requested setting, objects, player, objective tracker, pause menu and save system.",
+            "Use assetRole references, never invented IDs or URLs. For missing art, add one Character Studio generate_character job per distinct image with a planner-authored visualPrompt and characterBible.assetRole. For missing audio, add one Audio Production create_sound_effect operation with separate ambience and footstep assetRequests. Make Games depend on required upstream studios. Use exact existing saved asset IDs only.",
+            "Return the complete structured NYX JSON work order, not prose. Do not claim generation or completion. Project asset context: " + String(context.studioContext || "").slice(0, 1_000)
           ].join("\n")
         }
       ];
@@ -6557,6 +6559,16 @@ async function generateNYXStructuredResponse(
       const completionParsed = parseNYXOutput(completionResult.content);
       const remainingIssues = getNYX2_5DPlanIssues(completionParsed, context.message);
       if (remainingIssues.length) {
+        console.error("NYX 2.5D planner repair remained incomplete; no studio work was started.", {
+          issues: remainingIssues,
+          leadStudio: completionParsed.executionPlan.leadStudio,
+          mode: completionParsed.executionPlan.mode,
+          operations: completionParsed.executionPlan.operations.map(operation => ({
+            studioId: operation.studioId,
+            operation: operation.operation,
+            parameterKeys: Object.keys(operation.parameters || {}).slice(0, 24)
+          }))
+        });
         throw new Error("NYX's planner could not complete the required 2.5D work order: " + remainingIssues.join("; "));
       }
       parsed = completionParsed;
