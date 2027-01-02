@@ -6915,14 +6915,24 @@ function normalizePlannerOperationAliases(plan: Record<string, unknown>): void {
     if (rawStudioId) operation.studioId = normalizeNYXPlannerStudioId(rawStudioId);
     const rawOperationName = readString(
       operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
-      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, operationObject.name,
-      executor.operation, executor.action, executor.tool, executorAction.name
-    );
-    if (rawOperationName) operation.operation = normalizeNYXPlannerOperationName(String(operation.studioId || ""), rawOperationName);
+      operation.tool, operation.toolName, operation.tool_name, operation.name,
+      actionObject.name, actionObject.id, actionObject.type, actionObject.action, actionObject.tool,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool,
+      executor.operation, executor.action, executor.tool,
+      executorAction.name, executorAction.id, executorAction.type
+    ) || "";
     if (!isPlainObject(operation.parameters)) {
       const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
         .find(value => isPlainObject(value));
       if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
+    }
+    const parameters = isPlainObject(operation.parameters) ? operation.parameters : {};
+    const owner = resolvePlannerOperationOwner(String(operation.studioId || ""), rawOperationName, parameters);
+    if (owner.studioId) operation.studioId = owner.studioId;
+    if (owner.operation && SUPPORTED_PLANNER_OPERATIONS[owner.studioId]?.has(owner.operation)) {
+      operation.operation = owner.operation;
+    } else if (rawOperationName) {
+      operation.operation = normalizeNYXPlannerOperationName(String(operation.studioId || ""), rawOperationName);
     }
     if (!Array.isArray(operation.dependsOn)) {
       operation.dependsOn = Array.isArray(operation.dependencies) ? operation.dependencies : [];
