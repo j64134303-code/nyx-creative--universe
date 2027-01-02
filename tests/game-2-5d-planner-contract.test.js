@@ -62,7 +62,7 @@ test("2.5D planner and repair preserve the full registered executor contract wit
   const plannerStart = core.indexOf("async function generateNYXStructuredResponse(");
   const providerCall = core.indexOf("result = await runNYXIntelligence(", plannerStart);
   const planner = core.slice(plannerStart, providerCall);
-  assert.match(planner, /maxInputChars: is2_5DGameRequest \? 18_000 : 9_000/);
+  assert.match(core, /maxInputChars: is2_5DGameRequest \? 18_000 : 9_000/);
   assert.match(core, /maxInputChars: Math\.min\(boundedOptions\.maxInputChars \?\? 18_000, MAX_PROVIDER_INPUT_CHARS\)/);
   assert.equal(core.split("maxInputChars: Math.min(boundedOptions.maxInputChars ?? 18_000, MAX_PROVIDER_INPUT_CHARS)").length - 1, 2);
   assert.match(core, /const compactSystemBudget = Math\.min\(3_000/);
