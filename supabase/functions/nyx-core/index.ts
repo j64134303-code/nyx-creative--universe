@@ -4600,7 +4600,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // before the exact current user request. Reserve it explicitly so large
   // project manifests or conversation history cannot evict critical schemas.
   if (compactSystemIndex >= 0 && compactSystemIndex !== firstSystemIndex && remaining > 0) {
-    const compactSystemBudget = Math.min(2_500, Math.floor(maxChars * 0.28), remaining);
+    const compactSystemBudget = Math.min(3_000, Math.max(2_500, Math.floor(maxChars * 0.28)), remaining);
     compacted[compactSystemIndex].content = messages[compactSystemIndex].content.slice(0, compactSystemBudget);
     remaining -= compacted[compactSystemIndex].content.length;
     assigned.add(compactSystemIndex);
@@ -4654,7 +4654,7 @@ async function runNYXIntelligence(
   // Structured 2.5D plans can be large. Keep recovery aligned with the
   // planner's 8,192-token budget instead of silently truncating it at 4,096.
   const groqRecoveryOptions: NYXProviderCallOptions = {
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 18_000, MAX_PROVIDER_INPUT_CHARS),
     maxTokens: Math.max(1_600, Math.min(8_192, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
@@ -6447,7 +6447,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: is2_5DGameRequest ? 14_000 : 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
+      { maxInputChars: is2_5DGameRequest ? 18_000 : 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
     );
   } catch (providerError) {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
@@ -6583,7 +6583,7 @@ async function generateNYXStructuredResponse(
       ];
       const completionResult = await runNYXIntelligence(
         completionMessages,
-        { maxInputChars: 14_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
+        { maxInputChars: 18_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(completionResult.content);
       const completionParsed = parseNYXOutput(completionResult.content);
