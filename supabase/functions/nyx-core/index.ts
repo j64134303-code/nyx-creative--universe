@@ -6580,6 +6580,8 @@ async function generateNYXStructuredResponse(
       // required output contract truncated away.
       const completionRepairPrompt = [
         "2.5D PLAN REPAIR: rebuild the incomplete work order from the creator's original brief. Do not change or simplify the requested game.",
+        "PRIMARY EXECUTOR IS MANDATORY: the first operation must be games:create_game; supporting Character and Audio jobs do not replace the Games create_game operation.",
+        "ORIGINAL CREATOR BRIEF: preserve the creator's original intent exactly and author all scene content from it.",
         "MANDATORY EXECUTION: executionPlan.mode=create, leadStudio=games, and operations[0] MUST be games:create_game. Include parameters.sceneBlueprint, assetManifest, requiredWorldElements, controls, platforms, objective and runtimeFeatures. Games must not be replaced by an asset-only handoff.",
         "CREATOR BRIEF (author all scene content from this): " + String(context.message || "").slice(0, 1_100),
         "VALIDATION FAILURES TO FIX: " + planIssues.join("; ").slice(0, 1_000),
