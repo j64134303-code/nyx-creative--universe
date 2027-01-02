@@ -4543,11 +4543,14 @@ async function callNYXProviderWithDiagnostics(
 
 function getProviderRetryDelayMs(error: unknown): number {
   if (!(error instanceof NYXProviderError) || error.status !== 429) return 0;
-  const retryMatch = error.message.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s/i);
+  const retryMatch = error.message.match(/try again in\s+([0-9]+(?:\.[0-9]+)?)\s*(ms|milliseconds?|s|seconds?|m|minutes?)/i);
   if (!retryMatch) return 0;
-  const retrySeconds = Number(retryMatch[1]);
-  if (!Number.isFinite(retrySeconds) || retrySeconds <= 0) return 0;
-  return Math.max(500, Math.min(30_000, Math.ceil(retrySeconds * 1_000) + 500));
+  const retryValue = Number(retryMatch[1]);
+  if (!Number.isFinite(retryValue) || retryValue <= 0) return 0;
+  const unit = retryMatch[2].toLowerCase();
+  const multiplier = unit === "ms" || unit.startsWith("millisecond") ? 1 :
+    unit === "m" || unit.startsWith("minute") ? 60_000 : 1_000;
+  return Math.max(500, Math.min(120_000, Math.ceil(retryValue * multiplier) + 500));
 }
 
 function canUseFallback(
