@@ -30,6 +30,11 @@ test("planner repairs provider output that is truncated or missing the execution
  const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
  assert.match(guard, /extractJSONContent\(content\)/);
+ assert.match(guard, /selectStructuredExecutionPlan\(payload\)/);
+ assert.match(core, /function selectStructuredExecutionPlan/);
+ assert.match(core, /payload\.execution_plan/);
+ assert.match(core, /payload\.work_order/);
+ assert.match(core, /payload\.operations/);
  assert.match(guard, /allowedModes\.has\(aliasedMode\)/);
  assert.match(guard, /plan\.mode = inferredMode/);
  assert.match(guard, /!canonicalStudios\.has\(plan\.leadStudio\)/);
