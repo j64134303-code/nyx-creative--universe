@@ -4609,7 +4609,7 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   // Preserve the creator's current request and the leading orchestration
   // context, while allowing the trailing project manifest to be compacted.
   if (currentUserIndex >= 0 && !assigned.has(currentUserIndex) && remaining > 0) {
-    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? 4_000 : remaining, remaining);
+    const currentUserBudget = Math.min(compactSystemIndex >= 0 ? Math.min(6_000, Math.max(4_000, Math.floor(maxChars * 0.42))) : remaining, remaining);
     compacted[currentUserIndex].content = messages[currentUserIndex].content.slice(0, currentUserBudget);
     remaining -= compacted[currentUserIndex].content.length;
     assigned.add(currentUserIndex);
@@ -6388,6 +6388,15 @@ async function generateNYXStructuredResponse(
   );
   const is2_5DGameRequest = /\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(context.message || ""));
   const plannerOutputTokenBudget = is2_5DGameRequest ? 8_192 : 1_800;
+  const game2_5DPlannerContract = is2_5DGameRequest ? [
+          "MANDATORY 2.5D GAME AUTHORING CONTRACT — apply this to your FIRST plan, not only to a later repair. The creator's actual game content must be authored by you from the brief; this contract defines structure, not a preset world.",
+          "The first executionPlan.operations entry MUST be games:create_game. Its parameters must include title, platforms, controls, objective, sceneBlueprint, assetManifest, requiredWorldElements and runtimeFeatures.",
+          "sceneBlueprint must be a complete version-1 dimension=2.5d object with width, height, projectionMode, camera.followId, numeric worldBounds {left,right,top,bottom,near,far}, four layers with ids background/far/world/foreground and numeric depth/parallax, playerId, 10 or more distinct purposeful objects, objectives, visible fog and at least one authored radial light.",
+          "The playerId must identify one of those objects. The player object must be a human character with body.type=dynamic, a real collider, controller.enabled=true with positive depth movement, a planner-authored visual.assetRole, and idle plus walk/run animation clips each referencing an assetRole. camera.followId must equal playerId. At least four non-player objects must have numeric z positions. An interact objective must target an actual interactable object.",
+          "requiredWorldElements must preserve the creator's requested world elements, setting, player, objectives and requested runtime features. Name and describe every scene object from the creator's brief; do not use generic filler or omit requested landmarks.",
+          "assetManifest must be version 1 with assets and audioAssets arrays. Use exact verified saved asset IDs/sources only; never fabricate IDs or URIs. For each distinct missing player/environment-art role, create a Character Studio generate_character operation with its own visualPrompt and characterBible.assetRole; provide at least five distinct image roles/jobs when no saved assets exist. Create one Audio Production create_sound_effect operation with separate assetRequests for ambience and footstep, each explicitly role-labelled. The Games operation must depend on both Character Studio and Audio Production. Do not claim upstream assets exist until handoffs return exact saved IDs.",
+          "Return a complete executable NYX JSON work order. Do not omit the scene blueprint, reduce it to a design document, or substitute a template. Keep all creative decisions grounded in the creator's request."
+        ].join("\n") : "";
 
   const messages =
     buildNYXConversationMessages(
@@ -6402,17 +6411,6 @@ async function generateNYXStructuredResponse(
     buildMemoryActionInstructions(intent) +
     "\n\n" +
     buildStructuredOutputInstructions(intent, context.universalMode) +
-    (is2_5DGameRequest
-      ? "\n\n" + [
-          "MANDATORY 2.5D GAME AUTHORING CONTRACT — apply this to your FIRST plan, not only to a later repair. The creator's actual game content must be authored by you from the brief; this contract defines structure, not a preset world.",
-          "The first executionPlan.operations entry MUST be games:create_game. Its parameters must include title, platforms, controls, objective, sceneBlueprint, assetManifest, requiredWorldElements and runtimeFeatures.",
-          "sceneBlueprint must be a complete version-1 dimension=2.5d object with width, height, projectionMode, camera.followId, numeric worldBounds {left,right,top,bottom,near,far}, four layers with ids background/far/world/foreground and numeric depth/parallax, playerId, 10 or more distinct purposeful objects, objectives, visible fog and at least one authored radial light.",
-          "The playerId must identify one of those objects. The player object must be a human character with body.type=dynamic, a real collider, controller.enabled=true with positive depth movement, a planner-authored visual.assetRole, and idle plus walk/run animation clips each referencing an assetRole. camera.followId must equal playerId. At least four non-player objects must have numeric z positions. An interact objective must target an actual interactable object.",
-          "requiredWorldElements must preserve the creator's requested world elements, setting, player, objectives and requested runtime features. Name and describe every scene object from the creator's brief; do not use generic filler or omit requested landmarks.",
-          "assetManifest must be version 1 with assets and audioAssets arrays. Use exact verified saved asset IDs/sources only; never fabricate IDs or URIs. For each distinct missing player/environment-art role, create a Character Studio generate_character operation with its own visualPrompt and characterBible.assetRole; provide at least five distinct image roles/jobs when no saved assets exist. Create one Audio Production create_sound_effect operation with separate assetRequests for ambience and footstep, each explicitly role-labelled. The Games operation must depend on both Character Studio and Audio Production. Do not claim upstream assets exist until handoffs return exact saved IDs.",
-          "Return a complete executable NYX JSON work order. Do not omit the scene blueprint, reduce it to a design document, or substitute a template. Keep all creative decisions grounded in the creator's request."
-        ].join("\n")
-      : "") +
     (canonIntent !== "none"
       ? "\n\n" + buildProjectCanonInstructions(canonIntent)
       : "");
@@ -6424,6 +6422,8 @@ async function generateNYXStructuredResponse(
     role: "system",
     content: buildCompactStudioExecutorContract()
   });
+  // Preserve the complete 2.5D contract in the final system message; the provider compactor truncates the long identity prompt.
+  if (game2_5DPlannerContract) messages.push({ role: "system", content: game2_5DPlannerContract });
   messages.push({
     role: "user",
     content: [
@@ -6447,7 +6447,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
+      { maxInputChars: is2_5DGameRequest ? 14_000 : 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
     );
   } catch (providerError) {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
