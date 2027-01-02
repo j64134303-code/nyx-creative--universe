@@ -723,6 +723,8 @@ test("provider rate limits use the independent fallback and truncated outputs ar
  assert.match(core,/firstChoice\?\.finish_reason === "length"/);
  assert.match(core,/AI provider truncated the response at its output limit/);
  assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
+ assert.match(core,/const groqRateLimited = groqFailure instanceof NYXProviderError && groqFailure\.status === 429/);
+ assert.match(core,/canUseFallback\(groqFailure\) \|\| groqRateLimited/);
 });
 
 test("Groq TPM throttles allow at most two provider-timed retries",()=>{
