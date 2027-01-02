@@ -472,7 +472,7 @@ test("NYX structured planning recovers from provider JSON-mode rejection and out
  assert.match(core,/retrying without provider-enforced JSON mode/);
  assert.match(core,/jsonMode: false/);
  assert.match(core,/NYX structured OpenRouter fallback failed/);
- assert.match(core,/Groq retry after provider rate-limit window failed/);
+ assert.match(core,/no in-request cooldown wait will be attempted/);
  assert.match(core,/Use only the 12 canonical NYX studios and their exact IDs/);
  assert.match(core,/function buildCompactStudioExecutorContract\(\)/);
  assert.match(core,/buildCompactStudioExecutorContract\(\)/);
