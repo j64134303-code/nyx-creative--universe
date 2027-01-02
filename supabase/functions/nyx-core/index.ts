@@ -6574,23 +6574,28 @@ async function generateNYXStructuredResponse(
     const planIssues = getNYX2_5DPlanIssues(parsed, context.message);
     if (planIssues.length) {
       console.warn("NYX 2.5D planner work order requires a focused completion pass.", { issues: planIssues });
+      // The shared provider compactor reserves only 4,000 characters for the
+      // latest user message. Keep the schema and validation failures BEFORE any
+      // optional context so the model never receives a repair request with its
+      // required output contract truncated away.
+      const completionRepairPrompt = [
+        "2.5D PLAN REPAIR: rebuild the incomplete work order from the creator's original brief. Do not change or simplify the requested game.",
+        "MANDATORY EXECUTION: executionPlan.mode=create, leadStudio=games, and operations[0] MUST be games:create_game. Include parameters.sceneBlueprint, assetManifest, requiredWorldElements, controls, platforms, objective and runtimeFeatures. Games must not be replaced by an asset-only handoff.",
+        "CREATOR BRIEF (author all scene content from this): " + String(context.message || "").slice(0, 1_100),
+        "VALIDATION FAILURES TO FIX: " + planIssues.join("; ").slice(0, 1_000),
+        "REQUIRED BLUEPRINT SHAPE: {version:1,dimension:\"2.5d\",width:960,height:540,projectionMode:\"isometric\",camera:{followId:\"PLAYER_ID\",focalLength:760,zoom:1},gravity:1450,worldBounds:{left:0,right:2400,top:0,bottom:1400,near:-500,far:500},layers:[{id:\"background\",depth:900,parallax:0.12},{id:\"far\",depth:500,parallax:0.35},{id:\"world\",depth:0,parallax:1},{id:\"foreground\",depth:-140,parallax:1.08}],playerId:\"PLAYER_ID\",objects:[10+ unique purposeful creator-specific objects],objectives:[{type:\"interact\",targetId:\"INTERACTABLE_ID\"}],fog:{opacity:0.2}}. This is schema guidance only: author real object IDs, positions, names, roles and content from the brief; no comments, placeholders or empty required arrays.",
+        "PLAYER AND SCENE RULES: playerId and camera.followId must match a human character object with numeric x/y/z, body.type=dynamic, collider, controller.enabled=true and positive depthSpeed, payload.visual.assetRole, and idle plus walk clips each with assetRole. At least four non-player objects need numeric z. Four ordered layers need numeric depth and parallax. Include numeric worldBounds, 10+ distinct purposeful objects, an interactable landmark with collider targeted by an interact objective, positive fog opacity, and a radial light with positive radius. Every major environment image has its own planner-authored assetRole.",
+        "ASSET RULES: assetManifest={version:1,assets:[],audioAssets:[]} unless exact verified saved assets exist in project context. Never invent IDs, URLs or data URIs. For missing player/environment images, add concrete characters:generate_character operations, one per distinct role, with visualPrompt and characterBible.assetRole. For missing ambience and footsteps, add an audio:create_sound_effect operation with separate role-labelled assetRequests. Make Games depend on these jobs; do not claim assets are saved before execution.",
+        "Include requiredWorldElements preserving every requested setting, landmark, objective, control, pause/resume/restart and save-progress feature. Return the complete valid NYX JSON envelope only. Do not return prose, a studio roster, a design document or a generic template.",
+        "Project asset context: " + String(context.studioContext || "No additional project context supplied.").slice(0, 450)
+      ].join("\n");
+      console.info("NYX 2.5D focused repair prompt prepared", {
+        promptChars: completionRepairPrompt.length,
+        validationIssueCount: planIssues.length
+      });
       const completionMessages = [
         ...messages,
-        {
-          role: "user" as const,
-          content: [
-            "2.5D PLAN REPAIR: the prior plan failed NYX validation. Complete it without changing, simplifying or replacing the creator's game.",
-            "PRIMARY EXECUTOR IS MANDATORY: the first operation in executionPlan.operations MUST be {studioId: games, operation: create_game}. Set executionPlan.mode=create and executionPlan.leadStudio=games. Supporting Character and Audio jobs do not replace the Games create_game operation.",
-            "The games:create_game.parameters MUST contain the complete planner-authored version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. Do not return a studio roster, asset jobs only, or a handoff plan without the Games operation.",
-            "ORIGINAL CREATOR BRIEF: " + String(context.message || "").slice(0, 1_500),
-            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 6_000),
-            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 4_000),
-            "SCHEMA SHAPE (structural guidance only; author every value and all creative content from the creator brief): games:create_game.parameters.sceneBlueprint = {version:1,dimension:\"2.5d\",width:960,height:540,projectionMode:\"isometric\",camera:{followId:\"<the actual player object id>\",focalLength:760,zoom:1},gravity:1450,worldBounds:{left:0,right:2400,top:0,bottom:1400,near:-500,far:500},layers:[{id:\"background\",depth:900,parallax:0.12},{id:\"far\",depth:500,parallax:0.35},{id:\"world\",depth:0,parallax:1},{id:\"foreground\",depth:-140,parallax:1.08}],playerId:\"<same actual player object id>\",objects:[/* 10+ complete creator-specific objects; player plus named landmarks and interactable targets */],objectives:[/* real objective with type interact and targetId matching an interactable object */],fog:{opacity:0.2},metadata:{requiredWorldElements:[/* exact requested world elements as strings */]}}. Replace every illustrative placeholder; never emit comments, angle-bracket IDs or empty arrays as finished values. The player object must include id, type character, x/y/z, width/height, body:{type:\"dynamic\"}, collider:{...}, controller:{enabled:true,depthSpeed:...}, payload:{visual:{assetRole:\"<role>\",kind:\"character\"}}, and animations with idle and walk clips each referencing its own planner-authored assetRole. Every other major visible environment object must reference its own planner-authored assetRole. Set camera.followId to the exact playerId. Every object id must be unique; at least four non-player objects need numeric z values. Add a light:{radius:...} to at least one object. The assetManifest shape is {version:1,assets:[/* exact existing verified image IDs and their real sources only; otherwise leave empty and request Character Studio jobs */],audioAssets:[/* exact existing verified audio IDs and real sources only; otherwise leave empty and request Audio Production jobs */]}. Never fabricate an asset ID, source URI, data URI or saved handoff. For every required missing image role, add a concrete Character Studio generate_character operation with visualPrompt and characterBible.assetRole; for missing ambience and footstep audio, add one Audio Production create_sound_effect operation with distinct assetRequests. Games must depend on those upstream jobs and list their exact IDs in upstreamAssetIds after the handoffs exist.",
-            "The sceneBlueprint must include 10+ purposeful brief-specific objects, ordered background/far/world/foreground depth planes, a dynamic human player with positive Z movement and collider, camera, world bounds, idle and movement clips, interactable objective(s), fog and authored lights. requiredWorldElements must preserve the creator's actual requested setting, objects, player, objective tracker, pause menu and save system.",
-            "Use assetRole references, never invented IDs or URLs. For missing art, add one Character Studio generate_character job per distinct image with a planner-authored visualPrompt and characterBible.assetRole. For missing audio, add one Audio Production create_sound_effect operation with separate ambience and footstep assetRequests. Make Games depend on required upstream studios. Use exact existing saved asset IDs only.",
-            "Return the complete structured NYX JSON work order, not prose. Do not claim generation or completion. Project asset context: " + String(context.studioContext || "").slice(0, 1_000)
-          ].join("\n")
-        }
+        { role: "user" as const, content: completionRepairPrompt }
       ];
       const completionResult = await runNYXIntelligence(
         completionMessages,
