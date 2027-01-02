@@ -54,7 +54,7 @@ jobs:
           if [ -n "$OPENROUTER_API_KEY" ]; then
             echo "Configuring the optional independent OpenRouter fallback in the isolated E2E project."
             if ! supabase secrets set --project-ref "$E2E_PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; then
-              echo "Optional OpenRouter secret could not be configured with this E2E token; bounded Groq TPM retry remains enabled."
+              echo "Optional OpenRouter secret could not be configured with this E2E token; Groq rate limits will fail fast, so this live test may return HTTP 429."
             fi
           else
             echo "No GitHub OpenRouter secret is configured; Groq rate limits fail fast with an explicit provider error. The live request has no in-function cooldown sleep and cannot wait for the 150-second idle timeout. Check the fallback configuration before interpreting a provider quota failure as a game-engine defect."
