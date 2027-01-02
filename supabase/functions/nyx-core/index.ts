@@ -7243,9 +7243,45 @@ function assertStructuredPlannerEnvelope(content: string): void {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
     }
   }
-  // Reconcile studio assignments again after alias normalization so
-  // studio/action or nested executor operations are reflected in the canonical
-  // supporting-studio list before consistency checks.
+  // Audio Production has one combined executor per plan. The planner may
+  // describe several sound layers as separate create_sound_effect operations;
+  // consolidate them here, before strict plan validation, preserving all
+  // planner-authored requests and dependency edges.
+  const audioOperations = plan.operations.filter((operation: Record<string, unknown>) =>
+    operation.studioId === "audio" && operation.operation === "create_sound_effect"
+  );
+  if (audioOperations.length > 1) {
+    const mergedParameters = audioOperations.reduce(
+      (combined: Record<string, unknown>, operation: Record<string, unknown>) => ({
+        ...combined,
+        ...(isPlainObject(operation.parameters) ? operation.parameters : {})
+      }),
+      {}
+    );
+    const assetRequests = audioOperations.flatMap((operation: Record<string, unknown>) =>
+      isPlainObject(operation.parameters) && Array.isArray(operation.parameters.assetRequests)
+        ? operation.parameters.assetRequests : []
+    );
+    const layers = [...new Set(audioOperations.flatMap((operation: Record<string, unknown>) =>
+      isPlainObject(operation.parameters) && Array.isArray(operation.parameters.layers)
+        ? operation.parameters.layers.map(String) : []
+    ))];
+    if (assetRequests.length) mergedParameters.assetRequests = assetRequests;
+    if (layers.length) mergedParameters.layers = layers;
+    const dependsOn = [...new Set(audioOperations.flatMap((operation: Record<string, unknown>) =>
+      Array.isArray(operation.dependsOn) ? operation.dependsOn.map(String) : []
+    ))];
+    const firstAudioIndex = plan.operations.findIndex((operation: Record<string, unknown>) =>
+      operation.studioId === "audio" && operation.operation === "create_sound_effect"
+    );
+    const mergedAudioOperation = { ...audioOperations[0], parameters: mergedParameters, dependsOn };
+    plan.operations = plan.operations.filter((operation: Record<string, unknown>) =>
+      operation.studioId !== "audio" || operation.operation !== "create_sound_effect"
+    );
+    plan.operations.splice(firstAudioIndex, 0, mergedAudioOperation);
+  }
+  // Reconcile studio assignments again after normalization so the canonical
+  // supporting-studio list reflects the final executable work order.
   normalizePlannerStudioAssignments(plan);
   assertNYXPlannerConsistency(plan);
 }
@@ -7282,7 +7318,7 @@ function assertNYXPlannerConsistency(
     }
   }
   for (const [studioId, count] of operationCounts.entries()) {
-    // Film, Books and Games have explicit shared-workspace combiners in
+    // Film, Books, Games and Character Studio have explicit shared-workspace combiners in
     // StudioExecutionPipeline. Their planner stages must be allowed through
     // validation so the client can merge them into one real specialist job.
     if (!["film", "books", "games", "characters"].includes(studioId) && count > 1) {
