@@ -57,7 +57,7 @@ jobs:
               echo "Optional OpenRouter secret could not be configured with this E2E token; bounded Groq TPM retry remains enabled."
             fi
           else
-            echo "No GitHub OpenRouter secret is configured; Groq rate limits fail fast with an explicit provider error. The live request has no in-function cooldown sleep and cannot wait for the 150-second idle timeout."
+            echo "No GitHub OpenRouter secret is configured; Groq rate limits fail fast with an explicit provider error. The live request has no in-function cooldown sleep and cannot wait for the 150-second idle timeout. Check the fallback configuration before interpreting a provider quota failure as a game-engine defect."
           fi
           supabase functions deploy nyx-core --project-ref "$E2E_PROJECT_REF" --yes
       - name: Exercise the exact built frontend against isolated NYX Core
