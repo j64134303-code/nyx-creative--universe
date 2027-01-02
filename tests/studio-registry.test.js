@@ -67,6 +67,8 @@ test("all studio label variants normalize to the canonical IDs across Core, depe
     ["nyx_studio_characters_03", "characters"],
     ["Marketing Studio", "marketing"],
     ["Character Creation Studio", "characters"],
+    ["charactersstudio", "characters"],
+    ["audiostudio", "audio"],
     ["Audio Production Studio", "audio"],
     ["Animation Studio", "animation"],
     ["Comedy & Entertainment Studio", "comedy"],
