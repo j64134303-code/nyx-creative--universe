@@ -5463,6 +5463,28 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
+function selectStructuredExecutionPlan(payload: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!payload) return null;
+  const candidate = [
+    payload.executionPlan, payload.execution_plan, payload.plan,
+    payload.workflowPlan, payload.workflow_plan, payload.execution,
+    payload.workOrder, payload.work_order
+  ].find(isPlainObject);
+  const plan = isPlainObject(candidate) ? candidate : Array.isArray(payload.operations) ? payload : null;
+  if (!plan) return null;
+  if (!Array.isArray(plan.operations) && Array.isArray(plan.tasks)) plan.operations = plan.tasks;
+  if (typeof plan.mode !== "string") {
+    plan.mode = plan.workMode ?? plan.work_mode ?? plan.type ?? plan.intent;
+  }
+  if (typeof plan.leadStudio !== "string") {
+    plan.leadStudio = plan.lead_studio ?? plan.leadStudioId ?? plan.lead_studio_id ?? plan.studioId ?? plan.studio_id;
+  }
+  if (!Array.isArray(plan.supportingStudios)) {
+    plan.supportingStudios = plan.supporting_studios ?? plan.supportingStudioIds ?? plan.supporting_studio_ids ?? [];
+  }
+  return plan;
+}
+
 function validateNYXStructuredOutput(
   value: unknown,
   fallbackResponse: string
@@ -5476,11 +5498,9 @@ function validateNYXStructuredOutput(
   // otherwise the creator sees a convincing Markdown roster while no executor
   // receives any operations.
   const rawResponse = getSafeText(value.response, fallbackResponse, 12000);
-  const nestedPayload = parseNestedResponsePayload(rawResponse);
-  const topPlan = isPlainObject(value.executionPlan) ? value.executionPlan : null;
-  const nestedPlan = isPlainObject(nestedPayload?.executionPlan)
-    ? nestedPayload.executionPlan
-    : nestedPayload;
+  const nestedPayload = isPlainObject(value.response) ? value.response : parseNestedResponsePayload(rawResponse);
+  const topPlan = selectStructuredExecutionPlan(value);
+  const nestedPlan = selectStructuredExecutionPlan(nestedPayload) || nestedPayload;
   const topOperations = topPlan && Array.isArray(topPlan.operations) ? topPlan.operations : [];
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
@@ -6983,8 +7003,8 @@ function assertStructuredPlannerEnvelope(content: string): void {
   catch { throw new Error("The AI planner returned invalid JSON."); }
   if (!isPlainObject(payload)) throw new Error("The AI planner response is not a structured work order.");
 
-  let nested: Record<string, unknown> | null = null;
-  if (typeof payload.response === "string") {
+  let nested: Record<string, unknown> | null = isPlainObject(payload.response) ? payload.response : null;
+  if (!nested && typeof payload.response === "string") {
     const nestedText = extractJSONContent(payload.response);
     if (nestedText) {
       try {
@@ -6994,12 +7014,12 @@ function assertStructuredPlannerEnvelope(content: string): void {
     }
   }
 
-  const plan = isPlainObject(payload.executionPlan)
-    ? payload.executionPlan
-    : nested && isPlainObject(nested.executionPlan)
-      ? nested.executionPlan
-      : null;
-  if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+  const plan = selectStructuredExecutionPlan(payload) || selectStructuredExecutionPlan(nested);
+  if (!plan) {
+    throw new Error("The AI planner response is missing its execution plan (keys: " +
+      Object.keys(payload).slice(0, 20).join(",") + "; nested keys: " +
+      Object.keys(nested || {}).slice(0, 20).join(",") + ").");
+  }
 
   // Normalize provider-specific dependency shapes before strict plan validation.
   // Groq may omit dependsOn for a first operation or serialize references as objects;
