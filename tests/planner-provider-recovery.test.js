@@ -268,3 +268,22 @@ test("structured planner and provider transport preserve the full 2.5D output bu
  assert.match(core, /maxTokens: Math\.max\(1_600, Math\.min\(8_192, boundedOptions\.maxTokens \?\? 2_000\)\)/);
  assert.doesNotMatch(core, /max_completion_tokens: Math\.max\(150, Math\.min\(4096,/);
 });
+
+test("2.5D planner receives the complete scene and asset-handoff contract before its first provider call", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const plannerStart = core.indexOf("async function generateNYXStructuredResponse(");
+ const firstProviderCall = core.indexOf("result = await runNYXIntelligence(", plannerStart);
+ const initialPrompt = core.slice(plannerStart, firstProviderCall);
+ for (const requirement of [
+  "MANDATORY 2.5D GAME AUTHORING CONTRACT",
+  "apply this to your FIRST plan",
+  "sceneBlueprint must be a complete version-1 dimension=2.5d object",
+  "background/far/world/foreground",
+  "10 or more distinct purposeful objects",
+  "controller.enabled=true",
+  "idle plus walk/run animation clips",
+  "at least five distinct image roles/jobs",
+  "assetRequests for ambience and footstep",
+  "depend on both Character Studio and Audio Production"
+ ]) assert.ok(initialPrompt.includes(requirement), "Missing initial 2.5D planning requirement: " + requirement);
+});
