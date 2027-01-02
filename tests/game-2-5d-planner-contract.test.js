@@ -22,7 +22,13 @@ test("an incomplete 2.5D plan receives one focused NYX planner repair before exe
   assert.match(core, /if \(is2_5DGameRequest\)/);
   assert.match(core, /2\.5D PLAN REPAIR/);
   assert.match(core, /remainingIssues = getNYX2_5DPlanIssues/);
-  assert.match(core, /NYX's planner could not complete the required 2\.5D work order/);
+  assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \\? 6_144 : 1_800/);
+  assert.match(core, /PRIMARY EXECUTOR IS MANDATORY/);
+  assert.match(core, /first operation in executionPlan\\.operations MUST be/);
+  assert.match(core, /Supporting Character and Audio jobs do not replace the Games create_game operation/);
+  assert.match(core, /no studio work was started/);
+  assert.match(core, /parameterKeys: Object\\.keys/);
+  assert.match(core, /NYX's planner could not complete the required 2\\.5D work order/);
 });
 
 test("ordinary 2D requests are not forced into the 2.5D planner contract", async () => {
