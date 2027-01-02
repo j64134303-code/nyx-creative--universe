@@ -4713,32 +4713,32 @@ async function runNYXIntelligence(
     }
   }
 
-  // A Groq TPM response often includes the precise time until its token window
-  // frees capacity. Wait once for that explicit interval, then retry the
-  // compact, non-JSON-mode request. This avoids a false total outage when the
-  // isolated E2E project has no second provider configured.
-  if (groqFailure instanceof NYXProviderError && groqFailure.status === 429) {
-    const retryDelayMs = getProviderRetryDelayMs(groqFailure);
-    if (retryDelayMs > 0) {
-      console.warn("NYX Groq is rate-limited; waiting for the provider retry window.", { retryDelayMs });
-      await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs));
-      try {
-        return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
-      } catch (retryError) {
-        console.error("NYX Groq retry after provider rate-limit window failed.", {
-          status: retryError instanceof NYXProviderError ? retryError.status : undefined
-        });
-        if (fallbackFailure) {
-          throw new Error("NYX could not obtain a complete structured work order. Groq remained rate-limited and the configured OpenRouter fallback also failed. No studio operations were started.");
-        }
-        throw retryError;
-      }
+  // Groq TPM responses include the provider's current cooldown. Wait only
+  // for that explicit interval and permit at most two bounded retries: a first
+  // retry can receive a shorter remaining-window 429, which supplies a new
+  // precise delay. Never spin or retry without a provider-supplied interval.
+  let rateLimitFailure: unknown = groqFailure;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    if (!(rateLimitFailure instanceof NYXProviderError) || rateLimitFailure.status !== 429) break;
+    const retryDelayMs = getProviderRetryDelayMs(rateLimitFailure);
+    if (retryDelayMs <= 0) break;
+    console.warn("NYX Groq is rate-limited; waiting for the provider retry window.", { attempt, retryDelayMs });
+    await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs));
+    try {
+      return await callNYXProviderWithDiagnostics("groq", messages, groqRecoveryOptions);
+    } catch (retryError) {
+      rateLimitFailure = retryError;
+      console.error("NYX Groq retry after provider rate-limit window failed.", {
+        attempt,
+        status: retryError instanceof NYXProviderError ? retryError.status : undefined
+      });
     }
   }
 
   if (fallbackFailure) {
     throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
   }
+  if (rateLimitFailure instanceof Error) throw rateLimitFailure;
   if (groqFailure instanceof Error) throw groqFailure;
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
 }
