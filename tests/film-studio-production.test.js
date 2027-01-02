@@ -1646,7 +1646,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
   assert.match(core, /const firstSystemIndex = systemIndices\[0\]/);
   assert.match(core, /const compactSystemIndex = systemIndices\.length > 1/);
-  assert.match(core, /const compactSystemBudget = Math\.min\(2_500/);
+  assert.match(core, /const compactSystemBudget = Math\.min\(3_000/);
   assert.match(core, /const currentUserBudget = Math\.min\(compactSystemIndex >= 0 \? 4_000 : remaining, remaining\)/);
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
   assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
