@@ -292,10 +292,11 @@ test("2.5D planner receives the complete scene and asset-handoff contract before
 test("structured planner never sleeps through a provider rate-limit cooldown inside an Edge request", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("async function runNYXIntelligence");
- const end = core.indexOf("/* -------------------------\\n   6. NYX CORE IDENTITY", start);
+ const end = core.indexOf("/* -------------------------\n   6. NYX CORE IDENTITY", start);
  const providerFlow = core.slice(start, end);
  assert.match(providerFlow, /no in-request cooldown wait will be attempted/);
  assert.match(providerFlow, /independent OpenRouter fallback above when configured/);
- assert.doesNotMatch(providerFlow, /await new Promise<void>\\(resolve => setTimeout\\(resolve, retryDelayMs\\)\\)/);
- assert.doesNotMatch(providerFlow, /for \\(let attempt = 1; attempt <= 2; attempt\\+\\+\\)/);
+ assert.equal(providerFlow.includes("await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs))"), false);
+ assert.equal(providerFlow.includes("for (let attempt = 1; attempt <= 2; attempt++)"), false);
+});
 });
