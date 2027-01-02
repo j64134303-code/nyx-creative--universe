@@ -40,3 +40,19 @@ test("ordinary 2D requests are not forced into the 2.5D planner contract", async
   assert.ok(core.includes("if (!/\\b2[.,]?\\s*5\\s*d\\b"));
   assert.match(core, /return \[\];/);
 });
+
+
+test("the complete 2.5D authoring contract survives provider prompt compaction as its own system message", async () => {
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  const plannerStart = core.indexOf("async function generateNYXStructuredResponse(");
+  const providerCall = core.indexOf("result = await runNYXIntelligence(", plannerStart);
+  const planner = core.slice(plannerStart, providerCall);
+  assert.match(planner, /const game2_5DPlannerContract = is2_5DGameRequest/);
+  assert.match(planner, /messages\.push\(\{ role: "system", content: game2_5DPlannerContract \}\)/);
+  assert.match(planner, /maxInputChars: is2_5DGameRequest \? 14_000 : 9_000/);
+  const compactorStart = core.indexOf("function compactProviderMessages(");
+  const compactorEnd = core.indexOf("async function runNYXIntelligence(", compactorStart);
+  const compactor = core.slice(compactorStart, compactorEnd);
+  assert.match(compactor, /const compactSystemBudget = Math\.min\(2_500/);
+  assert.match(compactor, /Math\.min\(6_000, Math\.max\(4_000, Math\.floor\(maxChars \* 0\.42\)\)\)/);
+});
