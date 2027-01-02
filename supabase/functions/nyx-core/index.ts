@@ -6149,16 +6149,45 @@ function applyAudioCreativeIntent(
 ): NYXStructuredOutput {
   // Older planners may still emit audio:search_audio. Research owns search_audio;
   // normalize that legacy assignment to Audio's connected recording workflow.
+  let normalizedOperations = parsed.executionPlan.operations.map(operation =>
+    operation.studioId === "audio" && operation.operation === "search_audio"
+      ? { ...operation, operation: "create_sound_effect" }
+      : operation
+  );
+  // Audio Production exposes one combined workspace operation per plan.
+  // Fold repeated planner-authored sound jobs into one executor call while
+  // preserving every request and dependency; never discard a sound request.
+  const audioSoundOperations = normalizedOperations.filter(operation =>
+    operation.studioId === "audio" && operation.operation === "create_sound_effect"
+  );
+  if (audioSoundOperations.length > 1) {
+    const mergedParameters = audioSoundOperations.reduce(
+      (combined, operation) => ({ ...combined, ...(isPlainObject(operation.parameters) ? operation.parameters : {}) }),
+      {} as Record<string, unknown>
+    );
+    const assetRequests = audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.parameters?.assetRequests) ? operation.parameters.assetRequests : []
+    );
+    const layers = [...new Set(audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.parameters?.layers) ? operation.parameters.layers.map(String) : []
+    ))];
+    if (assetRequests.length) mergedParameters.assetRequests = assetRequests;
+    if (layers.length) mergedParameters.layers = layers;
+    const dependsOn = [...new Set(audioSoundOperations.flatMap(operation =>
+      Array.isArray(operation.dependsOn) ? operation.dependsOn.map(String) : []
+    ))];
+    const firstAudioIndex = normalizedOperations.findIndex(operation =>
+      operation.studioId === "audio" && operation.operation === "create_sound_effect"
+    );
+    const mergedAudioOperation = { ...audioSoundOperations[0], parameters: mergedParameters, dependsOn };
+    normalizedOperations = normalizedOperations.filter(operation =>
+      operation.studioId !== "audio" || operation.operation !== "create_sound_effect"
+    );
+    normalizedOperations.splice(firstAudioIndex, 0, mergedAudioOperation);
+  }
   parsed = {
     ...parsed,
-    executionPlan: {
-      ...parsed.executionPlan,
-      operations: parsed.executionPlan.operations.map(operation =>
-        operation.studioId === "audio" && operation.operation === "search_audio"
-          ? { ...operation, operation: "create_sound_effect" }
-          : operation
-      )
-    }
+    executionPlan: { ...parsed.executionPlan, operations: normalizedOperations }
   };
   const hasAudioSoundOperation = parsed.executionPlan.operations.some(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
   if (context.studio.id !== "audio" && !hasAudioSoundOperation) return parsed;
