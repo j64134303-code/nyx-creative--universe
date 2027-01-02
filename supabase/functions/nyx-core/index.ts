@@ -6408,7 +6408,7 @@ async function generateNYXStructuredResponse(
     context.message
   );
   const is2_5DGameRequest = /\b2[.,]?5\s*d\b|2[.,]?5-dimensional|\bisometric\b|depth-layered|2d\s+with\s+depth/i.test(String(context.message || ""));
-  const plannerOutputTokenBudget = is2_5DGameRequest ? 6_144 : 1_800;
+  const plannerOutputTokenBudget = is2_5DGameRequest ? 8_192 : 1_800;
 
   const messages =
     buildNYXConversationMessages(
@@ -6572,8 +6572,8 @@ async function generateNYXStructuredResponse(
             "PRIMARY EXECUTOR IS MANDATORY: the first operation in executionPlan.operations MUST be {studioId: games, operation: create_game}. Set executionPlan.mode=create and executionPlan.leadStudio=games. Supporting Character and Audio jobs do not replace the Games create_game operation.",
             "The games:create_game.parameters MUST contain the complete planner-authored version-1 2.5d sceneBlueprint, assetManifest and requiredWorldElements. Do not return a studio roster, asset jobs only, or a handoff plan without the Games operation.",
             "ORIGINAL CREATOR BRIEF: " + String(context.message || "").slice(0, 1_500),
-            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 1_000),
-            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 1_400),
+            "PREVIOUS PLAN EXCERPT: " + result.content.slice(0, 6_000),
+            "MISSING REQUIREMENTS: " + planIssues.join("; ").slice(0, 4_000),
             "The sceneBlueprint must include 10+ purposeful brief-specific objects, ordered background/far/world/foreground depth planes, a dynamic human player with positive Z movement and collider, camera, world bounds, idle and movement clips, interactable objective(s), fog and authored lights. requiredWorldElements must preserve the creator's actual requested setting, objects, player, objective tracker, pause menu and save system.",
             "Use assetRole references, never invented IDs or URLs. For missing art, add one Character Studio generate_character job per distinct image with a planner-authored visualPrompt and characterBible.assetRole. For missing audio, add one Audio Production create_sound_effect operation with separate ambience and footstep assetRequests. Make Games depend on required upstream studios. Use exact existing saved asset IDs only.",
             "Return the complete structured NYX JSON work order, not prose. Do not claim generation or completion. Project asset context: " + String(context.studioContext || "").slice(0, 1_000)
@@ -6582,7 +6582,7 @@ async function generateNYXStructuredResponse(
       ];
       const completionResult = await runNYXIntelligence(
         completionMessages,
-        { maxInputChars: 9_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
+        { maxInputChars: 14_000, maxTokens: plannerOutputTokenBudget, jsonMode: true }
       );
       assertStructuredPlannerEnvelope(completionResult.content);
       const completionParsed = parseNYXOutput(completionResult.content);
