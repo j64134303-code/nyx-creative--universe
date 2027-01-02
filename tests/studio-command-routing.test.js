@@ -467,7 +467,7 @@ test("orchestration preserves all studios with concrete operations up to the twe
 test("NYX structured planning recovers from provider JSON-mode rejection and output truncation",()=>{
  assert.match(core,/jsonMode\?: boolean/);
  assert.match(core,/options\.jsonMode \? \{ response_format: \{ type: "json_object" \} \} : \{\}/);
- assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(4096,/);
+ assert.match(core,/max_tokens: Math\.max\(150, Math\.min\(8192,/);
  assert.match(core,/maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true/);
  assert.match(core,/retrying without provider-enforced JSON mode/);
  assert.match(core,/jsonMode: false/);
