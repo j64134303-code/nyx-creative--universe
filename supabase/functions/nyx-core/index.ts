@@ -7019,21 +7019,31 @@ function assertStructuredPlannerEnvelope(content: string): void {
     if (studioId !== rawStudioId) operation.studioId = studioId;
     const rawOperationName = readString(
       operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
-      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, operationObject.name,
-      executor.operation, executor.action, executor.tool, executorAction.name
+      operation.tool, operation.toolName, operation.tool_name, operation.name, actionObject.name, actionObject.id, actionObject.type,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool,
+      executor.operation, executor.action, executor.tool, executorAction.name, executorAction.id, executorAction.type
     ) || "";
-    const operationName = normalizeNYXPlannerOperationName(studioId, rawOperationName);
-    if (operationName !== rawOperationName) operation.operation = operationName;
-    if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
-      const operationKeys = Object.keys(operation).slice(0, 16).join(",");
-      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor (" +
-        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") +
-        "; keys: " + (operationKeys || "none") + ").");
-    }
     if (!isPlainObject(operation.parameters)) {
       const parameterAlias = [operation.params, operation.input, operation.args, operation.payload, executor.parameters, executor.input]
         .find(value => isPlainObject(value));
       if (isPlainObject(parameterAlias)) operation.parameters = parameterAlias;
+    }
+    const operationParameters = isPlainObject(operation.parameters) ? operation.parameters : {};
+    // Resolve an omitted/structured action from the planner's own task
+    // description and parameter intent, using only registered executors.
+    // This handles valid work orders whose action is nested or described in
+    // the parameters without inventing an executor.
+    const resolvedOwner = resolvePlannerOperationOwner(studioId, rawOperationName, operationParameters);
+    const operationName = resolvedOwner.operation || normalizeNYXPlannerOperationName(studioId, rawOperationName);
+    if (resolvedOwner.studioId && resolvedOwner.studioId !== studioId) operation.studioId = resolvedOwner.studioId;
+    if (operationName !== rawOperationName) operation.operation = operationName;
+    const canonicalOperationStudio = resolvedOwner.studioId || studioId;
+    if (!canonicalStudios.has(canonicalOperationStudio) || !SUPPORTED_PLANNER_OPERATIONS[canonicalOperationStudio]?.has(operationName)) {
+      const operationKeys = Object.keys(operation).slice(0, 16).join(",");
+      const parameterKeys = Object.keys(operationParameters).slice(0, 20).join(",");
+      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor (" +
+        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") +
+        "; keys: " + (operationKeys || "none") + "; parameterKeys: " + (parameterKeys || "none") + ").");
     }
     if (!isPlainObject(operation.parameters)) {
       throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
