@@ -50,7 +50,7 @@ test("generated 2.5D game plays, completes objectives and restores saved progres
     const initialPixels = await page.locator("canvas").evaluate(canvas => {
       const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
       const colors = new Set();
-      for (let i = 0; i < data.length; i += 4 * 101) colors.add(data[i] + "," + data[i + 1] + "," + data[i + 2]);
+      for (let i = 0; i < data.length; i += 4) colors.add(data[i] + "," + data[i + 1] + "," + data[i + 2]);
       return colors.size;
     });
     assert.ok(initialPixels > 5, "Generated 2.5D scene should draw a real multi-colour world.");
