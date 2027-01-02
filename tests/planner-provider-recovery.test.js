@@ -299,4 +299,3 @@ test("structured planner never sleeps through a provider rate-limit cooldown ins
  assert.equal(providerFlow.includes("await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs))"), false);
  assert.equal(providerFlow.includes("for (let attempt = 1; attempt <= 2; attempt++)"), false);
 });
-});
