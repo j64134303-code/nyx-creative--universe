@@ -236,7 +236,7 @@ test("2.5D planner contract survives prompt compaction and receives enough outpu
  assert.match(compact, /characters:generate_character/);
  assert.match(compact, /assetRequests/);
  assert.match(compact, /assetRole/);
- assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 6_144 : 1_800/);
+ assert.match(core, /plannerOutputTokenBudget = is2_5DGameRequest \? 8_192 : 1_800/);
  assert.match(core, /maxTokens: plannerOutputTokenBudget, jsonMode: true/);
  assert.match(core, /groqRecoveryOptions/);
  assert.match(core, /openRouterRecoveryOptions/);
