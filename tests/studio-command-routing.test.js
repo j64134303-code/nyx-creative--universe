@@ -728,6 +728,9 @@ test("provider rate limits use the independent fallback and truncated outputs ar
 test("Groq TPM throttles allow at most two provider-timed retries",()=>{
  assert.match(core,/function getProviderRetryDelayMs/);
  assert.match(core,/error\.message\.match\(\/try again in\\s\+/);
+ assert.match(core,/ms\|milliseconds\?/);
+ assert.match(core,/unit === "ms" \|\| unit\.startsWith\("millisecond"\)/);
+ assert.match(core,/unit === "m" \|\| unit\.startsWith\("minute"\)/);
  assert.match(core,/attempt <= 2/);
  assert.match(core,/getProviderRetryDelayMs\(rateLimitFailure\)/);
  assert.match(core,/await new Promise<void>\(resolve => setTimeout\(resolve, retryDelayMs\)\)/);
