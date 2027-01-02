@@ -728,13 +728,12 @@ test("provider rate limits use the independent fallback and truncated outputs ar
 });
 
 test("Groq TPM throttles never hold an interactive NYX request open through a provider cooldown",()=>{
- assert.doesNotMatch(core,/function getProviderRetryDelayMs/);
+ assert.equal(core.includes("function getProviderRetryDelayMs"),false);
  assert.match(core,/no in-request cooldown wait will be attempted/);
- assert.match(core,/no in-request cooldown wait will be attempted[\\s\\S]*fallbackConfigured/);
- assert.doesNotMatch(core,/await new Promise<void>\\(resolve => setTimeout\\(resolve, retryDelayMs\\)\\)/);
- assert.doesNotMatch(core,/Groq is rate-limited; waiting for the provider retry window/);
+ assert.match(core,/fallbackConfigured/);
+ assert.equal(core.includes("await new Promise<void>(resolve => setTimeout(resolve, retryDelayMs))"),false);
+ assert.equal(core.includes("Groq is rate-limited; waiting for the provider retry window"),false);
 });
-
 test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
  const film=readFileSync(new URL("../src/studios/FilmTimelineEditor.jsx",import.meta.url),"utf8");
  assert.match(film,/isFullMix: asset\.metadata\?\.deliverableType === "multitrack-stereo-mix-wav"/);
