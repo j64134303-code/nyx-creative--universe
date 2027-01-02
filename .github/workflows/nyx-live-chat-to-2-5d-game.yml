@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: nyx-live-chat-to-2-5d-game-test
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   live-2-5d-chat-to-game:
