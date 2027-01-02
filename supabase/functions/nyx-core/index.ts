@@ -6805,6 +6805,18 @@ function resolvePlannerOperationOwner(
   }
 
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
+  if (canonicalStudio === "games") {
+    const gameDesign = isPlainObject(suppliedParameters.gameDesign) ? suppliedParameters.gameDesign :
+      isPlainObject(suppliedParameters.game_design) ? suppliedParameters.game_design : {};
+    const hasPlannerAuthoredGameBlueprint =
+      isPlainObject(suppliedParameters.sceneBlueprint) ||
+      isPlainObject(suppliedParameters.scene_blueprint) ||
+      isPlainObject(suppliedParameters.worldBlueprint) ||
+      isPlainObject(suppliedParameters.world_blueprint) ||
+      isPlainObject(gameDesign.sceneBlueprint) ||
+      isPlainObject(gameDesign.scene_blueprint);
+    if (hasPlannerAuthoredGameBlueprint) return { studioId: canonicalStudio, operation: "create_game" };
+  }
   const normalizedOperation = normalizeNYXPlannerOperationName(canonicalStudio, operation);
   if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(normalizedOperation)) {
     return { studioId: canonicalStudio, operation: normalizedOperation };
@@ -6917,7 +6929,7 @@ function normalizePlannerOperationAliases(plan: Record<string, unknown>): void {
       operation.operation, operation.operationName, operation.operation_name, operation.action, operation.actionId, operation.action_id,
       operation.tool, operation.toolName, operation.tool_name, operation.name,
       actionObject.name, actionObject.id, actionObject.type, actionObject.action, actionObject.tool,
-      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool,
+      operationObject.name, operationObject.id, operationObject.type, operationObject.action, operationObject.tool, operationObject.operationId, operationObject.operation_id,
       executor.operation, executor.action, executor.tool,
       executorAction.name, executorAction.id, executorAction.type
     ) || "";
